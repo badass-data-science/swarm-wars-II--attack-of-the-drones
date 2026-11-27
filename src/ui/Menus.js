@@ -96,7 +96,7 @@ export class Menus {
       <tr><td>Throttle</td><td>RT up / LT down</td><td>Slider</td><td>W / S, X cut</td></tr>
       <tr><td>Guns / missile</td><td>A / B</td><td>Trigger / thumb</td><td>Space or LMB / F or RMB</td></tr>
       <tr><td>Target</td><td>X nearest, Y cycle</td><td>Btn 3 / 4</td><td>R nearest, T cycle</td></tr>
-      <tr><td>Afterburner</td><td>L3 (click left stick)</td><td>Btn 5</td><td>Shift</td></tr>
+      <tr><td>Afterburner</td><td>Hold RT at 100%, or L3</td><td>Btn 5</td><td>Hold W at 100%, or Shift</td></tr>
       <tr><td>Head look</td><td>Right stick</td><td>Hat</td><td>—</td></tr>
       <tr><td>Flight assist</td><td>R3 (click right stick)</td><td>Btn 6</td><td>V</td></tr>
       <tr><td>Wing orders</td><td>D-pad ↑atk ↓def ←form →recall</td><td>Btn 7–10</td><td>1–4</td></tr>

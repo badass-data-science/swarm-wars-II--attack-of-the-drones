@@ -11,6 +11,7 @@ export class PlayerController {
     this.boostMax = 100;
     this.boostCfg = null;
     this.enabled = true;
+    this.fullHold = 0; // seconds throttle-up held at 100% (→ afterburner, Ace Combat-style)
   }
 
   update(ship, dt) {
@@ -24,9 +25,11 @@ export class PlayerController {
     c.pitch = i.axes.pitch; c.yaw = i.axes.yaw; c.roll = i.axes.roll;
     c.throttle = this.throttle;
 
+    // Holding throttle-up at 100% engages the afterburner (as in console fighter games).
+    this.fullHold = i.isDown('throttleUp') && this.throttle >= 0.999 ? this.fullHold + dt : 0;
     // Boost consumes fuel; it forces full throttle while active.
     const bc = this.boostCfg;
-    const wantBoost = i.isDown('boost') && this.boostFuel > 1;
+    const wantBoost = (i.isDown('boost') || this.fullHold > 0.25) && this.boostFuel > 1;
     if (wantBoost) { this.boostFuel = Math.max(0, this.boostFuel - bc.drain * dt); c.throttle = 1; }
     else this.boostFuel = Math.min(this.boostMax, this.boostFuel + bc.regen * dt);
     c.boost = wantBoost;
