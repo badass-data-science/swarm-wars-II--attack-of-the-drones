@@ -59,6 +59,16 @@ try {
   document.body.append(pre);
 }
 
+// ?ui=tlx|studybrief|studystart: preview study screens (for screenshots).
+if (params.has('ui') && window.__game) {
+  const g = window.__game, ui = params.get('ui');
+  if (ui === 'studystart') g.menus.showStudyStart();
+  else {
+    g.startStudy('3');
+    if (ui === 'tlx') { g.study.recordTrial({ survived: true, kills: 5 }, null); g.menus.showTLX(); }
+  }
+}
+
 // ?devtest=name: run a scripted gameplay test from tests/devtests.js.
 if (params.has('devtest') && window.__game) {
   import('../tests/devtests.js').then((m) => {

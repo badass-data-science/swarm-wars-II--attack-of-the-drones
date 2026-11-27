@@ -33,7 +33,7 @@ export class Menus {
 
   hide() { this.root.innerHTML = ''; this.root.classList.add('hidden'); this.current = null; this.buttons = []; this._live = null; }
 
-  _panel(title, subtitle, items, extra) {
+  _panel(title, subtitle, items, extra, buttonsAfter = false) {
     this.root.innerHTML = '';
     this.root.classList.remove('hidden');
     const panel = el('div', { class: 'panel' });
@@ -45,8 +45,8 @@ export class Menus {
       list.append(b);
       return b;
     });
-    panel.append(list);
-    if (extra) panel.append(extra);
+    if (buttonsAfter) { if (extra) panel.append(extra); panel.append(list); }
+    else { panel.append(list); if (extra) panel.append(extra); }
     this.root.append(panel);
     this._setFocus(0);
     return panel;
@@ -61,7 +61,8 @@ export class Menus {
   update(dt) {
     const inp = this.game.input;
     if (this._live) this._live();
-    if (!this.buttons.length || this.current === 'controls') return;
+    // No gamepad/Enter confirm on screens with form input (avoid accidental submits).
+    if (!this.buttons.length || ['controls', 'tlx', 'study'].includes(this.current)) return;
     this._navCooldown -= dt;
     const y = inp.axes.pitch; // stick: pitch axis (pull back = +1 = down the list)
     const down = y > 0.6 || inp.keys.has('ArrowDown') || (inp.gamepad && inp.gamepad.buttons[13] && inp.gamepad.buttons[13].pressed);
@@ -205,8 +206,8 @@ export class Menus {
     box.append(comment);
     const r = st.trials[st.trials.length - 1].result;
     this._panel('WORKLOAD (NASA-TLX)', `Trial ${st.index + 1} complete — ${r.survived ? 'survived' : 'destroyed'}, ${r.kills} kills. Rate the trial you just flew.`, [
-      ['Submit', () => { st.recordTLX({ ...vals }, comment.value); this.showStudyBrief(); }],
-    ], box).classList.add('wide');
+      ['Submit ratings', () => { st.recordTLX({ ...vals }, comment.value); this.showStudyBrief(); }],
+    ], box, true).classList.add('wide');
   }
 
   showStudyDone() {
