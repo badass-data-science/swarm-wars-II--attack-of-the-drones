@@ -40,7 +40,7 @@ export class Game {
   constructor({ canvas, hudCanvas, overlay, params }) {
     this.params = params;
     this.canvas = canvas;
-    this.settings = { bloom: !params.has('nobloom'), volume: 0.6, wing: 0, autonomy: 'manual' };
+    this.settings = { bloom: !params.has('nobloom'), volume: 0.6, wing: 0, autonomy: 'manual', comms: 'ideal' };
     try { Object.assign(this.settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch { /* ignore */ }
     if (params.has('nobloom')) this.settings.bloom = false;
     this.baseSeed = params.has('seed') ? parseInt(params.get('seed'), 10) >>> 0 : (Math.random() * 2 ** 31) >>> 0;
@@ -209,7 +209,7 @@ export class Game {
   /** Deploy (or top up to) `n` drones in formation around the player. */
   deployWing(n) {
     const w = this.world, p = this.player;
-    if (!this.squad) { this.squad = new Squad(w, p); this.squad.size = n; this.squad.autonomy = this.settings.autonomy; }
+    if (!this.squad) { this.squad = new Squad(w, p, { comms: this.settings.comms }); this.squad.size = n; this.squad.autonomy = this.settings.autonomy; }
     const sq = this.squad;
     let made = 0;
     while (sq.alive.length < n) {
@@ -446,10 +446,17 @@ export class Game {
     const heading = (s) => { p.toLocal(_a, _b.copy(s.position).addScaledVector(s.forward(_v4), 10)); const o = p.toLocal(_v3, s.position); return Math.atan2(_a.x - o.x, -(_a.z - o.z)); };
     const items = [{ x: 0, y: 0, z: 0, kind: 'player', team: 'blue', heading: 0 }];
     const links = [];
+    const radio = [];
+    if (this.squad && this.squad.net.p.range !== Infinity) {
+      const nodes = [p, ...this.squad.alive];
+      for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
+        if (this.squad.net.inRange(nodes[i], nodes[j])) radio.push({ from: loc(nodes[i].position), to: loc(nodes[j].position) });
+      }
+    }
     for (const s of w.ships) {
       if (s === p || !s.alive) continue;
       const l = loc(s.position);
-      items.push({ ...l, kind: s.kind, team: s.team, heading: heading(s), selected: s === this.targeting.target });
+      items.push({ ...l, kind: s.kind, team: s.team, heading: heading(s), selected: s === this.targeting.target, stale: !!(s.belief && this.squad && s.belief.version !== this.squad.version) });
       const t = s.controller && s.controller.target;
       if (t && t.alive && (s.kind === 'drone' ? s.controller.mode === 'combat' : true)) links.push({ from: l, to: loc(t.position), team: s.team });
     }
@@ -459,7 +466,7 @@ export class Game {
     const obstacles = [];
     for (const o of w.obstacles) { const l = loc(o.position); if (Math.hypot(l.x, l.z) < range + o.radius) obstacles.push({ x: l.x, z: l.z, r: o.radius }); }
     const sq = this.squad && this.squad.status();
-    return { range, items, links, slots, obstacles, order: sq && sq.label, formation: sq && sq.order === 'formUp' ? sq.formation : null };
+    return { range, items, links, radio, slots, obstacles, order: sq && sq.label, formation: sq && sq.order === 'formUp' ? sq.formation : null, comms: sq && sq.comms };
   }
 
   // ----------------------------------------------------------------- visuals

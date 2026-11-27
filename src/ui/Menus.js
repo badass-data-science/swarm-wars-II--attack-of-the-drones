@@ -2,6 +2,7 @@
 import { AXIS_ACTIONS, BUTTON_ACTIONS, KEYBOARD } from '../input/bindings.js';
 import { CONFIG } from '../config.js';
 import { analyze, buildDebrief } from './Debrief.js';
+import { COMMS_MODES } from '../swarm/Comms.js';
 
 const el = (tag, attrs = {}, ...children) => {
   const e = document.createElement(tag);
@@ -114,6 +115,9 @@ export class Menus {
       }],
       ...(g.settings.wing ? [[`Wing autonomy: ${g.settings.autonomy === 'adaptive' ? 'Adaptive (auto orders)' : 'Manual (your orders only)'}  (change)`, () => {
         g.settings.autonomy = g.settings.autonomy === 'adaptive' ? 'manual' : 'adaptive'; g.saveSettings();
+        const f = this.focus; this.showMain(); this._setFocus(f);
+      }], [`Wing comms (C2): ${COMMS_MODES[g.settings.comms].label}  (change)`, () => {
+        const ks = Object.keys(COMMS_MODES); g.settings.comms = ks[(ks.indexOf(g.settings.comms) + 1) % ks.length]; g.saveSettings();
         const f = this.focus; this.showMain(); this._setFocus(f);
       }]] : []),
       ['Controls & calibration', () => this.showControls('main')],

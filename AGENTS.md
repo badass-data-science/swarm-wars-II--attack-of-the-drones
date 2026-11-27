@@ -33,7 +33,8 @@ hud/Hud              2D canvas HUD overlay
 fx/, world/, audio/  cosmetic effects, environment/models, WebAudio synth
 research/Telemetry   10 Hz snapshots + events → JSON
 research/Experiment  headless trials + stats (Wilson CI); UI in lab/, CLI scripts/lab.sh
-swarm/Squad          player's drone wing: orders, formations, target assignment
+swarm/Squad          player's drone wing: intent vs per-drone belief, autonomy, formations, assignment
+swarm/Comms          C2 radio: range, latency, loss, mesh relay, heartbeat (deterministic)
 swarm/DroneController drone brain: formation PD control + boids separation; combat via FighterAI
 swarm/Flock          enemy locust boids + PN terminal guidance (kamikaze)
 combat/guidance      proportional navigation

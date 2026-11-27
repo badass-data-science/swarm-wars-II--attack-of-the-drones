@@ -287,6 +287,10 @@ export class Hud {
     ctx.fillStyle = C.dim;
     const auto = q.autonomy === 'adaptive' ? (q.override > 0 ? `  AUTO in ${Math.ceil(q.override)}s` : '  AUTO') : '  MANUAL';
     ctx.fillText(`engaged ${q.engaged}${auto}`, x, y + 36 * k);
+    if (q.comms !== 'ideal') {
+      ctx.fillStyle = q.synced < q.alive ? C.amber : C.dim;
+      ctx.fillText(`C2 ${q.comms.toUpperCase()}  sync ${q.synced}/${q.alive}${q.inflight ? `  ${q.inflight} in flight` : ''}`, x, y + 72 * k);
+    }
     ctx.fillText('D-pad/1-4: ↑atk ↓def ←form →recall', x, y + 54 * k);
   }
 

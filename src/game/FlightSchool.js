@@ -301,7 +301,7 @@ export class FlightSchool {
         },
         setup() {
           this.game.deployWing(4);
-          this.game.squad.order = 'defend';
+          this.game.squad.setOrder('defend');
           this.data.step = 0;
         },
         check(p) {

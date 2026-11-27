@@ -90,6 +90,11 @@ export function drawTacMap(ctx, cx, cy, R, d) {
     const [px, py] = P(o);
     ctx.strokeStyle = 'rgba(160,140,120,0.22)'; ctx.beginPath(); ctx.arc(px, py, Math.max(1.5, o.r * s), 0, Math.PI * 2); ctx.stroke();
   }
+  // C2 radio links (only when comms are range-limited)
+  for (const l of d.radio || []) {
+    const [ax, ay] = P(l.from), [bx, by] = P(l.to);
+    ctx.strokeStyle = 'rgba(121,201,255,0.18)'; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+  }
   // Engagement network
   for (const l of d.links) {
     const [ax, ay] = P(l.from), [bx, by] = P(l.to);
@@ -104,7 +109,7 @@ export function drawTacMap(ctx, cx, cy, R, d) {
   }
   for (const it of d.items) {
     const [px, py] = P(it);
-    const col = it.kind === 'missile' ? C.amber : it.team === 'blue' ? C.main : C.red;
+    const col = it.kind === 'missile' ? C.amber : it.stale ? C.amber : it.team === 'blue' ? C.main : C.red;
     ctx.save(); ctx.translate(px, py); ctx.rotate(it.heading);
     ctx.fillStyle = col; ctx.strokeStyle = col;
     const z = it.kind === 'player' ? 9 : it.kind === 'drone' ? 5 : it.kind === 'missile' ? 3 : 7;
@@ -118,7 +123,7 @@ export function drawTacMap(ctx, cx, cy, R, d) {
   }
   ctx.restore();
   ctx.fillStyle = C.blue; ctx.font = '12px monospace'; ctx.textAlign = 'center';
-  ctx.fillText(`TACTICAL — heading up${d.order ? ` — WING: ${d.order}${d.formation ? ` (${d.formation})` : ''}` : ''}`, cx, cy - R - 18);
+  ctx.fillText(`TACTICAL — heading up${d.order ? ` — WING: ${d.order}${d.formation ? ` (${d.formation})` : ''}` : ''}${d.comms && d.comms !== 'ideal' ? ` — C2: ${d.comms}` : ''}`, cx, cy - R - 18);
   ctx.fillStyle = C.dim; ctx.font = '11px monospace';
-  ctx.fillText('green dashes: drone → assigned target · red dots: raider → its target', cx, cy + R + 22);
+  ctx.fillText('green dashes: drone → target · red dots: raider → target · blue: radio links · amber drone: stale orders', cx, cy + R + 22);
 }

@@ -28,7 +28,7 @@ const _v = new THREE.Vector3();
  * Prepare a trial. Returns {step(n) → done?, result()} so the caller can run it
  * in chunks (keeps the browser responsive).
  */
-export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, raiderSkill = 0.6, leaderSkill = 0.6, maxTime = 180, withAsteroids = true }) {
+export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', raiderSkill = 0.6, leaderSkill = 0.6, maxTime = 180, withAsteroids = true }) {
   const scene = new THREE.Scene();
   const world = new World(scene, seed);
   world.obstacles = withAsteroids ? obstacles(new THREE.Scene()) : [];
@@ -40,7 +40,7 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
   leader.weapons.push(new LaserCannons(CONFIG.player.lasers));
   world.addShip(leader);
 
-  const squad = new Squad(world, leader);
+  const squad = new Squad(world, leader, { comms });
   if (order === 'auto') { squad.autonomy = 'adaptive'; squad.order = 'defend'; } else squad.order = order;
   squad.formation = formation;
   for (let i = 0; i < drones; i++) {
@@ -64,7 +64,7 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
   }
 
   const m = {
-    seed, drones, order, formation, raiders, locusts, raiderSkill, leaderSkill,
+    seed, drones, order, formation, raiders, locusts, comms, raiderSkill, leaderSkill,
     outcome: 'timeout', time: 0, raidersKilled: 0, killsByLeader: 0, killsByDrones: 0, dronesLost: 0,
     leaderDamage: 0, droneDamage: 0, glocs: 0, maxLeaderStrain: 0,
     shots: { blue: 0, red: 0 }, hits: { blue: 0, red: 0 }, firstKillTime: null,
@@ -100,7 +100,7 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
       return done;
     },
     result() {
-      return { ...m, autoDecisions: squad.autoDecisions, leaderHullEnd: Math.max(0, leader.hull), accuracyBlue: m.shots.blue ? m.hits.blue / m.shots.blue : 0, accuracyRed: m.shots.red ? m.hits.red / m.shots.red : 0 };
+      return { ...m, autoDecisions: squad.autoDecisions, msgsSent: squad.net.sent, msgsLost: squad.net.lost, leaderHullEnd: Math.max(0, leader.hull), accuracyBlue: m.shots.blue ? m.hits.blue / m.shots.blue : 0, accuracyRed: m.shots.red ? m.hits.red / m.shots.red : 0 };
     },
   };
 }

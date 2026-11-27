@@ -105,6 +105,19 @@ and roughly 6 g sustained. You command them; they fly themselves.
   precedence for 20 s, then autonomy resumes (management by exception). The
   HUD shows `AUTO in Ns`.
 
+**Wing comms (C2)** (main menu): orders are versioned radio messages, and each
+drone acts on its *own belief* of the current order.
+
+| Mode | Range | Latency/hop | Loss | Relay |
+|---|---|---|---|---|
+| Ideal | ∞ | 0 | 0 | — |
+| Degraded | 1.2 km | 0.6 s | 15% | mesh |
+| Contested (jammed) | 0.7 km | 1.0 s | 35% | mesh |
+
+The leader re-transmits every 2 s (heartbeat). The HUD shows `sync n/m`; the
+tactical map draws radio links and turns drones with stale orders amber. Packet
+loss uses the seeded sim RNG, so runs stay reproducible.
+
 Formation keeping uses a PD controller on the slot position (with velocity
 feed-forward) plus boids separation. Combat reuses the fighter AI. Flight
 School lesson 9 teaches the commands.
@@ -154,6 +167,10 @@ Adaptive autonomy (`orders=auto`, n = 8 per cell):
 | 2 raiders + 16 locusts: win / loss | 75% / 25% | 62% / 0% | **88% / 0%** |
 | 6 raiders: win, time-to-win | 75%, 121 s | 100%, 61 s | **100%, 61 s** |
 
+C2 degradation (8 drones, adaptive autonomy, 2 raiders + 16 locusts, n = 10):
+ideal 90% wins / 0% losses; degraded 50% / 30%; contested 70% / 10%. The
+non-monotonic result is within the CIs, so it needs larger n.
+
 ## URL options
 
 | Param | Effect |
@@ -166,6 +183,7 @@ Adaptive autonomy (`orders=auto`, n = 8 per cell):
 | `?presim=N` | Fast-forward N simulated seconds (debugging) |
 | `?wing=N` | With `autostart`, deploy N drones |
 | `?views=scope,map` | Open the systems views at start |
+| `?autonomy=adaptive` / `?comms=degraded` | Wing autonomy and C2 mode |
 
 ## Tests
 

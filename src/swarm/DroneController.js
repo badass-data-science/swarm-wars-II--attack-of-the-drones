@@ -34,7 +34,7 @@ export class DroneController extends FighterAI {
       if (this.mode !== 'combat') { this.mode = 'combat'; this.setState('attack'); }
       if (this.target !== assigned) { this.target = assigned; this.retarget = 0.5; }
       const c = super.update(ship, dt);
-      if (sq.order === 'recall') c.firePrimary = false;
+      if (sq.orderOf(ship) === 'recall') c.firePrimary = false;
       return c;
     }
     this.mode = 'formation';
