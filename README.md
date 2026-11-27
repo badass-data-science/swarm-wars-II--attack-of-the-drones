@@ -258,7 +258,8 @@ therefore can't perturb the random sequence everything else sees, and seed *i*
 is a true paired replicate across conditions. An earlier version used one shared
 stream, which made comms conditions look strongly different when they weren't.
 
-Results with CRN (n = 16 paired seeds per cell, 8 drones, Wilson 95% CIs):
+Results with CRN (n = 16 paired seeds per cell, 8 drones, Wilson 95% CIs;
+lasers-only drones):
 
 | Scenario | Defend | Attack | Auto (adaptive) |
 |---|---|---|---|
@@ -288,9 +289,10 @@ Takeaways:
   Sweeps over radio range (300 m to ∞) were flat (75–81%). Worth a larger,
   pre-registered study.
 
-### Screening against swarms (the strongest result so far)
+### Screening against swarms
 
-Against 2 raiders + 32 locusts with 12 drones (n = 20 paired seeds):
+Measured with **lasers-only drones, before flak was added**. Against
+2 raiders + 32 locusts with 12 drones (n = 20 paired seeds):
 
 | | Defend | Screen | Adaptive (old: defend vs swarms) | Adaptive (new: screen vs swarms) |
 |---|---|---|---|---|

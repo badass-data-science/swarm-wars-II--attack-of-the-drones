@@ -4,6 +4,34 @@ These are working notes toward a white paper. They document the models,
 methodology, validation evidence and preliminary results. Equations reflect the
 code as of this commit; file references point to the implementation.
 
+## 0. Key findings so far (simulation; AI proxy for the human)
+
+All results use paired seeds with common random numbers. Details are in §4.
+
+1. **Speed vs protection.** Against a few manned raiders, focus fire (Attack)
+   ends fights about 68 s sooner than zone defense, but the human takes about
+   14 more damage. Both CIs exclude zero.
+2. **Interposition saves the human.** Against kamikaze swarms, a screen on the
+   threat axis raised leader survival from 30% to 95% (McNemar p < 0.001) by
+   spending drones as a shield. Without point defense it rarely destroyed the
+   swarm.
+3. **Weapon–threat match dominates tactics.** Proximity-fused flak raised the
+   drones' share of swarm kills from about 10% to about 70%, and wins from
+   10–25% to 80–95%. That effect is larger than any choice of order or
+   automation level.
+4. **More automation, more protection; veto beats consent when the operator
+   is slow.** Damage to the leader fell monotonically from manual to
+   consent/veto to adaptive. With 12 s operator latency, consent decays to the
+   manual baseline while veto retains part of the benefit (not yet
+   significant).
+5. **C2 degradation barely mattered in these scenarios.** Orders change about
+   3 times per engagement, so up to 3 s latency, 75% loss or 300 m range had
+   no detectable effect once common random numbers removed an RNG artifact.
+   Richer tasking may change this.
+6. **Methodological lesson.** A shared RNG stream produced a spurious
+   "comms effect" (90% vs 50%). Per-agent keyed streams (CRN) are essential
+   for valid paired comparisons in agent-based simulation.
+
 ## 1. Purpose
 
 The testbed studies how a single human, under realistic physiological and
