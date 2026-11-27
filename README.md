@@ -171,6 +171,10 @@ The leader re-transmits every 2 s (heartbeat). The HUD shows `sync n/m`; the
 tactical map draws radio links and turns drones with stale orders amber. Packet
 loss uses the seeded sim RNG, so runs stay reproducible.
 
+Drones carry lasers plus a **turreted proximity-fused flak gun** for point
+defense against swarms. Adding it raised the drones' share of locust kills
+from about 10% to about 70% in Swarm Lab.
+
 Formation keeping uses a PD controller on the slot position (with velocity
 feed-forward) plus boids separation. Combat reuses the fighter AI. Flight
 School lesson 9 teaches the commands.

@@ -19,6 +19,7 @@ export class ProjectileSystem {
     this.world = world;
     this.bolts = [];
     this.missiles = [];
+    this.flak = [];
     const coreGeo = new THREE.BoxGeometry(0.22, 0.22, 7);
     const glowGeo = new THREE.BoxGeometry(0.9, 0.9, 9);
     this.materials = new Map();
@@ -64,6 +65,20 @@ export class ProjectileSystem {
     b.mesh.quaternion.setFromUnitVectors(_z, _dir.copy(velocity).normalize());
   }
 
+  spawnFlak({ position, velocity, owner, team, life, fuse, blast, damage }) {
+    this.flak.push({ pos: position.clone(), vel: velocity.clone(), owner, team, life, fuse, blast, damage });
+  }
+
+  _detonateFlak(f) {
+    const world = this.world;
+    for (const s of world.ships) {
+      if (!s.alive || s.team === f.team) continue;
+      const d = s.position.distanceTo(f.pos) - s.radius;
+      if (d < f.blast) s.applyDamage(f.damage * (1 - Math.max(0, d) / f.blast), f.owner, f.pos);
+    }
+    world.events.emit('flakBurst', { position: f.pos.clone(), owner: f.owner });
+  }
+
   spawnMissile({ position, owner, team, target }) {
     const g = new THREE.Group();
     g.add(new THREE.Mesh(this.missileGeo, this.missileMat));
@@ -106,6 +121,22 @@ export class ProjectileSystem {
         }
       }
       if (hit) this._kill(b);
+    }
+
+    // Flak shells: proximity fuse against any hostile, else time fuse.
+    for (let i = this.flak.length - 1; i >= 0; i--) {
+      const f = this.flak[i];
+      _prev.copy(f.pos);
+      f.pos.addScaledVector(f.vel, dt);
+      f.life -= dt;
+      let boom = f.life <= 0;
+      if (!boom) {
+        for (const s of world.ships) {
+          if (!s.alive || s.team === f.team) continue;
+          if (segmentSphere(_prev, f.pos, s.position, s.radius + f.fuse) >= 0) { boom = true; break; }
+        }
+      }
+      if (boom) { this._detonateFlak(f); this.flak.splice(i, 1); }
     }
 
     const m = CONFIG.missile;
@@ -159,6 +190,7 @@ export class ProjectileSystem {
     for (const b of this.bolts) this._kill(b);
     for (const ms of this.missiles) this.world.scene.remove(ms.mesh);
     this.missiles.length = 0;
+    this.flak.length = 0;
   }
 
   /** Missiles currently homing on `ship` (for warnings). */

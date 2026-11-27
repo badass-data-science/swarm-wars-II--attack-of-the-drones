@@ -433,6 +433,10 @@ export class Game {
       }
     });
     ev.on('missileFired', () => this.audio.missileLaunch());
+    ev.on('flakBurst', ({ position }) => {
+      this.effects.flakBurst(position);
+      if (this.player) { const d = position.distanceTo(this.player.position); if (d < 900) this.audio.thump(Math.min(0.25, 60 / (d + 40)), this._panOf(position)); }
+    });
     ev.on('missileTrail', ({ position }) => this.effects.trail(position, new THREE.Color(0.5, 0.45, 0.4), 2.2, 1.2));
     ev.on('missileDetonated', ({ position }) => this.effects.explosion(position, 0.7));
     ev.on('missileLocked', ({ ship }) => { this.audio.blip(1300, 0.1, 0.1, 'square'); if (ship === this.player) this.voice.say('Lock', { cooldown: 2, priority: 1 }); });

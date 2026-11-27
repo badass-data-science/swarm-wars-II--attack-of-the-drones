@@ -1,5 +1,8 @@
 // Ship-mounted weapons. Weapons read ship.controls and spawn projectiles via world.
 import * as THREE from 'three';
+import { leadPoint } from './ballistics.js';
+
+const _lp = new THREE.Vector3(), _la = new THREE.Vector3(), _lb = new THREE.Vector3();
 
 const _hp = new THREE.Vector3();
 const _conv = new THREE.Vector3();
@@ -62,5 +65,32 @@ export class MissileRack {
       ship.world.projectiles.spawnMissile({ position: _hp, owner: ship, team: ship.team, target: this.lockTarget });
       ship.world.events.emit('missileFired', { ship, target: this.lockTarget });
     }
+  }
+}
+
+/**
+ * Turreted proximity-fused flak (point defense). Fires at the controller's
+ * target when ship.controls.fireSecondary is set: the shell leads the target
+ * (intercept solution) within a ±coneRad turret cone and detonates within
+ * `fuse` metres of any hostile, or at the predicted intercept time.
+ */
+export class FlakGun {
+  constructor(cfg) { this.cfg = cfg; this.cooldown = 0; }
+  step(ship, dt) {
+    const c = this.cfg;
+    this.cooldown -= dt;
+    const t = ship.controller && ship.controller.target;
+    if (!ship.controls.fireSecondary || this.cooldown > 0 || !t || !t.alive) return;
+    if (!leadPoint(_lp, ship.position, ship.velocity, t.position, t.velocity, c.speed, _la, _lb)) return;
+    const dir = _la.copy(_lp).sub(ship.position);
+    const dist = dir.length();
+    if (dist > c.range) return;
+    dir.divideScalar(dist);
+    if (ship.forward(_lb).angleTo(dir) > c.coneRad) return;
+    const vel = _lb.copy(ship.velocity).addScaledVector(dir, c.speed);
+    const timeFuse = dist / c.speed + 0.15;
+    ship.world.projectiles.spawnFlak({ position: ship.position, velocity: vel, owner: ship, team: ship.team, life: timeFuse, ...c });
+    this.cooldown = c.cooldown;
+    ship.world.events.emit('flakFired', { ship });
   }
 }

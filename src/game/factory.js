@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { Ship } from '../entities/Ship.js';
 import { FighterAI } from '../ai/FighterAI.js';
-import { LaserCannons } from '../combat/Weapons.js';
+import { LaserCannons, FlakGun } from '../combat/Weapons.js';
 import { createRaiderModel, createDroneModel, createLocustModel } from '../world/models.js';
 import { LocustController } from '../swarm/Flock.js';
 import { DroneController } from '../swarm/DroneController.js';
@@ -26,9 +26,10 @@ export function createRaider(world, { position, lookAt, skill, wave = 1, index =
 }
 
 /** Unmanned wing drone (caller adds it to a Squad and positions it). */
-export function createDrone(world, { name, withMesh = true }) {
+export function createDrone(world, { name, withMesh = true, flak = CONFIG.drone.flak.enabled }) {
   const d = new Ship({ world, team: 'blue', kind: 'drone', name, stats: CONFIG.drone, mesh: withMesh ? createDroneModel() : null, controller: new DroneController({ world, rngKey: `drone:${name}` }) });
   d.weapons.push(new LaserCannons(CONFIG.drone.lasers));
+  if (flak) d.weapons.push(new FlakGun(CONFIG.drone.flak));
   return d;
 }
 

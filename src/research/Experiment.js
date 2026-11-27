@@ -39,6 +39,7 @@ export const SWEEPABLE = {
   locusts: { label: 'locust swarm size', apply: (o, v) => { o.locusts = v; } },
   opLatency: { label: 'operator response latency, median (s)', apply: (o, v) => { o.opLatency = v; } },
   opAccept: { label: 'operator approval probability', apply: (o, v) => { o.opAccept = v; } },
+  flak: { label: 'drone flak (0 = off, 1 = on)', apply: (o, v) => { o.flak = !!v; } },
 };
 
 /**
@@ -67,7 +68,7 @@ class SimOperator {
   }
 }
 
-export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', commsOver = null, droneGLimit = null, opLatency = 2.5, opAccept = 0.8, raiderSkill = 0.6, leaderSkill = 0.6, maxTime = 180, withAsteroids = true }) {
+export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', commsOver = null, droneGLimit = null, opLatency = 2.5, opAccept = 0.8, flak = CONFIG.drone.flak.enabled, raiderSkill = 0.6, leaderSkill = 0.6, maxTime = 180, withAsteroids = true }) {
   const scene = new THREE.Scene();
   const world = new World(scene, seed);
   world.obstacles = withAsteroids ? obstacles(new THREE.Scene()) : [];
@@ -88,7 +89,7 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
   const operator = (order === 'consent' || order === 'veto') ? new SimOperator(world, squad, { latency: opLatency, accept: opAccept }) : null;
   squad.formation = formation;
   for (let i = 0; i < drones; i++) {
-    const d = createDrone(world, { name: `D${i + 1}`, withMesh: false });
+    const d = createDrone(world, { name: `D${i + 1}`, withMesh: false, flak });
     if (droneGLimit) d.flight.p = { ...d.flight.p, gLimit: droneGLimit, rcsThrust: d.flight.p.mass * Math.min(150, droneGLimit * 9.81) };
     squad.add(d);
     squad.slotFor(d, d.object.position);

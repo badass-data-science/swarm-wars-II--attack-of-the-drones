@@ -78,6 +78,16 @@ export class AudioEngine {
     o.connect(og); og.connect(this.master); o.start(t); o.stop(t + 1);
   }
 
+  /** Distant flak thump. */
+  thump(gain = 0.15, pan = 0) {
+    if (!this.ready) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    const s = ctx.createBufferSource(); s.buffer = this.noise;
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(700, t); f.frequency.exponentialRampToValueAtTime(90, t + 0.35);
+    const g = ctx.createGain(); this._env(g, t, 0.005, gain, 0.4);
+    s.connect(f); f.connect(g); g.connect(this._out(pan)); s.start(t, Math.random()); s.stop(t + 0.45);
+  }
+
   hit(shield) {
     if (!this.ready) return;
     const ctx = this.ctx, t = ctx.currentTime;

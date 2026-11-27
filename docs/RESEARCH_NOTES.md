@@ -277,7 +277,20 @@ The human study should include an LOA factor to test it with real operators.
 ## 6. Suggested next experiments
 
 1. ~~Latency-as-damping~~: done, not supported (§4).
-1a. **Point defense:** AI gun lead now uses each shooter's own projectile
+1a. ~~Point defense~~: **done, large effect.** Drones carry a turreted,
+   proximity-fused flak gun (520 m/s, 650 m range, ±57° cone, 10 m fuse,
+   14 m blast, 10 damage). Results vs 2 raiders + 32 locusts, 12 drones,
+   n = 20 paired, without → with flak:
+
+   | | Drone kill share | Win | Leader lost |
+   |---|---|---|---|
+   | Defend | 12% → 73% | 10% → 80% | 70% → 0% |
+   | Adaptive (screen vs swarm) | 5% → 62% | 25% → 95% | 45% → 5% |
+   | Screen | 2% → 68% | 0% → 0% | 5% → 0% |
+
+   Under Screen, leader damage fell from 58 to 5. Flak is now the default.
+
+   Previously:  AI gun lead now uses each shooter's own projectile
    speed (drones previously led for 650 m/s instead of 750). This had no
    measurable effect on screening accuracy (about 5%). The limit is geometric:
    head-on shots at 2.5 m targets closing at about 400 m/s. A proximity-fused

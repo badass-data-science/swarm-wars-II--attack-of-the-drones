@@ -110,6 +110,18 @@ export class Effects {
     this.emit(position, v.set(0, 0, 0), c, 5, 0.12, 30);
   }
 
+  /** Flak shell burst: dark smoke puff with a brief orange core. */
+  flakBurst(position) {
+    const v = this._tmp, c = new THREE.Color();
+    c.setRGB(1, 0.7, 0.35); this.emit(position, v.set(0, 0, 0), c, 9, 0.12, 60);
+    for (let i = 0; i < 10; i++) {
+      randDir(v).multiplyScalar(8 + Math.random() * 10);
+      c.setRGB(0.32, 0.3, 0.3);
+      this.emit(position, v, c, 4 + Math.random() * 3, 0.8 + Math.random() * 0.6, 6);
+    }
+    for (let i = 0; i < 8; i++) { randDir(v).multiplyScalar(60 + Math.random() * 60); c.setRGB(1, 0.8, 0.5); this.emit(position, v, c, 0.8, 0.25); }
+  }
+
   trail(position, color, size = 1.4, life = 0.4) {
     this.emit(position, this._tmp.set(0, 0, 0), color, size, life, -size / life * 0.5);
   }

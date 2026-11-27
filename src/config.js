@@ -59,6 +59,9 @@ export const CONFIG = {
       energyMax: 60, energyCost: 3, energyRegen: 14, convergence: 400,
       color: 0x66ddff,
     },
+    // Turreted proximity flak for point defense against small fast targets.
+    // Enabled on evidence: vs 32 locusts it raised drone kill share 2–12% → 62–73% (RESEARCH_NOTES §4).
+    flak: { enabled: true, speed: 520, range: 650, coneRad: 1.0, cooldown: 0.8, fuse: 10, blast: 14, damage: 10 },
   },
   wingSizes: [0, 4, 8, 12],
 
