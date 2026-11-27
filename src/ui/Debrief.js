@@ -3,7 +3,9 @@
 const COL = { hull: '#7dffc4', shield: '#79c9ff', g: '#ffc04d', strain: '#ff5040', red: '#ff5040', blue: '#7dffc4',
   attack: '#ff7a5a', defend: '#7dffc4', formUp: '#79c9ff', recall: '#ffc04d', screen: '#c38cff' };
 
-export function analyze(tel, playerId, stats) {
+import { controlActivity } from '../research/Replay.js';
+
+export function analyze(tel, playerId, stats, recording = null) {
   const snaps = tel.snapshots, events = tel.events;
   const T = snaps.length ? snaps[snaps.length - 1].t : 0;
   const series = snaps.map((s) => {
@@ -30,6 +32,7 @@ export function analyze(tel, playerId, stats) {
     peakG: Math.max(0, ...series.map((x) => x.g)),
     dmgTaken: events.filter((e) => e.type === 'shipDamaged' && e.ship === playerId).reduce((a, e) => a + (e.amount || 0), 0),
     hasWing: series.some((x) => x.drones > 0),
+    control: recording ? controlActivity(recording.controls) : null,
     stats,
   };
 }
@@ -67,6 +70,11 @@ export function buildDebrief(a) {
     ['Mission time', `${a.T.toFixed(0)} s`], ['Score', st.score], ['Kills (you + wing)', `${st.kills - (st.droneKills || 0)} + ${st.droneKills || 0}`],
     ['Gun accuracy', `${acc}%`], ['Damage taken', a.dmgTaken.toFixed(0)], ['Peak load', `${a.peakG.toFixed(1)} g`], ['G-LOC events', a.glocs],
   ];
+  if (a.control) {
+    const c = a.control;
+    rows.push(['Stick activity', `${Math.round(c.activity * 100)}% of time · RMS pitch ${c.pitchRms} roll ${c.rollRms} yaw ${c.yawRms}`]);
+    rows.push(['Stick reversals /min', `pitch ${c.pitchRevPerMin} · roll ${c.rollRevPerMin} · yaw ${c.yawRevPerMin}`]);
+  }
   if (a.hasWing) {
     rows.push(['Operator commands', `${a.cmds.length} (${(a.cmds.length / mins).toFixed(1)}/min)`], ['Autonomous decisions', a.autos.length]);
     if (a.proposals.length) {

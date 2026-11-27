@@ -169,7 +169,7 @@ export class Menus {
   _debrief() {
     const g = this.game;
     if (!g.player) return null;
-    return buildDebrief(analyze(g.telemetry, g.player.id, g.stats));
+    return buildDebrief(analyze(g.telemetry, g.player.id, g.stats, g.recording || g.replay));
   }
 
   showDebrief() {

@@ -17,6 +17,7 @@ import { World } from '../src/core/World.js';
 import { Ship } from '../src/entities/Ship.js';
 import { Squad } from '../src/swarm/Squad.js';
 import { CommsNet } from '../src/swarm/Comms.js';
+import { controlActivity } from '../src/research/Replay.js';
 import { CONFIG } from '../src/config.js';
 
 const results = [];
@@ -147,6 +148,13 @@ test('Screen: slots lie on a disk perpendicular to the threat axis at screenRang
   const sq = new Squad(w, L); ds.forEach((d) => sq.add(d)); sq.setOrder('screen');
   for (let i = 0; i < 30; i++) sq._updateThreatAxis(w.hostilesOf('blue')); // axis is smoothed (50%/update)
   for (const d of ds) { const p = sq.slotFor(d, new THREE.Vector3()); near(p.x, sq.screenRange, 1, 'on the plane x = 220'); }
+});
+test('control activity: reversal rate and RMS of a known stick signal', () => {
+  // 1 Hz square-ish wave on pitch for 60 s → 2 reversals per second → 120 /min
+  const c = []; for (let i = 0; i < 3600; i++) c.push([Math.sin(2 * Math.PI * i / 60) > 0 ? 0.8 : -0.8, 0, 0, 0.5, 0, 0, 0]);
+  const a = controlActivity(c);
+  near(a.pitchRms, 0.8, 1e-9); ok(Math.abs(a.pitchRevPerMin - 120) <= 2, `rev ${a.pitchRevPerMin}`);
+  ok(a.rollRevPerMin === 0 && a.activity === 1);
 });
 test('fmtDistance metric', () => { ok(fmtDistance(850) === '850 m'); ok(fmtDistance(1240) === '1.24 km'); ok(fmtDistance(12500) === '12.5 km'); });
 

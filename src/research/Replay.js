@@ -62,3 +62,35 @@ export function stateHash(world) {
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
   return h.toString(16).padStart(8, '0');
 }
+
+/**
+ * Objective manual-control workload from recorded pilot inputs
+ * (per tick: [pitch, yaw, roll, throttle, boost, fire, missile]).
+ *   rms          root-mean-square stick deflection per axis (0..1)
+ *   reversals    stick reversals per minute per axis: sign changes of the
+ *                input's rate of change, counting only swings > `thresh`
+ *   activity     fraction of ticks with any stick deflection > 0.05
+ */
+export function controlActivity(controls, hz = 60, thresh = 0.1) {
+  const n = controls.length;
+  if (n < 2) return null;
+  const axes = { pitch: 0, yaw: 1, roll: 2 };
+  const out = { minutes: +(n / hz / 60).toFixed(3) };
+  let active = 0;
+  for (const c of controls) if (Math.abs(c[0]) > 0.05 || Math.abs(c[1]) > 0.05 || Math.abs(c[2]) > 0.05) active++;
+  out.activity = +(active / n).toFixed(3);
+  for (const [name, k] of Object.entries(axes)) {
+    let sq = 0, rev = 0, dir = 0, ext = controls[0][k];
+    for (let i = 0; i < n; i++) {
+      const v = controls[i][k];
+      sq += v * v;
+      // Reversal detection with hysteresis (state: dir ∈ {−1, 0, +1}, ext = running extreme).
+      if (dir === 0) { if (v - ext > thresh) { dir = 1; ext = v; } else if (ext - v > thresh) { dir = -1; ext = v; } }
+      else if (dir === 1) { if (v > ext) ext = v; else if (ext - v > thresh) { rev++; dir = -1; ext = v; } }
+      else { if (v < ext) ext = v; else if (v - ext > thresh) { rev++; dir = 1; ext = v; } }
+    }
+    out[`${name}Rms`] = +Math.sqrt(sq / n).toFixed(3);
+    out[`${name}RevPerMin`] = +(rev / (n / hz / 60)).toFixed(2);
+  }
+  return out;
+}

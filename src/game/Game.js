@@ -28,7 +28,7 @@ import { InputManager } from '../input/InputManager.js';
 import { Telemetry } from '../research/Telemetry.js';
 import { Menus } from '../ui/Menus.js';
 import { Waves } from './Waves.js';
-import { Recording, RecordingController, ReplayController, stateHash } from '../research/Replay.js';
+import { Recording, RecordingController, ReplayController, stateHash, controlActivity } from '../research/Replay.js';
 import { createPlayerModel } from '../world/models.js';
 import { Study } from '../research/Study.js';
 import { createTrial } from '../research/Experiment.js';
@@ -699,6 +699,7 @@ export class Game {
       autoDecisions: sq ? sq.autoDecisions : 0, dronesLost: sq ? sq.drones.filter((d) => !d.alive).length : 0,
       proposals: sq ? { ...sq.proposalStats, meanLatency: sq.proposalStats.latencies.length ? +(sq.proposalStats.latencies.reduce((a, b) => a + b, 0) / sq.proposalStats.latencies.length).toFixed(2) : null } : null,
       orderTime: sq ? { ...sq.orderTime } : null, wave: this.waves.wave,
+      control: this.recording ? controlActivity(this.recording.controls) : null,
     };
   }
 
