@@ -53,7 +53,8 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
 
   const squad = new Squad(world, leader, { comms });
   if (commsOver) squad.net.configure(commsOver);
-  if (order === 'auto' || order === 'autoScreen') { squad.autonomy = 'adaptive'; squad.order = 'defend'; squad.swarmResponse = order === 'auto' ? 'defend' : 'screen'; // 'auto' = original policy, 'autoScreen' = current default } else squad.order = order;
+  // 'auto' = original adaptive policy (defend vs swarms); 'autoScreen' = current default (screen vs swarms).
+  if (order === 'auto' || order === 'autoScreen') { squad.autonomy = 'adaptive'; squad.order = 'defend'; squad.swarmResponse = order === 'auto' ? 'defend' : 'screen'; } else squad.order = order;
   squad.formation = formation;
   for (let i = 0; i < drones; i++) {
     const d = createDrone(world, { name: `D${i + 1}`, withMesh: false });
