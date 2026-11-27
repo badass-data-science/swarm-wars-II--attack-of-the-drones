@@ -297,7 +297,7 @@ export class Hud {
       ctx.fillStyle = i < q.alive ? C.main : 'rgba(255,80,64,0.5)';
       ctx.fillRect(x + 80 * k + i * 9 * k, y - 4, 6 * k, 8);
     }
-    ctx.fillStyle = q.order === 'attack' ? C.red : q.order === 'recall' ? C.amber : C.main;
+    ctx.fillStyle = q.order === 'attack' ? C.red : q.order === 'recall' ? C.amber : q.order === 'screen' ? C.blue : C.main;
     ctx.fillText(q.label + (q.order === 'formUp' ? ` (${q.formation})` : ''), x, y + 18 * k);
     ctx.fillStyle = C.dim;
     const auto = q.autonomy === 'adaptive' ? (q.override > 0 ? `  AUTO in ${Math.ceil(q.override)}s` : '  AUTO') : '  MANUAL';
@@ -306,7 +306,7 @@ export class Hud {
       ctx.fillStyle = q.synced < q.alive ? C.amber : C.dim;
       ctx.fillText(`C2 ${q.comms.toUpperCase()}  sync ${q.synced}/${q.alive}${q.inflight ? `  ${q.inflight} in flight` : ''}`, x, y + 72 * k);
     }
-    ctx.fillText('D-pad/1-4: ↑atk ↓def ←form →recall', x, y + 54 * k);
+    ctx.fillText('D-pad/1-4: ↑atk ↓def(×2 screen) ←form →recall', x, y + 54 * k);
   }
 
   /** Pilot G-strain meter under the speed tape. */

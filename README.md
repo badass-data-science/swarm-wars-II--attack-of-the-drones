@@ -119,6 +119,7 @@ and roughly 6 g sustained. You command them; they fly themselves.
 |---|---|
 | ↑ / 1 **Attack** | Focus fire on your selected target (else the nearest hostile), then the next one |
 | ↓ / 2 **Defend** | Engage threats within 1.4 km of you or attacking you, spread round-robin |
+| ↓↓ (press again) **Screen** | Interpose: a disk of drones on the threat axis about 220 m out, facing the threat, engaging what crosses it |
 | ← / 3 **Form up** | Formation flight (press again: wedge → line → column → ring) |
 | → / 4 **Recall** | Tight escort, weapons hold |
 
@@ -126,7 +127,8 @@ and roughly 6 g sustained. You command them; they fly themselves.
 - **Manual:** drones execute only your orders.
 - **Adaptive:** the squad picks its own order from a threat assessment. A close
   locust swarm → Defend; a raider you have selected → Attack it; outnumbered
-  raiders → Attack; nothing around → Form up. Any order you give takes
+  raiders → Attack; nothing around → Form up. A close locust swarm → Screen
+  (chosen on Swarm Lab evidence; see below). Any order you give takes
   precedence for 20 s, then autonomy resumes (management by exception). The
   HUD shows `AUTO in Ns`.
 
@@ -249,6 +251,24 @@ Takeaways:
   hypothesis is that latency damps the adaptive policy's order switching.
   Sweeps over radio range (300 m to ∞) were flat (75–81%). Worth a larger,
   pre-registered study.
+
+### Screening against swarms (the strongest result so far)
+
+Against 2 raiders + 32 locusts with 12 drones (n = 20 paired seeds):
+
+| | Defend | Screen | Adaptive (old: defend vs swarms) | Adaptive (new: screen vs swarms) |
+|---|---|---|---|---|
+| Leader lost | 70% | **5%** | 85% | 45% |
+| Leader damage | 198 | **41** | 207 | 160 |
+| Drones lost | 0.2 | 3.7 | 0.1 | 1.8 |
+| Wins (swarm destroyed) | 10% | 0% | 5% | 15% |
+
+Screen vs Defend, paired: survival 13 vs 0 discordant pairs, **McNemar p < 0.001**;
+leader damage −157 [−193, −121]. Screening turns the drones into a
+sacrificial shield. It protects the human very effectively but rarely
+destroys the swarm. Survival and kills trade off, which is a key
+manned–unmanned teaming question. Against raiders only, the new adaptive policy
+is identical to the old one (Δ = 0 exactly, thanks to CRN).
 
 ## URL options
 

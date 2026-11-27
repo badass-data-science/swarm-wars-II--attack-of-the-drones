@@ -17,11 +17,11 @@ if raw.strip():
   print('-- paired vs baseline (McNemar exact; Δ = cond − base, 95% t-CI)')
   for r in json.loads(raw):
     dt=r['dTime']; dd=r['dLeaderDamage']
-    print(f\"  {r['cell']:<34} pairs={r['n']} wins base-only/cond-only={r['aOnlyWins']}/{r['bOnlyWins']} p={r['pMcNemar']:.3f}  dTime={dt['mean']:+.1f}s [{dt['lo']:+.1f},{dt['hi']:+.1f}]  dDmg={dd['mean']:+.1f} [{dd['lo']:+.1f},{dd['hi']:+.1f}]\")
+    print(f\"  {r['cell']:<34} pairs={r['n']} wins b/c={r['aOnlyWins']}/{r['bOnlyWins']} p={r['pMcNemar']:.3f} survival b/c={r['aOnlySurv']}/{r['bOnlySurv']} p={r['pSurvival']:.3f}  dTime={dt['mean']:+.1f}s [{dt['lo']:+.1f},{dt['hi']:+.1f}]  dDmg={dd['mean']:+.1f} [{dd['lo']:+.1f},{dd['hi']:+.1f}]\")
 " || true
 echo "$DOM" | grep -o '<pre id="labresult"[^>]*>[^<]*' | sed 's/<pre[^>]*>//' | python3 -c "
 import json,sys
 rows=json.loads(sys.stdin.read() or '[]')
 for r in rows:
-  print(f\"{('sweep='+str(r['sweep'])+' ') if r.get('sweep') is not None else ''}drones={r['drones']:>2} {r['order']:<7} {r.get('comms','ideal'):<9} n={r['n']} win={r['winRate']:.0%} [{r['winCI'][0]:.0%}-{r['winCI'][1]:.0%}] loss={r['lossRate']:.0%} tWin={r['timeToWin'] if r['timeToWin'] is not None else float('nan'):.1f}s dronesLost={r['dronesLost']:.1f} leaderDmg={r['leaderDamage']:.0f} droneKillShare={r['droneKillShare']:.0%} glocs={r['glocs']:.2f} accB={r.get('accBlue',0):.1%} accR={r.get('accRed',0):.1%}\")
+  print(f\"{('sweep='+str(r['sweep'])+' ') if r.get('sweep') is not None else ''}drones={r['drones']:>2} {r['order']:<7} {r.get('comms','ideal'):<9} n={r['n']} win={r['winRate']:.0%} [{r['winCI'][0]:.0%}-{r['winCI'][1]:.0%}] loss={r['lossRate']:.0%} [{r['lossCI'][0]:.0%}-{r['lossCI'][1]:.0%}] tWin={r['timeToWin'] if r['timeToWin'] is not None else float('nan'):.1f}s dronesLost={r['dronesLost']:.1f} leaderDmg={r['leaderDamage']:.0f} droneKillShare={r['droneKillShare']:.0%} glocs={r['glocs']:.2f} accB={r.get('accBlue',0):.1%} accR={r.get('accRed',0):.1%} autoSw={r.get('autoDecisions',0):.1f}\")
 "

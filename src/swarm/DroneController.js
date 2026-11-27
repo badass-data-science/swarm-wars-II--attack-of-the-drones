@@ -66,8 +66,9 @@ export class DroneController extends FighterAI {
 
     const err = _d.copy(_slot).sub(ship.position);
     const dist = err.length();
-    leader.forward(_fwd);
-    const leaderSpeed = leader.flight.speed;
+    sq.facingFor(ship, _fwd);
+    const screening = sq.orderOf(ship) === 'screen';
+    const leaderSpeed = Math.max(0, leader.velocity.dot(_fwd));
     const vMax = ship.flight.p.maxSpeed;
 
     if (dist > 160) {
@@ -85,7 +86,7 @@ export class DroneController extends FighterAI {
       const vCmd = leaderSpeed + 0.9 * along - 0.4 * closing;
       c.throttle = clamp(vCmd / vMax, 0, 1);
       // Match the leader's roll when settled (tidy formations).
-      if (ang < 0.25) {
+      if (ang < 0.25 && !screening) {
         _up.set(0, 1, 0).applyQuaternion(leader.quaternion).applyQuaternion(_qi.copy(ship.quaternion).invert());
         c.roll = clamp(Math.atan2(_up.x, _up.y) * 1.5, -1, 1);
       }

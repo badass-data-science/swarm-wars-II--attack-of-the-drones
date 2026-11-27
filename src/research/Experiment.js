@@ -53,7 +53,7 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
 
   const squad = new Squad(world, leader, { comms });
   if (commsOver) squad.net.configure(commsOver);
-  if (order === 'auto') { squad.autonomy = 'adaptive'; squad.order = 'defend'; } else squad.order = order;
+  if (order === 'auto' || order === 'autoScreen') { squad.autonomy = 'adaptive'; squad.order = 'defend'; squad.swarmResponse = order === 'auto' ? 'defend' : 'screen'; // 'auto' = original policy, 'autoScreen' = current default } else squad.order = order;
   squad.formation = formation;
   for (let i = 0; i < drones; i++) {
     const d = createDrone(world, { name: `D${i + 1}`, withMesh: false });
@@ -137,12 +137,14 @@ export function summarize(trials) {
   return {
     n, winRate: wins.length / n, winCI: [lo, hi],
     lossRate: trials.filter((t) => t.outcome === 'loss').length / n,
+    lossCI: wilson(trials.filter((t) => t.outcome === 'loss').length, n),
     timeToWin: mean(wins.map((t) => t.time)), timeToWinSd: sd(wins.map((t) => t.time)),
     dronesLost: mean(trials.map((t) => t.dronesLost)), dronesLostSd: sd(trials.map((t) => t.dronesLost)),
     leaderDamage: mean(trials.map((t) => t.leaderDamage)), leaderDamageSd: sd(trials.map((t) => t.leaderDamage)),
     droneKillShare: mean(trials.map((t) => (t.raidersKilled ? t.killsByDrones / t.raidersKilled : 0))),
     glocs: mean(trials.map((t) => t.glocs)),
     accBlue: mean(trials.map((t) => t.accuracyBlue)), accRed: mean(trials.map((t) => t.accuracyRed)),
+    autoDecisions: mean(trials.map((t) => t.autoDecisions || 0)),
   };
 }
 
@@ -168,10 +170,14 @@ export function pairedDiff(a, b) {
 export function pairedCompare(A, B) {
   const bySeed = new Map(A.map((t) => [t.seed, t]));
   const pairs = B.map((t) => [bySeed.get(t.seed), t]).filter(([a]) => a);
-  let b = 0, c = 0;
-  for (const [x, y] of pairs) { const wx = x.outcome === 'win', wy = y.outcome === 'win'; if (wx && !wy) b++; if (!wx && wy) c++; }
+  let b = 0, c = 0, sb = 0, sc = 0;
+  for (const [x, y] of pairs) {
+    const wx = x.outcome === 'win', wy = y.outcome === 'win'; if (wx && !wy) b++; if (!wx && wy) c++;
+    const vx = x.outcome !== 'loss', vy = y.outcome !== 'loss'; if (vx && !vy) sb++; if (!vx && vy) sc++;
+  }
   return {
     n: pairs.length, aOnlyWins: b, bOnlyWins: c, pMcNemar: mcnemarExact(b, c),
+    aOnlySurv: sb, bOnlySurv: sc, pSurvival: mcnemarExact(sb, sc),
     dTime: pairedDiff(pairs.map(([x]) => x.time), pairs.map(([, y]) => y.time)),
     dLeaderDamage: pairedDiff(pairs.map(([x]) => x.leaderDamage), pairs.map(([, y]) => y.leaderDamage)),
   };

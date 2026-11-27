@@ -9,13 +9,21 @@
 //             pilot, distributed round-robin. No threat → formation.
 //   formUp  : formation flight on the pilot; repeating the order cycles shape.
 //   recall  : tight escort, weapons hold.
+//   screen  : interpose — a disk of drones on the threat axis (leader→threat
+//             centroid) at screenRange, facing the threat; engage hostiles
+//             that come within reach of the screen (head-on shots).
+import * as THREE from 'three';
 import { CommsNet } from './Comms.js';
+
+const _u = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
+const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 
 export const ORDERS = {
   attack: { label: 'ATTACK MY TARGET', combat: true },
   defend: { label: 'DEFEND ME', combat: true },
   formUp: { label: 'FORM UP', combat: false },
   recall: { label: 'RECALL — WEAPONS HOLD', combat: false },
+  screen: { label: 'SCREEN — INTERPOSE', combat: true },
 };
 
 export const FORMATIONS = ['wedge', 'line', 'column', 'ring'];
@@ -48,7 +56,12 @@ export class Squad {
     this.overrideTimer = 0;
     this.autoDecisions = 0;
     this.pilotTarget = null;
-    this.orderTime = { attack: 0, defend: 0, formUp: 0, recall: 0 };
+    this.orderTime = { attack: 0, defend: 0, formUp: 0, recall: 0, screen: 0 };
+    this.screenRange = 220;
+    // Adaptive policy's response to a close swarm. 'screen' chosen on evidence:
+    // vs 32 locusts it cut leader losses 85% → 45% at no cost vs raiders (docs/RESEARCH_NOTES.md §4).
+    this.swarmResponse = 'screen';
+    this.threatAxis = new THREE.Vector3(0, 0, -1);
     this._assignTimer = 0;
     this.net = new CommsNet(world, comms);
   }
@@ -81,7 +94,11 @@ export class Squad {
       this.order = 'attack';
       this.focus = pilotTarget && pilotTarget.alive ? pilotTarget : null;
       ack = this.focus ? `ATTACKING ${this.focus.name.toUpperCase()}` : 'ENGAGING NEAREST HOSTILE';
-    } else if (cmd === 'squadDefend') { this.order = 'defend'; ack = 'DEFENDING YOU'; }
+    } else if (cmd === 'squadDefend') {
+      // Pressing Defend again toggles between escort-defend and screen.
+      if (this.order === 'defend') { this.order = 'screen'; ack = 'SCREENING — INTERPOSING ON THREAT AXIS'; }
+      else { this.order = 'defend'; ack = 'DEFENDING YOU'; }
+    }
     else if (cmd === 'squadFormUp') {
       if (this.order === 'formUp') this.formation = FORMATIONS[(FORMATIONS.indexOf(this.formation) + 1) % FORMATIONS.length];
       this.order = 'formUp'; ack = `FORMING ${this.formation.toUpperCase()}`;
@@ -117,14 +134,39 @@ export class Squad {
     const alive = this.alive;
     const i = alive.indexOf(drone);
     const b = drone.belief || this.message;
+    if (b.order === 'screen') {
+      // Sunflower disk perpendicular to the threat axis, centred screenRange out.
+      const u = this.threatAxis;
+      _a.set(0, 1, 0).cross(u); if (_a.lengthSq() < 1e-6) _a.set(1, 0, 0).cross(u);
+      _a.normalize(); _b.crossVectors(u, _a);
+      const r = 34 * Math.sqrt(Math.max(0, i) + 0.5), th = Math.max(0, i) * GOLDEN;
+      return out.copy(this.leader.position).addScaledVector(u, this.screenRange).addScaledVector(_a, r * Math.cos(th)).addScaledVector(_b, r * Math.sin(th));
+    }
     this.slotOffset(Math.max(0, i), alive.length, out, b.formation, b.order);
     return out.applyQuaternion(this.leader.quaternion).add(this.leader.position);
   }
 
   targetFor(drone) { return this.assignments.get(drone) || null; }
+  /** Direction a station-keeping drone should face (leader heading, or threat axis when screening). */
+  facingFor(drone, out) {
+    return (drone.belief || this.message).order === 'screen' ? out.copy(this.threatAxis) : this.leader.forward(out);
+  }
   orderOf(drone) { return (drone.belief || this.message).order; }
   /** Drones whose belief matches the current intent. */
   get synced() { return this.alive.filter((d) => d.belief && d.belief.version === this.version).length; }
+
+  _updateThreatAxis(hostiles) {
+    const L = this.leader.position;
+    _u.set(0, 0, 0); let w = 0;
+    for (const h of hostiles) {
+      const d = h.position.distanceTo(L);
+      if (d > 2500 || d < 1) continue;
+      const k = (h.kind === 'locust' ? 1 : 0.5) / d; // nearer threats weigh more
+      _u.addScaledVector(_a.copy(h.position).sub(L).divideScalar(d), k); w += k;
+    }
+    if (w > 0 && _u.lengthSq() > 1e-8) this.threatAxis.lerp(_u.normalize(), 0.5).normalize();
+    else this.leader.forward(this.threatAxis);
+  }
 
   /** Adaptive policy: choose an order from the current threat picture. */
   _autoSelect() {
@@ -134,7 +176,7 @@ export class Squad {
     const raiders = hostiles.filter((h) => h.kind !== 'locust');
     let order, focus = null;
     if (!hostiles.length) order = 'formUp';
-    else if (swarm >= 4) order = 'defend';
+    else if (swarm >= 4) order = this.swarmResponse;
     else if (this.pilotTarget && this.pilotTarget.alive && this.pilotTarget.kind !== 'locust') { order = 'attack'; focus = this.pilotTarget; }
     else if (raiders.length && raiders.length <= this.alive.length) order = 'attack';
     else order = 'defend';
@@ -158,6 +200,7 @@ export class Squad {
     this.assignments.clear();
     if (!this.leader.alive) return;
     const hostiles = this.world.hostilesOf(this.leader.team);
+    this._updateThreatAxis(hostiles);
     const drones = this.alive;
     if (!hostiles.length || !drones.length) return;
     const L = this.leader.position;
@@ -175,6 +218,18 @@ export class Squad {
             .sort((a, c) => a.position.distanceToSquared(L) - c.position.distanceToSquared(L));
         }
         if (threats.length) this.assignments.set(d, threats[defenders++ % threats.length]);
+      } else if (b.order === 'screen') {
+        // Engage the nearest threat that has come within reach of this drone's screen slot.
+        const slot = this.slotFor(d, _c);
+        let best = null, bd = 420 * 420;
+        for (const h of hostiles) {
+          if (h.position.distanceTo(L) > 1100) continue;
+          const dd = h.position.distanceToSquared(slot);
+          const taken = [...this.assignments.values()].filter((x) => x === h).length;
+          const score = dd * (1 + taken * 0.8);
+          if (dd < 420 * 420 && score < bd) { bd = score; best = h; }
+        }
+        if (best) this.assignments.set(d, best);
       }
     }
     if (this.order === 'attack' && this.focus && !this.focus.alive) this.focus = null;

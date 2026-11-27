@@ -1,7 +1,7 @@
 // Post-mission debrief built from telemetry: summary stats, operator-workload
 // metrics and timeline charts.
 const COL = { hull: '#7dffc4', shield: '#79c9ff', g: '#ffc04d', strain: '#ff5040', red: '#ff5040', blue: '#7dffc4',
-  attack: '#ff7a5a', defend: '#7dffc4', formUp: '#79c9ff', recall: '#ffc04d' };
+  attack: '#ff7a5a', defend: '#7dffc4', formUp: '#79c9ff', recall: '#ffc04d', screen: '#c38cff' };
 
 export function analyze(tel, playerId, stats) {
   const snaps = tel.snapshots, events = tel.events;
@@ -93,7 +93,7 @@ export function buildDebrief(a) {
       const mark = (e, filled) => { const x = X(e.t); ctx.fillStyle = ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x - 4, y0); ctx.lineTo(x + 4, y0); ctx.lineTo(x, y0 + 7); ctx.closePath(); filled ? ctx.fill() : ctx.stroke(); };
       a.cmds.forEach((e) => mark(e, true)); a.autos.forEach((e) => mark(e, false));
       ctx.font = '10px monospace'; let lx = 40;
-      for (const k of ['attack', 'defend', 'formUp', 'recall']) { ctx.fillStyle = COL[k]; ctx.fillRect(lx, y0 + H + 4, 8, 8); ctx.fillStyle = '#cfe9ff'; ctx.fillText(k, lx + 11, y0 + H + 12); lx += 70; }
+      for (const k of ['attack', 'defend', 'screen', 'formUp', 'recall']) { ctx.fillStyle = COL[k]; ctx.fillRect(lx, y0 + H + 4, 8, 8); ctx.fillStyle = '#cfe9ff'; ctx.fillText(k, lx + 11, y0 + H + 12); lx += 70; }
     }));
   }
   return root;

@@ -109,13 +109,20 @@ That is a known pursuit pathology, and it was diagnosed from trial traces.
   feed-forward x_slot + 0.35·v_leader. Speed uses a PD law along the leader's
   heading, v_cmd = v_L + 0.9·e_∥ − 0.4·ė_∥, plus boids separation and
   matching of the leader's roll.
+- **Screen (interposition):** threat axis û = normalize(Σ_h w_h (x_h − x_L)/|x_h − x_L|),
+  with w_h = 1/d for locusts and 0.5/d for others, within 2.5 km, smoothed
+  over time. Slots form a sunflower disk perpendicular to û at 220 m:
+  r_i = 34√(i + ½) m, θ_i = i·137.5°. Drones face û and engage the nearest
+  hostile within 420 m of their slot, with a penalty for already-assigned
+  targets.
 - **Combat:** reuses the dogfight AI (attack, break off, evade) with the
   squad-assigned target.
 
 ### 2.7 Levels of automation
 - **Manual:** orders come only from the operator.
 - **Adaptive:** a rule-based policy re-evaluated every 0.5 s. No hostiles →
-  form up. A locust swarm of 4 or more within 1.8 km → defend. A raider the
+  form up. A locust swarm of 4 or more within 1.8 km → **screen** (originally
+  defend; changed on evidence, see §4). A raider the
   pilot has designated → attack it. Raiders no more numerous than the drones
   → attack. Otherwise → defend.
 - **Override:** an operator order suppresses autonomy for 20 s (management by
@@ -193,6 +200,34 @@ switching is untested.
 (≤ 0.4 per engagement). Raider accuracy against 20 g, 3.5 m-radius drones is
 low, while drones carry most of the kills (≈ 90% of raider kills).
 
+**Swarm-size scaling (defend vs 2 raiders + 32 locusts, n = 12).** Win rate
+by drone count: 0 → 0%, 4 → 8%, 8 → 8%, 12 → 17%, 16 → 25%, 24 → 25%,
+with drone kill share at only 3–20%. Dogfight-style engagement saturates
+against kamikaze swarms.
+
+**Latency as damping: not supported.** With auto at 8 drones and latency
+swept from 0 to 3 s, win rate was flat at 62–69%. The policy switched orders
+only about 3 times per engagement, too rarely for C2 latency to matter.
+
+**Screening (interposition) vs swarms (12 drones, 2 raiders + 32 locusts,
+n = 20 paired).**
+
+| | Defend | Screen | Auto (defend vs swarm) | Auto (screen vs swarm) |
+|---|---|---|---|---|
+| leader loss | 70% [48–85] | **5% [1–24]** | 85% [64–95] | 45% [26–66] |
+| leader damage | 198 | 41 | 207 | 160 |
+| drones lost | 0.2 | 3.7 | 0.1 | 1.8 |
+| wins | 10% | 0% | 5% | 15% |
+
+- **Screen vs Defend:** survival discordance 13/0, McNemar p < 0.001;
+  Δdamage −156.6 [−192.5, −120.7]; Δtime +126.8 s (fights time out).
+- **Auto (screen) vs Defend:** survival 5/0, p = 0.062. Against raiders only,
+  the two auto variants are identical (Δ = 0), so the change is free there.
+- **Interpretation:** interposition converts drones into a sacrificial
+  shield, which maximizes human survival at the cost of drone attrition and
+  mission completion. This is a clean survival-vs-effectiveness Pareto
+  tradeoff and a natural axis for operator preference studies.
+
 ## 5. Limitations
 
 - Space flight has no aerodynamics, so turn performance is set by thruster
@@ -210,8 +245,10 @@ low, while drones carry most of the kills (≈ 90% of raider kills).
 
 ## 6. Suggested next experiments
 
-1. A **latency-as-damping** test: sweep latency (0–3 s) with adaptive autonomy
-   while logging order-switch frequency, against outcome.
+1. ~~Latency-as-damping~~: done, not supported (§4).
+1b. **Screen geometry optimization:** sweep screen range (100–500 m) and disk
+   density, and add a point-defense firing rule (lead with closing speed) to
+   raise drone kill share while keeping survival.
 2. **Order-switching cost:** add a re-tasking delay and measure the optimal
    override hold time (5–40 s).
 3. **Human study pilot:** 8–12 participants on the built-in 2×2 protocol.

@@ -84,11 +84,11 @@ function renderPaired(cells) {
   const f = (d) => (Number.isFinite(d.mean) ? `${d.mean >= 0 ? '+' : ''}${d.mean.toFixed(1)} [${d.lo.toFixed(1)}, ${d.hi.toFixed(1)}]` : '—');
   const rows = cells.slice(1).map((c) => {
     const r = pairedCompare(A, cellTrials(c));
-    return `<tr><td>${cellName(c)}</td><td>${r.n}</td><td>${r.aOnlyWins} / ${r.bOnlyWins}</td><td>${r.pMcNemar < 0.001 ? '<0.001' : r.pMcNemar.toFixed(3)}${r.pMcNemar < 0.05 ? ' *' : ''}</td><td>${f(r.dTime)}</td><td>${f(r.dLeaderDamage)}</td></tr>`;
+    return `<tr><td>${cellName(c)}</td><td>${r.n}</td><td>${r.aOnlyWins} / ${r.bOnlyWins}</td><td>${r.pMcNemar < 0.001 ? '<0.001' : r.pMcNemar.toFixed(3)}${r.pMcNemar < 0.05 ? ' *' : ''}</td><td>${r.aOnlySurv} / ${r.bOnlySurv}</td><td>${r.pSurvival < 0.001 ? '<0.001' : r.pSurvival.toFixed(3)}${r.pSurvival < 0.05 ? ' *' : ''}</td><td>${f(r.dTime)}</td><td>${f(r.dLeaderDamage)}</td></tr>`;
   });
   const div = document.createElement('div');
   div.innerHTML = `<h3 style="color:#ffc04d;font-weight:normal;margin-top:18px">Paired comparisons vs baseline: ${cellName(cells[0])}</h3>
-  <table><tr><th>condition</th><th>pairs</th><th>wins only base / only cond</th><th>McNemar p</th><th>Δ time (s) [95% CI]</th><th>Δ leader damage [95% CI]</th></tr>${rows.join('')}</table>`;
+  <table><tr><th>condition</th><th>pairs</th><th>wins only base / only cond</th><th>McNemar p (wins)</th><th>survived only base / only cond</th><th>McNemar p (survival)</th><th>Δ time (s) [95% CI]</th><th>Δ leader damage [95% CI]</th></tr>${rows.join('')}</table>`;
   $('table').append(div);
   const out = document.createElement('pre'); out.id = 'labpaired'; out.style.display = 'none';
   out.textContent = JSON.stringify(cells.slice(1).map((c) => ({ cell: cellName(c), ...pairedCompare(A, cellTrials(c)) })));
