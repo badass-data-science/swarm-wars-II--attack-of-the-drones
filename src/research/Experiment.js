@@ -145,3 +145,34 @@ export function summarize(trials) {
     accBlue: mean(trials.map((t) => t.accuracyBlue)), accRed: mean(trials.map((t) => t.accuracyRed)),
   };
 }
+
+// ---------- paired statistics (valid because seeds are common random numbers)
+function logChoose(n, k) { let s = 0; for (let i = 1; i <= k; i++) s += Math.log((n - k + i) / i); return s; }
+/** McNemar exact (two-sided) on discordant counts b, c. */
+export function mcnemarExact(b, c) {
+  const n = b + c;
+  if (!n) return 1;
+  let p = 0;
+  for (let k = 0; k <= Math.min(b, c); k++) p += Math.exp(logChoose(n, k) - n * Math.LN2);
+  return Math.min(1, 2 * p);
+}
+const T975 = [NaN, 12.71, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086, 2.080, 2.074, 2.069, 2.064, 2.060, 2.056, 2.052, 2.048, 2.045, 2.042];
+export const tCrit = (df) => (df <= 0 ? NaN : df < T975.length ? T975[df] : 1.96);
+/** Mean paired difference with 95% t-interval. */
+export function pairedDiff(a, b) {
+  const d = a.map((x, i) => b[i] - x).filter(Number.isFinite);
+  const m = mean(d), s = sd(d), n = d.length, h = tCrit(n - 1) * s / Math.sqrt(n);
+  return { n, mean: m, lo: m - h, hi: m + h };
+}
+/** Compare condition B against baseline A, pairing trials by seed. */
+export function pairedCompare(A, B) {
+  const bySeed = new Map(A.map((t) => [t.seed, t]));
+  const pairs = B.map((t) => [bySeed.get(t.seed), t]).filter(([a]) => a);
+  let b = 0, c = 0;
+  for (const [x, y] of pairs) { const wx = x.outcome === 'win', wy = y.outcome === 'win'; if (wx && !wy) b++; if (!wx && wy) c++; }
+  return {
+    n: pairs.length, aOnlyWins: b, bOnlyWins: c, pMcNemar: mcnemarExact(b, c),
+    dTime: pairedDiff(pairs.map(([x]) => x.time), pairs.map(([, y]) => y.time)),
+    dLeaderDamage: pairedDiff(pairs.map(([x]) => x.leaderDamage), pairs.map(([, y]) => y.leaderDamage)),
+  };
+}

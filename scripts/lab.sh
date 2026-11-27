@@ -9,8 +9,17 @@ python3 -m http.server "$PORT" --bind 127.0.0.1 >/dev/null 2>&1 &
 SRV=$!
 trap 'kill $SRV' EXIT
 sleep 0.7
-$CHROME --headless=new --no-sandbox --virtual-time-budget=600000 --dump-dom "http://127.0.0.1:$PORT/lab/index.html?auto&${1:-}" 2>/dev/null \
-  | grep -o '<pre id="labresult"[^>]*>[^<]*' | sed 's/<pre[^>]*>//' | python3 -c "
+DOM=$($CHROME --headless=new --no-sandbox --virtual-time-budget=600000 --dump-dom "http://127.0.0.1:$PORT/lab/index.html?auto&${1:-}" 2>/dev/null)
+echo "$DOM" | grep -o '<pre id="labpaired"[^>]*>[^<]*' | sed 's/<pre[^>]*>//' | python3 -c "
+import json,sys
+raw=sys.stdin.read()
+if raw.strip():
+  print('-- paired vs baseline (McNemar exact; Δ = cond − base, 95% t-CI)')
+  for r in json.loads(raw):
+    dt=r['dTime']; dd=r['dLeaderDamage']
+    print(f\"  {r['cell']:<34} pairs={r['n']} wins base-only/cond-only={r['aOnlyWins']}/{r['bOnlyWins']} p={r['pMcNemar']:.3f}  dTime={dt['mean']:+.1f}s [{dt['lo']:+.1f},{dt['hi']:+.1f}]  dDmg={dd['mean']:+.1f} [{dd['lo']:+.1f},{dd['hi']:+.1f}]\")
+" || true
+echo "$DOM" | grep -o '<pre id="labresult"[^>]*>[^<]*' | sed 's/<pre[^>]*>//' | python3 -c "
 import json,sys
 rows=json.loads(sys.stdin.read() or '[]')
 for r in rows:

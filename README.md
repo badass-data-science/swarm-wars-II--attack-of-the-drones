@@ -187,9 +187,18 @@ Results with CRN (n = 16 paired seeds per cell, 8 drones, Wilson 95% CIs):
 |---|---|---|---|
 | Win | 62% [39–82] | 81% [57–93] | 88% [64–97] |
 
+Paired analysis (the lab compares every cell with the baseline cell by seed,
+using McNemar's exact test for wins and paired t-intervals for continuous
+outcomes). Against 6 raiders, versus Defend:
+- **Attack:** time-to-end −67.6 s [−93.5, −41.7], leader damage +14.2 [+4.2, +24.3],
+  wins 3 vs 0 discordant pairs (p = 0.25).
+- **Auto:** time −75.5 s [−97.8, −53.3], leader damage +16.1 [+6.7, +25.5].
+
 Takeaways:
-- **Robust:** against a few manned raiders, focus fire (Attack, or Auto choosing
-  it) wins far faster than zone defense.
+- **Robust: speed vs protection tradeoff.** Focus fire (Attack, or Auto
+  choosing it) ends fights about a minute sooner, but drones that leave you
+  to hunt let more fire reach the manned ship. Defend keeps the leader almost
+  untouched (3 damage) but is slow.
 - **Not significant:** order effects against swarms.
 - **Open question:** degraded comms *did not hurt* and trended better. One
   hypothesis is that latency damps the adaptive policy's order switching.

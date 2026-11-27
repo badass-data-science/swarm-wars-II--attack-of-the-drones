@@ -11,6 +11,7 @@ import { Pilot } from '../src/flight/Pilot.js';
 import { fmtDistance } from '../src/core/units.js';
 import { pnAccel } from '../src/combat/guidance.js';
 import { orderParameters } from '../src/swarm/metrics.js';
+import { mcnemarExact, wilson, pairedDiff } from '../src/research/Experiment.js';
 import { CONFIG } from '../src/config.js';
 
 const results = [];
@@ -66,6 +67,12 @@ test('order parameters: aligned flock P=1; rotating ring M≈1', () => {
   const ring = []; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; ring.push(mk([Math.cos(a) * 50, 0, Math.sin(a) * 50], [-Math.sin(a), 0, Math.cos(a)])); }
   const o = orderParameters(ring);
   near(o.milling, 1, 1e-9, 'milling'); near(o.polarization, 0, 1e-9, 'polarization'); near(o.dispersion, 50, 1e-9);
+});
+test('stats: McNemar exact, Wilson, paired diff', () => {
+  near(mcnemarExact(0, 6), 0.03125, 1e-9);   // 2 * 0.5^6
+  near(mcnemarExact(3, 3), 1, 1e-9);
+  const [lo, hi] = wilson(8, 16); ok(lo > 0.27 && lo < 0.29 && hi > 0.71 && hi < 0.73, `wilson ${lo} ${hi}`);
+  const d = pairedDiff([1, 2, 3, 4], [2, 3, 4, 5]); near(d.mean, 1, 1e-12); near(d.lo, 1, 1e-12);
 });
 test('fmtDistance metric', () => { ok(fmtDistance(850) === '850 m'); ok(fmtDistance(1240) === '1.24 km'); ok(fmtDistance(12500) === '12.5 km'); });
 

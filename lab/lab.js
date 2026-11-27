@@ -1,4 +1,4 @@
-import { createTrial, summarize, SWEEPABLE } from '../src/research/Experiment.js';
+import { createTrial, summarize, SWEEPABLE, pairedCompare } from '../src/research/Experiment.js';
 
 const $ = (id) => document.getElementById(id);
 const q = new URLSearchParams(location.search);
@@ -39,6 +39,7 @@ async function run() {
     render(cells, d);
   }
   $('progress').textContent += '  — done';
+  renderPaired(cells);
   $('csv').disabled = $('json').disabled = false;
   const out = document.createElement('pre');
   out.id = 'labresult'; out.style.display = 'none';
@@ -71,6 +72,27 @@ function render(cells, d) {
     ctx.fillStyle = '#cfe9ff'; ctx.fillText(`${c.drones}${c.drones ? ' ' + c.order.slice(0, 3) + (d.comms.length > 1 ? '/' + c.comms.slice(0, 3) : '') : ''}`, x, y0 + H + 16);
   });
   ctx.fillStyle = '#ffc04d'; ctx.fillText('win rate by condition (bars) with Wilson 95% CI', x0, y0 + H + 34);
+}
+
+const cellTrials = (c) => trials.filter((t) => t.cellDrones === c.drones && t.order === c.order && t.comms === c.comms && t.sweep === c.sweep);
+const cellName = (c) => `${c.drones} drones${c.drones ? ` ${c.order}/${c.comms}` : ''}${c.sweep !== null ? ` ${$('sweepParam').value}=${c.sweep}` : ''}`;
+
+/** Paired comparisons of every cell against the first (baseline) cell. */
+function renderPaired(cells) {
+  if (cells.length < 2) return;
+  const A = cellTrials(cells[0]);
+  const f = (d) => (Number.isFinite(d.mean) ? `${d.mean >= 0 ? '+' : ''}${d.mean.toFixed(1)} [${d.lo.toFixed(1)}, ${d.hi.toFixed(1)}]` : '—');
+  const rows = cells.slice(1).map((c) => {
+    const r = pairedCompare(A, cellTrials(c));
+    return `<tr><td>${cellName(c)}</td><td>${r.n}</td><td>${r.aOnlyWins} / ${r.bOnlyWins}</td><td>${r.pMcNemar < 0.001 ? '<0.001' : r.pMcNemar.toFixed(3)}${r.pMcNemar < 0.05 ? ' *' : ''}</td><td>${f(r.dTime)}</td><td>${f(r.dLeaderDamage)}</td></tr>`;
+  });
+  const div = document.createElement('div');
+  div.innerHTML = `<h3 style="color:#ffc04d;font-weight:normal;margin-top:18px">Paired comparisons vs baseline: ${cellName(cells[0])}</h3>
+  <table><tr><th>condition</th><th>pairs</th><th>wins only base / only cond</th><th>McNemar p</th><th>Δ time (s) [95% CI]</th><th>Δ leader damage [95% CI]</th></tr>${rows.join('')}</table>`;
+  $('table').append(div);
+  const out = document.createElement('pre'); out.id = 'labpaired'; out.style.display = 'none';
+  out.textContent = JSON.stringify(cells.slice(1).map((c) => ({ cell: cellName(c), ...pairedCompare(A, cellTrials(c)) })));
+  document.body.append(out);
 }
 
 /** Win rate vs swept parameter: one line (with Wilson band) per condition. */
