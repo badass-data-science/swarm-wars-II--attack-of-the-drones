@@ -50,6 +50,15 @@ and **F9** exports telemetry. Click the view to capture the mouse for mouse flig
 Throttle is *persistent*: it sets the speed the flight computer holds, as in
 sim-style space games. It does not spring back the way Ace Combat's does.
 
+## Cockpit voice
+
+The browser's speech synthesis provides warning calls ("Over G", "Shields
+down", "Hull critical", "Missile, missile", "Swarm inbound") and wing radio
+acknowledgements when you give orders. Calls are prioritized, de-duplicated
+and dropped when stale, so they never pile up. Toggle them under **Controls &
+calibration → Settings**. On Linux, speech needs `speech-dispatcher` with a
+voice installed; without it the game simply stays quiet.
+
 ## The flight model (short version)
 
 - **Rigid body.** `m·dv/dt = F` and `I·dω/dt = τ`. Thrusters have limits: main

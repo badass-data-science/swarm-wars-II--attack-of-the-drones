@@ -253,11 +253,13 @@ export class Menus {
     mouseOn.addEventListener('change', () => { s.mouseEnabled = mouseOn.checked; inp.saveSettings(); });
     const bloom = el('input', { type: 'checkbox' }); bloom.checked = game.settings.bloom;
     bloom.addEventListener('change', () => { game.settings.bloom = bloom.checked; game.saveSettings(); });
+    const voice = el('input', { type: 'checkbox' }); voice.checked = game.settings.voice;
+    voice.addEventListener('change', () => { game.settings.voice = voice.checked; game.voice.enabled = voice.checked; game.saveSettings(); if (voice.checked) game.voice.say('Voice warnings on.', { cooldown: 0 }); });
     const vol = el('input', { type: 'range', min: '0', max: '1', step: '0.05', value: String(game.settings.volume) });
     vol.addEventListener('input', () => { game.settings.volume = parseFloat(vol.value); game.audio.setVolume(game.settings.volume); game.saveSettings(); });
     settings.append(
       el('label', {}, 'Mouse flight ', mouseOn), el('label', {}, 'Mouse sensitivity ', sens),
-      el('label', {}, 'Invert mouse pitch ', inv), el('label', {}, 'Bloom ', bloom), el('label', {}, 'Volume ', vol),
+      el('label', {}, 'Invert mouse pitch ', inv), el('label', {}, 'Bloom ', bloom), el('label', {}, 'Volume ', vol), el('label', {}, 'Voice warnings & wing radio ', voice),
     );
 
     panel.append(el('h2', {}, 'Bindings'), status, table, el('h2', {}, 'Settings'), settings);

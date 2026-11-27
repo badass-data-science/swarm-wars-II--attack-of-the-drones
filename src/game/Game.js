@@ -23,6 +23,7 @@ import { Hud } from '../hud/Hud.js';
 import { ScopeBuffer } from '../hud/SystemsViews.js';
 import { orderParameters } from '../swarm/metrics.js';
 import { AudioEngine } from '../audio/AudioEngine.js';
+import { Voice } from '../audio/Voice.js';
 import { InputManager } from '../input/InputManager.js';
 import { Telemetry } from '../research/Telemetry.js';
 import { Menus } from '../ui/Menus.js';
@@ -43,7 +44,7 @@ export class Game {
   constructor({ canvas, hudCanvas, overlay, params }) {
     this.params = params;
     this.canvas = canvas;
-    this.settings = { bloom: !params.has('nobloom'), volume: 0.6, wing: 0, autonomy: 'manual', comms: 'ideal' };
+    this.settings = { bloom: !params.has('nobloom'), volume: 0.6, wing: 0, autonomy: 'manual', comms: 'ideal', voice: true };
     try { Object.assign(this.settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch { /* ignore */ }
     if (params.has('nobloom')) this.settings.bloom = false;
     this.baseSeed = params.has('seed') ? parseInt(params.get('seed'), 10) >>> 0 : (Math.random() * 2 ** 31) >>> 0;
@@ -72,6 +73,9 @@ export class Game {
     this.hud = new Hud(hudCanvas);
     this.audio = new AudioEngine();
     this.audio.setVolume(this.settings.volume);
+    this.voice = new Voice();
+    this.voice.enabled = this.settings.voice && !params.has('autostart');
+    this._warn = { shields: false, hull: false, overG: 0 };
     this.telemetry = new Telemetry(this.world);
     this.menus = new Menus(overlay, this);
     this.difficultyId = this.settings.difficulty && CONFIG.difficulty[this.settings.difficulty] ? this.settings.difficulty : 'normal';
@@ -322,6 +326,7 @@ export class Game {
   }
 
   onWaveStarted(wave, n, locusts = 0) {
+    this.voice.say(locusts ? 'Warning. Swarm inbound.' : `Wave ${wave}. Bandits inbound.`, { priority: 2 });
     this.hud.message(`WAVE ${wave}`, '#ff5040', 3, true);
     this.hud.message(`${n} hostile raiders inbound`, '#ffc04d', 3);
     if (locusts) this.hud.message(`SWARM WARNING: ${locusts} kamikaze locusts`, '#ff5040', 4);
@@ -338,6 +343,7 @@ export class Game {
       if (n) setTimeout(() => this.hud.message(`WING RESUPPLIED: +${n} DRONES`, '#7dffc4', 3), 1200);
     }
     this.hud.message('WAVE CLEARED', '#7dffc4', 3, true);
+    this.voice.say('Area clear. Rearming.', { priority: 1, kind: 'radio' });
     this.hud.message('Missiles rearmed, hull repaired +30', '#79c9ff', 3);
     this.audio.blip(880, 0.3, 0.12, 'triangle');
   }
@@ -384,6 +390,7 @@ export class Game {
         this.gameOver();
       } else if (ship.kind === 'drone') {
         this.hud.message(`WING: ${ship.name.toUpperCase()} LOST`, '#ff5040', 2);
+        this.voice.say(`${ship.name} is down.`, { key: 'droneLost', cooldown: 3, priority: 1, kind: 'radio' });
       } else if (source === this.player || (source && source.team === 'blue')) {
         this.stats.kills++;
         if (source !== this.player) this.stats.droneKills = (this.stats.droneKills || 0) + 1;
@@ -395,7 +402,7 @@ export class Game {
     ev.on('missileFired', () => this.audio.missileLaunch());
     ev.on('missileTrail', ({ position }) => this.effects.trail(position, new THREE.Color(0.5, 0.45, 0.4), 2.2, 1.2));
     ev.on('missileDetonated', ({ position }) => this.effects.explosion(position, 0.7));
-    ev.on('missileLocked', () => this.audio.blip(1300, 0.1, 0.1, 'square'));
+    ev.on('missileLocked', ({ ship }) => { this.audio.blip(1300, 0.1, 0.1, 'square'); if (ship === this.player) this.voice.say('Lock', { cooldown: 2, priority: 1 }); });
     ev.on('missileNoLock', () => this.hud.message('NO MISSILE LOCK — hold target in reticle', '#ffc04d', 1.2));
     ev.on('missileEmpty', () => this.hud.message('MISSILES EMPTY', '#ff5040', 1.2));
     ev.on('shipCollided', ({ ship, speed }) => {
@@ -404,13 +411,13 @@ export class Game {
       if (speed > 20) this.hud.message('COLLISION', '#ff5040', 1.2);
     });
     ev.on('locustDetonated', ({ target }) => {
-      if (target === this.player) { this.shake = Math.min(1, this.shake + 0.6); this.cockpit.pulse(8); }
+      if (target === this.player) { this.shake = Math.min(1, this.shake + 0.6); this.cockpit.pulse(8); this.voice.say('Impact!', { key: 'impact', priority: 2, cooldown: 3 }); }
     });
     ev.on('squadAuto', ({ command }) => {
       this.hud.message(`WING (AUTO): ${command === 'attack' ? 'ATTACKING' : command === 'defend' ? 'DEFENDING YOU' : 'FORMING UP'}`, 'rgba(125,255,196,0.75)', 1.8);
     });
     ev.on('pilotGLOC', ({ ship }) => {
-      if (ship === this.player) this.hud.message('G-LOC', '#ff5040', 2, true);
+      if (ship === this.player) { this.hud.message('G-LOC', '#ff5040', 2, true); this.voice.cancel(); }
     });
   }
 
@@ -526,6 +533,8 @@ export class Game {
     }
     const ack = this.squad.command(cmd, this.targeting.target);
     this.hud.message(`WING: ${ack}`, '#7dffc4', 2);
+    const radio = { squadAttack: 'Wing copies. Engaging your target.', squadDefend: 'Copy. Covering you.', squadFormUp: `Forming ${this.squad.formation}.`, squadRecall: 'Copy. Weapons hold, regrouping.' }[cmd];
+    if (radio) this.voice.say(radio, { key: 'wing', priority: 2, cooldown: 0.5, kind: 'radio' });
     this.audio.blip(1500, 0.05, 0.08, 'sine');
     setTimeout(() => this.audio.blip(1900, 0.05, 0.08, 'sine'), 70);
   }
@@ -668,7 +677,22 @@ export class Game {
       });
     } else this.audio.update({ active: false });
     this.hud.draw(dt, hudState);
+    if (p && p.alive && this.mode === 'playing') this._voiceWarnings(p, hudState);
     this._applyPilotVision(this.replay && this.camMode !== 'cockpit' ? null : p);
+  }
+
+  /** Betty-style warnings (edge-triggered, cosmetic). */
+  _voiceWarnings(p, s) {
+    const W = this._warn, v = this.voice;
+    const shieldsDown = p.shield < 1;
+    if (shieldsDown && !W.shields) v.say('Shields down', { priority: 2 });
+    W.shields = shieldsDown;
+    const hullCrit = p.hull / p.maxHull < 0.3;
+    if (hullCrit && !W.hull) v.say('Warning. Hull critical.', { priority: 3 });
+    W.hull = hullCrit;
+    if (p.pilot && p.pilot.strain > 0.6) v.say('Over G. Over G.', { key: 'overg', priority: 3, cooldown: 5 });
+    if (s.incoming > 0) v.say('Missile. Missile.', { key: 'missile', priority: 3, cooldown: 4 });
+    if (s.outOfBounds) v.say('Leaving combat area.', { key: 'bounds', priority: 1, cooldown: 12 });
   }
 
   /** Replay cameras: chase, orbit, tactical (overhead). */
