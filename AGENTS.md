@@ -38,13 +38,14 @@ hud/Hud              2D canvas HUD overlay
 fx/, world/, audio/  cosmetic effects, environment/models, WebAudio synth
 research/Telemetry   10 Hz snapshots + events → JSON
 research/Replay      recordings (controls + actions per tick), state hash for determinism
-research/Study       human-subjects protocol: Williams Latin square, NASA-TLX, per-trial replays → JSON bundle
-research/Experiment  headless trials + stats (Wilson CI); UI in lab/, CLI scripts/lab.sh
+research/Study       human-subjects protocols (PROTOCOLS: 2x2 autonomy×comms, 4-level LOA): Williams Latin square, NASA-TLX, per-trial replays → JSON bundle
+research/Experiment  headless trials + SimOperator (consent/veto) + SWEEPABLE params + stats (Wilson CI); UI in lab/, CLI scripts/lab.sh
 swarm/Squad          player's drone wing: intent vs per-drone belief, autonomy, formations, assignment
 swarm/Comms          C2 radio: range, latency, loss, mesh relay, heartbeat (deterministic)
 swarm/DroneController drone brain: formation PD control + boids separation; combat via FighterAI
 swarm/Flock          enemy locust boids + PN terminal guidance (kamikaze)
 combat/guidance      proportional navigation
+combat/Weapons       LaserCannons, MissileRack, FlakGun (turreted proximity-fused point defense)
 swarm/metrics        collective-motion order parameters (polarization, milling, dispersion, NND)
 game/factory         createRaider / createDrone / createLocust (shared by game + lab)
 hud/SystemsViews     control-loop scope + tactical map
@@ -85,6 +86,13 @@ ui/Menus             DOM menus and the controls/calibration screen
 `docs/RESEARCH_NOTES.md` is the white-paper source of truth for models and results.
 When you change a model or parameter, update its equations and table there.
 `analysis/analyze_study.py` consumes study bundles (stdlib only).
+
+## Automation levels
+`Squad.autonomy` ∈ manual | consent | veto | adaptive. The adaptive policy is
+`Squad._recommend()`, and `_automate()` turns recommendations into actions
+(execute, propose, or auto-execute after the veto window). Operator responses
+go through `Squad.command()`: an order in the proposal's family approves it,
+and any other order vetoes it.
 
 ## Swarm / drones
 Drones are optional for gameplay (off by default). A drone is a `Ship` with

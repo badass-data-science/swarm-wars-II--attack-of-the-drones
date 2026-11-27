@@ -13,6 +13,10 @@ import { pnAccel } from '../src/combat/guidance.js';
 import { orderParameters } from '../src/swarm/metrics.js';
 import { mcnemarExact, wilson, pairedDiff } from '../src/research/Experiment.js';
 import { williamsRow } from '../src/research/Study.js';
+import { World } from '../src/core/World.js';
+import { Ship } from '../src/entities/Ship.js';
+import { Squad } from '../src/swarm/Squad.js';
+import { CommsNet } from '../src/swarm/Comms.js';
 import { CONFIG } from '../src/config.js';
 
 const results = [];
@@ -82,6 +86,67 @@ test('Williams balanced Latin square (n=4)', () => {
   const pairs = new Set();
   for (const r of rows) for (let i = 0; i < 3; i++) pairs.add(`${r[i]}>${r[i + 1]}`);
   ok(pairs.size === 12, `each ordered pair once (carryover balance), got ${pairs.size}`);
+});
+// ---------- swarm control
+function miniWorld(seed = 3) {
+  const w = new World(new THREE.Scene(), seed);
+  const mk = (team, kind, x) => { const sh = new Ship({ world: w, team, kind, name: kind, stats: CONFIG.drone }); sh.object.position.set(x, 0, 0); w.addShip(sh); return sh; };
+  return { w, mk };
+}
+test('C2: latency delays delivery; range limits; relay hops', () => {
+  const { w, mk } = miniWorld();
+  const L = mk('blue', 'leader', 0), a = mk('blue', 'drone', 500), b = mk('blue', 'drone', 1000);
+  for (const n of [a, b]) n.belief = { version: 0 };
+  const net = new CommsNet(w, 'ideal'); net.configure({ range: 600, latency: 1, loss: 0, relay: true });
+  net.broadcast(L, [a, b], { version: 1 });
+  ok(a.belief.version === 0, 'not yet delivered');
+  w.time = 1.01; net._hb = 99; net.step(0.01, L, [a, b], { version: 1 });
+  ok(a.belief.version === 1, 'a delivered after latency');
+  ok(b.belief.version === 0, 'b out of leader range, relay pending');
+  w.time = 2.02; net.step(0.01, L, [a, b], { version: 1 });
+  ok(b.belief.version === 1, 'b reached by relay from a');
+});
+test('C2: loss draws from own stream (CRN) and is deterministic', () => {
+  const run = () => { const { w, mk } = miniWorld(9); const L = mk('blue', 'leader', 0); const ds = [1, 2, 3, 4, 5].map((i) => { const d = mk('blue', 'drone', i * 10); d.belief = { version: 0 }; return d; });
+    const net = new CommsNet(w, 'ideal'); net.configure({ loss: 0.5, latency: 0, range: Infinity, relay: false });
+    const before = w.rng.state; for (let v = 1; v <= 20; v++) net.broadcast(L, ds, { version: v });
+    return { lost: net.lost, worldRngUntouched: w.rng.state === before }; };
+  const r1 = run(), r2 = run();
+  ok(r1.lost === r2.lost && r1.lost > 20 && r1.lost < 80, `lost ${r1.lost}`);
+  ok(r1.worldRngUntouched, 'world RNG not consumed by comms');
+});
+test('LOA: consent proposal approved by matching order; veto auto-executes', () => {
+  for (const mode of ['consent', 'veto']) {
+    const { w, mk } = miniWorld();
+    const L = mk('blue', 'leader', 0); mk('blue', 'drone', 30);
+    const sq = new Squad(w, L); sq.add(w.ships[1]); sq.autonomy = mode; sq.order = 'defend';
+    // no hostiles → policy recommends formUp
+    sq.step(0.5);
+    ok(sq.proposal && sq.proposal.order === 'formUp', `${mode}: proposal raised`);
+    if (mode === 'consent') {
+      w.time += 2; sq.command('squadFormUp', null);
+      ok(sq.order === 'formUp' && sq.proposalStats.accepted === 1 && Math.abs(sq.proposalStats.latencies[0] - 2) < 1e-9, 'approved with latency 2 s');
+    } else {
+      w.time += 5.1; sq._assignTimer = 0; sq.step(0.01);
+      ok(sq.order === 'formUp' && sq.proposalStats.autoExecuted === 1, 'veto window elapsed → executed');
+    }
+  }
+});
+test('LOA: any other order vetoes a pending proposal', () => {
+  const { w, mk } = miniWorld();
+  const L = mk('blue', 'leader', 0); const d = mk('blue', 'drone', 30);
+  const sq = new Squad(w, L); sq.add(d); sq.autonomy = 'veto'; sq.order = 'defend';
+  sq.step(0.5);
+  sq.command('squadRecall', null);
+  ok(sq.order === 'recall' && sq.proposal === null && sq.proposalStats.vetoed === 1);
+});
+test('Screen: slots lie on a disk perpendicular to the threat axis at screenRange', () => {
+  const { w, mk } = miniWorld();
+  const L = mk('blue', 'leader', 0); const ds = [0, 1, 2, 3, 4, 5].map((i) => mk('blue', 'drone', 10 + i));
+  mk('red', 'locust', 2000); // threat on +x
+  const sq = new Squad(w, L); ds.forEach((d) => sq.add(d)); sq.setOrder('screen');
+  for (let i = 0; i < 30; i++) sq._updateThreatAxis(w.hostilesOf('blue')); // axis is smoothed (50%/update)
+  for (const d of ds) { const p = sq.slotFor(d, new THREE.Vector3()); near(p.x, sq.screenRange, 1, 'on the plane x = 220'); }
 });
 test('fmtDistance metric', () => { ok(fmtDistance(850) === '850 m'); ok(fmtDistance(1240) === '1.24 km'); ok(fmtDistance(12500) === '12.5 km'); });
 
