@@ -213,6 +213,15 @@ These are logged at 10 Hz in telemetry and plotted live (F3 twice).
   - Raw NASA-TLX after each trial.
   - A complete replay per trial enables post-hoc metrics.
   - Analysis: `analysis/analyze_study.py`.
+- **Workload measures** (three complementary families per trial):
+  - **Subjective:** Raw NASA-TLX.
+  - **Supervisory:** operator commands/min, proposal response latency, and
+    approval, veto and expiry counts.
+  - **Manual control:** computed from the recorded stick signal. Stick RMS
+    per axis, the fraction of time the stick is deflected, and stick reversals
+    per minute (direction changes larger than 0.1 with hysteresis), a classic
+    aviation workload index. These are in `result.control` in study bundles
+    and in the debrief.
 - **AI proxy caveat.** Swarm Lab replaces the human with a FighterAI leader at
   skill 0.6. Results describe the swarm and policy under a competent but
   non-strategic leader. They do not predict human performance, which is what

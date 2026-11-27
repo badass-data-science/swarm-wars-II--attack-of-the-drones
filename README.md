@@ -38,7 +38,7 @@ controller** once the page has focus: browsers hide gamepads until then.
 
 New to flight games? Choose **Flight School (start here)**. It is a guided,
 no-threat tutorial: throttle → pitch → roll → rudder → gates → flight assist →
-guns → missiles → G-force. Then try **Combat** on **Trainee** difficulty.
+guns → missiles → commanding the drone wing → G-force. Then try **Combat** on **Trainee** difficulty.
 
 No build step and no installs: Three.js r170 is vendored in `vendor/`.
 
@@ -64,6 +64,20 @@ button readouts.
 | Control-loop scope | — | — | F3 |
 | Squad commands (drones) | D-pad | Buttons 7–10 | 1–4 |
 | Pause | Start | Button 10 | Esc / P |
+
+**On the Logitech Dual Action** the face buttons are numbered rather than
+lettered:
+
+| Table above | Dual Action button | Position |
+|---|---|---|
+| A | 2 | bottom |
+| B | 3 | right |
+| X | 1 | left |
+| Y | 4 | top |
+| Back | 9 | |
+| Start | 10 | |
+
+The game handles both Chrome's mapping and Firefox's raw layout.
 
 Other keys: **N** skips a Flight School lesson, **C** recenters the mouse stick,
 and **F9** exports telemetry. Click the view to capture the mouse for mouse flight.

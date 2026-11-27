@@ -257,8 +257,8 @@ export class FlightSchool {
       {
         title: 'Guns',
         text: (gp) => [
-          `Fire lasers with ${pad(gp, 'A', 'Space or left mouse')}. Lasers converge 450 m ahead of the reticle.`,
-          `Target the nearest drone with ${pad(gp, 'X', 'R')}. Moving targets: aim at the small LEAD circle.`,
+          `Fire lasers with ${pad(gp, 'A (Dual Action: 2)', 'Space or left mouse')}. Lasers converge 450 m ahead of the reticle.`,
+          `Target the nearest drone with ${pad(gp, 'X (Dual Action: 1)', 'R')}. Moving targets: aim at the small LEAD circle.`,
           'Goal: destroy the 3 orange target drones. They are harmless.',
         ],
         setup() {
@@ -271,7 +271,7 @@ export class FlightSchool {
         text: (gp) => [
           'Missiles home on a LOCKED target. Select it, keep it inside the reticle area',
           'until the diamond closes and turns red ("LOCK" + steady tone),',
-          `then fire with ${pad(gp, 'B', 'F or right mouse')}. Goal: destroy the circling drone.`,
+          `then fire with ${pad(gp, 'B (Dual Action: 3)', 'F or right mouse')}. Goal: destroy the circling drone.`,
         ],
         setup() {
           const center = this._ahead(900, 0, 0);
@@ -289,10 +289,10 @@ export class FlightSchool {
         title: 'Commanding your drone wing',
         text(gp) {
           const steps = [
-            `Open the tactical map: ${pad(gp, 'Back', 'M')}. Leave it open or closed as you like.`,
+            `Open the tactical map: ${pad(gp, 'Back (Dual Action: 9)', 'M')}. Leave it open or closed as you like.`,
             `Order FORM UP: ${pad(gp, 'D-pad ←', 'key 3')}. Drones take slots behind you.`,
             `Press FORM UP again to cycle the formation (wedge → line → column → ring).`,
-            `Select the orange drone (${pad(gp, 'X', 'R')}), then order ATTACK: ${pad(gp, 'D-pad ↑', 'key 1')}.`,
+            `Select the orange drone (${pad(gp, 'X / button 1', 'R')}), then order ATTACK: ${pad(gp, 'D-pad ↑', 'key 1')}.`,
             `Order RECALL: ${pad(gp, 'D-pad →', 'key 4')} (weapons hold, tight escort).`,
           ];
           const k = this.data.step || 0;
