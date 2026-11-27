@@ -6,6 +6,27 @@ from inside the cockpit with a USB joystick or gamepad. The simulation is
 physically grounded (rigid-body Newtonian dynamics, closed-loop flight control,
 human G-tolerance), deterministic per seed, and records telemetry for analysis.
 
+## Start here (a suggested first session)
+
+1. Run `scripts/serve.sh` and open <http://127.0.0.1:8000> in Chrome. Click
+   once (this unlocks sound), then **press a button on your Logitech Dual
+   Action** so the browser exposes it. The menu shows the controller it
+   detected.
+2. **Controls & calibration.** Move the sticks and watch the live readouts. If
+   anything feels backwards, click **Bind** or **Invert** there.
+3. **Flight School (start here).** Ten short lessons, about 10–15 minutes,
+   with no one shooting at you.
+4. **Combat on Trainee.** Then set **Drone wing: 4** and try ordering the wing
+   with the D-pad (↑ attack, ↓ defend, ↓ again screen, ← form up, → recall).
+   Press **Back** for the tactical map.
+5. Press **F3** for the control-loop scope, and F3 again for the swarm
+   order-parameter charts.
+6. After a mission, open the **Mission debrief**, then **Watch replay**. In
+   the replay, pause and try **Take control from here**.
+7. For research, open <http://127.0.0.1:8000/lab/> (Swarm Lab), read
+   [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md), and look at **Research
+   study mode** in the main menu.
+
 ## Quick start
 
 ```bash

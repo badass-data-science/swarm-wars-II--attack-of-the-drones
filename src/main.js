@@ -27,6 +27,7 @@ try {
     const wiggle = params.has('wiggle') || params.has('replaycheck');
     const ax = game.input.axes, dn = game.input.down;
     for (let i = 0; i < n; i++) {
+      if (params.has('screen') && i === 60) game._act('squadDefend'); // wing starts in DEFEND → one press = SCREEN
       if (wiggle) { // scripted, varied pilot input
         ax.pitch = Math.sin(i / 47) * 0.8; ax.roll = Math.sin(i / 83) * 0.6; ax.yaw = Math.cos(i / 61) * 0.3;
         dn.fire = (i % 120) < 50; dn.throttleUp = (i % 400) < 100; dn.missile = i % 600 === 300;
@@ -34,6 +35,7 @@ try {
         if (i === 400) game._act('squadAttack');
         if (i === 900) game._act('squadFormUp');
         if (i === 1300) game._act('squadDefend');
+        if (params.has('screen') && i === 1400) game._act('squadDefend'); // second press → SCREEN
       }
       game.simStep(1 / 60);
     }
