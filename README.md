@@ -245,6 +245,13 @@ date, limitations and suggested next experiments.
 
 Open <http://127.0.0.1:8000/lab/> or run `scripts/lab.sh "drones=0,4,8&orders=defend,attack&seeds=8&raiders=6&locusts=0"`.
 
+**▶ Watch any condition in 3D.** Every results row has a ▶ link that opens
+the game spectating that exact trial with the chase, orbit, tactical or
+cockpit camera, plus the tactical map (M) and swarm charts (F3). A check
+verifies that the spectated trial reproduces the headless one exactly. You can
+also open it directly:
+`index.html?spectate&drones=12&order=screen&raiders=2&locusts=32&seed=1001`.
+
 Each trial is a full simulation of the game: an AI proxy flies the manned
 leader, the drone wing holds a fixed order, and raiders and/or locusts attack.
 Seeds are paired across conditions. The lab reports win and loss rates with

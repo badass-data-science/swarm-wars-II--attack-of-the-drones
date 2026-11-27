@@ -248,6 +248,16 @@ export class Menus {
     st.download();
   }
 
+  showSpectateMenu(ended = false) {
+    this.current = 'spectate';
+    const g = this.game, o = g.spectate;
+    this._panel(ended ? 'TRIAL FINISHED' : 'TRIAL PAUSED', `Outcome: ${o ? o.outcome : '—'}`, [
+      ...(ended ? [] : [['Resume', () => { this.hide(); g.mode = 'spectate'; }]]),
+      ['Mission debrief', () => { const d = this._debrief(); this._panel('TRIAL DEBRIEF', null, [['Back', () => this.showSpectateMenu(ended)]], d).classList.add('wide'); }],
+      ['Main menu', () => g.toMainMenu()],
+    ]);
+  }
+
   showReplayMenu(ended = false) {
     this.current = 'replay';
     const g = this.game;

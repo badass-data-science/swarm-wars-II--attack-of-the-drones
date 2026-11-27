@@ -187,6 +187,7 @@ export class ProjectileSystem {
   _kill(b) { b.active = false; b.mesh.visible = false; }
 
   clear() {
+    this._boltCursor = 0; // pool order affects collision order → reset for determinism
     for (const b of this.bolts) this._kill(b);
     for (const ms of this.missiles) this.world.scene.remove(ms.mesh);
     this.missiles.length = 0;

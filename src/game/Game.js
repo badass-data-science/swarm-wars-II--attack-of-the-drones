@@ -31,6 +31,7 @@ import { Waves } from './Waves.js';
 import { Recording, RecordingController, ReplayController, stateHash } from '../research/Replay.js';
 import { createPlayerModel } from '../world/models.js';
 import { Study } from '../research/Study.js';
+import { createTrial } from '../research/Experiment.js';
 import { FlightSchool } from './FlightSchool.js';
 import { dampFactor } from '../core/math.js';
 
@@ -145,6 +146,7 @@ export class Game {
    * @param {{scenario?: 'combat'|'school', wing?: number, replay?: Recording}} opts
    */
   startGame(opts = this.lastStart) {
+    this.spectate = null;
     const replay = opts.replay || null;
     if (!replay) this.lastStart = opts;
     this.audio.start();
@@ -209,6 +211,67 @@ export class Game {
       this.hud.message(school ? 'FLIGHT SCHOOL' : `LAUNCH — ${diff.label.toUpperCase()}`, '#7dffc4', 2, true);
       this.hud.message(`Seed ${w.rng.initialSeed}`, 'rgba(125,255,196,0.5)', 3);
       this.input.requestPointerLock();
+    }
+  }
+
+  /**
+   * Spectate a Swarm Lab trial in 3D: the same deterministic engagement the
+   * lab measured (AI leader, drone wing, raiders/locusts), rendered with the
+   * external cameras.
+   */
+  startSpectate(opts) {
+    this.audio.start();
+    this.menus.hide();
+    if (this.scenario) this.scenario.dispose();
+    this.scenario = null; this.replay = null; this.recording = null; this.study = null;
+    this.effects.clear();
+    this.spectate = createTrial({ ...opts, world: this.world, withMesh: true });
+    const p = this.player = this.spectate.leader;
+    p.lasers = p.weapons[0];
+    p.missiles = { count: 0, cfg: { count: 0 }, lockTarget: null, rearm() {} };
+    this.squad = this.spectate.squad;
+    this.playerController = { boostFuel: 100, boostMax: 100, throttle: 0 };
+    this.targeting = new Targeting(CONFIG.player.missiles);
+    this.telemetry.reset({ spectate: opts });
+    this.stats = { score: 0, kills: 0, shots: 0, hits: 0 };
+    this.run = { seed: opts.seed, spectate: true };
+    this.mode = 'spectate'; this.camMode = 'chase'; this.replaySpeed = 1; this._acc = 0; this._spectateDone = false;
+    this.views.map = false;
+    this.hud.message('SWARM LAB TRIAL', '#79c9ff', 2.5, true);
+    this.hud.message(`seed ${opts.seed} · ${opts.drones} drones · ${opts.order} · ${opts.comms || 'ideal'} comms`, 'rgba(121,201,255,0.8)', 5);
+  }
+
+  _spectateFrame(dt) {
+    const i = this.input, sp = this.spectate;
+    if (i.justPressed('pause') && !this._spectateDone) { this.mode = 'spectatePaused'; this.menus.showSpectateMenu(); return; }
+    if (i.justPressed('toggleScope')) this._cycleScope();
+    if (i.justPressed('toggleMap')) this.views.map = !this.views.map;
+    if (i.justPressed('targetNext') || i.justPressed('targetNearest')) {
+      const modes = ['chase', 'orbit', 'tactical', 'cockpit'];
+      this.camMode = modes[(modes.indexOf(this.camMode) + 1) % modes.length];
+      this.hud.message(`CAMERA: ${this.camMode.toUpperCase()}`, '#79c9ff', 1.2);
+    }
+    const speeds = [0.25, 0.5, 1, 2, 4, 8];
+    if (i.justPressed('throttleUp') || i.justPressed('throttleDown')) {
+      const k = speeds.indexOf(this.replaySpeed) + (i.justPressed('throttleUp') ? 1 : -1);
+      this.replaySpeed = speeds[Math.max(0, Math.min(speeds.length - 1, k))];
+    }
+    if (this._spectateDone) return;
+    const h = 1 / CONFIG.simHz;
+    this._acc += dt * this.replaySpeed;
+    let steps = 0;
+    while (this._acc >= h && steps < 60 && !sp.done) {
+      sp.step(1);
+      if (this.player.alive) this._sampleScope();
+      if (this.world.tick % 10 === 0) this._sampleSwarm();
+      this.telemetry.sample();
+      this._acc -= h; steps++;
+    }
+    if (sp.done) {
+      this._spectateDone = true;
+      const o = sp.outcome;
+      this.hud.message(o === 'win' ? 'TRIAL OUTCOME: WIN' : o === 'loss' ? 'TRIAL OUTCOME: LEADER LOST' : 'TRIAL OUTCOME: TIME', o === 'win' ? '#7dffc4' : '#ff5040', 6, true);
+      setTimeout(() => { if (this.mode === 'spectate') { this.mode = 'spectatePaused'; this.menus.showSpectateMenu(true); } }, 3000);
     }
   }
 
@@ -307,6 +370,7 @@ export class Game {
   toMainMenu() {
     if (this.recording) this.lastRecording = this.recording;
     this.study = null;
+    this.spectate = null;
     this.replay = null; this.recording = null;
     if (this.scenario) this.scenario.dispose();
     this.scenario = null;
@@ -418,7 +482,9 @@ export class Game {
         this.audio.explosion(Math.min(1, 400 / (d + 50)), this._panOf(ship.position));
         if (d < 400) { this.shake = Math.min(1, this.shake + 0.4); this.cockpit.pulse(8); }
       }
-      if (ship === this.player) {
+      if (ship === this.player && this.spectate) {
+        this.hud.message('LEADER DESTROYED', '#ff5040', 4, true);
+      } else if (ship === this.player) {
         this.hud.message('FIGHTER DESTROYED', '#ff5040', 4, true);
         this.gameOver();
       } else if (ship.kind === 'drone') {
@@ -509,6 +575,10 @@ export class Game {
       this._replayFrame(dt);
     } else if (this.mode === 'replayPaused') {
       if (this.input.justPressed('pause')) this.resume();
+    } else if (this.mode === 'spectate') {
+      this._spectateFrame(dt);
+    } else if (this.mode === 'spectatePaused') {
+      if (this.input.justPressed('pause') && !this._spectateDone) { this.menus.hide(); this.mode = 'spectate'; }
     }
 
     this.updateVisuals(dt);
@@ -699,8 +769,8 @@ export class Game {
   updateVisuals(dt) {
     const p = this.player;
     const cam = this.camera;
-    const inRun = p && ['playing', 'paused', 'dead', 'replay', 'replayPaused', 'replayEnd'].includes(this.mode);
-    const external = inRun && this.replay && this.camMode !== 'cockpit';
+    const inRun = p && ['playing', 'paused', 'dead', 'replay', 'replayPaused', 'replayEnd', 'spectate', 'spectatePaused'].includes(this.mode);
+    const external = inRun && (this.replay || this.spectate) && this.camMode !== 'cockpit';
     if (p && p.mesh) p.mesh.visible = !!external && p.alive;
     if (external) {
       this._externalCamera(dt, p);
@@ -758,7 +828,7 @@ export class Game {
     } else this.audio.update({ active: false });
     this.hud.draw(dt, hudState);
     if (p && p.alive && this.mode === 'playing') this._voiceWarnings(p, hudState);
-    this._applyPilotVision(this.replay && this.camMode !== 'cockpit' ? null : p);
+    this._applyPilotVision((this.replay || this.spectate) && this.camMode !== 'cockpit' ? null : p);
   }
 
   /** Betty-style warnings (edge-triggered, cosmetic). */
@@ -826,7 +896,10 @@ export class Game {
   _hudState(dt) {
     const p = this.player, w = this.world, cam = this.camera;
     const s = { mode: this.mode, time: w.time, contacts: [], fps: this._fps.value };
-    if (this.replay) {
+    if (this.spectate && this.mode.startsWith('spectate')) {
+      s.mode = this.camMode === 'cockpit' ? 'playing' : 'external';
+      s.replayInfo = { label: 'SWARM LAB TRIAL', speed: this.replaySpeed, cam: this.camMode, t: w.time, T: this.spectate.maxTime, seed: w.rng.initialSeed, verified: null };
+    } else if (this.replay) {
       const rec = this.replay, end = rec.endTick ?? rec.controls.length;
       s.mode = this.camMode === 'cockpit' && this.mode === 'replay' ? 'playing' : 'external';
       s.replayInfo = { speed: this.replaySpeed, cam: this.camMode, t: w.time, T: end / CONFIG.simHz, seed: rec.header.seed, verified: this.replayVerified };

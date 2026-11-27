@@ -16,13 +16,24 @@ try {
   });
   window.__game = game;
   game.start();
+  // ?spectate&drones=12&order=screen&raiders=2&locusts=32&seed=1001: watch a Swarm Lab trial in 3D.
+  if (params.has('spectate')) {
+    const num = (k, d) => (params.has(k) ? parseFloat(params.get(k)) : d);
+    const sp = { seed: num('seed', 1001), drones: num('drones', 8), order: params.get('order') || 'defend', comms: params.get('comms') || 'ideal',
+      raiders: num('raiders', 2), locusts: num('locusts', 16), raiderSkill: num('rskill', 0.6), leaderSkill: num('lskill', 0.6), maxTime: num('maxTime', 180) };
+    if (params.has('flak')) sp.flak = params.get('flak') !== '0';
+    if (params.has('opLatency')) sp.opLatency = num('opLatency', 2.5);
+    if (params.has('opAccept')) sp.opAccept = num('opAccept', 0.8);
+    game.startSpectate(sp);
+  }
   if (params.has('difficulty')) game.setDifficulty(params.get('difficulty'));
   if (params.has('autonomy')) game.settings.autonomy = params.get('autonomy');
   if (params.has('comms')) game.settings.comms = params.get('comms');
-  if (params.has('autostart')) game.startGame({ scenario: params.has('school') ? 'school' : 'combat', ...(params.has('wing') ? { wing: parseInt(params.get('wing'), 10) } : {}) });
+  if (params.has('autostart') && !params.has('spectate')) game.startGame({ scenario: params.has('school') ? 'school' : 'combat', ...(params.has('wing') ? { wing: parseInt(params.get('wing'), 10) } : {}) });
   if (params.has('views')) for (const v of params.get('views').split(',')) { if (v === 'swarm') game.views.scope = 'swarm'; else if (v === 'scope') game.views.scope = 'control'; else game.views[v] = true; }
   // ?presim=N: fast-forward N simulated seconds (debug / screenshots).
-  if (params.has('presim') && game.player) {
+  if (params.has('presim') && game.spectate) { const n = Math.round(parseFloat(params.get('presim')) * 60); for (let i = 0; i < n && !game.spectate.done; i++) { game.spectate.step(1); if (i % 10 === 0) game._sampleSwarm(); } }
+  else if (params.has('presim') && game.player) {
     const n = Math.round(parseFloat(params.get('presim')) * 60);
     const wiggle = params.has('wiggle') || params.has('replaycheck');
     const ax = game.input.axes, dn = game.input.down;
@@ -78,8 +89,9 @@ if (params.has('ui') && window.__game) {
 if (params.has('devtest') && window.__game) {
   import('../tests/devtests.js').then((m) => {
     let out;
-    try { out = m[params.get('devtest')](window.__game); } catch (e) { out = { error: String(e && e.stack || e) }; }
-    const pre = document.createElement('pre'); pre.id = 'devtest'; pre.textContent = JSON.stringify(out); document.body.append(pre);
+    Promise.resolve().then(() => m[params.get('devtest')](window.__game)).catch((e) => ({ error: String(e && e.stack || e) })).then((out) => {
+      const pre = document.createElement('pre'); pre.id = 'devtest'; pre.textContent = JSON.stringify(out); document.body.append(pre);
+    });
   });
 }
 

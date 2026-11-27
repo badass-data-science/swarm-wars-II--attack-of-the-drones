@@ -12,5 +12,6 @@ step "autopilot student (Flight School completable)"; scripts/devtest.sh school 
 step "study session (4 trials, TLX, bundle replay determinism)"; scripts/devtest.sh study | grep -q '"replayVerified": true' && echo ok || { echo FAIL; fail=1; }
 step "LOA study protocol";     scripts/devtest.sh studyLOA | grep -q '"replayVerified": true' && echo ok || { echo FAIL; fail=1; }
 step "counterfactual branch replays deterministically"; scripts/devtest.sh branch | grep -q '"replayVerified": true' && echo ok || { echo FAIL; fail=1; }
+step "spectated trial == headless lab trial"; scripts/devtest.sh spectateEquiv | grep -q '"allEqual": true' && echo ok || { echo FAIL; fail=1; }
 step "swarm lab runs";        scripts/lab.sh "drones=4&orders=defend,screen&seeds=2&raiders=1&locusts=4&maxTime=30" | grep -q "drones= 4 screen" && echo ok || { echo FAIL; fail=1; }
 [ $fail = 0 ] && echo "ALL CHECKS PASSED" || { echo "CHECKS FAILED"; exit 1; }

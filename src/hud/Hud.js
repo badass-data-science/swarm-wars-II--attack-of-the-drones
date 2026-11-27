@@ -282,7 +282,7 @@ export class Hud {
     ctx.fillStyle = '#79c9ff'; ctx.fillRect(x, y + 8, w * Math.min(1, r.t / Math.max(1e-3, r.T)), 4);
     ctx.textAlign = 'left'; ctx.fillStyle = '#79c9ff';
     const ver = r.verified === true ? '  ✓ deterministic' : r.verified === false ? '  ✗ diverged' : '';
-    ctx.fillText(`● REPLAY  ×${r.speed}   ${r.t.toFixed(1)} / ${r.T.toFixed(1)} s   camera: ${r.cam}   seed ${r.seed}${ver}`, x, y - 6);
+    ctx.fillText(`● ${r.label || 'REPLAY'}  ×${r.speed}   ${r.t.toFixed(1)} / ${r.T.toFixed(1)} s   camera: ${r.cam}   seed ${r.seed}${ver}`, x, y - 6);
     ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(121,201,255,0.6)';
     ctx.fillText('T/Y camera · W/S RT/LT speed · M map · Esc menu', x + w, y - 6);
   }

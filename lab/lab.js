@@ -47,13 +47,20 @@ async function run() {
   document.body.append(out);
 }
 
+/** Link that opens the game spectating this condition's first seed. */
+function watchURL(c, d) {
+  const q = new URLSearchParams({ spectate: '', seed: '1001', drones: c.drones, order: c.order, comms: c.comms, raiders: d.raiders, locusts: d.locusts, rskill: d.raiderSkill, lskill: d.leaderSkill, maxTime: d.maxTime });
+  if (c.sweep !== null && d.sweepParam) q.set(d.sweepParam, c.sweep);
+  return `../index.html?${q.toString()}`;
+}
+
 const pct = (x) => `${Math.round(x * 100)}%`;
 const f1 = (x) => (Number.isFinite(x) ? x.toFixed(1) : '—');
 
 function render(cells, d) {
   const rows = cells.map((c) => ({ c, s: summarize(trials.filter((t) => t.cellDrones === c.drones && t.order === c.order && t.comms === c.comms && t.sweep === c.sweep)) })).filter((r) => r.s.n);
   $('table').innerHTML = `<table><tr><th>drones</th><th>order</th><th>comms</th>${d.sweepParam && d.sweepValues.length ? `<th>${d.sweepParam}</th>` : ''}<th>n</th><th>win</th><th>95% CI</th><th>loss</th><th>t-win (s)</th><th>drones lost</th><th>leader dmg</th><th>drone kill share</th><th>G-LOCs</th></tr>${
-    rows.map(({ c, s }) => `<tr><td>${c.drones}</td><td>${c.drones ? c.order : '—'}</td><td>${c.drones ? c.comms : '—'}</td>${c.sweep !== null ? `<td>${c.sweep}</td>` : ''}<td>${s.n}</td><td>${pct(s.winRate)}</td><td>${pct(s.winCI[0])}–${pct(s.winCI[1])}</td><td>${pct(s.lossRate)}</td><td>${f1(s.timeToWin)} ± ${f1(s.timeToWinSd)}</td><td>${f1(s.dronesLost)} ± ${f1(s.dronesLostSd)}</td><td>${f1(s.leaderDamage)} ± ${f1(s.leaderDamageSd)}</td><td>${pct(s.droneKillShare)}</td><td>${f1(s.glocs)}</td></tr>`).join('')}</table>`;
+    rows.map(({ c, s }) => `<tr><td><a style="color:#79c9ff" target="_blank" title="watch seed 1001 of this condition in 3D" href="${watchURL(c, d)}">▶</a> ${c.drones}</td><td>${c.drones ? c.order : '—'}</td><td>${c.drones ? c.comms : '—'}</td>${c.sweep !== null ? `<td>${c.sweep}</td>` : ''}<td>${s.n}</td><td>${pct(s.winRate)}</td><td>${pct(s.winCI[0])}–${pct(s.winCI[1])}</td><td>${pct(s.lossRate)}</td><td>${f1(s.timeToWin)} ± ${f1(s.timeToWinSd)}</td><td>${f1(s.dronesLost)} ± ${f1(s.dronesLostSd)}</td><td>${f1(s.leaderDamage)} ± ${f1(s.leaderDamageSd)}</td><td>${pct(s.droneKillShare)}</td><td>${f1(s.glocs)}</td></tr>`).join('')}</table>`;
   const cv = $('chart'), ctx = cv.getContext('2d');
   ctx.clearRect(0, 0, cv.width, cv.height);
   if (d.sweepParam && d.sweepValues.length) { sweepChart(ctx, cv, rows, d); return; }

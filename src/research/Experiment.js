@@ -12,6 +12,7 @@ import { Squad } from '../swarm/Squad.js';
 import { createRaider, createDrone, createLocust } from '../game/factory.js';
 import { Flock } from '../swarm/Flock.js';
 import { Environment } from '../world/Environment.js';
+import { createPlayerModel } from '../world/models.js';
 
 let sharedObstacles = null;
 function obstacles(scene) {
@@ -68,13 +69,20 @@ class SimOperator {
   }
 }
 
-export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', commsOver = null, droneGLimit = null, opLatency = 2.5, opAccept = 0.8, flak = CONFIG.drone.flak.enabled, raiderSkill = 0.6, leaderSkill = 0.6, maxTime = 180, withAsteroids = true }) {
-  const scene = new THREE.Scene();
-  const world = new World(scene, seed);
-  world.obstacles = withAsteroids ? obstacles(new THREE.Scene()) : [];
+export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', commsOver = null, droneGLimit = null, opLatency = 2.5, opAccept = 0.8, flak = CONFIG.drone.flak.enabled, raiderSkill = 0.6, leaderSkill = 0.6, maxTime = 180, withAsteroids = true, world: hostWorld = null, withMesh = false }) {
+  // Headless by default; the game passes its own world (withMesh) to spectate a trial in 3D.
+  let world;
+  if (hostWorld) {
+    world = hostWorld;
+    world.clearShips(); world.rng.seed(seed); world.time = 0; world.tick = 0;
+    if (!withAsteroids) world.obstacles = [];
+  } else {
+    world = new World(new THREE.Scene(), seed);
+    world.obstacles = withAsteroids ? obstacles(new THREE.Scene()) : [];
+  }
   const rng = world.rng;
 
-  const leader = new Ship({ world, team: 'blue', kind: 'leader', name: 'Leader', stats: CONFIG.player, controller: new FighterAI({ world, skill: leaderSkill, rngKey: 'leader' }), pilot: CONFIG.pilot });
+  const leader = new Ship({ world, team: 'blue', kind: 'leader', name: 'Leader', stats: CONFIG.player, mesh: withMesh ? createPlayerModel() : null, controller: new FighterAI({ world, skill: leaderSkill, rngKey: 'leader' }), pilot: CONFIG.pilot });
   leader.object.position.set(0, 0, 800);
   leader.velocity.set(0, 0, -60);
   leader.weapons.push(new LaserCannons(CONFIG.player.lasers));
@@ -89,7 +97,7 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
   const operator = (order === 'consent' || order === 'veto') ? new SimOperator(world, squad, { latency: opLatency, accept: opAccept }) : null;
   squad.formation = formation;
   for (let i = 0; i < drones; i++) {
-    const d = createDrone(world, { name: `D${i + 1}`, withMesh: false, flak });
+    const d = createDrone(world, { name: `D${i + 1}`, withMesh, flak });
     if (droneGLimit) d.flight.p = { ...d.flight.p, gLimit: droneGLimit, rcsThrust: d.flight.p.mass * Math.min(150, droneGLimit * 9.81) };
     squad.add(d);
     squad.slotFor(d, d.object.position);
@@ -100,13 +108,13 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
   const center = new THREE.Vector3(rng.range(-600, 600), rng.range(-300, 300), -1800);
   for (let i = 0; i < raiders; i++) {
     const pos = rng.unitVector(_v).multiplyScalar(rng.range(60, 350)).add(center).clone();
-    world.addShip(createRaider(world, { position: pos, lookAt: leader.position, skill: raiderSkill, index: i, withMesh: false }));
+    world.addShip(createRaider(world, { position: pos, lookAt: leader.position, skill: raiderSkill, index: i, withMesh }));
   }
 
   if (locusts) {
     const flock = new Flock(world);
     const lc = new THREE.Vector3(rng.range(-800, 800), rng.range(-300, 300), -1500);
-    for (let i = 0; i < locusts; i++) world.addShip(createLocust(world, flock, { position: rng.unitVector(_v).multiplyScalar(rng.range(10, 120)).add(lc).clone(), lookAt: leader.position, index: i, withMesh: false }));
+    for (let i = 0; i < locusts; i++) world.addShip(createLocust(world, flock, { position: rng.unitVector(_v).multiplyScalar(rng.range(10, 120)).add(lc).clone(), lookAt: leader.position, index: i, withMesh }));
   }
 
   const m = {
@@ -131,7 +139,8 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
   const h = 1 / CONFIG.simHz;
   let done = false;
   return {
-    world, squad, leader,
+    world, squad, leader, maxTime,
+    get done() { return done; }, get outcome() { return m.outcome; },
     step(n) {
       for (let i = 0; i < n && !done; i++) {
         world.step(h);

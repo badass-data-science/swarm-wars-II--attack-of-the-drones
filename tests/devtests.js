@@ -130,3 +130,23 @@ export function branch(game) {
 }
 
 export function studyLOA(game) { return study(game, 'loa-4level'); }
+
+/** A spectated trial must reproduce the headless lab trial exactly. */
+export async function spectateEquiv(game) {
+  const { createTrial } = await import('../src/research/Experiment.js');
+  const out = [];
+  // Dirty the game first (a normal session) to prove isolation.
+  game.settings.wing = 4; game.startGame({ scenario: 'combat' });
+  for (let i = 0; i < 900; i++) { game.input.down.fire = i % 50 < 20; game.simStep(1 / 60); }
+  game.input.down.fire = false;
+  for (const opts of [{ seed: 1003, drones: 12, order: 'screen', raiders: 2, locusts: 32, maxTime: 90 }, { seed: 1007, drones: 8, order: 'autoScreen', comms: 'degraded', raiders: 3, locusts: 16, maxTime: 90 }]) {
+    const lab = createTrial(opts);
+    while (!lab.step(600));
+    const a = lab.result();
+    game.startSpectate(opts);
+    while (!game.spectate.done) game.spectate.step(600);
+    const b = game.spectate.result();
+    out.push({ seed: opts.seed, lab: [a.outcome, +a.time.toFixed(3), +a.leaderDamage.toFixed(3), a.raidersKilled, a.dronesLost], game: [b.outcome, +b.time.toFixed(3), +b.leaderDamage.toFixed(3), b.raidersKilled, b.dronesLost], equal: JSON.stringify([a.outcome, a.time, a.leaderDamage, a.raidersKilled, a.dronesLost]) === JSON.stringify([b.outcome, b.time, b.leaderDamage, b.raidersKilled, b.dronesLost]) });
+  }
+  return { cases: out, allEqual: out.every((x) => x.equal) };
+}
