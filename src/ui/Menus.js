@@ -113,7 +113,7 @@ export class Menus {
     this.current = 'main';
     const help = el('details', { class: 'help', html: `<summary>Controls reference</summary>
       <table>
-      <tr><th></th><th>Gamepad (Xbox letters; Dual Action: A=2 B=3 X=1 Y=4)</th><th>Flight stick</th><th>Keyboard + mouse</th></tr>
+      <tr><th></th><th>Gamepad (Xbox letters; Dual Action: A=2 B=3 X=1 Y=4, LB/RB=5/6, LT/RT=7/8, Back=9, Start=10, L3/R3=11/12)</th><th>Flight stick</th><th>Keyboard + mouse</th></tr>
       <tr><td>Pitch / roll</td><td>Left stick</td><td>Stick</td><td>Mouse, or arrows (↑ nose down)</td></tr>
       <tr><td>Rudder (yaw)</td><td>LB / RB</td><td>Twist</td><td>A / D, mouse X</td></tr>
       <tr><td>Throttle</td><td>RT up / LT down</td><td>Slider</td><td>W / S, X cut</td></tr>

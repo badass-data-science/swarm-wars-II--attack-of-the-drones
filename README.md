@@ -74,8 +74,11 @@ lettered:
 | B | 3 | right |
 | X | 1 | left |
 | Y | 4 | top |
+| LB / RB | 5 / 6 | upper shoulders |
+| LT / RT | 7 / 8 | lower shoulders |
 | Back | 9 | |
 | Start | 10 | |
+| L3 / R3 | 11 / 12 | click the left or right stick |
 
 The game handles both Chrome's mapping and Firefox's raw layout.
 
