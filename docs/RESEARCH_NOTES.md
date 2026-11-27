@@ -128,6 +128,19 @@ That is a known pursuit pathology, and it was diagnosed from trial traces.
 - **Override:** an operator order suppresses autonomy for 20 s (management by
   exception).
 
+### 2.7b Intermediate automation levels and the simulated operator
+- **Consent (LOA 5):** the adaptive policy's recommendation becomes a
+  *proposal* (HUD plus radio "Wing requests …"). Pressing that order's D-pad
+  direction approves it; any other order rejects it; it expires after 10 s.
+- **Veto (LOA 6):** the proposal executes automatically after 5 s unless the
+  operator issues any order.
+- Logged per trial: proposals, approved, vetoed, auto-executed, expired, and
+  operator response latencies (`squadProposal` / `squadProposalResolved`
+  events).
+- **Swarm Lab simulated operator** (`SimOperator`): response latency is
+  lognormal (median L, σ = 0.5) and approval is Bernoulli(p_accept), drawn
+  from its own RNG stream (`operator`).
+
 ### 2.8 C2 network — `src/swarm/Comms.js`
 Orders are versioned messages (order, formation, focus). Each delivery
 succeeds with probability 1 − p_loss and arrives after a per-hop latency. With
@@ -227,6 +240,24 @@ n = 20 paired).**
   shield, which maximizes human survival at the cost of drone attrition and
   mission completion. This is a clean survival-vs-effectiveness Pareto
   tradeoff and a natural axis for operator preference studies.
+
+**LOA spectrum (12 drones vs 2 raiders + 24 locusts, n = 20 paired, simulated
+operator median 2.5 s, p_accept = 0.8).** Relative to manual Defend:
+- Consent: Δdamage −28.5 [−51.8, −5.2]; loss 60% → 35%.
+- Veto: identical to consent here, because the operator answers within the
+  veto window.
+- Adaptive (screen vs swarm): Δdamage −82.8 [−123.3, −42.3]; loss 30%.
+
+More automation gives more protection, a dose-response.
+
+**Operator latency sweep (consent vs veto).** At a 12 s median response:
+- Consent degrades to the manual baseline (loss 60%, damage 204).
+- Veto retains part of the benefit (loss 50%, damage 187, 2.1
+  auto-executions per engagement).
+
+This direction matches the LOA literature (veto is more robust to slow or
+overloaded operators). Intervals are wide, so it is not yet significant.
+The human study should include an LOA factor to test it with real operators.
 
 ## 5. Limitations
 

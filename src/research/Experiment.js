@@ -37,9 +37,37 @@ export const SWEEPABLE = {
   drones: { label: 'drone count', apply: (o, v) => { o.drones = v; } },
   raiderSkill: { label: 'raider skill (0–1)', apply: (o, v) => { o.raiderSkill = v; } },
   locusts: { label: 'locust swarm size', apply: (o, v) => { o.locusts = v; } },
+  opLatency: { label: 'operator response latency, median (s)', apply: (o, v) => { o.opLatency = v; } },
+  opAccept: { label: 'operator approval probability', apply: (o, v) => { o.opAccept = v; } },
 };
 
-export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', commsOver = null, droneGLimit = null, raiderSkill = 0.6, leaderSkill = 0.6, maxTime = 180, withAsteroids = true }) {
+/**
+ * Simulated human operator for consent/veto automation levels: responds to
+ * each wing proposal after a lognormal latency (median `latency` s, σ=0.5) and
+ * approves with probability `accept` (else rejects/vetoes). Own RNG stream.
+ */
+class SimOperator {
+  constructor(world, squad, { latency = 2.5, accept = 0.8 } = {}) {
+    this.world = world; this.squad = squad; this.latency = latency; this.accept = accept;
+    this.rng = world.stream('operator'); this.pending = null;
+  }
+  step() {
+    const sq = this.squad, pr = sq.proposal, t = this.world.time;
+    if (!pr) { this.pending = null; return; }
+    if (!this.pending || this.pending.pr !== pr) {
+      const u1 = Math.max(1e-12, this.rng.next()), u2 = this.rng.next();
+      const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+      this.pending = { pr, at: t + this.latency * Math.exp(0.5 * z), ok: this.rng.next() < this.accept };
+    }
+    if (t < this.pending.at) return;
+    const fam = { attack: 'squadAttack', defend: 'squadDefend', screen: 'squadDefend', formUp: 'squadFormUp', recall: 'squadRecall' }[pr.order];
+    if (this.pending.ok) sq.command(fam, pr.focus);
+    else sq.vetoProposal();
+    this.pending = null;
+  }
+}
+
+export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', commsOver = null, droneGLimit = null, opLatency = 2.5, opAccept = 0.8, raiderSkill = 0.6, leaderSkill = 0.6, maxTime = 180, withAsteroids = true }) {
   const scene = new THREE.Scene();
   const world = new World(scene, seed);
   world.obstacles = withAsteroids ? obstacles(new THREE.Scene()) : [];
@@ -54,7 +82,10 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
   const squad = new Squad(world, leader, { comms });
   if (commsOver) squad.net.configure(commsOver);
   // 'auto' = original adaptive policy (defend vs swarms); 'autoScreen' = current default (screen vs swarms).
-  if (order === 'auto' || order === 'autoScreen') { squad.autonomy = 'adaptive'; squad.order = 'defend'; squad.swarmResponse = order === 'auto' ? 'defend' : 'screen'; } else squad.order = order;
+  if (order === 'auto' || order === 'autoScreen') { squad.autonomy = 'adaptive'; squad.order = 'defend'; squad.swarmResponse = order === 'auto' ? 'defend' : 'screen'; }
+  else if (order === 'consent' || order === 'veto') { squad.autonomy = order; squad.order = 'defend'; }
+  else squad.order = order;
+  const operator = (order === 'consent' || order === 'veto') ? new SimOperator(world, squad, { latency: opLatency, accept: opAccept }) : null;
   squad.formation = formation;
   for (let i = 0; i < drones; i++) {
     const d = createDrone(world, { name: `D${i + 1}`, withMesh: false });
@@ -103,6 +134,7 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
     step(n) {
       for (let i = 0; i < n && !done; i++) {
         world.step(h);
+        if (operator) operator.step();
         squad.step(h);
         for (const s of [...world.ships]) if (!s.alive && s !== leader) world.removeShip(s);
         if (leader.pilot) m.maxLeaderStrain = Math.max(m.maxLeaderStrain, leader.pilot.strain);
@@ -114,7 +146,8 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
       return done;
     },
     result() {
-      return { ...m, autoDecisions: squad.autoDecisions, msgsSent: squad.net.sent, msgsLost: squad.net.lost, leaderHullEnd: Math.max(0, leader.hull), accuracyBlue: m.shots.blue ? m.hits.blue / m.shots.blue : 0, accuracyRed: m.shots.red ? m.hits.red / m.shots.red : 0 };
+      const ps = squad.proposalStats;
+      return { ...m, autoDecisions: squad.autoDecisions, proposals: ps.proposed, approved: ps.accepted, vetoed: ps.vetoed, autoExecuted: ps.autoExecuted, expired: ps.expired, msgsSent: squad.net.sent, msgsLost: squad.net.lost, leaderHullEnd: Math.max(0, leader.hull), accuracyBlue: m.shots.blue ? m.hits.blue / m.shots.blue : 0, accuracyRed: m.shots.red ? m.hits.red / m.shots.red : 0 };
     },
   };
 }
@@ -146,6 +179,7 @@ export function summarize(trials) {
     glocs: mean(trials.map((t) => t.glocs)),
     accBlue: mean(trials.map((t) => t.accuracyBlue)), accRed: mean(trials.map((t) => t.accuracyRed)),
     autoDecisions: mean(trials.map((t) => t.autoDecisions || 0)),
+    proposals: mean(trials.map((t) => t.proposals || 0)),
   };
 }
 

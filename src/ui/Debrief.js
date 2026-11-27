@@ -15,6 +15,8 @@ export function analyze(tel, playerId, stats) {
   });
   const cmds = events.filter((e) => e.type === 'squadCommand');
   const autos = events.filter((e) => e.type === 'squadAuto');
+  const proposals = events.filter((e) => e.type === 'squadProposal');
+  const resolved = events.filter((e) => e.type === 'squadProposalResolved');
   const orderEvents = [...cmds.map((e) => ({ ...e, by: 'operator' })), ...autos.map((e) => ({ ...e, by: 'auto' }))].sort((a, b) => a.t - b.t);
   const segments = [];
   let cur = { order: 'defend', t0: 0 };
@@ -23,7 +25,7 @@ export function analyze(tel, playerId, stats) {
   const orderTime = {};
   for (const sg of segments) orderTime[sg.order] = (orderTime[sg.order] || 0) + (sg.t1 - sg.t0);
   return {
-    T, series, cmds, autos, segments, orderTime,
+    T, series, cmds, autos, segments, orderTime, proposals, resolved,
     glocs: events.filter((e) => e.type === 'pilotGLOC' && e.ship === playerId).length,
     peakG: Math.max(0, ...series.map((x) => x.g)),
     dmgTaken: events.filter((e) => e.type === 'shipDamaged' && e.ship === playerId).reduce((a, e) => a + (e.amount || 0), 0),
@@ -67,6 +69,12 @@ export function buildDebrief(a) {
   ];
   if (a.hasWing) {
     rows.push(['Operator commands', `${a.cmds.length} (${(a.cmds.length / mins).toFixed(1)}/min)`], ['Autonomous decisions', a.autos.length]);
+    if (a.proposals.length) {
+      const res = a.resolved, lat = res.filter((e) => e.latency !== undefined).map((e) => e.latency);
+      const cnt = (h) => res.filter((e) => e.how === h).length;
+      rows.push(['Wing proposals', `${a.proposals.length}: approved ${cnt('accepted')}, vetoed ${cnt('vetoed')}, auto-executed ${cnt('auto')}, expired ${cnt('expired')}`]);
+      if (lat.length) rows.push(['Mean response time', `${(lat.reduce((x, y) => x + y, 0) / lat.length).toFixed(1)} s`]);
+    }
     const tot = Object.values(a.orderTime).reduce((x, y) => x + y, 0) || 1;
     rows.push(['Time per order', Object.entries(a.orderTime).filter(([, v]) => v / tot > 0.005).map(([k, v]) => `${k} ${Math.round((100 * v) / tot)}%`).join(' · ')]);
   }

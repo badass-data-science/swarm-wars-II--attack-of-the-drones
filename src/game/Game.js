@@ -446,6 +446,11 @@ export class Game {
     ev.on('locustDetonated', ({ target }) => {
       if (target === this.player) { this.shake = Math.min(1, this.shake + 0.6); this.cockpit.pulse(8); this.voice.say('Impact!', { key: 'impact', priority: 2, cooldown: 3 }); }
     });
+    ev.on('squadProposal', ({ command, mode }) => {
+      const words = { attack: 'attack', defend: 'defend you', screen: 'screen', formUp: 'form up', recall: 'regroup' }[command];
+      this.voice.say(mode === 'veto' ? `Wing will ${words} in five.` : `Wing requests ${words}.`, { key: 'proposal', priority: 2, cooldown: 1, kind: 'radio' });
+      this.audio.blip(990, 0.08, 0.1, 'triangle');
+    });
     ev.on('squadAuto', ({ command }) => {
       this.hud.message(`WING (AUTO): ${command === 'attack' ? 'ATTACKING' : command === 'defend' ? 'DEFENDING YOU' : 'FORMING UP'}`, 'rgba(125,255,196,0.75)', 1.8);
     });
@@ -603,6 +608,7 @@ export class Game {
       glocs: this.telemetry.events.filter((e) => e.type === 'pilotGLOC' && e.ship === p.id).length,
       commands: sq ? sq.commandCount : 0, commandsPerMin: sq ? +(sq.commandCount / mins).toFixed(2) : 0,
       autoDecisions: sq ? sq.autoDecisions : 0, dronesLost: sq ? sq.drones.filter((d) => !d.alive).length : 0,
+      proposals: sq ? { ...sq.proposalStats, meanLatency: sq.proposalStats.latencies.length ? +(sq.proposalStats.latencies.reduce((a, b) => a + b, 0) / sq.proposalStats.latencies.length).toFixed(2) : null } : null,
       orderTime: sq ? { ...sq.orderTime } : null, wave: this.waves.wave,
     };
   }

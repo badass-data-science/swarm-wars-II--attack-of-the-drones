@@ -28,6 +28,9 @@ export class Telemetry {
     if (p && p.target) e.target = p.target.id;
     if (p && p.amount !== undefined) e.amount = +p.amount.toFixed(2);
     if (p && p.command) { e.command = p.command; e.formation = p.formation; }
+    if (p && p.how) e.how = p.how;
+    if (p && p.latency !== undefined && p.latency !== null) e.latency = +p.latency.toFixed(3);
+    if (p && p.mode) e.mode = p.mode;
     this.events.push(e);
   }
 

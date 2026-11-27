@@ -3,6 +3,7 @@ import { AXIS_ACTIONS, BUTTON_ACTIONS, KEYBOARD } from '../input/bindings.js';
 import { CONFIG } from '../config.js';
 import { analyze, buildDebrief } from './Debrief.js';
 import { COMMS_MODES } from '../swarm/Comms.js';
+import { AUTONOMY, AUTONOMY_LABEL } from '../swarm/Squad.js';
 import { DEFAULT_PROTOCOL, TLX_SCALES } from '../research/Study.js';
 
 const el = (tag, attrs = {}, ...children) => {
@@ -135,8 +136,8 @@ export class Menus {
         const sizes = CONFIG.wingSizes; g.settings.wing = sizes[(sizes.indexOf(g.settings.wing) + 1) % sizes.length]; g.saveSettings();
         const f = this.focus; this.showMain(); this._setFocus(f);
       }],
-      ...(g.settings.wing ? [[`Wing autonomy: ${g.settings.autonomy === 'adaptive' ? 'Adaptive' : 'Manual'}  (change)`, () => {
-        g.settings.autonomy = g.settings.autonomy === 'adaptive' ? 'manual' : 'adaptive'; g.saveSettings();
+      ...(g.settings.wing ? [[`Wing autonomy: ${AUTONOMY_LABEL[g.settings.autonomy] || g.settings.autonomy}  (change)`, () => {
+        g.settings.autonomy = AUTONOMY[(AUTONOMY.indexOf(g.settings.autonomy) + 1) % AUTONOMY.length]; g.saveSettings();
         const f = this.focus; this.showMain(); this._setFocus(f);
       }], [`Wing comms (C2): ${COMMS_MODES[g.settings.comms].label}  (change)`, () => {
         const ks = Object.keys(COMMS_MODES); g.settings.comms = ks[(ks.indexOf(g.settings.comms) + 1) % ks.length]; g.saveSettings();

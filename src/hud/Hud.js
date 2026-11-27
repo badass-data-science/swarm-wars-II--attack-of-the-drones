@@ -300,8 +300,16 @@ export class Hud {
     ctx.fillStyle = q.order === 'attack' ? C.red : q.order === 'recall' ? C.amber : q.order === 'screen' ? C.blue : C.main;
     ctx.fillText(q.label + (q.order === 'formUp' ? ` (${q.formation})` : ''), x, y + 18 * k);
     ctx.fillStyle = C.dim;
-    const auto = q.autonomy === 'adaptive' ? (q.override > 0 ? `  AUTO in ${Math.ceil(q.override)}s` : '  AUTO') : '  MANUAL';
+    const auto = q.autonomy === 'manual' ? '  MANUAL' : (q.override > 0 ? `  ${q.autonomy.toUpperCase()} in ${Math.ceil(q.override)}s` : `  ${q.autonomy.toUpperCase()}`);
     ctx.fillText(`engaged ${q.engaged}${auto}`, x, y + 36 * k);
+    if (q.proposal) {
+      const key = { attack: '↑', defend: '↓', screen: '↓', formUp: '←', recall: '→' }[q.proposal.order];
+      const blink = (performance.now() / 400) % 2 < 1;
+      ctx.fillStyle = blink ? C.amber : '#fff';
+      ctx.fillText(q.autonomy === 'veto'
+        ? `WING WILL ${q.proposal.label} in ${q.proposal.remaining.toFixed(0)}s — any order vetoes`
+        : `WING REQUESTS ${q.proposal.label} — press ${key} to approve (${q.proposal.remaining.toFixed(0)}s)`, x, y - 20 * k);
+    }
     if (q.comms !== 'ideal') {
       ctx.fillStyle = q.synced < q.alive ? C.amber : C.dim;
       ctx.fillText(`C2 ${q.comms.toUpperCase()}  sync ${q.synced}/${q.alive}${q.inflight ? `  ${q.inflight} in flight` : ''}`, x, y + 72 * k);

@@ -18,7 +18,7 @@
 <p class="sub">Headless Monte Carlo experiments: manned leader (AI proxy) + unmanned drone wing vs raiders.</p>
 <fieldset><legend>Design</legend>
   <label>Drone counts <input type="text" id="drones" value="0,4,8,12"></label>
-  <label>Orders <input type="text" id="orders" value="defend,attack,formUp"></label>
+  <label title="defend, attack, screen, formUp, recall, auto (old adaptive), autoScreen (adaptive), consent, veto">Orders / autonomy <input type="text" id="orders" value="defend,attack,formUp"></label>
   <label>Comms <input type="text" id="comms" value="ideal"></label>
   <label>Seeds per cell <input type="number" id="seeds" value="8" min="1"></label>
   <label>Raiders <input type="number" id="raiders" value="6" min="1"></label>
@@ -29,7 +29,7 @@
   <label>Asteroids <input type="checkbox" id="asteroids" checked></label>
 </fieldset>
 <fieldset><legend>Parameter sweep (optional)</legend>
-  <label>Parameter <select id="sweepParam"><option value="">— none —</option><option value="loss">packet loss</option><option value="latency">latency (s)</option><option value="range">radio range (m)</option><option value="droneG">drone G-limit</option><option value="drones">drone count</option><option value="raiderSkill">raider skill</option><option value="locusts">locust swarm size</option></select></label>
+  <label>Parameter <select id="sweepParam"><option value="">— none —</option><option value="loss">packet loss</option><option value="latency">latency (s)</option><option value="range">radio range (m)</option><option value="droneG">drone G-limit</option><option value="drones">drone count</option><option value="raiderSkill">raider skill</option><option value="locusts">locust swarm size</option><option value="opLatency">operator latency (s)</option><option value="opAccept">operator approval prob.</option></select></label>
   <label>Values <input type="text" id="sweepValues" value="" placeholder="0,0.1,0.2,0.3,0.4,0.5" style="width:260px"></label>
 </fieldset>
 <button id="run">Run experiment</button><button id="csv" disabled>Download CSV</button><button id="json" disabled>Download JSON</button>

@@ -29,13 +29,18 @@ export const ORDERS = {
 export const FORMATIONS = ['wedge', 'line', 'column', 'ring'];
 
 /**
- * Levels of automation (after Sheridan & Verplank / Parasuraman et al.):
- *   manual   — drones execute only the operator's orders.
- *   adaptive — the squad selects its own order from a threat assessment; an
- *              operator order takes precedence for `overrideHold` seconds
- *              (management by exception), then autonomy resumes.
+ * Levels of automation (after Sheridan & Verplank 1978; Parasuraman et al. 2000):
+ *   manual   (LOA 1–4) — drones execute only the operator's orders.
+ *   consent  (LOA 5)   — the squad proposes an order; it executes only if the
+ *                        operator approves (presses that order). Expires in 10 s.
+ *   veto     (LOA 6)   — the squad announces an order and executes it after
+ *                        `vetoWindow` s unless the operator issues any order.
+ *   adaptive (LOA 7+)  — the squad selects and executes orders itself; an
+ *                        operator order takes precedence for `overrideHold` s.
  */
-export const AUTONOMY = ['manual', 'adaptive'];
+export const AUTONOMY = ['manual', 'consent', 'veto', 'adaptive'];
+export const AUTONOMY_LABEL = { manual: 'Manual', consent: 'Consent (proposes, you approve)', veto: 'Veto (acts unless you object)', adaptive: 'Adaptive (acts on its own)' };
+const FAMILY = { squadAttack: ['attack'], squadDefend: ['defend', 'screen'], squadFormUp: ['formUp'], squadRecall: ['recall'] };
 
 export class Squad {
   constructor(world, leader, { defendRadius = 1400, comms = 'ideal' } = {}) {
@@ -56,6 +61,11 @@ export class Squad {
     this.overrideTimer = 0;
     this.autoDecisions = 0;
     this.pilotTarget = null;
+    // Consent / veto proposals and trust metrics.
+    this.proposal = null; // { order, focus, t0, deadline }
+    this.vetoWindow = 5;
+    this.consentWindow = 10;
+    this.proposalStats = { proposed: 0, accepted: 0, vetoed: 0, autoExecuted: 0, expired: 0, latencies: [] };
     this.orderTime = { attack: 0, defend: 0, formUp: 0, recall: 0, screen: 0 };
     this.screenRange = 220;
     // Adaptive policy's response to a close swarm. 'screen' chosen on evidence:
@@ -90,6 +100,19 @@ export class Squad {
     this.commandCount++;
     this.overrideTimer = this.overrideHold;
     let ack;
+    // A pending proposal: pressing its order family approves it; anything else vetoes it.
+    const pr = this.proposal;
+    if (pr) {
+      const latency = this.world.time - pr.t0;
+      if (FAMILY[cmd] && FAMILY[cmd].includes(pr.order)) {
+        this._resolveProposal('accepted', latency);
+        this._apply(pr.order, pr.focus);
+        this._publish();
+        this.world.events.emit('squadCommand', { command: this.order, formation: this.formation, target: this.focus, approved: true });
+        return `APPROVED: ${ORDERS[pr.order].label}`;
+      }
+      this._resolveProposal('vetoed', latency);
+    }
     if (cmd === 'squadAttack') {
       this.order = 'attack';
       this.focus = pilotTarget && pilotTarget.alive ? pilotTarget : null;
@@ -168,8 +191,28 @@ export class Squad {
     else this.leader.forward(this.threatAxis);
   }
 
-  /** Adaptive policy: choose an order from the current threat picture. */
-  _autoSelect() {
+  /** Explicit veto of a pending proposal (counts as an operator command). */
+  vetoProposal() {
+    if (!this.proposal) return;
+    this.commandCount++;
+    this.overrideTimer = this.overrideHold;
+    this._resolveProposal('vetoed', this.world.time - this.proposal.t0);
+  }
+
+  _apply(order, focus) { this.order = order; if (order === 'attack') this.focus = focus; }
+
+  _resolveProposal(how, latency = null) {
+    const pr = this.proposal;
+    if (!pr) return;
+    this.proposal = null;
+    const st = this.proposalStats;
+    st[how === 'auto' ? 'autoExecuted' : how]++;
+    if (latency !== null && (how === 'accepted' || how === 'vetoed')) st.latencies.push(latency);
+    this.world.events.emit('squadProposalResolved', { command: pr.order, how, latency });
+  }
+
+  /** The adaptive policy's recommendation, or null if it matches the current order. */
+  _recommend() {
     const L = this.leader.position;
     const hostiles = this.world.hostilesOf(this.leader.team);
     const swarm = hostiles.filter((h) => h.kind === 'locust' && h.position.distanceTo(L) < 1800).length;
@@ -180,12 +223,32 @@ export class Squad {
     else if (this.pilotTarget && this.pilotTarget.alive && this.pilotTarget.kind !== 'locust') { order = 'attack'; focus = this.pilotTarget; }
     else if (raiders.length && raiders.length <= this.alive.length) order = 'attack';
     else order = 'defend';
-    if (order !== this.order || (focus && focus !== this.focus)) {
-      this.order = order;
-      if (order === 'attack') this.focus = focus;
-      this.autoDecisions++;
-      this._publish();
-      this.world.events.emit('squadAuto', { command: order, formation: this.formation, target: focus });
+    if (order !== this.order || (focus && focus !== this.focus)) return { order, focus };
+    return null;
+  }
+
+  /** Run the automation at the configured level. */
+  _automate() {
+    const now = this.world.time;
+    const pr = this.proposal;
+    if (pr) {
+      if (this.autonomy === 'veto' && now >= pr.deadline) {
+        this._resolveProposal('auto');
+        this._apply(pr.order, pr.focus); this.autoDecisions++; this._publish();
+        this.world.events.emit('squadAuto', { command: pr.order, formation: this.formation, target: pr.focus });
+      } else if (this.autonomy === 'consent' && now >= pr.deadline) this._resolveProposal('expired');
+      return;
+    }
+    if (this.overrideTimer > 0) return;
+    const rec = this._recommend();
+    if (!rec) return;
+    if (this.autonomy === 'adaptive') {
+      this._apply(rec.order, rec.focus); this.autoDecisions++; this._publish();
+      this.world.events.emit('squadAuto', { command: rec.order, formation: this.formation, target: rec.focus });
+    } else {
+      this.proposal = { order: rec.order, focus: rec.focus, t0: now, deadline: now + (this.autonomy === 'veto' ? this.vetoWindow : this.consentWindow) };
+      this.proposalStats.proposed++;
+      this.world.events.emit('squadProposal', { command: rec.order, target: rec.focus, mode: this.autonomy });
     }
   }
 
@@ -196,7 +259,7 @@ export class Squad {
     this._assignTimer -= dt;
     if (this._assignTimer > 0) return;
     this._assignTimer = 0.5;
-    if (this.autonomy === 'adaptive' && this.overrideTimer <= 0) this._autoSelect();
+    if (this.autonomy !== 'manual') this._automate();
     this.assignments.clear();
     if (!this.leader.alive) return;
     const hostiles = this.world.hostilesOf(this.leader.team);
@@ -238,6 +301,7 @@ export class Squad {
   status() {
     const alive = this.alive.length;
     return { alive, total: this.drones.length, order: this.order, label: ORDERS[this.order].label, formation: this.formation, engaged: this.assignments.size,
-      autonomy: this.autonomy, override: this.overrideTimer, synced: this.synced, comms: this.net.mode, inflight: this.net.inflight.length };
+      autonomy: this.autonomy, override: this.overrideTimer, synced: this.synced, comms: this.net.mode, inflight: this.net.inflight.length,
+      proposal: this.proposal ? { order: this.proposal.order, label: ORDERS[this.proposal.order].label, remaining: Math.max(0, this.proposal.deadline - this.world.time) } : null };
   }
 }

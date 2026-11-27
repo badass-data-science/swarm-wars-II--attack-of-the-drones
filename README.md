@@ -144,8 +144,13 @@ and roughly 6 g sustained. You command them; they fly themselves.
 | ← / 3 **Form up** | Formation flight (press again: wedge → line → column → ring) |
 | → / 4 **Recall** | Tight escort, weapons hold |
 
-**Wing autonomy** (main menu, when the wing is enabled):
+**Wing autonomy** (main menu, when the wing is enabled). These levels span
+Sheridan's levels-of-automation scale:
 - **Manual:** drones execute only your orders.
+- **Consent:** the wing proposes an order ("Wing requests screen"). Press that
+  order's D-pad direction to approve it. It expires in 10 s.
+- **Veto:** the wing announces an order and executes it in 5 s unless you give
+  any order.
 - **Adaptive:** the squad picks its own order from a threat assessment. A close
   locust swarm → Defend; a raider you have selected → Attack it; outnumbered
   raiders → Attack; nothing around → Form up. A close locust swarm → Screen
