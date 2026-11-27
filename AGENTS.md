@@ -81,6 +81,11 @@ ui/Menus             DOM menus and the controls/calibration screen
 - **Physics.** Keep it linear where possible. Document any new nonlinear term
   and make it optional.
 
+## Research docs
+`docs/RESEARCH_NOTES.md` is the white-paper source of truth for models and results.
+When you change a model or parameter, update its equations and table there.
+`analysis/analyze_study.py` consumes study bundles (stdlib only).
+
 ## Swarm / drones
 Drones are optional for gameplay (off by default). A drone is a `Ship` with
 `team: 'blue'`, no `pilot` (unmanned, so a much higher `gLimit`) and a

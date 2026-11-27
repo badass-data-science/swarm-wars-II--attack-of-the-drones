@@ -1,0 +1,226 @@
+# Research notes: Starfighter as a human–swarm interaction testbed
+
+These are working notes toward a white paper. They document the models,
+methodology, validation evidence and preliminary results. Equations reflect the
+code as of this commit; file references point to the implementation.
+
+## 1. Purpose
+
+The testbed studies how a single human, under realistic physiological and
+attentional constraints, supervises a swarm of unmanned agents in a dynamic,
+adversarial environment. It operationalizes:
+
+- **Levels of automation** (manual vs adaptive order selection).
+- **Command-and-control (C2) degradation** (range, latency, loss, relay).
+- **Manned vs unmanned performance asymmetry** (human G tolerance vs drone
+  G limits).
+- **Threat structure** (few capable manned raiders vs many simple kamikaze
+  agents).
+- **Operator workload**, measured objectively (commands/min) and subjectively
+  (NASA-TLX).
+
+## 2. Models
+
+### 2.1 Rigid-body flight (all agents) — `src/flight/FlightModel.js`
+State: position **x**, velocity **v** (world frame), attitude quaternion **q**,
+body rates **ω**.
+
+    m·dv/dt = R(q)·F_b                     (Newton's second law)
+    I·dω/dt = τ − ω×(Iω)                   (Euler; gyroscopic term optional, off by default)
+    dq/dt  = ½ q ⊗ (0, ω)                  (attitude kinematics)
+
+Linear approximations for speed:
+- The rotation axes are decoupled (the gyroscopic term is dropped).
+- The quaternion step is first order, q ← normalize(q + ½ q⊗ω dt).
+- Integration is semi-implicit Euler at a fixed h = 1/60 s.
+
+**Flight computer (closed loop).**
+- **Rate loop.** The stick commands body rates ω_cmd = u ⊙ ω_max.
+  Torque τ = I·K_ω·(ω_cmd − ω), with K_ω = 8 s⁻¹, saturated per axis at τ_max.
+- **Velocity loop (assist ON).** v_cmd = n̂·throttle·v_max (n̂ = nose).
+  F_b = m·K_v·(v_cmd − v)_b, with K_v = 2.5 s⁻¹. Each body axis is clamped to
+  its actuator: lateral/vertical RCS ±a_lat·m, main engine a_main·m forward,
+  retro a_retro·m. Lateral saturation produces sideslip (shown as SLIP on the HUD).
+- **G limiter.** F_b is scaled by min(1, g_lim·g₀·m / |F_b|).
+- **Assist OFF.** F_b = (0, 0, −throttle·a_main·m). No damping, so velocity
+  is conserved without thrust (unit-tested).
+
+| Parameter | Manned fighter | Raider (manned) | Drone (unmanned) | Locust (unmanned) |
+|---|---|---|---|---|
+| mass | 12 t | 9 t | 1.5 t | 0.4 t |
+| v_max (boost ×) | 140 m/s (×1.8) | 125 (×1.6) | 170 (×1.5) | 165 (×1.4) |
+| a_main / a_lat | 40 / 70 m/s² | 36 / 60 | 60 / 150 | 60 / 130 |
+| g limit | 9 g | 9 g | 20 g | 15 g |
+| pitch / roll rate | 1.8 / 3.0 rad/s | 1.5 / 2.6 | 2.6 / 4.0 | 2.4 / 4.0 |
+
+### 2.2 Human G tolerance — `src/flight/Pilot.js`
+Felt specific force in the body frame (no gravity in space): G_z = a_y/g₀
+(positive = into the seat), G_x = −a_z/g₀ (eyeballs-in), G_y = a_x/g₀.
+
+    L⁺ = max(G_z,0) + 0.25·|G_x| + 0.6·|G_y|,   L⁻ = max(−G_z, 0)
+    dS/dt = (L⁺ − L_tol)/τ_on   if L⁺ > L_tol,   else −1/τ_rec
+    dS⁻/dt similarly with L⁻ and the negative tolerance
+
+Here L_tol = 6 g (anti-G suit plus straining), negative tolerance 2.5 g,
+τ_on = 6 g·s and τ_rec = 4 s. Greyout appears as S rises past 0.35.
+**G-LOC** occurs at S ≥ 1: 4 s unconscious with zero control input, after
+which S resets to 0.6. Redout comes from S⁻. The unit test confirms
+time-to-G-LOC at a constant 8 g equals 2 g / (2 g / 6 s) = 3.0 s.
+
+Turn performance follows **r = v²/a**: at the same G, slower is tighter. This is
+the classic *corner speed* tradeoff, and Flight School teaches it.
+
+### 2.3 Manned AI: G-aware stick limiting — `src/ai/FighterAI.js`
+The centripetal demand is a ≈ ω·v, so the AI caps the pitch command at
+ω_max = a_budget / v with a_budget = (L_tol − 0.6 − 4S)·g₀ (positive) or
+(L⁻_tol − 0.5 − 2S⁻)·g₀ (negative). Hard turns also cut the throttle toward
+corner speed. Before this limiter, AI pilots G-LOC'd about 32 times per 180 s;
+afterwards about 0.
+
+### 2.4 Guidance — `src/combat/guidance.js`
+True proportional navigation, used for player missiles and the locusts'
+terminal phase:
+
+    r = x_t − x_m,  v = v_t − v_m,  Ω = (r×v)/|r|²,  V_c = −(r·v)/|r|
+    a_cmd = N·V_c·(Ω × r̂),   N = 4,   |a_cmd| ≤ a_max
+
+Gunnery uses a lead (intercept) solution: the smallest t > 0 satisfying
+|r + v·t| = s·t.
+
+### 2.5 Enemy swarm (locusts) — `src/swarm/Flock.js`
+Reynolds boids with pursuit:
+
+    v_des = w_p·pursuit + w_s·Σ_sep + w_a·(v̄_nbr − v_i) + w_c·(x̄_nbr − x_i)
+
+The weights are w_p = 1.0, w_s = 1.6, w_a = 0.5 and w_c = 0.35, with
+neighbour radius 90 m and separation radius 22 m.
+- **Mid-course** (beyond 450 m): lead pursuit.
+- **Terminal** (within 450 m): PN.
+- **Proximity fuse** at r_i + r_t + 8 m.
+
+The initial design (pure lead pursuit, small fuse) produced stable tail chases.
+That is a known pursuit pathology, and it was diagnosed from trial traces.
+
+### 2.6 Friendly wing — `src/swarm/Squad.js`, `DroneController.js`
+- **Orders:** attack (focus target, then the next), defend (threats within
+  1.4 km of the leader or targeting the leader, assigned round-robin), form up
+  (wedge, line, column or ring) and recall (escort, weapons hold).
+- **Formation keeping:** slot = leader pose ⊕ offset, with velocity
+  feed-forward x_slot + 0.35·v_leader. Speed uses a PD law along the leader's
+  heading, v_cmd = v_L + 0.9·e_∥ − 0.4·ė_∥, plus boids separation and
+  matching of the leader's roll.
+- **Combat:** reuses the dogfight AI (attack, break off, evade) with the
+  squad-assigned target.
+
+### 2.7 Levels of automation
+- **Manual:** orders come only from the operator.
+- **Adaptive:** a rule-based policy re-evaluated every 0.5 s. No hostiles →
+  form up. A locust swarm of 4 or more within 1.8 km → defend. A raider the
+  pilot has designated → attack it. Raiders no more numerous than the drones
+  → attack. Otherwise → defend.
+- **Override:** an operator order suppresses autonomy for 20 s (management by
+  exception).
+
+### 2.8 C2 network — `src/swarm/Comms.js`
+Orders are versioned messages (order, formation, focus). Each delivery
+succeeds with probability 1 − p_loss and arrives after a per-hop latency. With
+relay, a node that adopts a newer version rebroadcasts it once (flooding). The
+leader re-transmits every 2 s (heartbeat). Each drone acts on its **belief**,
+which may be stale.
+
+| Mode | Range | Latency per hop | Loss | Relay |
+|---|---|---|---|---|
+| Ideal | ∞ | 0 | 0 | none |
+| Degraded | 1.2 km | 0.6 s | 15% | mesh |
+| Contested | 0.7 km | 1.0 s | 35% | mesh |
+
+### 2.9 Collective-motion metrics — `src/swarm/metrics.js`
+- Polarization P = |Σv̂_i|/N
+- Milling M = |Σ r̂_i×v̂_i|/N
+- Dispersion R = √(mean |r_i|²)
+- Mean nearest-neighbour distance
+
+These are logged at 10 Hz in telemetry and plotted live (F3 twice).
+
+## 3. Methodology
+
+- **Determinism.** The simulation is a pure function of (seed, settings,
+  per-tick pilot controls, discrete pilot actions). Recordings replay
+  bit-identically, verified by a state hash (FNV-1a over tick, RNG state, and
+  every ship's pose and hull). The check runs under 8 drones, lossy comms and
+  scripted pilot input (`scripts/check.sh`).
+- **Common random numbers.** Every agent and subsystem has its own keyed RNG
+  stream, so a seed is a true paired replicate across conditions. *Lesson
+  learned:* a single shared stream made comms conditions appear to differ
+  (90% vs 50% wins). With CRN those differences vanished. Any new stochastic
+  component must get its own stream.
+- **Paired inference** (Swarm Lab). McNemar's exact test is used for binary
+  outcomes and paired t-intervals for continuous ones, both against a baseline
+  cell. Wilson intervals are used for proportions.
+- **Human studies** (study mode):
+  - Within-subjects 2×2 (autonomy × comms).
+  - Williams balanced Latin square, so each condition appears once per
+    position and first-order carryover is balanced.
+  - Fixed per-position seeds, so every participant faces the same engagements.
+  - Raw NASA-TLX after each trial.
+  - A complete replay per trial enables post-hoc metrics.
+  - Analysis: `analysis/analyze_study.py`.
+- **AI proxy caveat.** Swarm Lab replaces the human with a FighterAI leader at
+  skill 0.6. Results describe the swarm and policy under a competent but
+  non-strategic leader. They do not predict human performance, which is what
+  study mode is for.
+
+## 4. Preliminary results (Swarm Lab, n = 16 paired seeds per cell)
+
+| Scenario (8 drones) | Defend | Attack | Auto |
+|---|---|---|---|
+| 6 raiders: win | 81% [57–93] | 100% [81–100] | 100% [81–100] |
+| 6 raiders: time-to-win | 126 s | 69 s | 61 s |
+| 2 raiders + 16 locusts: win | 56% [33–77] | 50% [28–72] | 62% [39–82] |
+
+**Paired, against Defend, with 6 raiders.**
+- **Attack:** Δtime −67.6 s [−93.5, −41.7]; Δleader damage +14.2 [+4.2, +24.3].
+- **Auto:** Δtime −75.5 s [−97.8, −53.3]; Δleader damage +16.1 [+6.7, +25.5].
+
+This is a robust **speed-vs-protection tradeoff**.
+
+**C2 (auto, mixed threat).** Ideal 62% [39–82], degraded 81% [57–93],
+contested 88% [64–97]. The CIs overlap. Range sweeps from 300 m to ∞ were
+flat (75–81%). The hypothesis that latency damps the adaptive policy's order
+switching is untested.
+
+**Manned–unmanned asymmetry.** Drones are rarely lost to raiders
+(≤ 0.4 per engagement). Raider accuracy against 20 g, 3.5 m-radius drones is
+low, while drones carry most of the kills (≈ 90% of raider kills).
+
+## 5. Limitations
+
+- Space flight has no aerodynamics, so turn performance is set by thruster
+  limits rather than lift. The physiology model is first order, not a
+  cardiovascular model.
+- The adaptive policy is hand-written. Learned or optimized policies are
+  natural next steps.
+- C2 order content is low-bandwidth and orders change rarely, which may limit
+  the measured impact of comms degradation. Richer tasking (per-drone
+  targets, sectors) should be more sensitive to it.
+- Swarm Lab results use an AI proxy for the human. Validate with study mode.
+- Headless results are deterministic per browser engine. Cross-engine
+  floating-point differences are possible (record the browser version in
+  studies).
+
+## 6. Suggested next experiments
+
+1. A **latency-as-damping** test: sweep latency (0–3 s) with adaptive autonomy
+   while logging order-switch frequency, against outcome.
+2. **Order-switching cost:** add a re-tasking delay and measure the optimal
+   override hold time (5–40 s).
+3. **Human study pilot:** 8–12 participants on the built-in 2×2 protocol.
+   Primary outcomes are survival and damage taken; secondary are commands/min
+   and Raw TLX.
+4. **Swarm-size scaling:** drones 0–24 against locusts 8–48. Look for
+   diminishing returns or phase transitions in win rate and in the
+   polarization of the wing.
+5. **Trust calibration:** log override events under adaptive autonomy and
+   relate them to policy accuracy (whether the override improved the outcome
+   counterfactually). Replays make counterfactual re-simulation possible: fork
+   a replay at the override tick and continue without it.

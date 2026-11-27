@@ -190,6 +190,14 @@ protocol for human–swarm interaction experiments:
 Participants should complete Flight School first. `scripts/devtest.sh study`
 runs a whole simulated session as a check.
 
+Analyze bundles with `python3 analysis/analyze_study.py bundles/*.json -o out/`
+(standard library only). It writes tidy CSVs, per-condition means with 95% CIs,
+and within-subject main effects for autonomy and comms.
+
+**Writing it up?** [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md) collects
+the model equations, parameters, methodology, validation evidence, results to
+date, limitations and suggested next experiments.
+
 ## Swarm Lab: headless experiments
 
 Open <http://127.0.0.1:8000/lab/> or run `scripts/lab.sh "drones=0,4,8&orders=defend,attack&seeds=8&raiders=6&locusts=0"`.

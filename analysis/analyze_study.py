@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Analyze Starfighter study bundles (starfighter-study-*.json).
+
+Standard library only. Produces:
+  * trials.csv              one row per participant x trial (tidy/long format)
+  * participant_means.csv   one row per participant x condition
+and prints per-condition descriptive statistics with 95% CIs, plus
+within-subject main effects of the 2x2 factors (autonomy, comms) computed on
+participant-level differences (paired t).
+
+Usage:  python3 analysis/analyze_study.py path/to/bundles/*.json [-o outdir]
+Replays inside the bundles can be re-simulated in the browser (Load replay file)
+to derive new metrics; this script uses the stored per-trial results.
+"""
+import argparse, csv, json, math, os, statistics as st
+from collections import defaultdict
+
+T975 = [None, 12.71, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160,
+        2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086, 2.080, 2.074, 2.069, 2.064, 2.060, 2.056, 2.052, 2.048, 2.045, 2.042]
+def tcrit(df): return float('nan') if df <= 0 else (T975[df] if df < len(T975) else 1.96)
+
+def ci(xs):
+    xs = [x for x in xs if x is not None and not (isinstance(x, float) and math.isnan(x))]
+    n = len(xs)
+    if n == 0: return (float('nan'),) * 3 + (0,)
+    m = st.fmean(xs)
+    if n == 1: return m, float('nan'), float('nan'), 1
+    h = tcrit(n - 1) * st.stdev(xs) / math.sqrt(n)
+    return m, m - h, m + h, n
+
+METRICS = ['survived', 'time', 'kills', 'droneKills', 'damageTaken', 'hullEnd', 'accuracy', 'glocs',
+           'commands', 'commandsPerMin', 'autoDecisions', 'dronesLost']
+TLX = ['mental', 'physical', 'temporal', 'performance', 'effort', 'frustration', 'raw']
+
+def load(paths):
+    rows = []
+    for p in paths:
+        with open(p) as f: b = json.load(f)
+        if b.get('kind') != 'starfighter-study': print(f'skip {p}: not a study bundle'); continue
+        for t in b['trials']:
+            r = {'participant': b['participant'], 'protocol': b['protocol']['name'], 'position': t['index'] + 1,
+                 'condition': t['condition']['id'], 'autonomy': t['condition']['autonomy'], 'comms': t['condition']['comms'], 'seed': t['seed']}
+            for m in METRICS:
+                v = t['result'].get(m)
+                r[m] = (1 if v else 0) if m == 'survived' else v
+            for k in TLX: r[f'tlx_{k}'] = (t.get('tlx') or {}).get(k)
+            r['comment'] = t.get('comment', '')
+            rows.append(r)
+    return rows
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('bundles', nargs='+'); ap.add_argument('-o', '--outdir', default='.')
+    a = ap.parse_args()
+    rows = load(a.bundles)
+    if not rows: print('no data'); return
+    os.makedirs(a.outdir, exist_ok=True)
+    cols = list(rows[0].keys())
+    with open(os.path.join(a.outdir, 'trials.csv'), 'w', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=cols); w.writeheader(); w.writerows(rows)
+
+    outcomes = METRICS + [f'tlx_{k}' for k in TLX]
+    # participant x condition means (each cell normally has one trial)
+    pc = defaultdict(lambda: defaultdict(list))
+    for r in rows:
+        for m in outcomes:
+            if r[m] is not None: pc[(r['participant'], r['condition'])][m].append(r[m])
+    pm = []
+    for (p, c), d in sorted(pc.items()):
+        row = {'participant': p, 'condition': c}
+        row.update({m: st.fmean(v) for m, v in d.items()})
+        pm.append(row)
+    with open(os.path.join(a.outdir, 'participant_means.csv'), 'w', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=['participant', 'condition'] + outcomes); w.writeheader(); w.writerows(pm)
+
+    parts = sorted({r['participant'] for r in rows}); conds = sorted({r['condition'] for r in rows})
+    print(f'{len(parts)} participants, {len(rows)} trials, conditions: {", ".join(conds)}\n')
+    show = ['survived', 'kills', 'damageTaken', 'commandsPerMin', 'autoDecisions', 'tlx_raw']
+    print(f'{"condition":<10}' + ''.join(f'{m:>26}' for m in show))
+    for c in conds:
+        line = f'{c:<10}'
+        for m in show:
+            mean, lo, hi, n = ci([r[m] for r in pm if r['condition'] == c and m in r])
+            line += f'{mean:>10.2f} [{lo:>6.2f},{hi:>6.2f}]'
+        print(line)
+
+    # Within-subject main effects for a 2x2 autonomy x comms design.
+    by = {(r['participant'], r['condition']): r for r in pm}
+    cond_meta = {r['condition']: (r['autonomy'], r['comms']) for r in rows}
+    def effect(metric, factor_index, a_level, b_level):
+        diffs = []
+        for p in parts:
+            A = [by[(p, c)][metric] for c, meta in cond_meta.items() if meta[factor_index] == a_level and (p, c) in by and metric in by[(p, c)]]
+            B = [by[(p, c)][metric] for c, meta in cond_meta.items() if meta[factor_index] == b_level and (p, c) in by and metric in by[(p, c)]]
+            if A and B: diffs.append(st.fmean(B) - st.fmean(A))
+        return ci(diffs)
+    if len(parts) >= 2:
+        print('\nWithin-subject main effects (B − A, participant-level paired; 95% t-CI):')
+        for metric in show:
+            for fi, (a_lv, b_lv, name) in enumerate([('manual', 'adaptive', 'autonomy'), ('ideal', 'contested', 'comms')]):
+                m, lo, hi, n = effect(metric, fi, a_lv, b_lv)
+                flag = ' *' if not math.isnan(lo) and (lo > 0 or hi < 0) else ''
+                print(f'  {metric:<16} {name:<9} {b_lv:>9} − {a_lv:<8} {m:+8.2f} [{lo:+.2f}, {hi:+.2f}] n={n}{flag}')
+    print(f'\nWrote {os.path.join(a.outdir, "trials.csv")} and participant_means.csv')
+
+if __name__ == '__main__':
+    main()
