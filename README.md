@@ -257,6 +257,7 @@ condition for any protocol.
 **Writing it up?** [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md) collects
 the model equations, parameters, methodology, validation evidence, results to
 date, limitations and suggested next experiments.
+For a readable summary of the results, see [docs/FINDINGS.md](docs/FINDINGS.md).
 
 ## Swarm Lab: headless experiments
 

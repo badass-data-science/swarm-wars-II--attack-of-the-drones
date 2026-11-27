@@ -1,0 +1,122 @@
+# Findings: human–swarm supervision in the Starfighter testbed
+
+Preliminary simulation results from the Starfighter testbed, a cockpit starfighter game built to study how one human pilot supervises a wing of unmanned drones. Models, equations and full methods are in [RESEARCH_NOTES.md](RESEARCH_NOTES.md); this page summarizes what the experiments have shown so far.
+
+> **Caveat.** Every result here comes from the Swarm Lab, where a FighterAI leader (skill 0.6) stands in for the human pilot. The results describe the swarm and its policies under a competent but non-strategic leader. They do not predict human performance; that is what study mode is for.
+
+## Summary
+
+| # | Finding | Strength of evidence |
+|---|---|---|
+| 1 | Attack ends fights about 68 s sooner than Defend, at the cost of about 14 more damage to the pilot | Both paired CIs exclude zero |
+| 2 | A drone screen on the threat axis raised pilot survival against swarms from 30% to 95% | McNemar p < 0.001 |
+| 3 | Matching the weapon to the threat (flak against swarms) mattered more than any order or automation level | Large effect: wins 10–25% → 80–95% |
+| 4 | More automation gave more protection; veto held up better than consent when the operator was slow | Dose-response significant; veto vs consent not yet significant |
+| 5 | Radio degradation (latency, loss, range) had no detectable effect in these scenarios | Flat across sweeps |
+| 6 | A shared random-number stream produced a spurious "comms effect"; per-agent streams removed it | Methodological |
+
+## How the experiments were run
+
+- **Paired seeds.** Each cell uses the same set of seeds (n = 16 or 20), so each seed is a matched replicate across conditions.
+- **Common random numbers.** Every agent and subsystem draws from its own keyed random stream, so changing one setting does not reshuffle the randomness of everything else.
+- **Statistics.** McNemar's exact test for binary outcomes (win, pilot survival), paired t-intervals for continuous outcomes (time, damage), Wilson intervals for proportions. Comparisons are against a baseline cell.
+- **Determinism.** Every engagement replays bit-identically, verified by a state hash, and any lab trial can be watched in 3D with results identical to the headless run.
+
+## 1. Speed versus protection
+
+Scenario: 8 drones against 6 manned raiders, n = 16 paired seeds.
+
+| | Defend | Attack | Adaptive |
+|---|---|---|---|
+| Win rate | 81% [57–93] | 100% [81–100] | 100% [81–100] |
+| Time to win | 126 s | 69 s | 61 s |
+
+Paired against Defend:
+
+- **Attack:** Δtime −67.6 s [−93.5, −41.7]; Δpilot damage +14.2 [+4.2, +24.3].
+- **Adaptive:** Δtime −75.5 s [−97.8, −53.3]; Δpilot damage +16.1 [+6.7, +25.5].
+
+Focus fire finishes the fight faster but leaves the pilot exposed. This is a robust speed-versus-protection tradeoff.
+
+## 2. Screening: drones as a shield
+
+Scenario: 12 drones against 2 raiders and 32 kamikaze locusts, n = 20 paired seeds, lasers only.
+
+| | Defend | Screen | Adaptive (defend vs swarm) | Adaptive (screen vs swarm) |
+|---|---|---|---|---|
+| Pilot lost | 70% [48–85] | **5% [1–24]** | 85% [64–95] | 45% [26–66] |
+| Pilot damage | 198 | 41 | 207 | 160 |
+| Drones lost | 0.2 | 3.7 | 0.1 | 1.8 |
+| Wins | 10% | 0% | 5% | 15% |
+
+- **Screen vs Defend:** survival discordance 13/0, McNemar p < 0.001; Δdamage −156.6 [−192.5, −120.7]; fights run 126.8 s longer because they time out.
+- **Adaptive (screen) vs Defend:** survival discordance 5/0, p = 0.062. Against raiders alone the two adaptive variants behave identically, so adding screening costs nothing there.
+
+Interposition turns drones into a sacrificial shield. It maximizes pilot survival at the cost of drone losses and mission completion, a clean survival-versus-effectiveness Pareto tradeoff and a natural axis for studying operator preferences.
+
+## 3. Weapon–threat match dominates tactics
+
+Lasers are poorly suited to small kamikaze targets closing head-on at about 400 m/s. Giving drones a turreted, proximity-fused flak gun (520 m/s, 650 m range, ±57° cone, 10 m fuse, 14 m blast) changed outcomes more than any order or automation level.
+
+Scenario: 12 drones against 2 raiders and 32 locusts, n = 20 paired seeds, without → with flak.
+
+| | Drone share of kills | Win | Pilot lost |
+|---|---|---|---|
+| Defend | 12% → 73% | 10% → 80% | 70% → 0% |
+| Adaptive (screen vs swarm) | 5% → 62% | 25% → 95% | 45% → 5% |
+| Screen | 2% → 68% | 0% → 0% | 5% → 0% |
+
+Under Screen, pilot damage fell from 58 to 5. Flak is now on by default.
+
+Before flak, adding drones gave little: with lasers only, win rate against 2 raiders and 32 locusts saturated at about 25% from 16 drones upward (0 → 0%, 4 → 8%, 8 → 8%, 12 → 17%, 16 → 25%, 24 → 25%; n = 12).
+
+## 4. Levels of automation
+
+Scenario: 12 drones against 2 raiders and 24 locusts, n = 20 paired seeds. A simulated operator answers drone proposals with a median latency of 2.5 s and accepts 80% of them.
+
+| Level | What the human does | Δpilot damage vs manual | Pilot lost |
+|---|---|---|---|
+| Manual (Defend) | Gives every order | baseline | 60% |
+| Consent | Approves each proposal | −28.5 [−51.8, −5.2] | 35% |
+| Veto | Proposal executes unless vetoed | same as consent | 35% |
+| Adaptive | Policy acts on its own | −82.8 [−123.3, −42.3] | 30% |
+
+More automation gave more protection, in a dose-response pattern. Veto matched consent here because the operator always answered inside the veto window.
+
+**Slow operator.** At a 12 s median response:
+
+- Consent fell back to the manual baseline (pilot lost 60%, damage 204).
+- Veto kept part of the benefit (pilot lost 50%, damage 187, 2.1 auto-executions per engagement).
+
+This matches the direction reported in the levels-of-automation literature, where veto is more robust to slow or overloaded operators. The intervals are wide, so it is not yet significant; the built-in four-level human study protocol is designed to test it.
+
+## 5. Radio degradation barely mattered
+
+With the adaptive policy and a mixed threat, win rates were 62% [39–82] with an ideal radio, 81% [57–93] degraded and 88% [64–97] contested; the intervals overlap. Sweeping range from 300 m to unlimited gave 75–81%, and sweeping latency from 0 to 3 s gave 62–69%.
+
+The likely reason is that orders change only about 3 times per engagement, so delays and lost messages rarely matter. The hypothesis that latency damps the adaptive policy's order switching was not supported. Richer tasking, such as per-drone targets or sectors, should be more sensitive to the radio and is a planned experiment.
+
+## 6. Methodological lesson: common random numbers
+
+An early run showed a large "comms effect" (90% vs 50% wins). It was an artifact: all agents drew from one shared random stream, so changing the radio settings shifted every later random draw and gave each condition effectively different engagements. After giving each agent and subsystem its own keyed stream, the difference vanished. For paired comparisons in agent-based simulation, per-agent random streams are essential, and any new stochastic component in the testbed gets its own stream.
+
+## Other observations
+
+- **Manned–unmanned asymmetry.** Drones (20 g, 3.5 m radius) are rarely lost to raiders (≤ 0.4 per engagement) and score about 90% of raider kills, while the human pilot is limited to 9 g and can black out.
+- **AI pilots respect human G limits.** A G-aware stick limiter cut AI-pilot blackouts from about 32 per 180 s to about 0.
+
+## Limitations
+
+- Space flight has no aerodynamics, so turn performance is set by thruster limits rather than lift. The physiology model is first order.
+- The adaptive policy is hand-written, not learned or optimized.
+- Orders are low-bandwidth and change rarely, which may hide radio effects.
+- All results use an AI proxy for the human and must be validated with human participants in study mode.
+- Results are deterministic per browser engine; floating-point behavior may differ across engines, so studies should record the browser version.
+
+## Next experiments
+
+1. **Screen geometry:** sweep screen range (100–500 m) and disk density to raise drone kill share while keeping survival.
+2. **Order-switching cost:** add a re-tasking delay and find the best override hold time (5–40 s).
+3. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
+4. **Swarm-size scaling with flak:** drones 0–24 against locusts 8–48, looking for diminishing returns or phase transitions in win rate and wing polarization.
+5. **Trust calibration:** log overrides under adaptive autonomy and use counterfactual replay branching to test whether each override improved the outcome.
