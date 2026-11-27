@@ -222,5 +222,6 @@ low, while drones carry most of the kills (≈ 90% of raider kills).
    polarization of the wing.
 5. **Trust calibration:** log override events under adaptive autonomy and
    relate them to policy accuracy (whether the override improved the outcome
-   counterfactually). Replays make counterfactual re-simulation possible: fork
-   a replay at the override tick and continue without it.
+   counterfactually). **Implemented:** replays can be branched at any tick
+   (`Game.branchFromReplay`). Fork at the override tick and fly, or script, the
+   alternative. Both branches share the exact prefix state.

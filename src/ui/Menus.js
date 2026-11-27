@@ -227,6 +227,7 @@ export class Menus {
     const v = g.replayVerified === true ? 'Determinism verified: state hash matches the original run.' : g.replayVerified === false ? 'Warning: replay diverged from the original run.' : '';
     this._panel(ended ? 'REPLAY ENDED' : 'REPLAY PAUSED', v, [
       ...(ended ? [] : [['Resume', () => g.resume()]]),
+      ...(!ended && g.player && g.player.alive ? [['Take control from here (counterfactual branch)', () => g.branchFromReplay()]] : []),
       ['Restart replay', () => g.startGame({ replay: g.replay })],
       ['Export replay', () => g.exportReplay(g.replay)],
       ['Main menu', () => g.toMainMenu()],

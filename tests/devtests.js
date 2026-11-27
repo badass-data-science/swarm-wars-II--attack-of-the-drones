@@ -106,3 +106,24 @@ export function study(game) {
   out.replayVerified = game.replayVerified;
   return out;
 }
+
+/** Record → replay to tick 900 → branch with different input → replay the branch → verify. */
+export function branch(game) {
+  game.settings.wing = 4;
+  game.startGame({ scenario: 'combat' });
+  const ax = game.input.axes, dn = game.input.down;
+  for (let i = 0; i < 1500; i++) { ax.pitch = Math.sin(i / 40) * 0.7; ax.roll = Math.cos(i / 70) * 0.5; dn.fire = i % 90 < 40; if (i === 300) game._act('squadAttack'); game.simStep(1 / 60); }
+  game.watchReplay();
+  while (game.world.tick < 900) game._replayFrame(1 / 60);
+  const before = game.player.position.clone();
+  const ok = game.branchFromReplay();
+  for (let i = 0; i < 800; i++) { ax.pitch = -0.6; ax.roll = 0.3; dn.fire = false; if (i === 100) game._act('squadRecall'); game.simStep(1 / 60); }
+  ax.pitch = ax.roll = 0;
+  const branchEnd = game.player.position.clone();
+  const rec = game.recording;
+  game.watchReplay(rec);
+  let g = 0;
+  while (game.mode === 'replay' && g++ < 100000) game._replayFrame(1);
+  return { branched: ok, branchTick: rec.header.branchTick, ticks: rec.controls.length, actions: rec.actions.map((a) => `${a.tick}:${a.type}`),
+    divergedFromOriginal: before.distanceTo(branchEnd) > 1, replayVerified: game.replayVerified };
+}

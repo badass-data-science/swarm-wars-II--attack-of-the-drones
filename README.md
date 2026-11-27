@@ -97,6 +97,11 @@ voice installed; without it the game simply stays quiet.
   **✓ deterministic**. `scripts/smoke.sh "&wing=8&comms=degraded&presim=40&replaycheck"`
   verifies this automatically: 8 drones, lossy comms and a scripted pilot
   replay bit-identically.
+- **Counterfactual branches.** Pause a replay at any moment and choose
+  **Take control from here**. You resume flying from the exact recorded state,
+  and the branch (original prefix + your new input) is itself a deterministic,
+  exportable recording. Use it for "what if I had overridden the wing here?"
+  analyses.
 - **Mission debrief.** Charts of hull/shield, g-load vs strain, force
   counts, and a wing-order timeline with operator commands and autonomous
   decisions marked. It also reports operator workload (commands/min).

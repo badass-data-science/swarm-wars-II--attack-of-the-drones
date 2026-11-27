@@ -220,6 +220,35 @@ export class Game {
     this.startGame({ replay: rec });
   }
 
+  /**
+   * Counterfactual branch: while paused in a replay, hand control back to the
+   * pilot at the current tick. The new recording = replay prefix + live input,
+   * so the branch itself is replayable and deterministic.
+   */
+  branchFromReplay() {
+    const rec = this.replay, p = this.player, w = this.world;
+    if (!rec || !p || !p.alive) return false;
+    const rc = p.controller;
+    const nrec = new Recording({ ...rec.header, branchOf: rec.header.createdAt, branchTick: w.tick, createdAt: new Date().toISOString() });
+    nrec.controls = rec.controls.slice(0, rc.i);
+    nrec.actions = rec.actions.filter((a) => a.tick < w.tick);
+    const live = new PlayerController(this.input);
+    live.boostCfg = CONFIG.player.boost;
+    live.throttle = p.controls.throttle;
+    p.controller = new RecordingController(live, nrec);
+    this.playerController = p.controller;
+    this.recording = nrec;
+    this.replay = null;
+    this.camMode = 'cockpit';
+    this.mode = 'playing';
+    this._runEnded = false;
+    this.menus.hide();
+    this._last = performance.now();
+    this.hud.message(`BRANCHED AT t = ${w.time.toFixed(1)} s — YOU HAVE CONTROL`, '#ffc04d', 3, true);
+    this.input.requestPointerLock();
+    return true;
+  }
+
   exportReplay(rec = this.recording || this.lastRecording) {
     if (!rec) return;
     if (rec.endTick === null && this.recording === rec) { rec.endTick = this.world.tick; rec.endHash = stateHash(this.world); }
