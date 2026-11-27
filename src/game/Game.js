@@ -125,6 +125,21 @@ export class Game {
     if (params.has('autostart') || params.has('ui') || params.has('devtest')) this.menus.showMain(); else this.menus.showSplash();
   }
 
+  /** Degrade gracefully on slow GPUs: bloom off first, then lower resolution. */
+  _adaptQuality() {
+    if (this.params.has('autostart') || !['playing', 'replay', 'spectate'].includes(this.mode)) { this._slowSecs = 0; return; }
+    this._slowSecs = this._fps.value < 40 ? (this._slowSecs || 0) + 1 : 0;
+    if (this._slowSecs < 4) return;
+    this._slowSecs = 0;
+    if (this.settings.bloom) {
+      this.settings.bloom = false; this.saveSettings();
+      this.hud.message('Low frame rate: bloom disabled (re-enable in Controls & calibration)', '#ffc04d', 4);
+    } else if (this.renderer.getPixelRatio() > 1) {
+      this.renderer.setPixelRatio(1); this.resize();
+      this.hud.message('Low frame rate: render resolution reduced', '#ffc04d', 4);
+    }
+  }
+
   saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings)); } catch { /* ignore */ } }
 
   resize() {
@@ -548,7 +563,7 @@ export class Game {
     const dt = Math.min(0.1, Math.max(0, (now - this._last) / 1000));
     this._last = now;
     this._fps.frames++; this._fps.t += dt;
-    if (this._fps.t >= 1) { this._fps.value = this._fps.frames; this._fps.frames = 0; this._fps.t = 0; }
+    if (this._fps.t >= 1) { this._fps.value = this._fps.frames; this._fps.frames = 0; this._fps.t = 0; this._adaptQuality(); }
 
     this.input.update();
     this.menus.update(dt);
