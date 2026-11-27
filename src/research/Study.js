@@ -24,6 +24,24 @@ export const DEFAULT_PROTOCOL = {
   seedBase: 5000, // trial k uses seed seedBase + k (same scenarios for every participant)
 };
 
+export const LOA_PROTOCOL = {
+  name: 'loa-4level',
+  description: 'Within-subjects, 4 levels of automation (manual, consent, veto, adaptive), ideal comms. 8 drones, Normal difficulty, 150 s trials with locust swarms.',
+  trialSeconds: 150,
+  wing: 8,
+  difficulty: 'normal',
+  conditions: [
+    { id: 'MAN', autonomy: 'manual', comms: 'ideal' },
+    { id: 'CON', autonomy: 'consent', comms: 'ideal' },
+    { id: 'VET', autonomy: 'veto', comms: 'ideal' },
+    { id: 'ADA', autonomy: 'adaptive', comms: 'ideal' },
+  ],
+  seedBase: 6000,
+  firstWave: 3, // start at the swarm wave so automation choices matter immediately
+};
+
+export const PROTOCOLS = { [DEFAULT_PROTOCOL.name]: DEFAULT_PROTOCOL, [LOA_PROTOCOL.name]: LOA_PROTOCOL };
+
 export const TLX_SCALES = [
   { id: 'mental', label: 'Mental demand', hint: 'How mentally demanding was the task?' },
   { id: 'physical', label: 'Physical demand', hint: 'How physically demanding was the task?' },
@@ -50,7 +68,7 @@ export class Study {
 
   runOverrides() {
     const c = this.current, P = this.protocol;
-    return { seed: P.seedBase + this.index, wing: P.wing, difficulty: P.difficulty, autonomy: c.autonomy, comms: c.comms, timeLimit: P.trialSeconds, studyCondition: c.id };
+    return { seed: P.seedBase + this.index, wing: P.wing, difficulty: P.difficulty, autonomy: c.autonomy, comms: c.comms, timeLimit: P.trialSeconds, studyCondition: c.id, firstWave: P.firstWave || 1 };
   }
 
   /** Called by the Game when a trial ends; returns nothing (UI continues). */

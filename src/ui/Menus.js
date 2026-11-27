@@ -4,7 +4,7 @@ import { CONFIG } from '../config.js';
 import { analyze, buildDebrief } from './Debrief.js';
 import { COMMS_MODES } from '../swarm/Comms.js';
 import { AUTONOMY, AUTONOMY_LABEL } from '../swarm/Squad.js';
-import { DEFAULT_PROTOCOL, TLX_SCALES } from '../research/Study.js';
+import { DEFAULT_PROTOCOL, PROTOCOLS, TLX_SCALES } from '../research/Study.js';
 
 const el = (tag, attrs = {}, ...children) => {
   const e = document.createElement(tag);
@@ -183,17 +183,20 @@ export class Menus {
     this.current = 'study';
     const g = this.game;
     const id = el('input', { type: 'text', placeholder: 'e.g. 7', style: 'background:#0b141b;color:#cfe9ff;border:1px solid #2a4a5a;padding:6px;width:140px' });
+    const sel = el('select', { style: 'background:#0b141b;color:#cfe9ff;border:1px solid #2a4a5a;padding:6px' });
+    for (const p of Object.values(PROTOCOLS)) sel.append(el('option', { value: p.name }, p.name));
+    const desc = el('p', {}, DEFAULT_PROTOCOL.description);
+    sel.addEventListener('change', () => { desc.textContent = PROTOCOLS[sel.value].description; });
     const info = el('div', { class: 'help', html: `
-      <p>${DEFAULT_PROTOCOL.description}</p>
-      <p>Each participant flies ${DEFAULT_PROTOCOL.conditions.length} trials in a counterbalanced order (balanced Latin square keyed to the participant number),
+      <p>Each participant flies 4 trials in a counterbalanced order (balanced Latin square keyed to the participant number),
       then rates workload on the NASA-TLX. Scenarios use fixed seeds, so every participant faces the same engagements.
       All data, including a full deterministic replay of each trial, is kept in this browser and exported as one JSON file at the end.</p>
       <p>Recommended: complete Flight School first.</p>` });
     const err = el('p', { class: 'capture' }, '');
     this._panel('RESEARCH STUDY', 'Human–swarm interaction protocol', [
-      ['Begin', () => { const v = id.value.trim(); if (!v) { err.textContent = 'Enter a participant ID.'; return; } g.startStudy(v); }],
+      ['Begin', () => { const v = id.value.trim(); if (!v) { err.textContent = 'Enter a participant ID.'; return; } g.startStudy(v, PROTOCOLS[sel.value]); }],
       ['Back', () => this.showMain()],
-    ], el('div', {}, el('label', {}, 'Participant ID ', id), err, info));
+    ], el('div', {}, el('label', {}, 'Participant ID ', id), ' ', el('label', {}, 'Protocol ', sel), err, desc, info));
     setTimeout(() => id.focus(), 50);
   }
 
@@ -202,13 +205,16 @@ export class Menus {
     const g = this.game, st = g.study;
     if (st.done) { this.showStudyDone(); return; }
     const c = st.current;
-    const autoText = c.autonomy === 'adaptive'
-      ? 'Your wing is ADAPTIVE: it chooses its own orders. Any order you give takes priority for 20 seconds.'
-      : 'Your wing is MANUAL: it does only what you order (D-pad / keys 1–4).';
+    const autoText = {
+      adaptive: 'Your wing is ADAPTIVE: it chooses its own orders. Any order you give takes priority for 20 seconds.',
+      veto: 'Your wing is in VETO mode: it announces orders and carries them out after 5 seconds unless you give any order.',
+      consent: 'Your wing is in CONSENT mode: it requests orders; press the matching D-pad direction to approve. Requests expire after 10 seconds.',
+      manual: 'Your wing is MANUAL: it does only what you order (D-pad / keys 1–4).',
+    }[c.autonomy];
     this._panel(`TRIAL ${st.index + 1} OF ${st.order.length}`, `Participant ${st.participant}`, [
       ['Start trial', () => g.startStudyTrial()],
       ['Abort study (keeps data)', () => { st.download(); g.toMainMenu(); }],
-    ], el('div', { class: 'help', html: `<p>${autoText}</p><p>Survive and destroy as many raiders as you can in ${DEFAULT_PROTOCOL.trialSeconds} seconds. Radio conditions may vary between trials.</p>` }));
+    ], el('div', { class: 'help', html: `<p>${autoText}</p><p>Survive and destroy as many enemies as you can in ${st.protocol.trialSeconds} seconds. Radio conditions may vary between trials.</p>` }));
   }
 
   showTLX() {

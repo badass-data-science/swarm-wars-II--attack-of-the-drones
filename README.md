@@ -205,8 +205,13 @@ Your missiles also use proportional navigation (a = N·V_c·Ω×r̂, N = 4).
 **Main menu → Research study mode…** runs a ready-made within-subjects
 protocol for human–swarm interaction experiments:
 
-- **Design:** 2×2, wing **autonomy** (manual, adaptive) × **C2 comms** (ideal,
-  contested). 8 drones, Normal difficulty, 150 s timed trials.
+- **Protocols** (chosen on the study screen):
+  - `autonomy-x-comms-2x2`: wing autonomy (manual, adaptive) × C2 comms
+    (ideal, contested).
+  - `loa-4level`: manual, consent, veto and adaptive, with trials starting
+    at the swarm wave.
+
+  Both use 8 drones, Normal difficulty and 150 s timed trials.
 - **Counterbalancing:** a balanced Latin square (Williams design) keyed to the
   participant number, so each condition appears once per position and each
   ordered pair of conditions occurs once (first-order carryover balance).
@@ -225,7 +230,8 @@ runs a whole simulated session as a check.
 
 Analyze bundles with `python3 analysis/analyze_study.py bundles/*.json -o out/`
 (standard library only). It writes tidy CSVs, per-condition means with 95% CIs,
-and within-subject main effects for autonomy and comms.
+within-subject main effects for the 2×2, and paired differences against a baseline
+condition for any protocol.
 
 **Writing it up?** [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md) collects
 the model equations, parameters, methodology, validation evidence, results to

@@ -15,7 +15,7 @@ export class Waves {
     this.reset();
   }
   reset() { this.wave = 0; this.state = 'break'; this.timer = 3; }
-  start() { this.reset(); }
+  start() { this.reset(); const fw = this.game.run && this.game.run.firstWave; if (fw > 1) this.wave = fw - 1; }
   hudInfo() { return null; }
   dispose() {}
 

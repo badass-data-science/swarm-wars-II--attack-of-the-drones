@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { steerToward } from '../src/ai/steering.js';
 import { leadPoint } from '../src/combat/ballistics.js';
 import { emptyControls } from '../src/entities/Ship.js';
+import { PROTOCOLS } from '../src/research/Study.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
 
@@ -78,8 +79,8 @@ export function school(game, { maxPerLesson = 120 } = {}) {
 }
 
 /** Full study session: 4 trials to time limit, TLX each, then verify a stored replay. */
-export function study(game) {
-  game.startStudy('7');
+export function study(game, protocolName) {
+  game.startStudy('7', protocolName ? PROTOCOLS[protocolName] : undefined);
   const st = game.study;
   st.download = () => {}; // no file dialogs in tests
   const out = { order: st.order.map((i) => st.protocol.conditions[i].id), trials: [] };
@@ -127,3 +128,5 @@ export function branch(game) {
   return { branched: ok, branchTick: rec.header.branchTick, ticks: rec.controls.length, actions: rec.actions.map((a) => `${a.tick}:${a.type}`),
     divergedFromOriginal: before.distanceTo(branchEnd) > 1, replayVerified: game.replayVerified };
 }
+
+export function studyLOA(game) { return study(game, 'loa-4level'); }

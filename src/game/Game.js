@@ -630,7 +630,7 @@ export class Game {
     }
   }
 
-  startStudy(participant) { this.study = new Study(this, participant); this.menus.showStudyBrief(); }
+  startStudy(participant, protocol) { this.study = new Study(this, participant, protocol); this.menus.showStudyBrief(); }
   startStudyTrial() { this.startGame({ scenario: 'combat', overrides: this.study.runOverrides() }); }
 
   _sampleScope() {

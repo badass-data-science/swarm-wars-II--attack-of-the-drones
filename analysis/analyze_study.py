@@ -94,13 +94,23 @@ def main():
             B = [by[(p, c)][metric] for c, meta in cond_meta.items() if meta[factor_index] == b_level and (p, c) in by and metric in by[(p, c)]]
             if A and B: diffs.append(st.fmean(B) - st.fmean(A))
         return ci(diffs)
-    if len(parts) >= 2:
+    if len(parts) >= 2 and set(m[0] for m in cond_meta.values()) <= {'manual', 'adaptive'}:
         print('\nWithin-subject main effects (B − A, participant-level paired; 95% t-CI):')
         for metric in show:
             for fi, (a_lv, b_lv, name) in enumerate([('manual', 'adaptive', 'autonomy'), ('ideal', 'contested', 'comms')]):
                 m, lo, hi, n = effect(metric, fi, a_lv, b_lv)
                 flag = ' *' if not math.isnan(lo) and (lo > 0 or hi < 0) else ''
                 print(f'  {metric:<16} {name:<9} {b_lv:>9} − {a_lv:<8} {m:+8.2f} [{lo:+.2f}, {hi:+.2f}] n={n}{flag}')
+    if len(parts) >= 2:
+        base = sorted(conds)[0]
+        print(f'\nPaired differences vs {base} (participant-level, 95% t-CI):')
+        for c in conds:
+            if c == base: continue
+            for metric in show:
+                d = [by[(p, c)][metric] - by[(p, base)][metric] for p in parts if (p, c) in by and (p, base) in by and metric in by[(p, c)] and metric in by[(p, base)]]
+                m, lo, hi, n = ci(d)
+                flag = ' *' if not math.isnan(lo) and (lo > 0 or hi < 0) else ''
+                print(f'  {c:<6} {metric:<16} {m:+8.2f} [{lo:+.2f}, {hi:+.2f}] n={n}{flag}')
     print(f'\nWrote {os.path.join(a.outdir, "trials.csv")} and participant_means.csv')
 
 if __name__ == '__main__':
