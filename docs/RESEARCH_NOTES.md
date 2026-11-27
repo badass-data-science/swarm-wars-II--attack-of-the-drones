@@ -31,6 +31,10 @@ All results use paired seeds with common random numbers. Details are in §4.
 6. **Methodological lesson.** A shared RNG stream produced a spurious
    "comms effect" (90% vs 50%). Per-agent keyed streams (CRN) are essential
    for valid paired comparisons in agent-based simulation.
+7. **Screen placement is a dynamics problem.** For a reactively deployed
+   screen, moving the slot from 220 to 500 m cut pilot damage from 114 to 2
+   (Δ −113 [−133, −93], n = 40) because the defense starts deeper. A
+   pre-deployed screen prefers 220 m (wider angular coverage).
 
 ## 1. Purpose
 
@@ -139,8 +143,8 @@ That is a known pursuit pathology, and it was diagnosed from trial traces.
   matching of the leader's roll.
 - **Screen (interposition):** threat axis û = normalize(Σ_h w_h (x_h − x_L)/|x_h − x_L|),
   with w_h = 1/d for locusts and 0.5/d for others, within 2.5 km, smoothed
-  over time. Slots form a sunflower disk perpendicular to û at 220 m:
-  r_i = 34√(i + ½) m, θ_i = i·137.5°. Drones face û and engage the nearest
+  over time. Slots form a sunflower disk perpendicular to û at R = 500 m
+  (220 m before the §4 geometry sweep): r_i = s√(i + ½) with s = 34 m, θ_i = i·137.5°. Drones face û and engage the nearest
   hostile within 420 m of their slot, with a penalty for already-assigned
   targets.
 - **Combat:** reuses the dogfight AI (attack, break off, evade) with the
@@ -296,6 +300,42 @@ This direction matches the LOA literature (veto is more robust to slow or
 overloaded operators). Intervals are wide, so it is not yet significant.
 The human study should include an LOA factor to test it with real operators.
 
+**Screen geometry sweep (12 drones, 2 raiders + 32 locusts, flak on).**
+Sweepable as `screenRange` and `screenSpacing` in the Swarm Lab.
+
+| Screen range R | 220 m | 300 m | 400 m | 500 m | 650 m |
+|---|---|---|---|---|---|
+| Adaptive: pilot damage (n = 40) | 114 | 92 | 55 | **2** | 3 |
+| Adaptive: win | 88% | 100% | 92% | 100% | 100% |
+| Adaptive: pilot lost | 10% | 0% | 0% | 0% | 0% |
+| Screen (pre-deployed): pilot damage (n = 20) | 5 | 18 | 51 | 33 | — |
+
+- **Adaptive, paired against R = 220 (n = 40):** Δdamage at 500 m −113.0
+  [−132.7, −93.2]; at 400 m −59.2 [−77.8, −40.7]; at 300 m −22.1
+  [−35.0, −9.1]. Survival discordance 4/0 at every R ≥ 300 m. Time to win
+  unchanged.
+- **Mechanism (trace of 20 seeds).** At R = 220 m all pilot damage came from
+  locusts during the screen (104 per trial), and flak killed locusts at a
+  median of 158 m from the pilot. At R = 500 m, kills happened at a median of
+  384 m and no locust reached the pilot. The adaptive policy deploys the
+  screen reactively from escort formation at t ≈ 2.5 s; the first kill comes
+  at t ≈ 5 s.
+  With R = 220 m, the wing's mean depth along û at the first kill was −26 m
+  (still level with the pilot); with R = 500 m it was +121 m, and +332 m at
+  10 s. A farther slot gives a larger formation error, so the P-law drives a
+  faster outward transit, and it moves the engagement boundary (slot + 420 m)
+  outward, so defense starts deeper.
+- **Pre-deployment reverses the optimum.** Pure-Screen lab trials spawn the
+  drones already on their slots. A pre-deployed screen works best close in
+  (5 damage at 220 m vs 33 at 500 m), consistent with angular coverage: the
+  12-drone disk (radius ≈ 118 m) subtends ±28° at 220 m but only ±13° at
+  500 m. In play, screens are ordered reactively, so 500 m is the default.
+- **Disk spacing s = 15–75 m had no detectable effect** (Screen damage 0–12;
+  adaptive 80–121, wins 85–95%) at R = 220 m.
+- **Design implication:** optimal interposition geometry depends on the
+  deployment dynamics, not geometry alone. A two-stage policy (deploy long,
+  then contract to a wider-coverage hold) is the natural next test.
+
 ## 5. Limitations
 
 - Space flight has no aerodynamics, so turn performance is set by thruster
@@ -332,7 +372,9 @@ The human study should include an LOA factor to test it with real operators.
    measurable effect on screening accuracy (about 5%). The limit is geometric:
    head-on shots at 2.5 m targets closing at about 400 m/s. A proximity-fused
    flak weapon for drones is the logical next test.
-1b. **Screen geometry optimization:** sweep screen range (100–500 m) and disk
+1b. ~~Screen geometry optimization~~: **done** (§4); default R raised from
+   220 to 500 m. Remaining: a two-stage deploy-long-then-contract policy and a
+   point-defense firing rule. Original plan: sweep screen range (100–500 m) and disk
    density, and add a point-defense firing rule (lead with closing speed) to
    raise drone kill share while keeping survival.
 2. **Order-switching cost:** add a re-tasking delay and measure the optimal

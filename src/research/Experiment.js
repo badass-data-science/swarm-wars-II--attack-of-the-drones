@@ -41,6 +41,8 @@ export const SWEEPABLE = {
   opLatency: { label: 'operator response latency, median (s)', apply: (o, v) => { o.opLatency = v; } },
   opAccept: { label: 'operator approval probability', apply: (o, v) => { o.opAccept = v; } },
   flak: { label: 'drone flak (0 = off, 1 = on)', apply: (o, v) => { o.flak = !!v; } },
+  screenRange: { label: 'screen range from leader (m)', apply: (o, v) => { o.screenRange = v; } },
+  screenSpacing: { label: 'screen disk spacing (m)', apply: (o, v) => { o.screenSpacing = v; } },
 };
 
 /**
@@ -69,7 +71,7 @@ class SimOperator {
   }
 }
 
-export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', commsOver = null, droneGLimit = null, opLatency = 2.5, opAccept = 0.8, flak = CONFIG.drone.flak.enabled, raiderSkill = 0.6, leaderSkill = 0.6, maxTime = 180, withAsteroids = true, world: hostWorld = null, withMesh = false }) {
+export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', commsOver = null, droneGLimit = null, opLatency = 2.5, opAccept = 0.8, flak = CONFIG.drone.flak.enabled, raiderSkill = 0.6, leaderSkill = 0.6, screenRange = null, screenSpacing = null, maxTime = 180, withAsteroids = true, world: hostWorld = null, withMesh = false }) {
   // Headless by default; the game passes its own world (withMesh) to spectate a trial in 3D.
   let world;
   if (hostWorld) {
@@ -96,6 +98,8 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
   else squad.order = order;
   const operator = (order === 'consent' || order === 'veto') ? new SimOperator(world, squad, { latency: opLatency, accept: opAccept }) : null;
   squad.formation = formation;
+  if (screenRange !== null) squad.screenRange = screenRange;
+  if (screenSpacing !== null) squad.screenSpacing = screenSpacing;
   for (let i = 0; i < drones; i++) {
     const d = createDrone(world, { name: `D${i + 1}`, withMesh, flak });
     if (droneGLimit) d.flight.p = { ...d.flight.p, gLimit: droneGLimit, rcsThrust: d.flight.p.mass * Math.min(150, droneGLimit * 9.81) };

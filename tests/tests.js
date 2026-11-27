@@ -147,7 +147,7 @@ test('Screen: slots lie on a disk perpendicular to the threat axis at screenRang
   mk('red', 'locust', 2000); // threat on +x
   const sq = new Squad(w, L); ds.forEach((d) => sq.add(d)); sq.setOrder('screen');
   for (let i = 0; i < 30; i++) sq._updateThreatAxis(w.hostilesOf('blue')); // axis is smoothed (50%/update)
-  for (const d of ds) { const p = sq.slotFor(d, new THREE.Vector3()); near(p.x, sq.screenRange, 1, 'on the plane x = 220'); }
+  for (const d of ds) { const p = sq.slotFor(d, new THREE.Vector3()); near(p.x, sq.screenRange, 1, 'on the plane x = screenRange'); }
 });
 test('control activity: reversal rate and RMS of a known stick signal', () => {
   // 1 Hz square-ish wave on pitch for 60 s → 2 reversals per second → 120 /min

@@ -23,6 +23,8 @@ try {
       raiders: num('raiders', 2), locusts: num('locusts', 16), raiderSkill: num('rskill', 0.6), leaderSkill: num('lskill', 0.6), maxTime: num('maxTime', 180) };
     if (params.has('flak')) sp.flak = params.get('flak') !== '0';
     if (params.has('opLatency')) sp.opLatency = num('opLatency', 2.5);
+    if (params.has('screenRange')) sp.screenRange = num('screenRange', 500);
+    if (params.has('screenSpacing')) sp.screenSpacing = num('screenSpacing', 34);
     if (params.has('opAccept')) sp.opAccept = num('opAccept', 0.8);
     game.startSpectate(sp);
   }

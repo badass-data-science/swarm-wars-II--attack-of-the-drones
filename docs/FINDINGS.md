@@ -14,6 +14,7 @@ Preliminary simulation results from the Starfighter testbed, a cockpit starfight
 | 4 | More automation gave more protection; veto held up better than consent when the operator was slow | Dose-response significant; veto vs consent not yet significant |
 | 5 | Radio degradation (latency, loss, range) had no detectable effect in these scenarios | Flat across sweeps |
 | 6 | A shared random-number stream produced a spurious "comms effect"; per-agent streams removed it | Methodological |
+| 7 | Placing a reactively deployed screen 500 m out instead of 220 m cut pilot damage from 114 to 2, because the defense starts deeper | Δ −113 [−133, −93], n = 40 |
 
 ## How the experiments were run
 
@@ -100,6 +101,25 @@ The likely reason is that orders change only about 3 times per engagement, so de
 
 An early run showed a large "comms effect" (90% vs 50% wins). It was an artifact: all agents drew from one shared random stream, so changing the radio settings shifted every later random draw and gave each condition effectively different engagements. After giving each agent and subsystem its own keyed stream, the difference vanished. For paired comparisons in agent-based simulation, per-agent random streams are essential, and any new stochastic component in the testbed gets its own stream.
 
+## 7. Screen geometry: where to put the shield
+
+Scenario: 12 drones against 2 raiders and 32 locusts, flak on. Two parameters were swept: the screen range R (distance of the drone disk from the pilot along the threat axis) and the disk spacing s (the sunflower-disk spacing constant; slot i sits at radius s·√(i + ½)).
+
+| Screen range R | 220 m | 300 m | 400 m | 500 m | 650 m |
+|---|---|---|---|---|---|
+| Adaptive: pilot damage (n = 40) | 114 | 92 | 55 | **2** | 3 |
+| Adaptive: win | 88% | 100% | 92% | 100% | 100% |
+| Adaptive: pilot lost | 10% | 0% | 0% | 0% | 0% |
+| Screen, pre-deployed: pilot damage (n = 20) | 5 | 18 | 51 | 33 | — |
+
+- **Adaptive, paired against R = 220 m (n = 40):** Δpilot damage −22.1 [−35.0, −9.1] at 300 m, −59.2 [−77.8, −40.7] at 400 m, and −113.0 [−132.7, −93.2] at 500 m. Time to win did not change.
+- **Why it works.** A trace of 20 seeds shows that at 220 m all pilot damage came from locusts that leaked through the screen, and flak killed locusts at a median of 158 m from the pilot. At 500 m the median kill was 384 m out and no locust reached the pilot.
+- **It is a dynamics effect, not just geometry.** The adaptive policy orders the screen from escort formation about 2.5 s before the first kill. With a 220 m slot the wing was still level with the pilot at first contact (mean depth −26 m); with a 500 m slot it was already 121 m out, and 332 m out at 10 s. A farther slot gives the formation controller a larger error to close, so the drones move out faster, and it pushes their engagement boundary (slot + 420 m) away from the pilot.
+- **A pre-deployed screen prefers to be close.** Lab trials that start in Screen spawn the drones already on their slots. That screen does best at 220 m, consistent with angular coverage: the 12-drone disk (radius about 118 m) covers ±28° at 220 m but only ±13° at 500 m.
+- **Disk spacing did not matter.** Spacing from 15 to 75 m gave no detectable change (Screen pilot damage 0–12; adaptive 80–121, wins 85–95%).
+
+Because a screen is always ordered reactively in play, the game's default screen range is now 500 m. Note that the earlier results in sections 2–4 used 220 m. The obvious next test is a two-stage policy: deploy long to start the defense early, then contract toward 220 m for wider coverage.
+
 ## Other observations
 
 - **Manned–unmanned asymmetry.** Drones (20 g, 3.5 m radius) are rarely lost to raiders (≤ 0.4 per engagement) and score about 90% of raider kills, while the human pilot is limited to 9 g and can black out.
@@ -115,7 +135,7 @@ An early run showed a large "comms effect" (90% vs 50% wins). It was an artifact
 
 ## Next experiments
 
-1. **Screen geometry:** sweep screen range (100–500 m) and disk density to raise drone kill share while keeping survival.
+1. **Two-stage screen:** deploy long (500 m), then contract to a closer, wider-coverage hold; compare against fixed ranges.
 2. **Order-switching cost:** add a re-tasking delay and find the best override hold time (5–40 s).
 3. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
 4. **Swarm-size scaling with flak:** drones 0–24 against locusts 8–48, looking for diminishing returns or phase transitions in win rate and wing polarization.

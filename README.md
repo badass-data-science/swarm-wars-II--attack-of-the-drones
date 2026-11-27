@@ -157,7 +157,7 @@ and roughly 6 g sustained. You command them; they fly themselves.
 |---|---|
 | ↑ / 1 **Attack** | Focus fire on your selected target (else the nearest hostile), then the next one |
 | ↓ / 2 **Defend** | Engage threats within 1.4 km of you or attacking you, spread round-robin |
-| ↓↓ (press again) **Screen** | Interpose: a disk of drones on the threat axis about 220 m out, facing the threat, engaging what crosses it |
+| ↓↓ (press again) **Screen** | Interpose: a disk of drones on the threat axis about 500 m out, facing the threat, engaging what crosses it |
 | ← / 3 **Form up** | Formation flight (press again: wedge → line → column → ring) |
 | → / 4 **Recall** | Tight escort, weapons hold |
 

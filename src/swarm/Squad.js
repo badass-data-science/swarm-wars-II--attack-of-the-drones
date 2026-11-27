@@ -67,7 +67,8 @@ export class Squad {
     this.consentWindow = 10;
     this.proposalStats = { proposed: 0, accepted: 0, vetoed: 0, autoExecuted: 0, expired: 0, latencies: [] };
     this.orderTime = { attack: 0, defend: 0, formUp: 0, recall: 0, screen: 0 };
-    this.screenRange = 220;
+    this.screenRange = 500;   // m, disk centre distance from the leader along the threat axis (sweep-optimized; see RESEARCH_NOTES §4)
+    this.screenSpacing = 34;  // m, sunflower-disk spacing constant (slot i at radius spacing·√(i+½))
     // Adaptive policy's response to a close swarm. 'screen' chosen on evidence:
     // vs 32 locusts it cut leader losses 85% → 45% at no cost vs raiders (docs/RESEARCH_NOTES.md §4).
     this.swarmResponse = 'screen';
@@ -162,7 +163,7 @@ export class Squad {
       const u = this.threatAxis;
       _a.set(0, 1, 0).cross(u); if (_a.lengthSq() < 1e-6) _a.set(1, 0, 0).cross(u);
       _a.normalize(); _b.crossVectors(u, _a);
-      const r = 34 * Math.sqrt(Math.max(0, i) + 0.5), th = Math.max(0, i) * GOLDEN;
+      const r = this.screenSpacing * Math.sqrt(Math.max(0, i) + 0.5), th = Math.max(0, i) * GOLDEN;
       return out.copy(this.leader.position).addScaledVector(u, this.screenRange).addScaledVector(_a, r * Math.cos(th)).addScaledVector(_b, r * Math.sin(th));
     }
     this.slotOffset(Math.max(0, i), alive.length, out, b.formation, b.order);
