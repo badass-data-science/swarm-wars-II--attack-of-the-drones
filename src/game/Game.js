@@ -171,7 +171,7 @@ export class Game {
     this.replay = replay;
     this.recording = replay ? null : new Recording(run);
     const pc = replay ? new ReplayController(replay) : new RecordingController(live, this.recording);
-    const player = new Ship({ world: w, team: 'blue', kind: 'player', name: 'You', stats: CONFIG.player, mesh: createPlayerModel(), controller: pc, pilot: { ...CONFIG.pilot, tolerance: diff.pilotTolerance } });
+    const player = new Ship({ world: w, team: 'blue', kind: 'player', name: 'You', stats: CONFIG.player, mesh: createPlayerModel(), controller: pc, pilot: { ...CONFIG.pilot, tolerance: school ? CONFIG.pilot.tolerance : diff.pilotTolerance } }); // school teaches real physiology
     player.mesh.visible = false;
     player.shieldRegen *= diff.playerShieldRegen;
     player.object.position.set(0, 0, 800);

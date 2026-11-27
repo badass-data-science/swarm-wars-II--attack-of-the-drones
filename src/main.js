@@ -59,6 +59,15 @@ try {
   document.body.append(pre);
 }
 
+// ?devtest=name: run a scripted gameplay test from tests/devtests.js.
+if (params.has('devtest') && window.__game) {
+  import('../tests/devtests.js').then((m) => {
+    let out;
+    try { out = m[params.get('devtest')](window.__game); } catch (e) { out = { error: String(e && e.stack || e) }; }
+    const pre = document.createElement('pre'); pre.id = 'devtest'; pre.textContent = JSON.stringify(out); document.body.append(pre);
+  });
+}
+
 // ?selftest: after a few seconds, write a JSON status report into the DOM
 // (read by scripts/smoke.sh via headless Chromium --dump-dom).
 if (params.has('selftest')) {

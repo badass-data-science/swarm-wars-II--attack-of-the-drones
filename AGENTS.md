@@ -7,11 +7,16 @@ physically meaningful models, linear approximations, measurable quantities,
 SI units, reproducibility and telemetry over arcade hacks.
 
 ## Run / test
+- **`scripts/check.sh`: run the full suite before committing** (unit tests,
+  headless boots, replay determinism, and the Flight School autopilot student).
 - `scripts/serve.sh`: static server (no build step). ES modules plus an import map.
 - `scripts/test.sh`: headless unit tests (`tests/tests.js`). **Keep these passing.**
 - `scripts/smoke.sh [query] [outdir]`: headless boot. It prints the `?selftest` JSON
   (`errors` must be empty) and writes a screenshot to `.smoke/`. Snap Chromium
   cannot write to `/tmp`, so the output stays inside the repo (git-ignored).
+- `scripts/devtest.sh school`: the "autopilot student" flies every Flight School
+  lesson through the real input layer (`tests/devtests.js`). If you add or change
+  a lesson, teach the student how to pass it.
 - Headless WebGL (SwiftShader) is slow. Use `&presim=N` to fast-forward.
 
 ## Architecture (src/)

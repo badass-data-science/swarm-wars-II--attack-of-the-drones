@@ -223,8 +223,10 @@ Takeaways:
 ## Tests
 
 ```bash
+scripts/check.sh   # everything below, plus the replay-determinism and Flight School checks
 scripts/test.sh    # unit tests (physics, control, pilot model, input), headless Chromium
 scripts/smoke.sh   # boots the game headless, prints an error/status report, saves .smoke/smoke.png
+scripts/devtest.sh school   # "autopilot student" completes every Flight School lesson via the input layer
 ```
 
 ## Is the browser fast enough?

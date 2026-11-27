@@ -26,6 +26,7 @@ export class Recording {
 export class RecordingController {
   constructor(inner, rec) { this.inner = inner; this.rec = rec; }
   get throttle() { return this.inner.throttle; }
+  set throttle(v) { this.inner.throttle = v; }
   get boostFuel() { return this.inner.boostFuel; }
   get boostMax() { return this.inner.boostMax; }
   update(ship, dt) {
