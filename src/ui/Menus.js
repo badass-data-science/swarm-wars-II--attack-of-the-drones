@@ -88,9 +88,29 @@ export class Menus {
     return p;
   }
 
+  /** First screen: a real user gesture is required to unlock audio/speech
+   *  (browsers do not count gamepad presses as user activation). */
+  showSplash() {
+    this.current = 'splash';
+    const g = this.game;
+    const go = () => {
+      window.removeEventListener('keydown', go, true);
+      window.removeEventListener('pointerdown', go, true);
+      g.audio.start();
+      if (g.voice.synth) { try { g.voice.synth.speak(new SpeechSynthesisUtterance('')); } catch { /* ignore */ } }
+      this.showMain();
+    };
+    window.addEventListener('keydown', go, true);
+    window.addEventListener('pointerdown', go, true);
+    this._panel('STARFIGHTER', 'Cockpit combat prototype — swarm research testbed', [], el('div', { class: 'help', html: `
+      <p style="font-size:18px;color:#7dffc4">Click or press any key to begin</p>
+      <p>(Browsers only enable sound after a mouse click or key press — a gamepad button doesn't count.)</p>
+      <p>Then press a button on your joystick so the browser exposes it.</p>` }));
+  }
+
   showMain() {
     this.current = 'main';
-    const help = el('div', { class: 'help', html: `
+    const help = el('details', { class: 'help', html: `<summary>Controls reference</summary>
       <table>
       <tr><th></th><th>Gamepad (Dual Action / Xbox)</th><th>Flight stick</th><th>Keyboard + mouse</th></tr>
       <tr><td>Pitch / roll</td><td>Left stick</td><td>Stick</td><td>Mouse, or arrows (↑ nose down)</td></tr>
@@ -115,7 +135,7 @@ export class Menus {
         const sizes = CONFIG.wingSizes; g.settings.wing = sizes[(sizes.indexOf(g.settings.wing) + 1) % sizes.length]; g.saveSettings();
         const f = this.focus; this.showMain(); this._setFocus(f);
       }],
-      ...(g.settings.wing ? [[`Wing autonomy: ${g.settings.autonomy === 'adaptive' ? 'Adaptive (auto orders)' : 'Manual (your orders only)'}  (change)`, () => {
+      ...(g.settings.wing ? [[`Wing autonomy: ${g.settings.autonomy === 'adaptive' ? 'Adaptive' : 'Manual'}  (change)`, () => {
         g.settings.autonomy = g.settings.autonomy === 'adaptive' ? 'manual' : 'adaptive'; g.saveSettings();
         const f = this.focus; this.showMain(); this._setFocus(f);
       }], [`Wing comms (C2): ${COMMS_MODES[g.settings.comms].label}  (change)`, () => {

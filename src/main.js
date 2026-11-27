@@ -63,6 +63,7 @@ try {
 if (params.has('ui') && window.__game) {
   const g = window.__game, ui = params.get('ui');
   if (ui === 'studystart') g.menus.showStudyStart();
+  else if (ui === 'main') { g.settings.wing = 8; g.menus.showMain(); }
   else {
     g.startStudy('3');
     if (ui === 'tlx') { g.study.recordTrial({ survived: true, kills: 5 }, null); g.menus.showTLX(); }

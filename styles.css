@@ -4,15 +4,17 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
 #game, #hud { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
 #hud { pointer-events: none; }
 #tunnel { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.2s; }
-#overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(0,0,0,0.25), rgba(0,0,0,0.75)); overflow: auto; padding: 24px; }
+#overlay { position: fixed; inset: 0; display: flex; align-items: flex-start; justify-content: center; background: radial-gradient(ellipse at center, rgba(0,0,0,0.25), rgba(0,0,0,0.75)); overflow: auto; padding: 24px; }
 #overlay.hidden { display: none; }
-.panel { background: var(--bg); border: 1px solid var(--dim); padding: 28px 36px; max-width: 760px; width: 100%; box-shadow: 0 0 40px rgba(125,255,196,0.08); }
+.panel { margin: auto; background: var(--bg); border: 1px solid var(--dim); padding: 28px 36px; max-width: 760px; width: 100%; box-shadow: 0 0 40px rgba(125,255,196,0.08); }
 .panel.wide { max-width: 1000px; max-height: calc(100vh - 48px); overflow: auto; }
 h1 { margin: 0 0 6px; letter-spacing: 0.3em; font-size: 28px; }
 h2 { font-size: 14px; letter-spacing: 0.2em; color: var(--amber); margin: 22px 0 8px; }
 .sub { color: var(--dim); margin: 0 0 20px; }
 .device { font-size: 12px; color: var(--amber); margin: 10px 0; }
-.menu-buttons { display: flex; flex-direction: column; gap: 8px; margin: 14px 0; max-width: 340px; }
+.menu-buttons { display: flex; flex-direction: column; gap: 6px; margin: 14px 0; max-width: 520px; }
+button { padding: 8px 14px; }
+details summary { cursor: pointer; color: var(--amber); font-size: 13px; margin: 8px 0; }
 .menu-buttons.row { flex-direction: row; max-width: none; }
 button { background: transparent; color: var(--fg); border: 1px solid var(--dim); padding: 10px 16px; font: inherit; text-align: left; cursor: pointer; letter-spacing: 0.08em; }
 button:hover, button.focus { background: rgba(125,255,196,0.14); border-color: var(--fg); }

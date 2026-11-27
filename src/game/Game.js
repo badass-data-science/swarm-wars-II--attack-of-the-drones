@@ -121,7 +121,7 @@ export class Game {
     this.resize();
     // Idle camera for the menu: slowly drift through the field.
     this.camera.position.set(0, 0, 900);
-    this.menus.showMain();
+    if (params.has('autostart') || params.has('ui') || params.has('devtest')) this.menus.showMain(); else this.menus.showSplash();
   }
 
   saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings)); } catch { /* ignore */ } }
