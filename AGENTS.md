@@ -32,6 +32,7 @@ cockpit/             3D cockpit (separate scene/camera) + canvas instrument scre
 hud/Hud              2D canvas HUD overlay
 fx/, world/, audio/  cosmetic effects, environment/models, WebAudio synth
 research/Telemetry   10 Hz snapshots + events → JSON
+research/Replay      recordings (controls + actions per tick), state hash for determinism
 research/Experiment  headless trials + stats (Wilson CI); UI in lab/, CLI scripts/lab.sh
 swarm/Squad          player's drone wing: intent vs per-drone belief, autonomy, formations, assignment
 swarm/Comms          C2 radio: range, latency, loss, mesh relay, heartbeat (deterministic)
@@ -50,6 +51,10 @@ ui/Menus             DOM menus and the controls/calibration screen
   `roll` (+ = right), `throttle` 0..1, `boost`, `firePrimary`, `fireSecondary`.
   Controllers implement `update(ship, dt) → controls`. They may also implement
   `onDamaged`.
+- **Pilot actions.** Every discrete pilot action that affects the simulation
+  must go through `Game._act(type)` so it is recorded and replayed. Run
+  `scripts/smoke.sh "&wing=8&comms=degraded&presim=40&replaycheck"` after any
+  sim change; `replayVerified` must be `true`.
 - **Determinism.** The simulation advances only in `Game.simStep(1/60)`. All
   gameplay randomness uses `world.rng`. Cosmetic effects may use `Math.random`.
   Never put gameplay logic in `updateVisuals`.

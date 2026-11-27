@@ -121,6 +121,8 @@ export class Menus {
         const f = this.focus; this.showMain(); this._setFocus(f);
       }]] : []),
       ['Controls & calibration', () => this.showControls('main')],
+      ...(g.lastRecording || g.recording ? [['Watch last replay', () => g.watchReplay(g.lastRecording || g.recording)]] : []),
+      ['Load replay file…', () => g.loadReplayFile()],
     ], extra);
   }
 
@@ -132,6 +134,8 @@ export class Menus {
       ...(sc && sc.kind === 'school' ? [['Skip this lesson', () => { sc.skip(); this.game.resume(); }]] : []),
       ['Controls & calibration', () => this.showControls('pause')],
       ['Mission debrief', () => this.showDebrief()],
+      ['Watch replay (so far)', () => this.game.watchReplay()],
+      ['Export replay', () => this.game.exportReplay()],
       ['Export telemetry (JSON)', () => this.game.telemetry.download()],
       ['Restart', () => this.game.startGame()],
       ['Main menu', () => this.game.toMainMenu()],
@@ -150,11 +154,25 @@ export class Menus {
     panel.classList.add('wide');
   }
 
+  showReplayMenu(ended = false) {
+    this.current = 'replay';
+    const g = this.game;
+    const v = g.replayVerified === true ? 'Determinism verified: state hash matches the original run.' : g.replayVerified === false ? 'Warning: replay diverged from the original run.' : '';
+    this._panel(ended ? 'REPLAY ENDED' : 'REPLAY PAUSED', v, [
+      ...(ended ? [] : [['Resume', () => g.resume()]]),
+      ['Restart replay', () => g.startGame({ replay: g.replay })],
+      ['Export replay', () => g.exportReplay(g.replay)],
+      ['Main menu', () => g.toMainMenu()],
+    ]);
+  }
+
   showGameOver(stats) {
     this.current = 'over';
     const p = el('div', {}, el('p', { class: 'sub' }, `Score ${stats.score} — Wave ${stats.wave} — Kills ${stats.kills} — Accuracy ${stats.accuracy}%`), this._debrief());
     const panel = this._panel('FIGHTER DESTROYED', null, [
       ['Relaunch', () => this.game.startGame()],
+      ['Watch replay', () => this.game.watchReplay()],
+      ['Export replay', () => this.game.exportReplay()],
       ['Export telemetry (JSON)', () => this.game.telemetry.download()],
       ['Main menu', () => this.game.toMainMenu()],
     ], p);

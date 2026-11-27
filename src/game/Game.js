@@ -26,6 +26,8 @@ import { InputManager } from '../input/InputManager.js';
 import { Telemetry } from '../research/Telemetry.js';
 import { Menus } from '../ui/Menus.js';
 import { Waves } from './Waves.js';
+import { Recording, RecordingController, ReplayController, stateHash } from '../research/Replay.js';
+import { createPlayerModel } from '../world/models.js';
 import { FlightSchool } from './FlightSchool.js';
 import { dampFactor } from '../core/math.js';
 
@@ -106,7 +108,7 @@ export class Game {
     window.addEventListener('keydown', (e) => {
       if (e.code === 'F9') { e.preventDefault(); this.telemetry.download(); }
       if (e.code === 'KeyC' && this.mode === 'playing') this.input.centerMouse();
-      if (e.code === 'KeyN' && this.mode === 'playing' && this.scenario && this.scenario.skip) this.scenario.skip();
+      if (e.code === 'KeyN' && this.mode === 'playing' && this.scenario && this.scenario.skip) this._act('skipLesson');
     });
 
     this.resize();
@@ -132,9 +134,12 @@ export class Game {
 
   setDifficulty(id) { this.difficultyId = id; this.settings.difficulty = id; this.saveSettings(); }
 
-  /** @param {{scenario?: 'combat'|'school'}} opts */
+  /**
+   * @param {{scenario?: 'combat'|'school', wing?: number, replay?: Recording}} opts
+   */
   startGame(opts = this.lastStart) {
-    this.lastStart = opts;
+    const replay = opts.replay || null;
+    if (!replay) this.lastStart = opts;
     this.audio.start();
     this.menus.hide();
     const w = this.world;
@@ -142,17 +147,30 @@ export class Game {
     w.clearShips();
     this.effects.clear();
     this.runIndex++;
-    w.rng.seed(this.baseSeed + this.runIndex - 1);
+    // Run configuration: from the replay header, or from current settings.
+    const school0 = opts.scenario === 'school';
+    const run = replay ? { ...replay.header } : {
+      seed: this.baseSeed + this.runIndex - 1, scenario: opts.scenario || 'combat',
+      difficulty: this.difficultyId, wing: opts.wing !== undefined ? opts.wing : (school0 ? 0 : this.settings.wing),
+      autonomy: this.settings.autonomy, comms: this.settings.comms, createdAt: new Date().toISOString(),
+    };
+    this.run = run;
+    opts = { ...opts, scenario: run.scenario };
+    w.rng.seed(run.seed);
     w.time = 0; w.tick = 0;
     this.telemetry.reset({ run: this.runIndex, baseSeed: this.baseSeed });
     this.stats = { score: 0, kills: 0, shots: 0, hits: 0 };
     const school = opts.scenario === 'school';
-    const diff = school ? CONFIG.difficulty.trainee : this.difficulty;
+    const diff = school ? CONFIG.difficulty.trainee : CONFIG.difficulty[run.difficulty] || this.difficulty;
     this.telemetry.meta.scenario = opts.scenario; this.telemetry.meta.difficulty = school ? 'school' : this.difficultyId;
 
-    const pc = new PlayerController(this.input);
-    pc.boostCfg = CONFIG.player.boost;
-    const player = new Ship({ world: w, team: 'blue', kind: 'player', name: 'You', stats: CONFIG.player, controller: pc, pilot: { ...CONFIG.pilot, tolerance: diff.pilotTolerance } });
+    const live = new PlayerController(this.input);
+    live.boostCfg = CONFIG.player.boost;
+    this.replay = replay;
+    this.recording = replay ? null : new Recording(run);
+    const pc = replay ? new ReplayController(replay) : new RecordingController(live, this.recording);
+    const player = new Ship({ world: w, team: 'blue', kind: 'player', name: 'You', stats: CONFIG.player, mesh: createPlayerModel(), controller: pc, pilot: { ...CONFIG.pilot, tolerance: diff.pilotTolerance } });
+    player.mesh.visible = false;
     player.shieldRegen *= diff.playerShieldRegen;
     player.object.position.set(0, 0, 800);
     player.lasers = new LaserCannons(CONFIG.player.lasers);
@@ -164,19 +182,76 @@ export class Game {
     this.playerController = pc;
     this.targeting = new Targeting(CONFIG.player.missiles);
     this.headLook.yaw = this.headLook.pitch = 0;
-    this.mode = 'playing';
+    this.mode = replay ? 'replay' : 'playing';
+    this._verified = false; this.replayVerified = null;
+    this.camMode = 'cockpit';
+    this.replaySpeed = 1;
     this._acc = 0;
+    this.views.map = false;
     this.scenario = school ? new FlightSchool(this) : new Waves(this, diff);
     this.scenario.start();
     this.squad = null;
-    const wing = opts.wing !== undefined ? opts.wing : (school ? 0 : this.settings.wing);
-    if (wing > 0) this.deployWing(wing);
-    this.hud.message(school ? 'FLIGHT SCHOOL' : `LAUNCH — ${diff.label.toUpperCase()}`, '#7dffc4', 2, true);
-    this.hud.message(`Seed ${w.rng.initialSeed}`, 'rgba(125,255,196,0.5)', 3);
-    this.input.requestPointerLock();
+    if (run.wing > 0) this.deployWing(run.wing);
+    if (replay) {
+      this.hud.message('REPLAY', '#79c9ff', 2, true);
+      this.hud.message('T/Y: camera · W/S or RT/LT: speed · Esc/Start: menu', 'rgba(121,201,255,0.7)', 4);
+      this.camMode = 'chase';
+    } else {
+      this.hud.message(school ? 'FLIGHT SCHOOL' : `LAUNCH — ${diff.label.toUpperCase()}`, '#7dffc4', 2, true);
+      this.hud.message(`Seed ${w.rng.initialSeed}`, 'rgba(125,255,196,0.5)', 3);
+      this.input.requestPointerLock();
+    }
+  }
+
+  /** Start watching a recording (defaults to the current/last mission). */
+  watchReplay(rec = this.recording) {
+    if (!rec) return;
+    if (rec.endTick === null) { rec.endTick = this.world.tick; rec.endHash = stateHash(this.world); }
+    this.lastRecording = rec;
+    this.startGame({ replay: rec });
+  }
+
+  exportReplay(rec = this.recording || this.lastRecording) {
+    if (!rec) return;
+    if (rec.endTick === null && this.recording === rec) { rec.endTick = this.world.tick; rec.endHash = stateHash(this.world); }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(rec)], { type: 'application/json' }));
+    a.download = `starfighter-replay-${rec.header.seed}-${Date.now()}.json`;
+    a.click();
+  }
+
+  loadReplayFile() {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = '.json,application/json';
+    inp.onchange = async () => {
+      try {
+        const rec = Recording.fromJSON(JSON.parse(await inp.files[0].text()));
+        this.lastRecording = rec;
+        this.startGame({ replay: rec });
+      } catch (e) { alert(`Could not load replay: ${e.message}`); }
+    };
+    inp.click();
+  }
+
+  /** Discrete pilot actions: executed live and recorded, or replayed. */
+  _act(type) {
+    const p = this.player, w = this.world;
+    if (this.recording && this.mode === 'playing') this.recording.actions.push({ tick: w.tick, type });
+    switch (type) {
+      case 'toggleMap': this.views.map = !this.views.map; break;
+      case 'targetNearest': this.targeting.nearestToCrosshair(w, p); break;
+      case 'targetNext': this.targeting.cycle(w, p); break;
+      case 'toggleAssist':
+        p.flight.assist = !p.flight.assist;
+        this.hud.message(p.flight.assist ? 'FLIGHT ASSIST ON' : 'FLIGHT ASSIST OFF — Newtonian drift', p.flight.assist ? '#7dffc4' : '#ffc04d', 1.8);
+        break;
+      case 'skipLesson': if (this.scenario && this.scenario.skip) this.scenario.skip(); break;
+      default: if (type.startsWith('squad')) this.onSquadCommand(type);
+    }
   }
 
   pause() {
+    if (this.mode === 'replay') { this.mode = 'replayPaused'; this.menus.showReplayMenu(); return; }
     if (this.mode !== 'playing') return;
     this.mode = 'paused';
     this.input.releasePointerLock();
@@ -185,12 +260,15 @@ export class Game {
 
   resume() {
     this.menus.hide();
+    if (this.mode === 'replayPaused' || this.mode === 'replayEnd') { this.mode = this.mode === 'replayEnd' ? 'replayEnd' : 'replay'; this._last = performance.now(); return; }
     this.mode = 'playing';
     this._last = performance.now();
     this.input.requestPointerLock();
   }
 
   toMainMenu() {
+    if (this.recording) this.lastRecording = this.recording;
+    this.replay = null; this.recording = null;
     if (this.scenario) this.scenario.dispose();
     this.scenario = null;
     this.squad = null;
@@ -201,6 +279,8 @@ export class Game {
   }
 
   gameOver() {
+    if (this.recording && this.recording.endTick === null) { this.recording.endTick = this.world.tick; this.recording.endHash = stateHash(this.world); }
+    if (this.replay) return; // replays keep running to the recorded end
     this.mode = 'dead';
     this._deadTimer = 2.5;
     this.input.releasePointerLock();
@@ -373,6 +453,10 @@ export class Game {
       }
     } else if (this.mode === 'paused') {
       if (this.input.justPressed('pause') && this.menus.current === 'pause') this.resume();
+    } else if (this.mode === 'replay') {
+      this._replayFrame(dt);
+    } else if (this.mode === 'replayPaused') {
+      if (this.input.justPressed('pause')) this.resume();
     }
 
     this.updateVisuals(dt);
@@ -380,19 +464,51 @@ export class Game {
   }
 
   _handlePlayerButtons() {
-    const i = this.input, p = this.player, w = this.world;
+    const i = this.input;
     if (i.justPressed('pause')) { this.pause(); return; }
-    if (i.justPressed('toggleMap')) this.views.map = !this.views.map;
+    if (i.justPressed('toggleScope')) this.views.scope = !this.views.scope; // cosmetic, not recorded
+    for (const a of ['toggleMap', 'targetNearest', 'targetNext', 'toggleAssist', 'squadAttack', 'squadDefend', 'squadFormUp', 'squadRecall']) {
+      if (i.justPressed(a)) this._act(a);
+    }
+  }
+
+  _replayFrame(dt) {
+    const i = this.input, rec = this.replay, w = this.world;
+    if (i.justPressed('pause')) { this.pause(); return; }
     if (i.justPressed('toggleScope')) this.views.scope = !this.views.scope;
-    if (i.justPressed('targetNearest')) this.targeting.nearestToCrosshair(w, p);
-    if (i.justPressed('targetNext')) this.targeting.cycle(w, p);
-    if (i.justPressed('toggleAssist')) {
-      p.flight.assist = !p.flight.assist;
-      this.hud.message(p.flight.assist ? 'FLIGHT ASSIST ON' : 'FLIGHT ASSIST OFF — Newtonian drift', p.flight.assist ? '#7dffc4' : '#ffc04d', 1.8);
+    if (i.justPressed('toggleMap')) this.views.map = !this.views.map;
+    if (i.justPressed('targetNext') || i.justPressed('targetNearest')) {
+      const modes = ['chase', 'orbit', 'tactical', 'cockpit'];
+      this.camMode = modes[(modes.indexOf(this.camMode) + 1) % modes.length];
+      this.hud.message(`CAMERA: ${this.camMode.toUpperCase()}`, '#79c9ff', 1.2);
     }
-    for (const a of ['squadAttack', 'squadDefend', 'squadFormUp', 'squadRecall']) {
-      if (i.justPressed(a)) this.onSquadCommand(a);
+    const speeds = [0.25, 0.5, 1, 2, 4, 8];
+    if (i.justPressed('throttleUp') || i.justPressed('throttleDown')) {
+      const k = speeds.indexOf(this.replaySpeed) + (i.justPressed('throttleUp') ? 1 : -1);
+      this.replaySpeed = speeds[Math.max(0, Math.min(speeds.length - 1, k))];
+      this.hud.message(`REPLAY ×${this.replaySpeed}`, '#79c9ff', 1);
     }
+    const h = 1 / CONFIG.simHz;
+    const end = rec.endTick ?? rec.controls.length;
+    this._acc += dt * this.replaySpeed;
+    let steps = 0;
+    while (this._acc >= h && steps < 60) {
+      if (w.tick >= end + 180) break;
+      if (w.tick === end && !this._verified) this._verifyReplay();
+      for (const a of rec.actions) if (a.tick === w.tick) this._act(a.type);
+      this.simStep(h);
+      this._acc -= h; steps++;
+    }
+    if (w.tick >= end + 180) { this.mode = 'replayEnd'; this.menus.showReplayMenu(true); }
+  }
+
+  _verifyReplay() {
+    this._verified = true;
+    const rec = this.replay;
+    if (!rec.endHash) return;
+    const h = stateHash(this.world);
+    this.replayVerified = h === rec.endHash;
+    this.hud.message(this.replayVerified ? `REPLAY VERIFIED: deterministic (hash ${h})` : `REPLAY DIVERGED: ${h} ≠ ${rec.endHash}`, this.replayVerified ? '#7dffc4' : '#ff5040', 5);
   }
 
   /** Squad orders from the pilot (D-pad / 1-4). */
@@ -473,7 +589,13 @@ export class Game {
   updateVisuals(dt) {
     const p = this.player;
     const cam = this.camera;
-    if (p && (this.mode === 'playing' || this.mode === 'paused' || this.mode === 'dead')) {
+    const inRun = p && ['playing', 'paused', 'dead', 'replay', 'replayPaused', 'replayEnd'].includes(this.mode);
+    const external = inRun && this.replay && this.camMode !== 'cockpit';
+    if (p && p.mesh) p.mesh.visible = !!external && p.alive;
+    if (external) {
+      this._externalCamera(dt, p);
+      this.cockpit.rig.visible = false;
+    } else if (inRun) {
       // Head look (spring-back), G-lag and shake applied to both cameras.
       const lookK = dampFactor(8, dt);
       this.headLook.yaw += (-this.input.axes.lookX * 1.7 - this.headLook.yaw) * lookK;
@@ -500,12 +622,13 @@ export class Game {
       this.cockpit.rig.visible = false;
     }
 
+    cam.up.set(0, 1, 0);
     this.env.update(dt, cam.position);
     this.dust.update(cam.position, p && p.alive ? p.velocity : _v.set(0, 0, 0));
     this.dust.mesh.visible = !!(p && p.alive);
     // Engine trails for AI ships
     for (const s of this.world.ships) {
-      if (!s.alive || !s.mesh || !s.mesh.userData.engines) continue;
+      if (!s.alive || !s.mesh || !s.mesh.visible || !s.mesh.userData.engines) continue;
       s.object.updateMatrixWorld();
       const boost = s.flight.boosting ? 1.6 : 1;
       for (const e of s.mesh.userData.engines) {
@@ -524,7 +647,35 @@ export class Game {
       });
     } else this.audio.update({ active: false });
     this.hud.draw(dt, hudState);
-    this._applyPilotVision(p);
+    this._applyPilotVision(this.replay && this.camMode !== 'cockpit' ? null : p);
+  }
+
+  /** Replay cameras: chase, orbit, tactical (overhead). */
+  _externalCamera(dt, p) {
+    const cam = this.camera;
+    const ext = this._ext || (this._ext = { t: 0, init: false, look: new THREE.Vector3() });
+    ext.t += dt;
+    const desired = _v3, look = _v4;
+    if (this.camMode === 'chase') {
+      desired.set(0, 9, 36).applyQuaternion(p.quaternion).add(p.position);
+      look.set(0, 0, -60).applyQuaternion(p.quaternion).add(p.position);
+    } else if (this.camMode === 'orbit') {
+      const a = ext.t * 0.25;
+      desired.set(Math.cos(a) * 150, 45, Math.sin(a) * 150).add(p.position);
+      look.copy(p.position);
+    } else { // tactical: overhead the centroid of the nearby fight
+      look.copy(p.position); let n = 1;
+      for (const s of this.world.ships) if (s.alive && s !== p && s.position.distanceTo(p.position) < 2500) { look.add(s.position); n++; }
+      look.divideScalar(n);
+      desired.set(0, 1300, 700).add(look);
+    }
+    const k = ext.init ? dampFactor(this.camMode === 'chase' ? 6 : 2.5, dt) : 1;
+    ext.init = true;
+    cam.position.lerp(desired, k);
+    ext.look.lerp(look, k);
+    if (this.camMode === 'chase') cam.up.set(0, 1, 0).applyQuaternion(p.quaternion); else cam.up.set(0, 1, 0);
+    cam.lookAt(ext.look);
+    cam.up.set(0, 1, 0);
   }
 
   /** Greyout / blackout / redout via CSS filter + HUD overlay. */
@@ -550,6 +701,11 @@ export class Game {
   _hudState(dt) {
     const p = this.player, w = this.world, cam = this.camera;
     const s = { mode: this.mode, time: w.time, contacts: [], fps: this._fps.value };
+    if (this.replay) {
+      const rec = this.replay, end = rec.endTick ?? rec.controls.length;
+      s.mode = this.camMode === 'cockpit' && this.mode === 'replay' ? 'playing' : 'external';
+      s.replayInfo = { speed: this.replaySpeed, cam: this.camMode, t: w.time, T: end / CONFIG.simHz, seed: rec.header.seed, verified: this.replayVerified };
+    }
     s.inputLabel = this.input.gamepad ? `${this.input.profile}` : 'keyboard / mouse';
     if (!p) return { ...s, cockpit: null };
     cam.updateMatrixWorld();

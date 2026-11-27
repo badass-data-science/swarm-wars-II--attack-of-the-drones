@@ -71,3 +71,30 @@ export function createLocustModel() {
   g.userData.engineColor = new THREE.Color(0xff3311);
   return g;
 }
+
+/** The player's fighter (seen only in external replay cameras). */
+export function createPlayerModel() {
+  const g = new THREE.Group();
+  const hull = new THREE.MeshStandardMaterial({ color: 0x8a96a8, metalness: 0.65, roughness: 0.4, flatShading: true });
+  const accent = new THREE.MeshStandardMaterial({ color: 0x2a6f9a, metalness: 0.5, roughness: 0.45, flatShading: true });
+  const canopy = new THREE.MeshStandardMaterial({ color: 0x0a1a24, metalness: 0.9, roughness: 0.08, emissive: 0x0a3040 });
+  const glow = new THREE.MeshBasicMaterial({ color: 0x66ccff, toneMapped: false });
+  const fus = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 1.6, 11, 8).rotateX(-Math.PI / 2), hull);
+  g.add(fus);
+  const cp = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), canopy);
+  cp.scale.set(0.8, 0.6, 2); cp.position.set(0, 0.9, -1.5); g.add(cp);
+  // Delta wing
+  const wingShape = new THREE.Shape();
+  wingShape.moveTo(0, -2); wingShape.lineTo(7, 4); wingShape.lineTo(7, 5); wingShape.lineTo(0, 5); wingShape.lineTo(-7, 5); wingShape.lineTo(-7, 4); wingShape.closePath();
+  const wing = new THREE.Mesh(new THREE.ExtrudeGeometry(wingShape, { depth: 0.25, bevelEnabled: false }).rotateX(Math.PI / 2), accent);
+  wing.position.set(0, -0.1, 0); g.add(wing);
+  for (const side of [-1, 1]) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.4, 2.2), hull);
+    fin.position.set(side * 1.6, 1.3, 3.8); fin.rotation.z = side * -0.25; g.add(fin);
+    const noz = new THREE.Mesh(new THREE.CircleGeometry(0.55, 10), glow);
+    noz.position.set(side * 0.7, 0, 5.52); g.add(noz);
+  }
+  g.userData.engines = [new THREE.Vector3(-0.7, 0, 5.6), new THREE.Vector3(0.7, 0, 5.6)];
+  g.userData.engineColor = new THREE.Color(0x66ccff);
+  return g;
+}

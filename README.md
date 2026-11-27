@@ -80,6 +80,17 @@ sim-style space games. It does not spring back the way Ace Combat's does.
 - **Telemetry.** 10 Hz snapshots of every ship (position, velocity, attitude,
   health, controls, AI state) plus all events, exported as JSON (F9, or from the
   pause and game-over menus).
+- **Deterministic replays.** Every mission is recorded as seed + settings +
+  per-tick pilot controls + discrete actions. Watch it from the pause or
+  game-over menu, or export and load `.json` replays. Cameras: chase, orbit,
+  overhead tactical and cockpit, at 0.25×–8× speed. When the replay reaches the
+  recorded end, it compares a state hash with the original run and shows
+  **✓ deterministic**. `scripts/smoke.sh "&wing=8&comms=degraded&presim=40&replaycheck"`
+  verifies this automatically: 8 drones, lossy comms and a scripted pilot
+  replay bit-identically.
+- **Mission debrief.** Charts of hull/shield, g-load vs strain, force
+  counts, and a wing-order timeline with operator commands and autonomous
+  decisions marked. It also reports operator workload (commands/min).
 - **One body + controller design.** The player, enemy AI and future drones are
   all the same `Ship` with a different controller, so swarm agents share the
   validated dynamics.
@@ -184,6 +195,7 @@ non-monotonic result is within the CIs, so it needs larger n.
 | `?wing=N` | With `autostart`, deploy N drones |
 | `?views=scope,map` | Open the systems views at start |
 | `?autonomy=adaptive` / `?comms=degraded` | Wing autonomy and C2 mode |
+| `?replaycheck` | After `presim`, replay the run and verify determinism (`&wiggle` scripted input is implied) |
 
 ## Tests
 

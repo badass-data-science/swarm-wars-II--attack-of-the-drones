@@ -63,6 +63,8 @@ export class Hud {
       if (s.tacMap) { const R = Math.min(w, h) * 0.3; drawTacMap(ctx, w / 2, h * 0.42, R, s.tacMap); }
       ctx.font = `${Math.round(13 * Math.max(1, scale))}px monospace`; ctx.lineWidth = 1.5;
     }
+    if (s.mode === 'external' && s.tacMap) { const R = Math.min(w, h) * 0.3; drawTacMap(ctx, w / 2, h * 0.45, R, s.tacMap); }
+    if (s.replayInfo) this._drawReplayBar(ctx, s.replayInfo, scale);
     this._drawMessages(ctx, dt, scale);
 
     // Damage / shield vignettes
@@ -270,6 +272,18 @@ export class Hud {
     ctx.font = `${Math.round(11 * Math.max(1, k))}px monospace`; ctx.fillStyle = 'rgba(232,255,245,0.5)'; ctx.textAlign = 'right';
     ctx.fillText('N: skip', x + width - 10, y + lh * 0.9);
     ctx.font = `${Math.round(13 * Math.max(1, k))}px monospace`;
+  }
+
+  _drawReplayBar(ctx, r, k) {
+    const y = this.h - 26, x = 16, w = this.w - 32;
+    ctx.fillStyle = 'rgba(2,10,16,0.7)'; ctx.fillRect(0, y - 22, this.w, 48);
+    ctx.fillStyle = 'rgba(121,201,255,0.25)'; ctx.fillRect(x, y + 8, w, 4);
+    ctx.fillStyle = '#79c9ff'; ctx.fillRect(x, y + 8, w * Math.min(1, r.t / Math.max(1e-3, r.T)), 4);
+    ctx.textAlign = 'left'; ctx.fillStyle = '#79c9ff';
+    const ver = r.verified === true ? '  ✓ deterministic' : r.verified === false ? '  ✗ diverged' : '';
+    ctx.fillText(`● REPLAY  ×${r.speed}   ${r.t.toFixed(1)} / ${r.T.toFixed(1)} s   camera: ${r.cam}   seed ${r.seed}${ver}`, x, y - 6);
+    ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(121,201,255,0.6)';
+    ctx.fillText('T/Y camera · W/S RT/LT speed · M map · Esc menu', x + w, y - 6);
   }
 
   /** Drone wing status (bottom-left of the forward view). */

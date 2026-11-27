@@ -24,7 +24,30 @@ try {
   // ?presim=N: fast-forward N simulated seconds (debug / screenshots).
   if (params.has('presim') && game.player) {
     const n = Math.round(parseFloat(params.get('presim')) * 60);
-    for (let i = 0; i < n; i++) game.simStep(1 / 60);
+    const wiggle = params.has('wiggle') || params.has('replaycheck');
+    const ax = game.input.axes, dn = game.input.down;
+    for (let i = 0; i < n; i++) {
+      if (wiggle) { // scripted, varied pilot input
+        ax.pitch = Math.sin(i / 47) * 0.8; ax.roll = Math.sin(i / 83) * 0.6; ax.yaw = Math.cos(i / 61) * 0.3;
+        dn.fire = (i % 120) < 50; dn.throttleUp = (i % 400) < 100; dn.missile = i % 600 === 300;
+        if (i % 240 === 10) game._act('targetNearest');
+        if (i === 400) game._act('squadAttack');
+        if (i === 900) game._act('squadFormUp');
+        if (i === 1300) game._act('squadDefend');
+      }
+      game.simStep(1 / 60);
+    }
+    for (const k of Object.keys(dn)) dn[k] = false;
+    ax.pitch = ax.roll = ax.yaw = 0;
+  }
+  // ?replaycheck: replay what was just simulated and verify the state hash.
+  if (params.has('replaycheck') && game.player) {
+    game.watchReplay();
+    let guard = 0;
+    const stopAt = params.has('replayto') ? parseInt(params.get('replayto'), 10) : Infinity;
+    if (params.has('cam')) game.camMode = params.get('cam');
+    while (game.mode === 'replay' && game.world.tick < stopAt && guard++ < 100000) game._replayFrame(stopAt === Infinity ? 1 : 1 / 60);
+    window.__replayVerified = game.replayVerified;
   }
   document.body.dataset.ready = '1';
 } catch (err) {
@@ -42,7 +65,7 @@ if (params.has('selftest')) {
   setTimeout(() => {
     const g = window.__game;
     if (params.has('debrief') && g.player) { g.mode = 'paused'; g.menus.showDebrief(); }
-    const report = { errors, mode: g && g.mode, tick: g && g.world.tick, ships: g && g.world.ships.length,
+    const report = { errors, replayVerified: window.__replayVerified, mode: g && g.mode, tick: g && g.world.tick, ships: g && g.world.ships.length,
       player: g && g.player ? { pos: g.player.position.toArray().map((v) => +v.toFixed(1)), speed: +g.player.flight.speed.toFixed(1) } : null };
     const pre = document.createElement('pre');
     pre.id = 'selftest';
