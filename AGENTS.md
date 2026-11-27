@@ -7,16 +7,25 @@ physically meaningful models, linear approximations, measurable quantities,
 SI units, reproducibility and telemetry over arcade hacks.
 
 ## Run / test
-- **`scripts/check.sh`: run the full suite before committing** (unit tests,
-  headless boots, replay determinism, and the Flight School autopilot student).
+- **`scripts/check.sh`: run the full suite before committing**: unit tests,
+  combat and school boots, replay determinism, the autopilot student, both
+  study protocols, counterfactual branching, spectate == lab equivalence, and
+  a Swarm Lab run. Gate commits on its exit code, as in
+  `if scripts/check.sh > .smoke/check.log 2>&1; then git commit …; fi`.
+  Never pipe it through `tail` (that masks failures).
 - `scripts/serve.sh`: static server (no build step). ES modules plus an import map.
 - `scripts/test.sh`: headless unit tests (`tests/tests.js`). **Keep these passing.**
 - `scripts/smoke.sh [query] [outdir]`: headless boot. It prints the `?selftest` JSON
   (`errors` must be empty) and writes a screenshot to `.smoke/`. Snap Chromium
   cannot write to `/tmp`, so the output stays inside the repo (git-ignored).
-- `scripts/devtest.sh school`: the "autopilot student" flies every Flight School
-  lesson through the real input layer (`tests/devtests.js`). If you add or change
-  a lesson, teach the student how to pass it.
+- `scripts/devtest.sh <name>`: scripted gameplay tests in the real game
+  (`tests/devtests.js`): `school`, `study`, `studyLOA`, `branch` and
+  `spectateEquiv`. The `school` "autopilot student" flies every Flight School
+  lesson through the real input layer. If you add or change a lesson, teach
+  the student how to pass it.
+- `scripts/lab.sh "<query>"`: headless Swarm Lab experiment with paired
+  statistics. `lab/index.html` is the UI; its ▶ links spectate a trial in 3D
+  (`index.html?spectate&…`).
 - Headless WebGL (SwiftShader) is slow. Use `&presim=N` to fast-forward.
 
 ## Architecture (src/)
@@ -106,6 +115,17 @@ Do not eyeball balance. Run `scripts/lab.sh` before and after an AI, physics or
 weapon change and compare win rate, time-to-win and G-LOCs. A G-LOC count far
 above 0 for AI means the G limiter is broken. Trace scripts can go in `.smoke/`
 (git-ignored, served by the local server).
+
+## Gotchas
+- Browsers do not treat gamepad presses as user activation, which is why the
+  splash screen needs a click or key press before audio and speech work.
+- Snap Chromium can't write to `/tmp`, so keep headless outputs in `.smoke/`.
+- Don't put `//` comments in the middle of a line you generate with string
+  replacement; it once swallowed an `else` branch.
+- `Waves.start()` reads `game.run.firstWave` (used by the LOA study protocol).
+- Spectating reuses the game's `World`. Anything pooled in the World must be
+  reset in `clear()` (see the bolt-pool cursor), or spectated trials diverge
+  from the lab.
 
 ## Git
 Commit and push to `main` as you go. Commit messages end with the
