@@ -291,6 +291,8 @@ export class Hud {
   _drawSquad(ctx, q, k) {
     const x = 16, y = this.h * 0.52;
     ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(2,10,16,0.55)';
+    ctx.fillRect(x - 8, y - 14, 330 * k, (q.comms !== 'ideal' ? 96 : 78) * k);
     ctx.fillStyle = C.main;
     ctx.fillText(`WING ${q.alive}/${q.total}`, x, y);
     for (let i = 0; i < q.total; i++) {
@@ -305,10 +307,15 @@ export class Hud {
     if (q.proposal) {
       const key = { attack: '↑', defend: '↓', screen: '↓', formUp: '←', recall: '→' }[q.proposal.order];
       const blink = (performance.now() / 400) % 2 < 1;
-      ctx.fillStyle = blink ? C.amber : '#fff';
-      ctx.fillText(q.autonomy === 'veto'
+      const text = q.autonomy === 'veto'
         ? `WING WILL ${q.proposal.label} in ${q.proposal.remaining.toFixed(0)}s — any order vetoes`
-        : `WING REQUESTS ${q.proposal.label} — press ${key} to approve (${q.proposal.remaining.toFixed(0)}s)`, x, y - 20 * k);
+        : `WING REQUESTS ${q.proposal.label} — press ${key} to approve (${q.proposal.remaining.toFixed(0)}s)`;
+      ctx.font = `bold ${Math.round(14 * Math.max(1, k))}px monospace`;
+      const tw = ctx.measureText(text).width;
+      ctx.fillStyle = 'rgba(40,24,0,0.85)'; ctx.fillRect(x - 8, y - 46 * k, tw + 16, 24 * k);
+      ctx.strokeStyle = blink ? C.amber : 'rgba(255,192,77,0.4)'; ctx.lineWidth = 2; ctx.strokeRect(x - 8, y - 46 * k, tw + 16, 24 * k); ctx.lineWidth = 1.5;
+      ctx.fillStyle = C.amber; ctx.fillText(text, x, y - 34 * k);
+      ctx.font = `${Math.round(13 * Math.max(1, k))}px monospace`;
     }
     if (q.comms !== 'ideal') {
       ctx.fillStyle = q.synced < q.alive ? C.amber : C.dim;

@@ -42,6 +42,8 @@ try {
     for (const k of Object.keys(dn)) dn[k] = false;
     ax.pitch = ax.roll = ax.yaw = 0;
   }
+  // ?untilproposal: keep simulating (max 120 s) until the wing raises a proposal.
+  if (params.has('untilproposal') && game.squad) { let k = 0; while (!game.squad.proposal && k++ < 7200) game.simStep(1 / 60); }
   // ?replaycheck: replay what was just simulated and verify the state hash.
   if (params.has('replaycheck') && game.player) {
     game.watchReplay();
