@@ -240,7 +240,7 @@ export class FlightSchool {
         title: 'Flight assist',
         text: (gp) => [
           'The flight computer normally makes you travel where the nose points.',
-          `Turn it OFF (${pad(gp, 'Back button', 'V key')}) and turn hard: momentum carries you sideways (Newton's 1st law).`,
+          `Turn it OFF (${pad(gp, 'R3 = click the right stick', 'V key')}) and turn hard: momentum carries you sideways (Newton's 1st law).`,
           'The circle-with-wings symbol shows where you are actually going (velocity vector).',
           'Goal: with assist OFF, get 30° between nose and velocity. Then turn assist back ON.',
         ],

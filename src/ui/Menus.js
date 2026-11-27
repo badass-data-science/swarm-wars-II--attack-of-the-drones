@@ -96,7 +96,9 @@ export class Menus {
       <tr><td>Target</td><td>X nearest, Y cycle</td><td>Btn 3 / 4</td><td>R nearest, T cycle</td></tr>
       <tr><td>Afterburner</td><td>L3 (click left stick)</td><td>Btn 5</td><td>Shift</td></tr>
       <tr><td>Head look</td><td>Right stick</td><td>Hat</td><td>—</td></tr>
-      <tr><td>Flight assist</td><td>Back</td><td>Btn 6</td><td>V</td></tr>
+      <tr><td>Flight assist</td><td>R3 (click right stick)</td><td>Btn 6</td><td>V</td></tr>
+      <tr><td>Wing orders</td><td>D-pad ↑atk ↓def ←form →recall</td><td>Btn 7–10</td><td>1–4</td></tr>
+      <tr><td>Tactical map / scope</td><td>Back / —</td><td>Btn 12 / —</td><td>M / F3</td></tr>
       </table>` });
     const extra = el('div', {}, this._deviceLine(), help);
     const g = this.game;

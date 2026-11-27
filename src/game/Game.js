@@ -20,6 +20,7 @@ import { createRaider, createDrone } from './factory.js';
 import { Effects, SpaceDust } from '../fx/Effects.js';
 import { Cockpit } from '../cockpit/Cockpit.js';
 import { Hud } from '../hud/Hud.js';
+import { ScopeBuffer } from '../hud/SystemsViews.js';
 import { AudioEngine } from '../audio/AudioEngine.js';
 import { InputManager } from '../input/InputManager.js';
 import { Telemetry } from '../research/Telemetry.js';
@@ -94,6 +95,8 @@ export class Game {
     this._fps = { frames: 0, t: 0, value: 0 };
     this._deadTimer = 0;
     this._laserPan = 1;
+    this.scope = new ScopeBuffer(600);
+    this.views = { scope: false, map: false };
 
     this._wireEvents();
     window.addEventListener('resize', () => this.resize());
@@ -366,6 +369,8 @@ export class Game {
   _handlePlayerButtons() {
     const i = this.input, p = this.player, w = this.world;
     if (i.justPressed('pause')) { this.pause(); return; }
+    if (i.justPressed('toggleMap')) this.views.map = !this.views.map;
+    if (i.justPressed('toggleScope')) this.views.scope = !this.views.scope;
     if (i.justPressed('targetNearest')) this.targeting.nearestToCrosshair(w, p);
     if (i.justPressed('targetNext')) this.targeting.cycle(w, p);
     if (i.justPressed('toggleAssist')) {
@@ -399,10 +404,49 @@ export class Game {
       this.player.missiles.lockTarget = locked;
       if (this.scenario) this.scenario.step(h);
       if (this.squad) this.squad.step(h);
+      this._sampleScope();
     }
     // Remove destroyed non-player ships.
     for (const s of [...w.ships]) if (!s.alive && s !== this.player) w.removeShip(s);
     this.telemetry.sample();
+  }
+
+  _sampleScope() {
+    const p = this.player, f = p.flight, c = p.controls, fp = f.p;
+    this.scope.push({
+      pc: c.pitch * fp.pitchRate, pa: f.angularVelocity.x,
+      rc: c.roll * fp.rollRate, ra: -f.angularVelocity.z,
+      vc: f.assist ? c.throttle * fp.maxSpeed * (f.boosting ? fp.boostMultiplier : 1) : NaN, va: f.speed,
+      g: f.gLoad, strain: p.pilot ? p.pilot.strain : 0,
+      tsat: f.saturated.torque, lsat: f.saturated.lateral || f.gLimited,
+    });
+  }
+
+  _tacMapData() {
+    const p = this.player, w = this.world;
+    // Auto-range to the farthest ship/missile, snapped to a nice scale.
+    let far = 300;
+    for (const s of w.ships) if (s.alive && s !== p) far = Math.max(far, s.position.distanceTo(p.position));
+    const range = [500, 750, 1000, 1500, 2000, 3000, 4000, 6000].find((r) => r >= far * 1.15) || 6000;
+    const _a = new THREE.Vector3(), _b = new THREE.Vector3();
+    const loc = (pos) => { p.toLocal(_a, pos); return { x: _a.x, y: _a.y, z: _a.z }; };
+    const heading = (s) => { p.toLocal(_a, _b.copy(s.position).addScaledVector(s.forward(_v4), 10)); const o = p.toLocal(_v3, s.position); return Math.atan2(_a.x - o.x, -(_a.z - o.z)); };
+    const items = [{ x: 0, y: 0, z: 0, kind: 'player', team: 'blue', heading: 0 }];
+    const links = [];
+    for (const s of w.ships) {
+      if (s === p || !s.alive) continue;
+      const l = loc(s.position);
+      items.push({ ...l, kind: s.kind, team: s.team, heading: heading(s), selected: s === this.targeting.target });
+      const t = s.controller && s.controller.target;
+      if (t && t.alive && (s.kind === 'drone' ? s.controller.mode === 'combat' : true)) links.push({ from: l, to: loc(t.position), team: s.team });
+    }
+    for (const m of w.projectiles.missiles) items.push({ ...loc(m.pos), kind: 'missile', team: m.team, heading: 0 });
+    const slots = [];
+    if (this.squad && !this.squad.assignments.size) for (const d of this.squad.alive) slots.push(loc(this.squad.slotFor(d, _b)));
+    const obstacles = [];
+    for (const o of w.obstacles) { const l = loc(o.position); if (Math.hypot(l.x, l.z) < range + o.radius) obstacles.push({ x: l.x, z: l.z, r: o.radius }); }
+    const sq = this.squad && this.squad.status();
+    return { range, items, links, slots, obstacles, order: sq && sq.label, formation: sq && sq.order === 'formUp' ? sq.formation : null };
   }
 
   // ----------------------------------------------------------------- visuals
@@ -511,6 +555,8 @@ export class Game {
     s.outOfBounds = p.position.length() > CONFIG.arenaRadius;
     s.pilot = p.pilot;
     s.squad = this.squad ? this.squad.status() : null;
+    if (this.views.scope) { s.scope = this.scope; s.scopeLim = { pitchRate: f.p.pitchRate, rollRate: f.p.rollRate, vMax: f.p.maxSpeed * f.p.boostMultiplier, tol: p.pilot ? p.pilot.p.tolerance : 9 }; }
+    if (this.views.map) s.tacMap = this._tacMapData();
     s.lesson = this.scenario && this.scenario.hudInfo ? this.scenario.hudInfo() : null;
     if (s.lesson && s.lesson.waypoint) {
       s.waypoint = { screen: this.hud.project(cam, s.lesson.waypoint), distance: p.position.distanceTo(s.lesson.waypoint) };

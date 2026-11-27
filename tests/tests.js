@@ -76,7 +76,7 @@ test('default profiles: Dual Action raw, standard, flight stick', () => {
   const da = defaultBindings({ id: 'Logitech Dual Action (Vendor: 046d Product: c216)', mapping: '' });
   ok(da.buttons.fire.index === 1 && da.buttons.throttleUp.index === 7 && da.buttons.yawLeft.index === 4, 'dual action raw');
   const st = defaultBindings({ id: 'x', mapping: 'standard' });
-  ok(st.buttons.fire.index === 0 && st.axes.pitch.index === 1 && st.axes.lookX.index === 2, 'standard');
+  ok(st.buttons.fire.index === 0 && st.axes.pitch.index === 1 && st.axes.lookX.index === 2 && st.buttons.toggleMap.index === 8 && st.buttons.toggleAssist.index === 11, 'standard');
   const js = defaultBindings({ id: 'Some HOTAS', mapping: '' });
   ok(js.buttons.fire.index === 0 && js.axes.throttle.index === 3 && js.axes.yaw.index === 2, 'stick');
 });

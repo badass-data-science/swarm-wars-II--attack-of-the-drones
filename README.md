@@ -38,7 +38,9 @@ button readouts.
 | Target nearest / cycle | X / Y | Buttons 3 / 4 | R / T |
 | Afterburner | L3 (click left stick) | Button 5 | Shift |
 | Head look | Right stick (springs back) | Hat | — |
-| Flight assist on/off | Back | Button 6 | V |
+| Flight assist on/off | R3 (click right stick) | Button 6 | V |
+| Tactical map | Back | Button 12 | M |
+| Control-loop scope | — | — | F3 |
 | Squad commands (drones) | D-pad | Buttons 7–10 | 1–4 |
 | Pause | Start | Button 10 | Esc / P |
 

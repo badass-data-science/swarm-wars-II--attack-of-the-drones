@@ -24,6 +24,8 @@ export const BUTTON_ACTIONS = [
   { id: 'throttleDown', label: 'Throttle down' },
   { id: 'throttleCut', label: 'Cut throttle' },
   { id: 'pause', label: 'Pause / menu' },
+  { id: 'toggleMap', label: 'Tactical map' },
+  { id: 'toggleScope', label: 'Control-loop scope' },
   { id: 'squadAttack', label: 'Squad: attack my target', future: true },
   { id: 'squadDefend', label: 'Squad: defend me', future: true },
   { id: 'squadFormUp', label: 'Squad: form up', future: true },
@@ -42,6 +44,7 @@ export const KEYBOARD = {
   throttleDown: ['KeyS'],
   throttleCut: ['KeyX'],
   pause: ['Escape', 'KeyP'],
+  toggleMap: ['KeyM'], toggleScope: ['F3'],
   yawLeft: ['KeyA'], yawRight: ['KeyD'],
   squadAttack: ['Digit1'], squadDefend: ['Digit2'], squadFormUp: ['Digit3'], squadRecall: ['Digit4'],
   // Digital axes, flight-sim convention: arrows = stick (up = nose down).
@@ -69,6 +72,7 @@ function joystickDefaults() {
       fire: btn(0), missile: btn(1), targetNearest: btn(2), targetNext: btn(3),
       boost: btn(4), toggleAssist: btn(5), yawLeft: null, yawRight: null,
       throttleUp: null, throttleDown: null, throttleCut: null, pause: btn(9),
+      toggleMap: btn(11), toggleScope: null,
       squadAttack: btn(6), squadDefend: btn(7), squadFormUp: btn(8), squadRecall: btn(10),
     },
   };
@@ -78,7 +82,7 @@ function joystickDefaults() {
  * Twin-stick fighter layout (Ace Combat-style, the convention console flight
  * players expect). Left stick pitch/roll, bumpers rudder, triggers throttle,
  * right stick head look, face buttons weapons/targeting, L3 afterburner,
- * D-pad wingman (squad) commands.
+ * R3 flight assist, Back tactical map, D-pad wingman (squad) commands.
  * Standard indices: 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 Back,
  * 9 Start, 10 L3, 11 R3, 12-15 D-pad up/down/left/right.
  */
@@ -91,7 +95,7 @@ function standardDefaults() {
     buttons: {
       fire: btn(0), missile: btn(1), targetNearest: btn(2), targetNext: btn(3),
       yawLeft: btn(4), yawRight: btn(5), throttleDown: btn(6), throttleUp: btn(7),
-      toggleAssist: btn(8), pause: btn(9), boost: btn(10), throttleCut: btn(11),
+      toggleMap: btn(8), pause: btn(9), boost: btn(10), toggleAssist: btn(11), throttleCut: null, toggleScope: null,
       squadAttack: btn(12), squadDefend: btn(13), squadFormUp: btn(14), squadRecall: btn(15),
     },
   };
@@ -113,7 +117,7 @@ function dualActionRawDefaults() {
     buttons: {
       fire: btn(1), missile: btn(2), targetNearest: btn(0), targetNext: btn(3),
       yawLeft: btn(4), yawRight: btn(5), throttleDown: btn(6), throttleUp: btn(7),
-      toggleAssist: btn(8), pause: btn(9), boost: btn(10), throttleCut: btn(11),
+      toggleMap: btn(8), pause: btn(9), boost: btn(10), toggleAssist: btn(11), throttleCut: null, toggleScope: null,
       squadAttack: dir(5, -1), squadDefend: dir(5, 1), squadFormUp: dir(4, -1), squadRecall: dir(4, 1),
     },
   };
