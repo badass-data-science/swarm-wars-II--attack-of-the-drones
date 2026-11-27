@@ -286,6 +286,43 @@ export class FlightSchool {
         },
       },
       {
+        title: 'Commanding your drone wing',
+        text(gp) {
+          const steps = [
+            `Open the tactical map: ${pad(gp, 'Back', 'M')}. Leave it open or closed as you like.`,
+            `Order FORM UP: ${pad(gp, 'D-pad ←', 'key 3')}. Drones take slots behind you.`,
+            `Press FORM UP again to cycle the formation (wedge → line → column → ring).`,
+            `Select the orange drone (${pad(gp, 'X', 'R')}), then order ATTACK: ${pad(gp, 'D-pad ↑', 'key 1')}.`,
+            `Order RECALL: ${pad(gp, 'D-pad →', 'key 4')} (weapons hold, tight escort).`,
+          ];
+          const k = this.data.step || 0;
+          return ['Your 4 unmanned drones pull 20 g (you: 9 g). You give orders; they fly themselves.',
+            ...steps.map((t, i) => `${i < k ? '✓' : i === k ? '▶' : '·'} ${t}`)];
+        },
+        setup() {
+          this.game.deployWing(4);
+          this.game.squad.order = 'defend';
+          this.data.step = 0;
+        },
+        check(p) {
+          const g = this.game, sq = g.squad, d = this.data;
+          if (!sq) return 0;
+          switch (d.step) {
+            case 0: if (g.views.map) d.step = 1; break;
+            case 1: if (sq.order === 'formUp') { d.step = 2; d.form0 = sq.formation; } break;
+            case 2: if (sq.order === 'formUp' && sq.formation !== d.form0) {
+              d.step = 3;
+              d.target = this._spawnTarget(this._ahead(700, 150, 40), null, 'Wing target');
+            } break;
+            case 3: if (!d.target.alive) d.step = 4;
+              else if (sq.order === 'attack' && sq.focus !== d.target && g.targeting.target === d.target) sq.focus = d.target;
+              break;
+            case 4: if (sq.order === 'recall') d.step = 5; break;
+          }
+          return d.step / 5;
+        },
+      },
+      {
         title: 'G-force',
         text: (gp) => [
           'You are human: hard turns at speed press you into your seat (positive G).',

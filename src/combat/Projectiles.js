@@ -2,6 +2,9 @@
 import * as THREE from 'three';
 import { segmentSphere } from '../core/math.js';
 import { CONFIG } from '../config.js';
+import { pnAccel } from './guidance.js';
+
+const _acc = new THREE.Vector3();
 
 const MAX_BOLTS = 400;
 const _prev = new THREE.Vector3();
@@ -110,18 +113,18 @@ export class ProjectileSystem {
       const ms = this.missiles[i];
       ms.life -= dt;
       const tgt = ms.target && ms.target.alive ? ms.target : null;
-      // Steer velocity direction toward target with limited turn rate, accelerate.
+      // Proportional navigation with a lateral-acceleration limit (turnRate·speed).
       const speed = Math.min(m.speed + ms.owner.flight.p.maxSpeed, ms.vel.length() + m.accel * dt);
-      _dir.copy(ms.vel).normalize();
       if (tgt) {
-        _desired.copy(tgt.position).addScaledVector(tgt.velocity, 0.15).sub(ms.pos).normalize();
-        const ang = _dir.angleTo(_desired);
-        const maxTurn = m.turnRate * dt;
-        if (ang > 1e-4) {
-          const t = Math.min(1, maxTurn / ang);
-          _dir.lerp(_desired, t).normalize();
-        }
+        pnAccel(_acc, ms.pos, ms.vel, tgt.position, tgt.velocity, m.navGain);
+        // Small pursuit bias helps at launch when closing speed is still low.
+        _desired.copy(tgt.position).sub(ms.pos).normalize().multiplyScalar(m.pursuitBias * speed);
+        _acc.add(_desired.sub(_dir.copy(ms.vel).normalize().multiplyScalar(_dir.dot(_desired))));
+        const aMax = m.turnRate * speed;
+        if (_acc.lengthSq() > aMax * aMax) _acc.setLength(aMax);
+        ms.vel.addScaledVector(_acc, dt);
       }
+      _dir.copy(ms.vel).normalize();
       ms.vel.copy(_dir).multiplyScalar(speed);
       _prev.copy(ms.pos);
       ms.pos.addScaledVector(ms.vel, dt);

@@ -9,7 +9,8 @@ import { Ship } from '../entities/Ship.js';
 import { FighterAI } from '../ai/FighterAI.js';
 import { LaserCannons } from '../combat/Weapons.js';
 import { Squad } from '../swarm/Squad.js';
-import { createRaider, createDrone } from '../game/factory.js';
+import { createRaider, createDrone, createLocust } from '../game/factory.js';
+import { Flock } from '../swarm/Flock.js';
 import { Environment } from '../world/Environment.js';
 
 let sharedObstacles = null;
@@ -27,7 +28,7 @@ const _v = new THREE.Vector3();
  * Prepare a trial. Returns {step(n) → done?, result()} so the caller can run it
  * in chunks (keeps the browser responsive).
  */
-export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, raiderSkill = 0.6, leaderSkill = 0.6, maxTime = 180, withAsteroids = true }) {
+export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, raiderSkill = 0.6, leaderSkill = 0.6, maxTime = 180, withAsteroids = true }) {
   const scene = new THREE.Scene();
   const world = new World(scene, seed);
   world.obstacles = withAsteroids ? obstacles(new THREE.Scene()) : [];
@@ -55,8 +56,14 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
     world.addShip(createRaider(world, { position: pos, lookAt: leader.position, skill: raiderSkill, index: i, withMesh: false }));
   }
 
+  if (locusts) {
+    const flock = new Flock(world);
+    const lc = new THREE.Vector3(rng.range(-800, 800), rng.range(-300, 300), -1500);
+    for (let i = 0; i < locusts; i++) world.addShip(createLocust(world, flock, { position: rng.unitVector(_v).multiplyScalar(rng.range(10, 120)).add(lc).clone(), lookAt: leader.position, index: i, withMesh: false }));
+  }
+
   const m = {
-    seed, drones, order, formation, raiders, raiderSkill, leaderSkill,
+    seed, drones, order, formation, raiders, locusts, raiderSkill, leaderSkill,
     outcome: 'timeout', time: 0, raidersKilled: 0, killsByLeader: 0, killsByDrones: 0, dronesLost: 0,
     leaderDamage: 0, droneDamage: 0, glocs: 0, maxLeaderStrain: 0,
     shots: { blue: 0, red: 0 }, hits: { blue: 0, red: 0 }, firstKillTime: null,

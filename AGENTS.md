@@ -32,6 +32,13 @@ cockpit/             3D cockpit (separate scene/camera) + canvas instrument scre
 hud/Hud              2D canvas HUD overlay
 fx/, world/, audio/  cosmetic effects, environment/models, WebAudio synth
 research/Telemetry   10 Hz snapshots + events → JSON
+research/Experiment  headless trials + stats (Wilson CI); UI in lab/, CLI scripts/lab.sh
+swarm/Squad          player's drone wing: orders, formations, target assignment
+swarm/DroneController drone brain: formation PD control + boids separation; combat via FighterAI
+swarm/Flock          enemy locust boids + PN terminal guidance (kamikaze)
+combat/guidance      proportional navigation
+game/factory         createRaider / createDrone / createLocust (shared by game + lab)
+hud/SystemsViews     control-loop scope + tactical map
 input/               Gamepad API + keyboard/mouse → actions; per-device bindings in localStorage
 ui/Menus             DOM menus and the controls/calibration screen
 ```
@@ -65,6 +72,12 @@ Drones are optional for gameplay (off by default). A drone is a `Ship` with
 controller that takes squad orders. Squad commands (`squadAttack`,
 `squadDefend`, `squadFormUp`, `squadRecall`) are bound to the D-pad and keys
 1–4 and routed through `Game.onSquadCommand`.
+
+## Validating behaviour changes
+Do not eyeball balance. Run `scripts/lab.sh` before and after an AI, physics or
+weapon change and compare win rate, time-to-win and G-LOCs. A G-LOC count far
+above 0 for AI means the G limiter is broken. Trace scripts can go in `.smoke/`
+(git-ignored, served by the local server).
 
 ## Git
 Commit and push to `main` as you go. Commit messages end with the

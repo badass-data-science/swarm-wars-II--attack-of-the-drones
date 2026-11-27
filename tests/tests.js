@@ -9,6 +9,7 @@ import { defaultBindings } from '../src/input/bindings.js';
 import { FlightModel, makeFlightParams } from '../src/flight/FlightModel.js';
 import { Pilot } from '../src/flight/Pilot.js';
 import { fmtDistance } from '../src/core/units.js';
+import { pnAccel } from '../src/combat/guidance.js';
 import { CONFIG } from '../src/config.js';
 
 const results = [];
@@ -48,6 +49,14 @@ test('leadPoint leads a crossing target', () => {
   const out = new THREE.Vector3();
   leadPoint(out, new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(0, 0, -500), new THREE.Vector3(50, 0, 0), 500, new THREE.Vector3(), new THREE.Vector3());
   ok(out.x > 40 && out.x < 60, `lead x ${out.x}`);
+});
+test('PN: zero accel on collision course, lateral accel on crossing target', () => {
+  const a = new THREE.Vector3();
+  pnAccel(a, new THREE.Vector3(), new THREE.Vector3(100, 0, 0), new THREE.Vector3(1000, 0, 0), new THREE.Vector3(), 4);
+  near(a.length(), 0, 1e-9, 'head-on');
+  pnAccel(a, new THREE.Vector3(), new THREE.Vector3(200, 0, 0), new THREE.Vector3(1000, 0, 0), new THREE.Vector3(0, 50, 0), 4);
+  ok(a.y > 0 && Math.abs(a.x) < 1e-9, `turns toward target motion ${a.toArray()}`);
+  near(a.y, 4 * 200 * (50 / 1000), 1e-9, 'N·Vc·λ̇');
 });
 test('fmtDistance metric', () => { ok(fmtDistance(850) === '850 m'); ok(fmtDistance(1240) === '1.24 km'); ok(fmtDistance(12500) === '12.5 km'); });
 

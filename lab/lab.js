@@ -2,14 +2,14 @@ import { createTrial, summarize } from '../src/research/Experiment.js';
 
 const $ = (id) => document.getElementById(id);
 const q = new URLSearchParams(location.search);
-for (const k of ['drones', 'orders', 'seeds', 'raiders', 'rskill', 'lskill', 'maxTime']) if (q.has(k)) $(k).value = q.get(k);
+for (const k of ['drones', 'orders', 'seeds', 'raiders', 'locusts', 'rskill', 'lskill', 'maxTime']) if (q.has(k)) $(k).value = q.get(k);
 let trials = [];
 
 function design() {
   return {
     drones: $('drones').value.split(',').map((x) => parseInt(x, 10)).filter((x) => x >= 0),
     orders: $('orders').value.split(',').map((x) => x.trim()).filter(Boolean),
-    seeds: parseInt($('seeds').value, 10), raiders: parseInt($('raiders').value, 10),
+    seeds: parseInt($('seeds').value, 10), raiders: parseInt($('raiders').value, 10), locusts: parseInt($('locusts').value, 10),
     raiderSkill: parseFloat($('rskill').value), leaderSkill: parseFloat($('lskill').value),
     maxTime: parseFloat($('maxTime').value), withAsteroids: $('asteroids').checked,
   };
@@ -73,7 +73,7 @@ function download(name, text, type) {
 $('run').onclick = () => { $('run').disabled = true; run().finally(() => { $('run').disabled = false; }); };
 $('json').onclick = () => download(`swarmlab-${Date.now()}.json`, JSON.stringify({ design: design(), trials }, null, 1), 'application/json');
 $('csv').onclick = () => {
-  const cols = ['seed', 'drones', 'order', 'raiders', 'raiderSkill', 'leaderSkill', 'outcome', 'time', 'raidersKilled', 'killsByLeader', 'killsByDrones', 'dronesLost', 'leaderDamage', 'droneDamage', 'leaderHullEnd', 'glocs', 'maxLeaderStrain', 'accuracyBlue', 'accuracyRed', 'firstKillTime'];
+  const cols = ['seed', 'drones', 'order', 'raiders', 'locusts', 'raiderSkill', 'leaderSkill', 'outcome', 'time', 'raidersKilled', 'killsByLeader', 'killsByDrones', 'dronesLost', 'leaderDamage', 'droneDamage', 'leaderHullEnd', 'glocs', 'maxLeaderStrain', 'accuracyBlue', 'accuracyRed', 'firstKillTime'];
   download(`swarmlab-${Date.now()}.csv`, [cols.join(','), ...trials.map((t) => cols.map((c) => t[c]).join(','))].join('\n'), 'text/csv');
 };
 if (q.has('auto')) $('run').click();

@@ -84,6 +84,61 @@ sim-style space games. It does not spring back the way Ace Combat's does.
   all the same `Ship` with a different controller, so swarm agents share the
   validated dynamics.
 
+## Drone wing (optional)
+
+Off by default. Turn it on in the main menu with **Drone wing: 4 / 8 / 12**.
+Drones are unmanned: no pilot model and a **20 g limit**, compared with your 9 g
+and roughly 6 g sustained. You command them; they fly themselves.
+
+| Order (D-pad / keys) | Behavior |
+|---|---|
+| ↑ / 1 **Attack** | Focus fire on your selected target (else the nearest hostile), then the next one |
+| ↓ / 2 **Defend** | Engage threats within 1.4 km of you or attacking you, spread round-robin |
+| ← / 3 **Form up** | Formation flight (press again: wedge → line → column → ring) |
+| → / 4 **Recall** | Tight escort, weapons hold |
+
+Formation keeping uses a PD controller on the slot position (with velocity
+feed-forward) plus boids separation. Combat reuses the fighter AI. Flight
+School lesson 9 teaches the commands.
+
+## Enemies
+
+- **Raiders.** Manned fighters with the same G limits as you, a dogfight AI
+  (attack / break off / evade), lead-computing gunnery, and a G-aware stick
+  limiter (since a = ω·v, the pitch rate is capped at a_budget / v).
+- **Locust swarms** (every 3rd wave). Unmanned kamikaze micro-drones flocking
+  with Reynolds boids rules (separation / alignment / cohesion). They use lead
+  pursuit at range and **proportional navigation** in the terminal phase, with
+  a proximity fuse. Afterburner outruns them, but only while fuel lasts.
+
+Your missiles also use proportional navigation (a = N·V_c·Ω×r̂, N = 4).
+
+## Views for systems people
+
+- **Tactical map** (M / Back): heading-up and auto-ranging. It shows the
+  engagement network (drone → assigned target, raider → its target),
+  formation slots and elevation stalks.
+- **Control-loop scope** (F3): strip charts of commanded vs actual pitch and
+  roll rate, commanded vs actual speed, and g-load vs pilot strain and
+  tolerance, with actuator and G-limit saturation shaded.
+
+## Swarm Lab: headless experiments
+
+Open <http://127.0.0.1:8000/lab/> or run `scripts/lab.sh "drones=0,4,8&orders=defend,attack&seeds=8&raiders=6&locusts=0"`.
+
+Each trial is a full simulation of the game: an AI proxy flies the manned
+leader, the drone wing holds a fixed order, and raiders and/or locusts attack.
+Seeds are paired across conditions. The lab reports win and loss rates with
+Wilson 95% CIs, time-to-win, drones lost, leader damage, drone kill share and
+G-LOCs, and exports CSV/JSON. About 1 s per simulated engagement.
+
+Early pilot results (n = 6 per cell; directional only):
+- vs 6 raiders: **Attack** (focus fire) wins about twice as fast as **Defend**.
+- vs a 16-locust swarm: **Defend** wins more often than **Attack** at 8 drones (83% vs 50%).
+
+So the best order depends on the threat type, which makes it a good candidate
+for a human–swarm interaction study.
+
 ## URL options
 
 | Param | Effect |
@@ -94,6 +149,8 @@ sim-style space games. It does not spring back the way Ace Combat's does.
 | `?difficulty=trainee\|normal\|ace` | Set the difficulty |
 | `?nobloom` | Disable bloom (faster on weak GPUs) |
 | `?presim=N` | Fast-forward N simulated seconds (debugging) |
+| `?wing=N` | With `autostart`, deploy N drones |
+| `?views=scope,map` | Open the systems views at start |
 
 ## Tests
 

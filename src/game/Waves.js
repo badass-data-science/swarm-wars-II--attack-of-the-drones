@@ -1,6 +1,7 @@
 // Wave director: spawns escalating enemy waves, handles breaks and rearming.
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
+import { Flock } from '../swarm/Flock.js';
 
 const _dir = new THREE.Vector3();
 const _q = new THREE.Quaternion();
@@ -42,10 +43,22 @@ export class Waves {
     _e.set(rng.range(-0.4, 0.4), rng.range(-1.2, 1.2), 0, 'YXZ');
     _q.setFromEuler(_e).premultiply(g.player.quaternion);
     const center = new THREE.Vector3(0, 0, -1).applyQuaternion(_q).multiplyScalar(rng.range(cfg.spawnMin, cfg.spawnMax)).add(g.player.position);
-    for (let i = 0; i < n; i++) {
+    const swarmWave = this.wave % 3 === 0;
+    const raiders = swarmWave ? Math.max(1, Math.floor(n / 2)) : n;
+    for (let i = 0; i < raiders; i++) {
       const pos = rng.unitVector(_dir).multiplyScalar(rng.range(60, 350)).add(center);
       g.spawnEnemy(pos, skill, this.wave, i);
     }
-    g.onWaveStarted(this.wave, n);
+    let locusts = 0;
+    if (swarmWave) {
+      // Every 3rd wave: a locust swarm from a different bearing.
+      locusts = Math.min(36, Math.round((8 + 4 * this.wave) * (d.enemyDamage < 1 ? 0.5 : 1)));
+      const flock = new Flock(g.world);
+      _e.set(rng.range(-0.3, 0.3), rng.range(-2.5, 2.5), 0, 'YXZ');
+      _q.setFromEuler(_e).premultiply(g.player.quaternion);
+      const sc = new THREE.Vector3(0, 0, -1).applyQuaternion(_q).multiplyScalar(rng.range(cfg.spawnMin, cfg.spawnMax)).add(g.player.position);
+      for (let i = 0; i < locusts; i++) g.spawnLocust(flock, rng.unitVector(_dir).multiplyScalar(rng.range(10, 120)).add(sc), i);
+    }
+    g.onWaveStarted(this.wave, raiders, locusts);
   }
 }

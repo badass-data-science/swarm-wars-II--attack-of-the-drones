@@ -62,10 +62,22 @@ export const CONFIG = {
   },
   wingSizes: [0, 4, 8, 12],
 
+  // Enemy kamikaze micro-drone (flocks via boids; see swarm/Flock.js).
+  locust: {
+    radius: 2.5,
+    shield: 0, hull: 8,
+    shieldRegen: 0, shieldRegenDelay: 99,
+    flight: makeFlightParams({
+      mass: 400, inertia: [300, 350, 200],
+      maxSpeed: 165, boostMultiplier: 1.4, accel: 60, retro: 40, lateral: 130, gLimit: 15,
+      pitchRate: 2.4, yawRate: 1.6, rollRate: 4, angAccel: [14, 9, 20],
+    }),
+  },
+
   // Human pilot G tolerance (see flight/Pilot.js).
   pilot: { tolerance: 6, negTolerance: 2.5, onsetTau: 6, recoverTau: 4, glocDuration: 4 },
 
-  missile: { speed: 320, accel: 260, turnRate: 2.6, life: 7, damage: 85, fuse: 6 },
+  missile: { speed: 320, accel: 260, turnRate: 2.8, life: 7, damage: 85, fuse: 6, navGain: 4, pursuitBias: 0.6 },
 
   // Difficulty presets. Multipliers apply to enemies unless noted.
   difficulty: {

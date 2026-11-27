@@ -16,7 +16,7 @@ import { LaserCannons, MissileRack } from '../combat/Weapons.js';
 import { leadPoint } from '../combat/ballistics.js';
 import { Environment, SUN_DIR } from '../world/Environment.js';
 import { Squad } from '../swarm/Squad.js';
-import { createRaider, createDrone } from './factory.js';
+import { createRaider, createDrone, createLocust } from './factory.js';
 import { Effects, SpaceDust } from '../fx/Effects.js';
 import { Cockpit } from '../cockpit/Cockpit.js';
 import { Hud } from '../hud/Hud.js';
@@ -233,9 +233,16 @@ export class Game {
     return ship;
   }
 
-  onWaveStarted(wave, n) {
+  spawnLocust(flock, position, index) {
+    const ship = createLocust(this.world, flock, { position, lookAt: this.player.position, index });
+    this.world.addShip(ship);
+    return ship;
+  }
+
+  onWaveStarted(wave, n, locusts = 0) {
     this.hud.message(`WAVE ${wave}`, '#ff5040', 3, true);
     this.hud.message(`${n} hostile raiders inbound`, '#ffc04d', 3);
+    if (locusts) this.hud.message(`SWARM WARNING: ${locusts} kamikaze locusts`, '#ff5040', 4);
     this.audio.blip(440, 0.25, 0.15, 'triangle');
   }
 
@@ -284,7 +291,7 @@ export class Game {
     });
     ev.on('boltHitObstacle', ({ point }) => this.effects.sparks(point, 0xffaa66, 6));
     ev.on('shipDestroyed', ({ ship, source }) => {
-      this.effects.explosion(ship.position, ship === this.player ? 2 : 1.4);
+      this.effects.explosion(ship.position, ship === this.player ? 2 : ship.kind === 'locust' ? 0.6 : ship.kind === 'drone' ? 0.9 : 1.4);
       if (this.player) {
         const d = ship === this.player ? 0 : ship.distanceTo(this.player);
         this.audio.explosion(Math.min(1, 400 / (d + 50)), this._panOf(ship.position));
@@ -298,9 +305,9 @@ export class Game {
       } else if (source === this.player || (source && source.team === 'blue')) {
         this.stats.kills++;
         if (source !== this.player) this.stats.droneKills = (this.stats.droneKills || 0) + 1;
-        this.stats.score += 100 * Math.max(1, this.waves.wave);
+        this.stats.score += (ship.kind === 'locust' ? 25 : 100) * Math.max(1, this.waves.wave);
         this.hud.killMarker = 1;
-        this.hud.message(`${ship.name.toUpperCase()} DESTROYED`, '#ffc04d', 2);
+        if (ship.kind !== 'locust') this.hud.message(`${ship.name.toUpperCase()} DESTROYED`, '#ffc04d', 2);
       }
     });
     ev.on('missileFired', () => this.audio.missileLaunch());
@@ -313,6 +320,9 @@ export class Game {
       if (ship !== this.player) return;
       this.shake = 1; this.hud.damageFlash = 1; this.audio.hit(false);
       if (speed > 20) this.hud.message('COLLISION', '#ff5040', 1.2);
+    });
+    ev.on('locustDetonated', ({ target }) => {
+      if (target === this.player) { this.shake = Math.min(1, this.shake + 0.6); this.cockpit.pulse(8); }
     });
     ev.on('pilotGLOC', ({ ship }) => {
       if (ship === this.player) this.hud.message('G-LOC', '#ff5040', 2, true);

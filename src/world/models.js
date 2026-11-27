@@ -59,3 +59,15 @@ export function createTargetModel() {
   g.add(band);
   return g;
 }
+
+/** Enemy locust micro-drone: small glowing tetra-dart. */
+export function createLocustModel() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.ConeGeometry(1.1, 3.2, 3).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3a2020, metalness: 0.5, roughness: 0.5, flatShading: true, emissive: 0x330800 }));
+  g.add(body);
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.45, 6, 4), new THREE.MeshBasicMaterial({ color: 0xff3311, toneMapped: false }));
+  eye.position.z = -1.2; g.add(eye);
+  g.userData.engines = [new THREE.Vector3(0, 0, 1.7)];
+  g.userData.engineColor = new THREE.Color(0xff3311);
+  return g;
+}

@@ -4,7 +4,8 @@ import { CONFIG } from '../config.js';
 import { Ship } from '../entities/Ship.js';
 import { FighterAI } from '../ai/FighterAI.js';
 import { LaserCannons } from '../combat/Weapons.js';
-import { createRaiderModel, createDroneModel } from '../world/models.js';
+import { createRaiderModel, createDroneModel, createLocustModel } from '../world/models.js';
+import { LocustController } from '../swarm/Flock.js';
 import { DroneController } from '../swarm/DroneController.js';
 
 const _v = new THREE.Vector3(), _z = new THREE.Vector3(0, 0, -1);
@@ -29,4 +30,15 @@ export function createDrone(world, { name, withMesh = true }) {
   const d = new Ship({ world, team: 'blue', kind: 'drone', name, stats: CONFIG.drone, mesh: withMesh ? createDroneModel() : null, controller: new DroneController({ world }) });
   d.weapons.push(new LaserCannons(CONFIG.drone.lasers));
   return d;
+}
+
+/** Enemy locust micro-drone belonging to `flock`. */
+export function createLocust(world, flock, { position, lookAt, index = 0, withMesh = true }) {
+  const ship = new Ship({ world, team: 'red', kind: 'locust', name: `Locust ${index + 1}`, stats: CONFIG.locust, mesh: withMesh ? createLocustModel() : null, controller: new LocustController(world, flock) });
+  ship.object.position.copy(position);
+  _v.copy(lookAt).sub(position).normalize();
+  ship.object.quaternion.setFromUnitVectors(_z, _v);
+  ship.velocity.copy(_v).multiplyScalar(100);
+  flock.add(ship);
+  return ship;
 }
