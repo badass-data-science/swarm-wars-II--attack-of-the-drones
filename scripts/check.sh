@@ -9,4 +9,5 @@ step "combat boot";           out=$(scripts/smoke.sh "&wing=4&presim=8" | head -
 step "flight school boot";    out=$(scripts/smoke.sh "&school&presim=2" | head -1); echo "$out"; echo "$out" | grep -q '"errors":\[\]' || fail=1
 step "replay determinism";    out=$(scripts/smoke.sh "&wing=8&comms=degraded&autonomy=adaptive&presim=40&replaycheck" | head -1); echo "$out"; echo "$out" | grep -q '"replayVerified":true' || fail=1
 step "autopilot student (Flight School completable)"; scripts/devtest.sh school >/dev/null && echo ok || { scripts/devtest.sh school; fail=1; }
+step "study session (4 trials, TLX, bundle replay determinism)"; scripts/devtest.sh study | grep -q '"replayVerified": true' && echo ok || { echo FAIL; fail=1; }
 [ $fail = 0 ] && echo "ALL CHECKS PASSED" || { echo "CHECKS FAILED"; exit 1; }

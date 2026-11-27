@@ -40,3 +40,8 @@ input[type=range] { accent-color: #7dffc4; width: 110px; }
 .debrief td { padding: 2px 14px 2px 0; border-bottom: 1px solid rgba(125,255,196,0.1); }
 .debrief td:first-child { color: var(--dim); }
 .debrief canvas { display: block; margin: 6px 0; border: 1px solid rgba(125,255,196,0.15); }
+
+.tlx-row { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid rgba(125,255,196,0.08); }
+.tlx-row .sub { margin: 0; font-size: 11px; }
+.tlx input[type=range] { width: 220px; }
+textarea { font: inherit; margin-top: 10px; }

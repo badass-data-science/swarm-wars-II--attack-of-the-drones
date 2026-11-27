@@ -3,6 +3,7 @@ import { AXIS_ACTIONS, BUTTON_ACTIONS, KEYBOARD } from '../input/bindings.js';
 import { CONFIG } from '../config.js';
 import { analyze, buildDebrief } from './Debrief.js';
 import { COMMS_MODES } from '../swarm/Comms.js';
+import { DEFAULT_PROTOCOL, TLX_SCALES } from '../research/Study.js';
 
 const el = (tag, attrs = {}, ...children) => {
   const e = document.createElement(tag);
@@ -123,6 +124,7 @@ export class Menus {
       ['Controls & calibration', () => this.showControls('main')],
       ...(g.lastRecording || g.recording ? [['Watch last replay', () => g.watchReplay(g.lastRecording || g.recording)]] : []),
       ['Load replay file…', () => g.loadReplayFile()],
+      ['Research study mode…', () => this.showStudyStart()],
     ], extra);
   }
 
@@ -152,6 +154,70 @@ export class Menus {
     this.current = 'debrief';
     const panel = this._panel('MISSION DEBRIEF', null, [['Back', () => this.showPause()]], this._debrief());
     panel.classList.add('wide');
+  }
+
+  // ---------------- Study mode ----------------
+  showStudyStart() {
+    this.current = 'study';
+    const g = this.game;
+    const id = el('input', { type: 'text', placeholder: 'e.g. 7', style: 'background:#0b141b;color:#cfe9ff;border:1px solid #2a4a5a;padding:6px;width:140px' });
+    const info = el('div', { class: 'help', html: `
+      <p>${DEFAULT_PROTOCOL.description}</p>
+      <p>Each participant flies ${DEFAULT_PROTOCOL.conditions.length} trials in a counterbalanced order (balanced Latin square keyed to the participant number),
+      then rates workload on the NASA-TLX. Scenarios use fixed seeds, so every participant faces the same engagements.
+      All data, including a full deterministic replay of each trial, is kept in this browser and exported as one JSON file at the end.</p>
+      <p>Recommended: complete Flight School first.</p>` });
+    const err = el('p', { class: 'capture' }, '');
+    this._panel('RESEARCH STUDY', 'Human–swarm interaction protocol', [
+      ['Begin', () => { const v = id.value.trim(); if (!v) { err.textContent = 'Enter a participant ID.'; return; } g.startStudy(v); }],
+      ['Back', () => this.showMain()],
+    ], el('div', {}, el('label', {}, 'Participant ID ', id), err, info));
+    setTimeout(() => id.focus(), 50);
+  }
+
+  showStudyBrief() {
+    this.current = 'studyBrief';
+    const g = this.game, st = g.study;
+    if (st.done) { this.showStudyDone(); return; }
+    const c = st.current;
+    const autoText = c.autonomy === 'adaptive'
+      ? 'Your wing is ADAPTIVE: it chooses its own orders. Any order you give takes priority for 20 seconds.'
+      : 'Your wing is MANUAL: it does only what you order (D-pad / keys 1–4).';
+    this._panel(`TRIAL ${st.index + 1} OF ${st.order.length}`, `Participant ${st.participant}`, [
+      ['Start trial', () => g.startStudyTrial()],
+      ['Abort study (keeps data)', () => { st.download(); g.toMainMenu(); }],
+    ], el('div', { class: 'help', html: `<p>${autoText}</p><p>Survive and destroy as many raiders as you can in ${DEFAULT_PROTOCOL.trialSeconds} seconds. Radio conditions may vary between trials.</p>` }));
+  }
+
+  showTLX() {
+    this.current = 'tlx';
+    const g = this.game, st = g.study;
+    const vals = {};
+    const box = el('div', { class: 'tlx' });
+    for (const sc of TLX_SCALES) {
+      vals[sc.id] = 50;
+      const out = el('span', { class: 'lbl' }, '50');
+      const r = el('input', { type: 'range', min: '0', max: '100', step: '5', value: '50' });
+      r.addEventListener('input', () => { vals[sc.id] = parseInt(r.value, 10); out.textContent = r.value; });
+      box.append(el('div', { class: 'tlx-row' }, el('div', {}, el('b', {}, sc.label), el('div', { class: 'sub' }, sc.hint)), el('div', {}, el('span', { class: 'lbl' }, sc.id === 'performance' ? 'perfect' : 'low'), r, el('span', { class: 'lbl' }, sc.id === 'performance' ? 'failure' : 'high'), out)));
+    }
+    const comment = el('textarea', { rows: '2', placeholder: 'Optional comments', style: 'width:100%;background:#0b141b;color:#cfe9ff;border:1px solid #2a4a5a' });
+    box.append(comment);
+    const r = st.trials[st.trials.length - 1].result;
+    this._panel('WORKLOAD (NASA-TLX)', `Trial ${st.index + 1} complete — ${r.survived ? 'survived' : 'destroyed'}, ${r.kills} kills. Rate the trial you just flew.`, [
+      ['Submit', () => { st.recordTLX({ ...vals }, comment.value); this.showStudyBrief(); }],
+    ], box).classList.add('wide');
+  }
+
+  showStudyDone() {
+    this.current = 'studyDone';
+    const g = this.game, st = g.study;
+    const rows = st.trials.map((t) => `<tr><td>${t.index + 1}</td><td>${t.condition.id}</td><td>${t.result.survived ? 'yes' : 'no'}</td><td>${t.result.kills}</td><td>${t.result.commandsPerMin}</td><td>${t.tlx ? t.tlx.raw.toFixed(0) : '—'}</td></tr>`).join('');
+    this._panel('STUDY COMPLETE', `Thank you, participant ${st.participant}.`, [
+      ['Download study data (JSON)', () => st.download()],
+      ['Main menu', () => g.toMainMenu()],
+    ], el('div', { class: 'help', html: `<table><tr><th>#</th><th>condition</th><th>survived</th><th>kills</th><th>cmds/min</th><th>Raw TLX</th></tr>${rows}</table>` }));
+    st.download();
   }
 
   showReplayMenu(ended = false) {

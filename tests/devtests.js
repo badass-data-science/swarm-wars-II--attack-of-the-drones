@@ -76,3 +76,33 @@ export function school(game, { maxPerLesson = 120 } = {}) {
   clear();
   return res;
 }
+
+/** Full study session: 4 trials to time limit, TLX each, then verify a stored replay. */
+export function study(game) {
+  game.startStudy('7');
+  const st = game.study;
+  st.download = () => {}; // no file dialogs in tests
+  const out = { order: st.order.map((i) => st.protocol.conditions[i].id), trials: [] };
+  let guard = 0;
+  while (!st.done && guard++ < 10) {
+    game.startStudyTrial();
+    let n = 0;
+    while (game.mode === 'playing' && n++ < 200 * 60) game.simStep(1 / 60);
+    if (game.mode === 'dead') { game._deadTimer = 0; game.frame(performance.now()); }
+    const t = st.trials[st.trials.length - 1];
+    out.trials.push({ cond: t.condition.id, seed: t.seed, reason: t.result.reason, time: t.result.time, kills: t.result.kills, auto: t.result.autoDecisions, ticks: t.replay.controls.length });
+    st.recordTLX({ mental: 60, physical: 20, temporal: 50, performance: 30, effort: 55, frustration: 25 }, 'test');
+  }
+  const b = st.bundle();
+  out.bundleTrials = b.trials.length;
+  out.allTLX = b.trials.every((t) => t.tlx && Math.abs(t.tlx.raw - 40) < 1e-9);
+  out.bundleBytes = JSON.stringify(b).length;
+  // Re-simulate trial 2 from the bundle and check determinism.
+  const rec = JSON.parse(JSON.stringify(b.trials[1].replay));
+  game.study = null;
+  game.startGame({ replay: rec });
+  let g2 = 0;
+  while (game.mode === 'replay' && g2++ < 100000) game._replayFrame(1);
+  out.replayVerified = game.replayVerified;
+  return out;
+}

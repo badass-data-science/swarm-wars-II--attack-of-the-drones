@@ -167,6 +167,29 @@ Your missiles also use proportional navigation (a = N·V_c·Ω×r̂, N = 4).
   roll rate, commanded vs actual speed, and g-load vs pilot strain and
   tolerance, with actuator and G-limit saturation shaded.
 
+## Research study mode (human participants)
+
+**Main menu → Research study mode…** runs a ready-made within-subjects
+protocol for human–swarm interaction experiments:
+
+- **Design:** 2×2, wing **autonomy** (manual, adaptive) × **C2 comms** (ideal,
+  contested). 8 drones, Normal difficulty, 150 s timed trials.
+- **Counterbalancing:** a balanced Latin square (Williams design) keyed to the
+  participant number, so each condition appears once per position and each
+  ordered pair of conditions occurs once (first-order carryover balance).
+- **Same scenarios for everyone:** trial *k* uses seed 5000 + *k*.
+- **Workload:** the NASA-TLX (six 0–100 scales, Raw TLX computed) after each
+  trial, plus a free-text comment.
+- **Data:** one JSON bundle per participant (`starfighter-study-…-P<id>.json`)
+  with per-trial metrics (survival, kills, drone kills, damage, accuracy,
+  G-LOCs, operator commands/min, autonomous decisions, time per order), TLX
+  scores and **the full deterministic replay of each trial**. Any trial can be
+  re-simulated later to compute new metrics. Data is also auto-saved to
+  localStorage.
+
+Participants should complete Flight School first. `scripts/devtest.sh study`
+runs a whole simulated session as a check.
+
 ## Swarm Lab: headless experiments
 
 Open <http://127.0.0.1:8000/lab/> or run `scripts/lab.sh "drones=0,4,8&orders=defend,attack&seeds=8&raiders=6&locusts=0"`.

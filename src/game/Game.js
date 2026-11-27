@@ -30,6 +30,7 @@ import { Menus } from '../ui/Menus.js';
 import { Waves } from './Waves.js';
 import { Recording, RecordingController, ReplayController, stateHash } from '../research/Replay.js';
 import { createPlayerModel } from '../world/models.js';
+import { Study } from '../research/Study.js';
 import { FlightSchool } from './FlightSchool.js';
 import { dampFactor } from '../core/math.js';
 
@@ -159,7 +160,9 @@ export class Game {
       seed: this.baseSeed + this.runIndex - 1, scenario: opts.scenario || 'combat',
       difficulty: this.difficultyId, wing: opts.wing !== undefined ? opts.wing : (school0 ? 0 : this.settings.wing),
       autonomy: this.settings.autonomy, comms: this.settings.comms, createdAt: new Date().toISOString(),
+      ...(opts.overrides || {}),
     };
+    this._runEnded = false;
     this.run = run;
     opts = { ...opts, scenario: run.scenario };
     w.rng.seed(run.seed);
@@ -274,6 +277,7 @@ export class Game {
 
   toMainMenu() {
     if (this.recording) this.lastRecording = this.recording;
+    this.study = null;
     this.replay = null; this.recording = null;
     if (this.scenario) this.scenario.dispose();
     this.scenario = null;
@@ -295,7 +299,7 @@ export class Game {
   /** Deploy (or top up to) `n` drones in formation around the player. */
   deployWing(n) {
     const w = this.world, p = this.player;
-    if (!this.squad) { this.squad = new Squad(w, p, { comms: this.settings.comms }); this.squad.size = n; this.squad.autonomy = this.settings.autonomy; }
+    if (!this.squad) { this.squad = new Squad(w, p, { comms: this.run.comms }); this.squad.size = n; this.squad.autonomy = this.run.autonomy; }
     const sq = this.squad;
     let made = 0;
     while (sq.alive.length < n) {
@@ -456,7 +460,8 @@ export class Game {
       // World keeps running after death for the dramatic aftermath.
       this.simStep(Math.min(dt, 1 / 30));
       this._deadTimer -= dt;
-      if (this._deadTimer <= 0 && this.menus.current !== 'over') {
+      if (this._deadTimer <= 0 && this.study && !this._runEnded) this.endRun('destroyed');
+      else if (this._deadTimer <= 0 && !this.study && this.menus.current !== 'over') {
         const acc = this.stats.shots ? Math.round((100 * this.stats.hits) / this.stats.shots) : 0;
         this.menus.showGameOver({ ...this.stats, wave: this.waves.wave, accuracy: acc });
       }
@@ -555,7 +560,43 @@ export class Game {
     // Remove destroyed non-player ships.
     for (const s of [...w.ships]) if (!s.alive && s !== this.player) w.removeShip(s);
     this.telemetry.sample();
+    if (this.run && this.run.timeLimit && w.time >= this.run.timeLimit && this.mode === 'playing') this.endRun('time');
   }
+
+  /** Summary metrics for a finished run (used by study mode). */
+  runResult(reason) {
+    const p = this.player, st = this.stats, w = this.world, sq = this.squad;
+    const mins = Math.max(1 / 60, w.time / 60);
+    return {
+      reason, survived: !!(p && p.alive), time: +w.time.toFixed(2), score: st.score, kills: st.kills, droneKills: st.droneKills || 0,
+      accuracy: st.shots ? +(st.hits / st.shots).toFixed(3) : 0, hullEnd: p ? +Math.max(0, p.hull).toFixed(1) : 0,
+      damageTaken: +this.telemetry.events.filter((e) => e.type === 'shipDamaged' && e.ship === p.id).reduce((a, e) => a + (e.amount || 0), 0).toFixed(1),
+      glocs: this.telemetry.events.filter((e) => e.type === 'pilotGLOC' && e.ship === p.id).length,
+      commands: sq ? sq.commandCount : 0, commandsPerMin: sq ? +(sq.commandCount / mins).toFixed(2) : 0,
+      autoDecisions: sq ? sq.autoDecisions : 0, dronesLost: sq ? sq.drones.filter((d) => !d.alive).length : 0,
+      orderTime: sq ? { ...sq.orderTime } : null, wave: this.waves.wave,
+    };
+  }
+
+  /** End the current run (time limit or destruction). */
+  endRun(reason) {
+    if (this._runEnded || this.replay) return;
+    this._runEnded = true;
+    if (this.recording && this.recording.endTick === null) { this.recording.endTick = this.world.tick; this.recording.endHash = stateHash(this.world); }
+    if (this.study) {
+      this.study.recordTrial(this.runResult(reason), this.recording);
+      this.mode = 'studyBreak';
+      this.input.releasePointerLock();
+      this.voice.cancel();
+      this.menus.showTLX();
+    } else if (reason === 'time') {
+      this.mode = 'dead'; this._deadTimer = 0.5;
+      this.hud.message('TIME', '#79c9ff', 2, true);
+    }
+  }
+
+  startStudy(participant) { this.study = new Study(this, participant); this.menus.showStudyBrief(); }
+  startStudyTrial() { this.startGame({ scenario: 'combat', overrides: this.study.runOverrides() }); }
 
   _sampleScope() {
     const p = this.player, f = p.flight, c = p.controls, fp = f.p;

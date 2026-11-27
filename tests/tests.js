@@ -12,6 +12,7 @@ import { fmtDistance } from '../src/core/units.js';
 import { pnAccel } from '../src/combat/guidance.js';
 import { orderParameters } from '../src/swarm/metrics.js';
 import { mcnemarExact, wilson, pairedDiff } from '../src/research/Experiment.js';
+import { williamsRow } from '../src/research/Study.js';
 import { CONFIG } from '../src/config.js';
 
 const results = [];
@@ -73,6 +74,14 @@ test('stats: McNemar exact, Wilson, paired diff', () => {
   near(mcnemarExact(3, 3), 1, 1e-9);
   const [lo, hi] = wilson(8, 16); ok(lo > 0.27 && lo < 0.29 && hi > 0.71 && hi < 0.73, `wilson ${lo} ${hi}`);
   const d = pairedDiff([1, 2, 3, 4], [2, 3, 4, 5]); near(d.mean, 1, 1e-12); near(d.lo, 1, 1e-12);
+});
+test('Williams balanced Latin square (n=4)', () => {
+  const rows = [0, 1, 2, 3].map((r) => williamsRow(4, r));
+  for (const r of rows) ok(new Set(r).size === 4, 'each row is a permutation');
+  for (let col = 0; col < 4; col++) ok(new Set(rows.map((r) => r[col])).size === 4, 'each condition once per position');
+  const pairs = new Set();
+  for (const r of rows) for (let i = 0; i < 3; i++) pairs.add(`${r[i]}>${r[i + 1]}`);
+  ok(pairs.size === 12, `each ordered pair once (carryover balance), got ${pairs.size}`);
 });
 test('fmtDistance metric', () => { ok(fmtDistance(850) === '850 m'); ok(fmtDistance(1240) === '1.24 km'); ok(fmtDistance(12500) === '12.5 km'); });
 

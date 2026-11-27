@@ -38,6 +38,7 @@ hud/Hud              2D canvas HUD overlay
 fx/, world/, audio/  cosmetic effects, environment/models, WebAudio synth
 research/Telemetry   10 Hz snapshots + events → JSON
 research/Replay      recordings (controls + actions per tick), state hash for determinism
+research/Study       human-subjects protocol: Williams Latin square, NASA-TLX, per-trial replays → JSON bundle
 research/Experiment  headless trials + stats (Wilson CI); UI in lab/, CLI scripts/lab.sh
 swarm/Squad          player's drone wing: intent vs per-drone belief, autonomy, formations, assignment
 swarm/Comms          C2 radio: range, latency, loss, mesh relay, heartbeat (deterministic)
