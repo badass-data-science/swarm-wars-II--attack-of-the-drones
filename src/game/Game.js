@@ -1,0 +1,555 @@
+// Orchestrates everything: renderer, fixed-step simulation, player, waves,
+// effects, cockpit, HUD, audio, telemetry and menus.
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+import { CONFIG } from '../config.js';
+import { World } from '../core/World.js';
+import { Rng } from '../core/rng.js';
+import { Ship } from '../entities/Ship.js';
+import { PlayerController } from '../entities/PlayerController.js';
+import { Targeting } from '../entities/Targeting.js';
+import { FighterAI } from '../ai/FighterAI.js';
+import { LaserCannons, MissileRack } from '../combat/Weapons.js';
+import { leadPoint } from '../combat/ballistics.js';
+import { Environment, SUN_DIR } from '../world/Environment.js';
+import { createRaiderModel } from '../world/models.js';
+import { Effects, SpaceDust } from '../fx/Effects.js';
+import { Cockpit } from '../cockpit/Cockpit.js';
+import { Hud } from '../hud/Hud.js';
+import { AudioEngine } from '../audio/AudioEngine.js';
+import { InputManager } from '../input/InputManager.js';
+import { Telemetry } from '../research/Telemetry.js';
+import { Menus } from '../ui/Menus.js';
+import { Waves } from './Waves.js';
+import { FlightSchool } from './FlightSchool.js';
+import { dampFactor } from '../core/math.js';
+
+const SETTINGS_KEY = 'starfighter.gameSettings';
+const FOV = 75;
+const NATO = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel', 'India', 'Juliet', 'Kilo', 'Lima'];
+
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _e = new THREE.Euler();
+
+export class Game {
+  constructor({ canvas, hudCanvas, overlay, params }) {
+    this.params = params;
+    this.canvas = canvas;
+    this.settings = { bloom: !params.has('nobloom'), volume: 0.6 };
+    try { Object.assign(this.settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch { /* ignore */ }
+    if (params.has('nobloom')) this.settings.bloom = false;
+    this.baseSeed = params.has('seed') ? parseInt(params.get('seed'), 10) >>> 0 : (Math.random() * 2 ** 31) >>> 0;
+    this.runIndex = 0;
+
+    // Renderer
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.autoClear = false;
+    this.renderer = renderer;
+
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 60000);
+    this.scene.add(this.camera);
+
+    this.world = new World(this.scene, this.baseSeed);
+    this.env = new Environment(this.scene, new Rng(0xa57e01d));
+    this.world.obstacles = this.env.buildAsteroids();
+    this.effects = new Effects(this.scene);
+    this.dust = new SpaceDust(this.scene);
+    this.cockpit = new Cockpit();
+    this.input = new InputManager(canvas);
+    this.hud = new Hud(hudCanvas);
+    this.audio = new AudioEngine();
+    this.audio.setVolume(this.settings.volume);
+    this.telemetry = new Telemetry(this.world);
+    this.menus = new Menus(overlay, this);
+    this.difficultyId = this.settings.difficulty && CONFIG.difficulty[this.settings.difficulty] ? this.settings.difficulty : 'normal';
+    this.scenario = null;
+    this.lastStart = { scenario: 'combat' };
+
+    // Post-processing: world pass, cockpit pass (depth cleared), bloom, output.
+    this.composer = new EffectComposer(renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    const cp = new RenderPass(this.cockpit.scene, this.cockpit.camera);
+    cp.clear = false; cp.clearDepth = true;
+    this.composer.addPass(cp);
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.85, 0.45, 0.82);
+    this.composer.addPass(this.bloomPass);
+    this.composer.addPass(new OutputPass());
+
+    this.mode = 'menu';
+    this.player = null;
+    this.headLook = { yaw: 0, pitch: 0 };
+    this.shake = 0;
+    this.stats = { score: 0, kills: 0, shots: 0, hits: 0 };
+    this._acc = 0;
+    this._last = performance.now();
+    this._fps = { frames: 0, t: 0, value: 0 };
+    this._deadTimer = 0;
+    this._laserPan = 1;
+
+    this._wireEvents();
+    window.addEventListener('resize', () => this.resize());
+    document.addEventListener('visibilitychange', () => { if (document.hidden && this.mode === 'playing') this.pause(); });
+    this.input.onGamepadChange = (kind, gp) => this.hud.message(kind === 'connected' ? `CONTROLLER CONNECTED: ${gp.id.slice(0, 40)}` : 'CONTROLLER DISCONNECTED', kind === 'connected' ? '#7dffc4' : '#ff5040', 3);
+    canvas.addEventListener('click', () => { if (this.mode === 'playing') this.input.requestPointerLock(); });
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'F9') { e.preventDefault(); this.telemetry.download(); }
+      if (e.code === 'KeyC' && this.mode === 'playing') this.input.centerMouse();
+      if (e.code === 'KeyN' && this.mode === 'playing' && this.scenario && this.scenario.skip) this.scenario.skip();
+    });
+
+    this.resize();
+    // Idle camera for the menu: slowly drift through the field.
+    this.camera.position.set(0, 0, 900);
+    this.menus.showMain();
+  }
+
+  saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings)); } catch { /* ignore */ } }
+
+  resize() {
+    const w = window.innerWidth, h = window.innerHeight;
+    this.renderer.setSize(w, h, false);
+    this.composer.setSize(w, h);
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    this.cockpit.setAspect(w / h, FOV);
+    this.hud.resize();
+  }
+
+  // ---------------------------------------------------------------- lifecycle
+  get difficulty() { return CONFIG.difficulty[this.difficultyId]; }
+  get waves() { return this.scenario && this.scenario.kind === 'combat' ? this.scenario : { wave: 0 }; }
+
+  setDifficulty(id) { this.difficultyId = id; this.settings.difficulty = id; this.saveSettings(); }
+
+  /** @param {{scenario?: 'combat'|'school'}} opts */
+  startGame(opts = this.lastStart) {
+    this.lastStart = opts;
+    this.audio.start();
+    this.menus.hide();
+    const w = this.world;
+    if (this.scenario) this.scenario.dispose();
+    w.clearShips();
+    this.effects.clear();
+    this.runIndex++;
+    w.rng.seed(this.baseSeed + this.runIndex - 1);
+    w.time = 0; w.tick = 0;
+    this.telemetry.reset({ run: this.runIndex, baseSeed: this.baseSeed });
+    this.stats = { score: 0, kills: 0, shots: 0, hits: 0 };
+    const school = opts.scenario === 'school';
+    const diff = school ? CONFIG.difficulty.trainee : this.difficulty;
+    this.telemetry.meta.scenario = opts.scenario; this.telemetry.meta.difficulty = school ? 'school' : this.difficultyId;
+
+    const pc = new PlayerController(this.input);
+    pc.boostCfg = CONFIG.player.boost;
+    const player = new Ship({ world: w, team: 'blue', kind: 'player', name: 'You', stats: CONFIG.player, controller: pc, pilot: { ...CONFIG.pilot, tolerance: diff.pilotTolerance } });
+    player.shieldRegen *= diff.playerShieldRegen;
+    player.object.position.set(0, 0, 800);
+    player.lasers = new LaserCannons(CONFIG.player.lasers);
+    player.missiles = new MissileRack(CONFIG.player.missiles);
+    player.weapons.push(player.lasers, player.missiles);
+    player.velocity.set(0, 0, -50);
+    w.addShip(player);
+    this.player = player;
+    this.playerController = pc;
+    this.targeting = new Targeting(CONFIG.player.missiles);
+    this.headLook.yaw = this.headLook.pitch = 0;
+    this.mode = 'playing';
+    this._acc = 0;
+    this.scenario = school ? new FlightSchool(this) : new Waves(this, diff);
+    this.scenario.start();
+    this.hud.message(school ? 'FLIGHT SCHOOL' : `LAUNCH — ${diff.label.toUpperCase()}`, '#7dffc4', 2, true);
+    this.hud.message(`Seed ${w.rng.initialSeed}`, 'rgba(125,255,196,0.5)', 3);
+    this.input.requestPointerLock();
+  }
+
+  pause() {
+    if (this.mode !== 'playing') return;
+    this.mode = 'paused';
+    this.input.releasePointerLock();
+    this.menus.showPause();
+  }
+
+  resume() {
+    this.menus.hide();
+    this.mode = 'playing';
+    this._last = performance.now();
+    this.input.requestPointerLock();
+  }
+
+  toMainMenu() {
+    if (this.scenario) this.scenario.dispose();
+    this.scenario = null;
+    this.world.clearShips();
+    this.player = null;
+    this.mode = 'menu';
+    this.menus.showMain();
+  }
+
+  gameOver() {
+    this.mode = 'dead';
+    this._deadTimer = 2.5;
+    this.input.releasePointerLock();
+  }
+
+  spawnEnemy(position, skill, wave, index) {
+    const w = this.world;
+    const d = this.scenario.difficulty || this.difficulty;
+    const ai = new FighterAI({ world: w, skill });
+    const stats = { ...CONFIG.enemy, flight: { ...CONFIG.enemy.flight, maxSpeed: CONFIG.enemy.flight.maxSpeed * d.enemySpeed } };
+    const ship = new Ship({
+      world: w, team: 'red', kind: 'raider', name: `Raider ${NATO[(wave - 1) % NATO.length]}-${index + 1}`,
+      stats, mesh: createRaiderModel(), controller: ai, pilot: CONFIG.pilot,
+    });
+    ship.object.position.copy(position);
+    _v.copy(this.player.position).sub(position).normalize();
+    ship.object.quaternion.setFromUnitVectors(_v2.set(0, 0, -1), _v);
+    ship.velocity.copy(_v).multiplyScalar(90);
+    const lasers = new LaserCannons({ ...CONFIG.enemy.lasers, cooldown: CONFIG.enemy.lasers.cooldown / d.enemyFireRate });
+    lasers.damageScale = (1 + 0.08 * (wave - 1)) * d.enemyDamage;
+    ship.weapons.push(lasers);
+    w.addShip(ship);
+    return ship;
+  }
+
+  onWaveStarted(wave, n) {
+    this.hud.message(`WAVE ${wave}`, '#ff5040', 3, true);
+    this.hud.message(`${n} hostile raiders inbound`, '#ffc04d', 3);
+    this.audio.blip(440, 0.25, 0.15, 'triangle');
+  }
+
+  onWaveCleared(wave) {
+    const p = this.player;
+    this.stats.score += 250 * wave;
+    p.missiles.rearm();
+    p.hull = Math.min(p.maxHull, p.hull + 30);
+    this.hud.message('WAVE CLEARED', '#7dffc4', 3, true);
+    this.hud.message('Missiles rearmed, hull repaired +30', '#79c9ff', 3);
+    this.audio.blip(880, 0.3, 0.12, 'triangle');
+  }
+
+  // ------------------------------------------------------------------ events
+  _wireEvents() {
+    const ev = this.world.events;
+    ev.on('laserFired', ({ ship, position }) => {
+      if (ship === this.player) {
+        this._laserPan = -this._laserPan;
+        this.audio.laser(this._laserPan * 0.35, 0.12, 1);
+        this.stats.shots++;
+        this.effects.emit(position, _v.set(0, 0, 0), new THREE.Color(0x88ffdd), 2.5, 0.06, 0);
+      } else if (this.player) {
+        const d = ship.distanceTo(this.player);
+        if (d < 1500) this.audio.laser(this._panOf(ship.position), 0.1 * Math.min(1, 200 / (d + 1)), 0.7);
+        this.effects.emit(position, _v.set(0, 0, 0), new THREE.Color(0xff6644), 3, 0.06, 0);
+      }
+    });
+    ev.on('boltHit', ({ bolt, ship, point, shieldHit }) => {
+      this.effects.sparks(point, shieldHit ? 0x77bbff : 0xffbb66, 10);
+      if (shieldHit) this.effects.shieldFlash(ship, point);
+      if (ship === this.player) {
+        if (shieldHit) this.hud.shieldFlash = 1; else this.hud.damageFlash = 1;
+        this.audio.hit(shieldHit);
+        this.shake = Math.min(1, this.shake + (shieldHit ? 0.25 : 0.5));
+        this.cockpit.pulse(shieldHit ? 2 : 5);
+      }
+      if (bolt.owner === this.player) {
+        this.stats.hits++;
+        this.hud.hitMarker = 1;
+      }
+    });
+    ev.on('boltHitObstacle', ({ point }) => this.effects.sparks(point, 0xffaa66, 6));
+    ev.on('shipDestroyed', ({ ship, source }) => {
+      this.effects.explosion(ship.position, ship === this.player ? 2 : 1.4);
+      if (this.player) {
+        const d = ship === this.player ? 0 : ship.distanceTo(this.player);
+        this.audio.explosion(Math.min(1, 400 / (d + 50)), this._panOf(ship.position));
+        if (d < 400) { this.shake = Math.min(1, this.shake + 0.4); this.cockpit.pulse(8); }
+      }
+      if (ship === this.player) {
+        this.hud.message('FIGHTER DESTROYED', '#ff5040', 4, true);
+        this.gameOver();
+      } else if (source === this.player || (source && source.team === 'blue')) {
+        this.stats.kills++;
+        this.stats.score += 100 * Math.max(1, this.waves.wave);
+        this.hud.killMarker = 1;
+        this.hud.message(`${ship.name.toUpperCase()} DESTROYED`, '#ffc04d', 2);
+      }
+    });
+    ev.on('missileFired', () => this.audio.missileLaunch());
+    ev.on('missileTrail', ({ position }) => this.effects.trail(position, new THREE.Color(0.5, 0.45, 0.4), 2.2, 1.2));
+    ev.on('missileDetonated', ({ position }) => this.effects.explosion(position, 0.7));
+    ev.on('missileLocked', () => this.audio.blip(1300, 0.1, 0.1, 'square'));
+    ev.on('missileNoLock', () => this.hud.message('NO MISSILE LOCK — hold target in reticle', '#ffc04d', 1.2));
+    ev.on('missileEmpty', () => this.hud.message('MISSILES EMPTY', '#ff5040', 1.2));
+    ev.on('shipCollided', ({ ship, speed }) => {
+      if (ship !== this.player) return;
+      this.shake = 1; this.hud.damageFlash = 1; this.audio.hit(false);
+      if (speed > 20) this.hud.message('COLLISION', '#ff5040', 1.2);
+    });
+    ev.on('pilotGLOC', ({ ship }) => {
+      if (ship === this.player) this.hud.message('G-LOC', '#ff5040', 2, true);
+    });
+  }
+
+  _panOf(pos) {
+    if (!this.player) return 0;
+    this.player.toLocal(_v4, pos);
+    return Math.max(-1, Math.min(1, _v4.x / (Math.abs(_v4.z) + Math.abs(_v4.x) + 1)));
+  }
+
+  // --------------------------------------------------------------- main loop
+  start() {
+    const loop = (now) => {
+      requestAnimationFrame(loop);
+      this.frame(now);
+    };
+    requestAnimationFrame(loop);
+  }
+
+  frame(now) {
+    const dt = Math.min(0.1, Math.max(0, (now - this._last) / 1000));
+    this._last = now;
+    this._fps.frames++; this._fps.t += dt;
+    if (this._fps.t >= 1) { this._fps.value = this._fps.frames; this._fps.frames = 0; this._fps.t = 0; }
+
+    this.input.update();
+    this.menus.update(dt);
+
+    if (this.mode === 'playing') {
+      this._handlePlayerButtons();
+      const h = 1 / CONFIG.simHz;
+      this._acc += dt;
+      let steps = 0;
+      while (this._acc >= h && steps < 6) { this.simStep(h); this._acc -= h; steps++; }
+      if (steps === 6) this._acc = 0;
+    } else if (this.mode === 'dead') {
+      // World keeps running after death for the dramatic aftermath.
+      this.simStep(Math.min(dt, 1 / 30));
+      this._deadTimer -= dt;
+      if (this._deadTimer <= 0 && this.menus.current !== 'over') {
+        const acc = this.stats.shots ? Math.round((100 * this.stats.hits) / this.stats.shots) : 0;
+        this.menus.showGameOver({ ...this.stats, wave: this.waves.wave, accuracy: acc });
+      }
+    } else if (this.mode === 'paused') {
+      if (this.input.justPressed('pause') && this.menus.current === 'pause') this.resume();
+    }
+
+    this.updateVisuals(dt);
+    this.render();
+  }
+
+  _handlePlayerButtons() {
+    const i = this.input, p = this.player, w = this.world;
+    if (i.justPressed('pause')) { this.pause(); return; }
+    if (i.justPressed('targetNearest')) this.targeting.nearestToCrosshair(w, p);
+    if (i.justPressed('targetNext')) this.targeting.cycle(w, p);
+    if (i.justPressed('toggleAssist')) {
+      p.flight.assist = !p.flight.assist;
+      this.hud.message(p.flight.assist ? 'FLIGHT ASSIST ON' : 'FLIGHT ASSIST OFF — Newtonian drift', p.flight.assist ? '#7dffc4' : '#ffc04d', 1.8);
+    }
+    for (const a of ['squadAttack', 'squadDefend', 'squadFormUp', 'squadRecall']) {
+      if (i.justPressed(a)) this.onSquadCommand(a);
+    }
+  }
+
+  /** Hook for the drone swarm. */
+  onSquadCommand(cmd) {
+    this.hud.message(`SQUAD COMMAND "${cmd}" — no drones deployed`, 'rgba(125,255,196,0.6)', 1.5);
+  }
+
+  simStep(h) {
+    const w = this.world;
+    w.step(h);
+    if (this.player && this.player.alive) {
+      const d = this.scenario && this.scenario.difficulty;
+      if (d && d.autoTarget && !this.targeting.target && w.tick % 30 === 0) this.targeting.nearestToCrosshair(w, this.player);
+      const locked = this.targeting.step(w, this.player, h);
+      this.player.missiles.lockTarget = locked;
+      if (this.scenario) this.scenario.step(h);
+    }
+    // Remove destroyed non-player ships.
+    for (const s of [...w.ships]) if (!s.alive && s !== this.player) w.removeShip(s);
+    this.telemetry.sample();
+  }
+
+  // ----------------------------------------------------------------- visuals
+  updateVisuals(dt) {
+    const p = this.player;
+    const cam = this.camera;
+    if (p && (this.mode === 'playing' || this.mode === 'paused' || this.mode === 'dead')) {
+      // Head look (spring-back), G-lag and shake applied to both cameras.
+      const lookK = dampFactor(8, dt);
+      this.headLook.yaw += (-this.input.axes.lookX * 1.7 - this.headLook.yaw) * lookK;
+      this.headLook.pitch += (-this.input.axes.lookY * 0.9 - this.headLook.pitch) * lookK;
+      const av = p.flight.angularVelocity;
+      this.shake = Math.max(0, this.shake - dt * 2);
+      const sh = this.shake * this.shake * 0.03;
+      _e.set(
+        this.headLook.pitch - av.x * 0.025 + (Math.random() - 0.5) * sh,
+        this.headLook.yaw - av.y * 0.025 + (Math.random() - 0.5) * sh,
+        -av.z * 0.012 + (Math.random() - 0.5) * sh * 0.5,
+        'YXZ',
+      );
+      _q.setFromEuler(_e);
+      cam.position.copy(p.position);
+      cam.quaternion.copy(p.quaternion).multiply(_q);
+      this.cockpit.camera.quaternion.copy(_q);
+      this.cockpit.rig.visible = p.alive;
+    } else {
+      // Menu: slow cinematic drift.
+      const t = performance.now() / 1000;
+      cam.position.set(Math.sin(t * 0.05) * 900, 120 + Math.sin(t * 0.07) * 80, Math.cos(t * 0.05) * 900);
+      cam.lookAt(0, 0, -400);
+      this.cockpit.rig.visible = false;
+    }
+
+    this.env.update(dt, cam.position);
+    this.dust.update(cam.position, p && p.alive ? p.velocity : _v.set(0, 0, 0));
+    this.dust.mesh.visible = !!(p && p.alive);
+    // Engine trails for AI ships
+    for (const s of this.world.ships) {
+      if (!s.alive || !s.mesh || !s.mesh.userData.engines) continue;
+      s.object.updateMatrixWorld();
+      const boost = s.flight.boosting ? 1.6 : 1;
+      for (const e of s.mesh.userData.engines) {
+        this.effects.trail(_v.copy(e).applyMatrix4(s.object.matrixWorld), s.mesh.userData.engineColor, 1.6 * boost, 0.35 * boost);
+      }
+    }
+    this.effects.step(dt);
+    this.bloomPass.enabled = this.settings.bloom;
+
+    const hudState = this._hudState(dt);
+    if (p) {
+      this.cockpit.update(dt, hudState.cockpit, SUN_DIR, p.quaternion);
+      this.audio.update({
+        active: this.mode === 'playing' && p.alive, throttle: p.controls.throttle, boost: p.flight.boosting,
+        lock: this.targeting.lock, locked: this.targeting.locked, incoming: hudState.incoming,
+      });
+    } else this.audio.update({ active: false });
+    this.hud.draw(dt, hudState);
+    this._applyPilotVision(p);
+  }
+
+  /** Greyout / blackout / redout via CSS filter + HUD overlay. */
+  _applyPilotVision(p) {
+    const pilot = p && p.alive && p.pilot;
+    const grey = pilot ? Math.min(1, Math.max(0, (pilot.strain - 0.35) / 0.65)) : 0;
+    const red = pilot ? Math.min(1, Math.max(0, (pilot.redout - 0.35) / 0.65)) : 0;
+    const black = pilot && !pilot.conscious ? 1 : 0;
+    const key = `${grey.toFixed(2)}|${red.toFixed(2)}|${black}`;
+    if (key !== this._visionKey) {
+      this._visionKey = key;
+      const bright = black ? 0.03 : 1 - grey * 0.55;
+      this.canvas.style.filter = grey > 0 || red > 0 || black ? `grayscale(${grey}) brightness(${bright}) ${red > 0 ? `sepia(${red}) hue-rotate(-50deg) saturate(${1 + red * 4})` : ''}` : '';
+      const tunnel = document.getElementById('tunnel');
+      if (tunnel) {
+        const r = black ? 0 : 75 - grey * 50;
+        tunnel.style.background = `radial-gradient(circle at 50% 50%, rgba(0,0,0,0) ${r}%, rgba(${red > grey ? '90,0,0' : '0,0,0'},${Math.max(grey, red, black) * 0.97}) ${r + 18}%)`;
+        tunnel.style.opacity = grey > 0 || red > 0 || black ? '1' : '0';
+      }
+    }
+  }
+
+  _hudState(dt) {
+    const p = this.player, w = this.world, cam = this.camera;
+    const s = { mode: this.mode, time: w.time, contacts: [], fps: this._fps.value };
+    s.inputLabel = this.input.gamepad ? `${this.input.profile}` : 'keyboard / mouse';
+    if (!p) return { ...s, cockpit: null };
+    cam.updateMatrixWorld();
+    const f = p.flight;
+    const fwd = p.forward(_v2);
+    s.boresight = this.hud.project(cam, _v.copy(p.position).addScaledVector(fwd, CONFIG.player.lasers.convergence));
+    if (f.speed > 1) s.velocityMarker = this.hud.project(cam, _v.copy(p.position).addScaledVector(_v3.copy(p.velocity).normalize(), 1000));
+    s.speed = f.speed;
+    s.maxBoostSpeed = f.p.maxSpeed * f.p.boostMultiplier;
+    s.throttle = p.controls.throttle;
+    s.boosting = f.boosting;
+    s.gLoad = f.gLoad;
+    s.assist = f.assist;
+    s.slip = f.saturated.lateral;
+    s.energy = p.lasers.energy / p.lasers.cfg.energyMax;
+    s.boostFuel = this.playerController.boostFuel / this.playerController.boostMax;
+    s.missiles = p.missiles.count;
+    s.shieldFrac = p.shield / p.maxShield;
+    s.hullFrac = Math.max(0, p.hull / p.maxHull);
+    s.score = this.stats.score; s.wave = this.waves.wave; s.kills = this.stats.kills;
+    s.mouse = this.input.mouse;
+    s.lock = this.targeting.lock; s.locked = this.targeting.locked;
+    s.outOfBounds = p.position.length() > CONFIG.arenaRadius;
+    s.pilot = p.pilot;
+    s.lesson = this.scenario && this.scenario.hudInfo ? this.scenario.hudInfo() : null;
+    if (s.lesson && s.lesson.waypoint) {
+      s.waypoint = { screen: this.hud.project(cam, s.lesson.waypoint), distance: p.position.distanceTo(s.lesson.waypoint) };
+    }
+
+    const hostiles = w.hostilesOf(p.team);
+    s.hostiles = hostiles.length;
+    const tgt = this.targeting.target;
+    for (const o of w.ships) {
+      if (o === p || !o.alive) continue;
+      s.contacts.push({ team: o.team, distance: o.distanceTo(p), screen: this.hud.project(cam, o.position), selected: o === tgt });
+    }
+    const incoming = w.projectiles.incomingFor(p);
+    s.incoming = incoming.length;
+    s.incomingMissiles = incoming.map((m) => ({ screen: this.hud.project(cam, m.pos) }));
+
+    let tgtInfo = null;
+    if (tgt && tgt.alive) {
+      const dist = tgt.distanceTo(p);
+      s.target = {
+        name: tgt.name, distance: dist, screen: this.hud.project(cam, tgt.position),
+        hullFrac: Math.max(0, tgt.hull / tgt.maxHull), shieldFrac: tgt.shield / tgt.maxShield,
+      };
+      const lp = leadPoint(_v, p.position, p.velocity, tgt.position, tgt.velocity, CONFIG.player.lasers.speed, _v3, _v4);
+      if (lp && dist < 2500) s.lead = this.hud.project(cam, lp);
+      // closing speed & relative heading for the target screen
+      _v3.copy(tgt.position).sub(p.position).normalize();
+      const closing = -_v4.copy(tgt.velocity).sub(p.velocity).dot(_v3);
+      p.toLocal(_v4, _v.copy(tgt.position).addScaledVector(tgt.forward(_v3), 10));
+      const tl = p.toLocal(_v3, tgt.position);
+      const heading = Math.atan2(_v4.x - tl.x, -(_v4.z - tl.z));
+      tgtInfo = { name: tgt.name, distance: dist, closing, heading, hull: Math.max(0, tgt.hull / tgt.maxHull), shield: tgt.shield / tgt.maxShield };
+    }
+
+    // Radar blips in the player's local frame
+    const range = 4000;
+    const blips = [];
+    for (const o of w.ships) {
+      if (o === p || !o.alive) continue;
+      const l = p.toLocal(_v, o.position);
+      if (l.length() < range) blips.push({ x: l.x, y: l.y, z: l.z, team: o.team, kind: 'ship', selected: o === tgt });
+    }
+    for (const m of w.projectiles.missiles) {
+      const l = p.toLocal(_v, m.pos);
+      if (l.length() < range) blips.push({ x: l.x, y: l.y, z: l.z, team: m.team, kind: 'missile' });
+    }
+    for (const ob of w.obstacles) {
+      if (ob.radius < 60) continue;
+      const l = p.toLocal(_v, ob.position);
+      if (l.length() < range) blips.push({ x: l.x, y: l.y, z: l.z, kind: 'obstacle' });
+    }
+
+    s.cockpit = {
+      time: w.time, throttle: s.throttle, incoming: s.incoming,
+      input: { pitch: p.controls.pitch, roll: p.controls.roll, yaw: p.controls.yaw },
+      screens: {
+        time: w.time, shield: s.shieldFrac, hull: s.hullFrac, energy: s.energy, boost: s.boostFuel,
+        missiles: s.missiles, missilesMax: p.missiles.cfg.count, assist: s.assist, speed: s.speed,
+        gLoad: s.gLoad, strain: p.pilot ? p.pilot.strain : 0,
+        target: tgtInfo, hostiles: s.hostiles, lock: s.lock, locked: s.locked, blips, range,
+      },
+    };
+    return s;
+  }
+
+  render() {
+    this.composer.render();
+  }
+}

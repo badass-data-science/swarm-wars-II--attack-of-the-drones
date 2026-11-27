@@ -1,0 +1,59 @@
+// Central tunables. Units: SI (meters, seconds, kilograms, radians).
+import { makeFlightParams } from './flight/FlightModel.js';
+
+export const CONFIG = {
+  simHz: 60,                 // fixed simulation step rate
+  arenaRadius: 5000,         // warning beyond this distance from origin
+
+  player: {
+    radius: 5,
+    shield: 100, hull: 100,
+    shieldRegen: 10, shieldRegenDelay: 3,
+    // ~12 t manned fighter. Main engine 4 g (7 g boosted), retro 3 g,
+    // lateral RCS 7 g; flight computer G-limit 9 g (human pilot).
+    flight: makeFlightParams({
+      mass: 12000, inertia: [60000, 80000, 30000],
+      maxSpeed: 140, boostMultiplier: 1.8, accel: 40, retro: 30, lateral: 70, gLimit: 9,
+      pitchRate: 1.8, yawRate: 1.1, rollRate: 3.0, angAccel: [9, 4.5, 14],
+    }),
+    boost: { max: 100, drain: 35, regen: 14 },
+    lasers: {
+      hardpoints: [[-3.2, -1.4, -2], [3.2, -1.4, -2]],
+      cooldown: 0.11, speed: 750, damage: 10, life: 1.6,
+      energyMax: 100, energyCost: 3.2, energyRegen: 22, convergence: 450,
+      color: 0x55ffcc,
+    },
+    missiles: { count: 8, cooldown: 0.8, lockTime: 1.1, lockCone: 0.2, lockRange: 2600 },
+  },
+
+  enemy: {
+    radius: 7,
+    shield: 20, hull: 40,
+    shieldRegen: 4, shieldRegenDelay: 4,
+    flight: makeFlightParams({
+      mass: 9000, inertia: [40000, 55000, 20000],
+      maxSpeed: 125, boostMultiplier: 1.6, accel: 36, retro: 28, lateral: 60, gLimit: 9,
+      pitchRate: 1.5, yawRate: 0.9, rollRate: 2.6, angAccel: [7, 3.5, 11],
+    }),
+    lasers: {
+      hardpoints: [[-1.2, 0, -4], [1.2, 0, -4]],
+      cooldown: 0.32, speed: 650, damage: 5, life: 1.8,
+      energyMax: 60, energyCost: 4, energyRegen: 10, convergence: 400,
+      color: 0xff4422,
+    },
+  },
+
+  // Human pilot G tolerance (see flight/Pilot.js).
+  pilot: { tolerance: 6, negTolerance: 2.5, onsetTau: 6, recoverTau: 4, glocDuration: 4 },
+
+  missile: { speed: 320, accel: 260, turnRate: 2.6, life: 7, damage: 85, fuse: 6 },
+
+  // Difficulty presets. Multipliers apply to enemies unless noted.
+  difficulty: {
+    trainee: { label: 'Trainee', skillCap: 0.25, enemyDamage: 0.35, enemyFireRate: 0.5, enemySpeed: 0.8, first: 1, perWave: 1, max: 4, playerShieldRegen: 2.5, pilotTolerance: 8, autoTarget: true },
+    normal: { label: 'Normal', skillCap: 0.95, enemyDamage: 1, enemyFireRate: 1, enemySpeed: 1, first: 3, perWave: 1, max: 12, playerShieldRegen: 1, pilotTolerance: 6, autoTarget: false },
+    ace: { label: 'Ace', skillCap: 1, enemyDamage: 1.35, enemyFireRate: 1.25, enemySpeed: 1.08, first: 4, perWave: 2, max: 16, playerShieldRegen: 0.8, pilotTolerance: 6, autoTarget: false, skillBonus: 0.2 },
+  },
+
+  waves: { first: 3, perWave: 1, max: 12, breakTime: 5, spawnMin: 1800, spawnMax: 2600 },
+};

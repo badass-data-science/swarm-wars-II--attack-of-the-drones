@@ -1,1 +1,112 @@
-# game-prototype
+# Starfighter Prototype
+
+A cockpit-view starfighter combat game that runs in the browser, built as a
+**testbed for research on human–swarm interaction**. You fly a manned fighter
+from inside the cockpit with a USB joystick or gamepad. The simulation is
+physically grounded (rigid-body Newtonian dynamics, closed-loop flight control,
+human G-tolerance), deterministic per seed, and records telemetry for analysis.
+
+## Quick start
+
+```bash
+scripts/serve.sh          # serves on http://127.0.0.1:8000
+```
+
+Open <http://127.0.0.1:8000> in Chrome or Firefox. **Press any button on your
+controller** once the page has focus: browsers hide gamepads until then.
+
+New to flight games? Choose **Flight School (start here)**. It is a guided,
+no-threat tutorial: throttle → pitch → roll → rudder → gates → flight assist →
+guns → missiles → G-force. Then try **Combat** on **Trainee** difficulty.
+
+No build step and no installs: Three.js r170 is vendored in `vendor/`.
+
+## Controls
+
+The layouts follow the conventions of flight sims and console fighter games
+(Ace Combat-style on gamepads, HOTAS-style on flight sticks). Everything is
+rebindable under **Controls & calibration**, which also shows live axis and
+button readouts.
+
+| Action | Gamepad (Logitech Dual Action / Xbox) | Flight stick / HOTAS | Keyboard + mouse |
+|---|---|---|---|
+| Pitch / roll | Left stick (pull back = nose up) | Stick | Mouse, or arrows (↑ = nose down) |
+| Rudder (yaw) | LB / RB | Twist | A / D, mouse X |
+| Throttle | RT up / LT down (held) | Slider (absolute) | W / S, X = cut |
+| Guns | A | Trigger | Space / left mouse |
+| Missile (needs lock) | B | Thumb button | F / right mouse |
+| Target nearest / cycle | X / Y | Buttons 3 / 4 | R / T |
+| Afterburner | L3 (click left stick) | Button 5 | Shift |
+| Head look | Right stick (springs back) | Hat | — |
+| Flight assist on/off | Back | Button 6 | V |
+| Squad commands (drones) | D-pad | Buttons 7–10 | 1–4 |
+| Pause | Start | Button 10 | Esc / P |
+
+Other keys: **N** skips a Flight School lesson, **C** recenters the mouse stick,
+and **F9** exports telemetry. Click the view to capture the mouse for mouse flight.
+
+Throttle is *persistent*: it sets the speed the flight computer holds, as in
+sim-style space games. It does not spring back the way Ace Combat's does.
+
+## The flight model (short version)
+
+- **Rigid body.** `m·dv/dt = F` and `I·dω/dt = τ`. Thrusters have limits: main
+  engine 4 g (7 g on afterburner), retro 3 g, lateral RCS 7 g. Torque limits are
+  set per axis.
+- **Fly-by-wire.** The stick commands body *rates*. A proportional rate
+  controller with saturated torque tracks them.
+- **Flight assist ON.** A velocity controller steers your velocity toward the
+  nose direction. When lateral thrust saturates during hard turns you **slip**
+  (shown on the HUD).
+- **Flight assist OFF.** Throttle is pure main-engine thrust, and you coast
+  (Newton's 1st law).
+- **9 g limiter.** The flight computer caps total acceleration.
+- **Human pilot.** A linear G-strain model drives greyout, G-LOC (4 s
+  blackout, no control) and redout from negative G. Forward ("eyeballs-in") G
+  is tolerated best. Turn radius is `r = v²/a`, so **slow down to turn
+  tighter**.
+- **Linear approximations for speed.** Rotation axes are decoupled (the
+  gyroscopic term is optional), the quaternion update is first order, and
+  integration is semi-implicit Euler at a fixed 60 Hz.
+- **SI units throughout.** Readouts use m, km, m/s, m/s² and g.
+
+## Research features
+
+- **Deterministic simulation.** A fixed 60 Hz step and a seeded PRNG. Add
+  `?seed=123` to the URL to reproduce a run (your control inputs are logged
+  too).
+- **Telemetry.** 10 Hz snapshots of every ship (position, velocity, attitude,
+  health, controls, AI state) plus all events, exported as JSON (F9, or from the
+  pause and game-over menus).
+- **One body + controller design.** The player, enemy AI and future drones are
+  all the same `Ship` with a different controller, so swarm agents share the
+  validated dynamics.
+
+## URL options
+
+| Param | Effect |
+|---|---|
+| `?seed=N` | Fix the random seed |
+| `?autostart` | Skip the menu and launch combat |
+| `?school` | With `autostart`, launch Flight School instead |
+| `?difficulty=trainee\|normal\|ace` | Set the difficulty |
+| `?nobloom` | Disable bloom (faster on weak GPUs) |
+| `?presim=N` | Fast-forward N simulated seconds (debugging) |
+
+## Tests
+
+```bash
+scripts/test.sh    # unit tests (physics, control, pilot model, input), headless Chromium
+scripts/smoke.sh   # boots the game headless, prints an error/status report, saves .smoke/smoke.png
+```
+
+## Is the browser fast enough?
+
+Yes, for this scale. WebGL comfortably handles the cockpit, dozens of ships,
+hundreds of asteroids, particles and bloom at 60+ fps. Large swarms (thousands
+of agents) would need instancing, Web Workers or WASM. The simulation code is
+plain JavaScript, so porting it elsewhere is also feasible.
+
+## Layout
+
+See [AGENTS.md](AGENTS.md) for the architecture and conventions.

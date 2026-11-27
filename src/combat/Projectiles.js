@@ -1,0 +1,163 @@
+// Pooled laser bolts and homing missiles with swept-sphere collision.
+import * as THREE from 'three';
+import { segmentSphere } from '../core/math.js';
+import { CONFIG } from '../config.js';
+
+const MAX_BOLTS = 400;
+const _prev = new THREE.Vector3();
+const _hit = new THREE.Vector3();
+const _z = new THREE.Vector3(0, 0, 1);
+const _dir = new THREE.Vector3();
+const _desired = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+
+export class ProjectileSystem {
+  constructor(world) {
+    this.world = world;
+    this.bolts = [];
+    this.missiles = [];
+    const coreGeo = new THREE.BoxGeometry(0.22, 0.22, 7);
+    const glowGeo = new THREE.BoxGeometry(0.9, 0.9, 9);
+    this.materials = new Map();
+    this.coreGeo = coreGeo; this.glowGeo = glowGeo;
+    for (let i = 0; i < MAX_BOLTS; i++) {
+      const g = new THREE.Group();
+      const core = new THREE.Mesh(coreGeo, this._mat(0xffffff, 1));
+      const glow = new THREE.Mesh(glowGeo, this._mat(0xffffff, 0.35));
+      g.add(core, glow);
+      g.visible = false;
+      world.scene.add(g);
+      this.bolts.push({ mesh: g, core, glow, active: false, pos: g.position, vel: new THREE.Vector3(), life: 0, owner: null, team: '', damage: 0 });
+    }
+    this._boltCursor = 0;
+    this.missileGeo = new THREE.CylinderGeometry(0.25, 0.35, 2.6, 6).rotateX(-Math.PI / 2);
+    this.missileMat = new THREE.MeshStandardMaterial({ color: 0xcccccc, metalness: 0.6, roughness: 0.4 });
+    this.missileGlowMat = new THREE.MeshBasicMaterial({ color: 0xffaa55, toneMapped: false });
+  }
+
+  _mat(color, opacity) {
+    const key = `${color}-${opacity}`;
+    if (!this.materials.has(key)) {
+      this.materials.set(key, new THREE.MeshBasicMaterial({
+        color, transparent: opacity < 1, opacity, blending: THREE.AdditiveBlending,
+        depthWrite: false, toneMapped: false,
+      }));
+    }
+    return this.materials.get(key);
+  }
+
+  spawnBolt({ position, velocity, owner, team, damage, life, color }) {
+    let b = null;
+    for (let i = 0; i < MAX_BOLTS; i++) {
+      const c = this.bolts[(this._boltCursor + i) % MAX_BOLTS];
+      if (!c.active) { b = c; this._boltCursor = (this._boltCursor + i + 1) % MAX_BOLTS; break; }
+    }
+    if (!b) return;
+    b.active = true; b.mesh.visible = true;
+    b.pos.copy(position); b.vel.copy(velocity);
+    b.life = life; b.owner = owner; b.team = team; b.damage = damage;
+    b.glow.material = this._mat(color, 0.45);
+    b.core.material = this._mat(new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.6).getHex(), 1);
+    b.mesh.quaternion.setFromUnitVectors(_z, _dir.copy(velocity).normalize());
+  }
+
+  spawnMissile({ position, owner, team, target }) {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(this.missileGeo, this.missileMat));
+    const glow = new THREE.Mesh(new THREE.SphereGeometry(0.5, 6, 6), this.missileGlowMat);
+    glow.position.z = 1.5; g.add(glow);
+    g.position.copy(position);
+    g.quaternion.copy(owner.quaternion);
+    this.world.scene.add(g);
+    const vel = owner.velocity.clone().add(new THREE.Vector3(0, -8, -40).applyQuaternion(owner.quaternion));
+    this.missiles.push({ mesh: g, pos: g.position, vel, owner, team, target, life: CONFIG.missile.life, trail: 0 });
+  }
+
+  step(dt) {
+    const world = this.world;
+    for (const b of this.bolts) {
+      if (!b.active) continue;
+      b.life -= dt;
+      if (b.life <= 0) { this._kill(b); continue; }
+      _prev.copy(b.pos);
+      b.pos.addScaledVector(b.vel, dt);
+      let hit = false;
+      for (const s of world.ships) {
+        if (!s.alive || s.team === b.team) continue;
+        const t = segmentSphere(_prev, b.pos, s.position, s.radius);
+        if (t >= 0) {
+          _hit.copy(_prev).lerp(b.pos, t);
+          s.applyDamage(b.damage, b.owner, _hit);
+          world.events.emit('boltHit', { bolt: b, ship: s, point: _hit, shieldHit: s.shield > 0 });
+          hit = true; break;
+        }
+      }
+      if (!hit) {
+        for (const o of world.obstacles) {
+          const t = segmentSphere(_prev, b.pos, o.position, o.radius);
+          if (t >= 0) {
+            _hit.copy(_prev).lerp(b.pos, t);
+            world.events.emit('boltHitObstacle', { bolt: b, obstacle: o, point: _hit });
+            hit = true; break;
+          }
+        }
+      }
+      if (hit) this._kill(b);
+    }
+
+    const m = CONFIG.missile;
+    for (let i = this.missiles.length - 1; i >= 0; i--) {
+      const ms = this.missiles[i];
+      ms.life -= dt;
+      const tgt = ms.target && ms.target.alive ? ms.target : null;
+      // Steer velocity direction toward target with limited turn rate, accelerate.
+      const speed = Math.min(m.speed + ms.owner.flight.p.maxSpeed, ms.vel.length() + m.accel * dt);
+      _dir.copy(ms.vel).normalize();
+      if (tgt) {
+        _desired.copy(tgt.position).addScaledVector(tgt.velocity, 0.15).sub(ms.pos).normalize();
+        const ang = _dir.angleTo(_desired);
+        const maxTurn = m.turnRate * dt;
+        if (ang > 1e-4) {
+          const t = Math.min(1, maxTurn / ang);
+          _dir.lerp(_desired, t).normalize();
+        }
+      }
+      ms.vel.copy(_dir).multiplyScalar(speed);
+      _prev.copy(ms.pos);
+      ms.pos.addScaledVector(ms.vel, dt);
+      _q.setFromUnitVectors(_z, _dir);
+      ms.mesh.quaternion.copy(_q).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI));
+      ms.trail += dt;
+      if (ms.trail > 0.016) { ms.trail = 0; world.events.emit('missileTrail', { position: ms.pos }); }
+
+      let detonate = ms.life <= 0;
+      let victim = null;
+      for (const s of world.ships) {
+        if (!s.alive || s.team === ms.team) continue;
+        if (segmentSphere(_prev, ms.pos, s.position, s.radius + m.fuse) >= 0) { detonate = true; victim = s; break; }
+      }
+      if (!detonate) {
+        for (const o of world.obstacles) {
+          if (segmentSphere(_prev, ms.pos, o.position, o.radius) >= 0) { detonate = true; break; }
+        }
+      }
+      if (detonate) {
+        if (victim) victim.applyDamage(m.damage, ms.owner, ms.pos);
+        world.events.emit('missileDetonated', { position: ms.pos.clone(), victim });
+        world.scene.remove(ms.mesh);
+        this.missiles.splice(i, 1);
+      }
+    }
+  }
+
+  _kill(b) { b.active = false; b.mesh.visible = false; }
+
+  clear() {
+    for (const b of this.bolts) this._kill(b);
+    for (const ms of this.missiles) this.world.scene.remove(ms.mesh);
+    this.missiles.length = 0;
+  }
+
+  /** Missiles currently homing on `ship` (for warnings). */
+  incomingFor(ship) { return this.missiles.filter((m) => m.target === ship); }
+}

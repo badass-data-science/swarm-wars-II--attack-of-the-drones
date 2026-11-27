@@ -1,0 +1,241 @@
+// DOM overlay menus: main, pause, game over, and the controls/calibration screen.
+import { AXIS_ACTIONS, BUTTON_ACTIONS, KEYBOARD } from '../input/bindings.js';
+import { CONFIG } from '../config.js';
+
+const el = (tag, attrs = {}, ...children) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'html') e.innerHTML = v;
+    else e.setAttribute(k, v);
+  }
+  for (const c of children) if (c !== null && c !== undefined) e.append(c);
+  return e;
+};
+
+const describeAxis = (b) => (b ? `Axis ${b.index}${b.invert ? ' (inv)' : ''}` : '—');
+const describeButton = (b) => (!b ? '—' : b.kind === 'button' ? `Button ${b.index}` : `Axis ${b.index} ${b.dir > 0 ? '+' : '−'}`);
+
+export class Menus {
+  constructor(root, game) {
+    this.root = root;
+    this.game = game;
+    this.current = null;
+    this.focus = 0;
+    this.buttons = [];
+    this._navCooldown = 0;
+    this._live = null;
+  }
+
+  hide() { this.root.innerHTML = ''; this.root.classList.add('hidden'); this.current = null; this.buttons = []; this._live = null; }
+
+  _panel(title, subtitle, items, extra) {
+    this.root.innerHTML = '';
+    this.root.classList.remove('hidden');
+    const panel = el('div', { class: 'panel' });
+    panel.append(el('h1', {}, title));
+    if (subtitle) panel.append(el('p', { class: 'sub' }, subtitle));
+    const list = el('div', { class: 'menu-buttons' });
+    this.buttons = items.map(([label, fn], i) => {
+      const b = el('button', { onclick: fn, onmouseenter: () => this._setFocus(i) }, label);
+      list.append(b);
+      return b;
+    });
+    panel.append(list);
+    if (extra) panel.append(extra);
+    this.root.append(panel);
+    this._setFocus(0);
+    return panel;
+  }
+
+  _setFocus(i) {
+    this.focus = (i + this.buttons.length) % this.buttons.length;
+    this.buttons.forEach((b, j) => b.classList.toggle('focus', j === this.focus));
+  }
+
+  /** Gamepad/keyboard navigation for simple menus. Called every frame. */
+  update(dt) {
+    const inp = this.game.input;
+    if (this._live) this._live();
+    if (!this.buttons.length || this.current === 'controls') return;
+    this._navCooldown -= dt;
+    const y = inp.axes.pitch; // stick: pitch axis (pull back = +1 = down the list)
+    const down = y > 0.6 || inp.keys.has('ArrowDown') || (inp.gamepad && inp.gamepad.buttons[13] && inp.gamepad.buttons[13].pressed);
+    const up = y < -0.6 || inp.keys.has('ArrowUp') || (inp.gamepad && inp.gamepad.buttons[12] && inp.gamepad.buttons[12].pressed);
+    if (this._navCooldown <= 0 && (up || down)) {
+      this._setFocus(this.focus + (down ? 1 : -1));
+      this._navCooldown = 0.22;
+    }
+    if (!up && !down) this._navCooldown = Math.min(this._navCooldown, 0);
+    if (inp.justPressed('fire') || inp.keys.has('Enter')) {
+      inp.keys.delete('Enter');
+      this.buttons[this.focus].click();
+    }
+  }
+
+  _deviceLine() {
+    const p = el('p', { class: 'device' });
+    this._live = () => {
+      const gp = this.game.input.gamepad;
+      p.textContent = gp ? `Controller: ${gp.id}  —  profile: ${this.game.input.profile}` : 'No controller detected. Plug in a joystick and PRESS A BUTTON on it (browsers hide gamepads until then). Keyboard + mouse work too.';
+    };
+    this._live();
+    return p;
+  }
+
+  showMain() {
+    this.current = 'main';
+    const help = el('div', { class: 'help', html: `
+      <table>
+      <tr><th></th><th>Gamepad (Dual Action / Xbox)</th><th>Flight stick</th><th>Keyboard + mouse</th></tr>
+      <tr><td>Pitch / roll</td><td>Left stick</td><td>Stick</td><td>Mouse, or arrows (↑ nose down)</td></tr>
+      <tr><td>Rudder (yaw)</td><td>LB / RB</td><td>Twist</td><td>A / D, mouse X</td></tr>
+      <tr><td>Throttle</td><td>RT up / LT down</td><td>Slider</td><td>W / S, X cut</td></tr>
+      <tr><td>Guns / missile</td><td>A / B</td><td>Trigger / thumb</td><td>Space or LMB / F or RMB</td></tr>
+      <tr><td>Target</td><td>X nearest, Y cycle</td><td>Btn 3 / 4</td><td>R nearest, T cycle</td></tr>
+      <tr><td>Afterburner</td><td>L3 (click left stick)</td><td>Btn 5</td><td>Shift</td></tr>
+      <tr><td>Head look</td><td>Right stick</td><td>Hat</td><td>—</td></tr>
+      <tr><td>Flight assist</td><td>Back</td><td>Btn 6</td><td>V</td></tr>
+      </table>` });
+    const extra = el('div', {}, this._deviceLine(), help);
+    const g = this.game;
+    const ids = Object.keys(CONFIG.difficulty);
+    this._panel('STARFIGHTER', 'Cockpit combat prototype — swarm research testbed', [
+      ['Flight School (start here)', () => g.startGame({ scenario: 'school' })],
+      [`Combat — ${g.difficulty.label}`, () => g.startGame({ scenario: 'combat' })],
+      [`Difficulty: ${g.difficulty.label}  (change)`, () => { g.setDifficulty(ids[(ids.indexOf(g.difficultyId) + 1) % ids.length]); const f = this.focus; this.showMain(); this._setFocus(f); }],
+      ['Controls & calibration', () => this.showControls('main')],
+    ], extra);
+  }
+
+  showPause() {
+    this.current = 'pause';
+    const sc = this.game.scenario;
+    this._panel('PAUSED', null, [
+      ['Resume', () => this.game.resume()],
+      ...(sc && sc.kind === 'school' ? [['Skip this lesson', () => { sc.skip(); this.game.resume(); }]] : []),
+      ['Controls & calibration', () => this.showControls('pause')],
+      ['Export telemetry (JSON)', () => this.game.telemetry.download()],
+      ['Restart', () => this.game.startGame()],
+      ['Main menu', () => this.game.toMainMenu()],
+    ], this._deviceLine());
+  }
+
+  showGameOver(stats) {
+    this.current = 'over';
+    const p = el('p', { class: 'sub' }, `Score ${stats.score} — Wave ${stats.wave} — Kills ${stats.kills} — Accuracy ${stats.accuracy}%`);
+    this._panel('FIGHTER DESTROYED', null, [
+      ['Relaunch', () => this.game.startGame()],
+      ['Export telemetry (JSON)', () => this.game.telemetry.download()],
+      ['Main menu', () => this.game.toMainMenu()],
+    ], p);
+  }
+
+  showControls(back) {
+    this.current = 'controls';
+    this.buttons = [];
+    this.root.innerHTML = '';
+    this.root.classList.remove('hidden');
+    const game = this.game, inp = game.input;
+    const panel = el('div', { class: 'panel wide' });
+    panel.append(el('h1', {}, 'CONTROLS & CALIBRATION'));
+    panel.append(this._deviceLine());
+
+    const liveAxes = el('div', { class: 'live-axes' });
+    const liveButtons = el('div', { class: 'live-buttons' });
+    const liveOut = el('div', { class: 'live-out' });
+    panel.append(el('h2', {}, 'Live input'), liveAxes, liveButtons, liveOut);
+
+    const table = el('table', { class: 'bindings' });
+    const status = el('p', { class: 'capture' }, '');
+    const rebuild = () => {
+      table.innerHTML = '';
+      const b = inp.bindings;
+      table.append(el('tr', {}, el('th', {}, 'Action'), el('th', {}, 'Controller'), el('th', {}, ''), el('th', {}, 'Keyboard')));
+      for (const a of AXIS_ACTIONS) {
+        const bind = b ? b.axes[a.id] : null;
+        const row = el('tr', {}, el('td', {}, a.label), el('td', {}, describeAxis(bind)));
+        const tools = el('td', {});
+        if (b) {
+          tools.append(el('button', { class: 'small', onclick: () => capture('axes', a.id) }, 'Bind'));
+          if (bind) {
+            tools.append(el('button', { class: 'small', onclick: () => { bind.invert = !bind.invert; inp.persistBindings(); rebuild(); } }, 'Invert'));
+            if (!a.throttle) {
+              const dz = el('input', { type: 'range', min: '0', max: '0.4', step: '0.01', value: String(bind.deadzone ?? 0.06), title: 'Deadzone' });
+              dz.addEventListener('input', () => { bind.deadzone = parseFloat(dz.value); inp.persistBindings(); });
+              tools.append(el('span', { class: 'lbl' }, 'dz'), dz);
+            }
+            tools.append(el('button', { class: 'small', onclick: () => { inp.setBinding('axes', a.id, null); rebuild(); } }, 'Clear'));
+          }
+        }
+        row.append(tools, el('td', {}, ''));
+        table.append(row);
+      }
+      for (const a of BUTTON_ACTIONS) {
+        const bind = b ? b.buttons[a.id] : null;
+        const row = el('tr', { class: a.future ? 'future' : '' }, el('td', {}, a.label + (a.future ? ' (reserved)' : '')), el('td', {}, describeButton(bind)));
+        const tools = el('td', {});
+        if (b) {
+          tools.append(el('button', { class: 'small', onclick: () => capture('buttons', a.id) }, 'Bind'));
+          if (bind) tools.append(el('button', { class: 'small', onclick: () => { inp.setBinding('buttons', a.id, null); rebuild(); } }, 'Clear'));
+        }
+        row.append(tools, el('td', {}, (KEYBOARD[a.id] || []).map((k) => k.replace('Key', '').replace('Digit', '')).join(', ')));
+        table.append(row);
+      }
+    };
+    const capture = (group, id) => {
+      status.textContent = group === 'axes' ? `Move the axis for "${id}" fully… (Esc to cancel)` : `Press the button for "${id}"… (Esc to cancel)`;
+      inp.startCapture(group === 'axes' ? 'axis' : 'button', (binding) => {
+        status.textContent = binding ? 'Bound.' : 'No controller connected.';
+        if (binding) inp.setBinding(group, id, binding);
+        rebuild();
+      });
+    };
+    const escHandler = (e) => { if (e.code === 'Escape' && inp._capture) { inp.cancelCapture(); status.textContent = 'Cancelled.'; e.stopPropagation(); } };
+    window.addEventListener('keydown', escHandler, true);
+
+    // General settings
+    const s = inp.settings;
+    const settings = el('div', { class: 'settings' });
+    const sens = el('input', { type: 'range', min: '0.2', max: '3', step: '0.1', value: String(s.mouseSensitivity) });
+    sens.addEventListener('input', () => { s.mouseSensitivity = parseFloat(sens.value); inp.saveSettings(); });
+    const inv = el('input', { type: 'checkbox' }); inv.checked = s.invertMousePitch;
+    inv.addEventListener('change', () => { s.invertMousePitch = inv.checked; inp.saveSettings(); });
+    const mouseOn = el('input', { type: 'checkbox' }); mouseOn.checked = s.mouseEnabled;
+    mouseOn.addEventListener('change', () => { s.mouseEnabled = mouseOn.checked; inp.saveSettings(); });
+    const bloom = el('input', { type: 'checkbox' }); bloom.checked = game.settings.bloom;
+    bloom.addEventListener('change', () => { game.settings.bloom = bloom.checked; game.saveSettings(); });
+    const vol = el('input', { type: 'range', min: '0', max: '1', step: '0.05', value: String(game.settings.volume) });
+    vol.addEventListener('input', () => { game.settings.volume = parseFloat(vol.value); game.audio.setVolume(game.settings.volume); game.saveSettings(); });
+    settings.append(
+      el('label', {}, 'Mouse flight ', mouseOn), el('label', {}, 'Mouse sensitivity ', sens),
+      el('label', {}, 'Invert mouse pitch ', inv), el('label', {}, 'Bloom ', bloom), el('label', {}, 'Volume ', vol),
+    );
+
+    panel.append(el('h2', {}, 'Bindings'), status, table, el('h2', {}, 'Settings'), settings);
+    const footer = el('div', { class: 'menu-buttons row' });
+    footer.append(
+      el('button', { onclick: () => { inp.resetBindings(); rebuild(); status.textContent = 'Bindings reset to defaults for this controller.'; } }, 'Reset to defaults'),
+      el('button', { onclick: () => { window.removeEventListener('keydown', escHandler, true); inp.cancelCapture(); back === 'pause' ? this.showPause() : this.showMain(); } }, 'Back'),
+    );
+    panel.append(footer);
+    this.root.append(panel);
+
+    let lastFor = undefined;
+    const deviceLive = this._live;
+    this._live = () => {
+      deviceLive();
+      const gp = inp.gamepad;
+      if (gp && gp.id !== lastFor || (!gp && lastFor !== null)) { lastFor = gp ? gp.id : null; rebuild(); }
+      if (!gp) { liveAxes.textContent = '—'; liveButtons.textContent = ''; }
+      else {
+        liveAxes.innerHTML = gp.axes.map((v, i) => `<div class="axis"><span>A${i}</span><div class="track"><div class="fill" style="left:${50 + Math.min(0, v) * 50}%;width:${Math.abs(v) * 50}%"></div></div><span>${v.toFixed(2)}</span></div>`).join('');
+        liveButtons.innerHTML = gp.buttons.map((b, i) => `<span class="btn ${b.pressed ? 'on' : ''}">${i}</span>`).join('');
+      }
+      const a = inp.axes;
+      liveOut.textContent = `→ pitch ${a.pitch.toFixed(2)}  roll ${a.roll.toFixed(2)}  yaw ${a.yaw.toFixed(2)}  throttle ${a.throttle === null ? '—' : a.throttle.toFixed(2)}  look ${a.lookX.toFixed(2)},${a.lookY.toFixed(2)}   active: ${BUTTON_ACTIONS.filter((x) => inp.down[x.id]).map((x) => x.id).join(' ') || 'none'}`;
+    };
+    rebuild();
+  }
+}

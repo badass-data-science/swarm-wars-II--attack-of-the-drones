@@ -1,0 +1,71 @@
+# AGENTS.md: guide for AI agents and contributors
+
+## What this is
+A browser-based cockpit starfighter game that doubles as a **human–swarm
+interaction research testbed**. The owner is a systems scientist, so favor
+physically meaningful models, linear approximations, measurable quantities,
+SI units, reproducibility and telemetry over arcade hacks.
+
+## Run / test
+- `scripts/serve.sh`: static server (no build step). ES modules plus an import map.
+- `scripts/test.sh`: headless unit tests (`tests/tests.js`). **Keep these passing.**
+- `scripts/smoke.sh [query] [outdir]`: headless boot. It prints the `?selftest` JSON
+  (`errors` must be empty) and writes a screenshot to `.smoke/`. Snap Chromium
+  cannot write to `/tmp`, so the output stays inside the repo (git-ignored).
+- Headless WebGL (SwiftShader) is slow. Use `&presim=N` to fast-forward.
+
+## Architecture (src/)
+```
+config.js            all tunables (SI). makeFlightParams() turns intuitive specs into forces/torques
+core/                math, seeded Rng, Events bus, World (ships, obstacles, projectiles), units
+flight/FlightModel   rigid body + flight computer (rate P-control, velocity P-control, G-limit)
+flight/Pilot         human G-tolerance (strain integrator, greyout, G-LOC, redout)
+entities/Ship        body (flight, health, weapons, optional pilot) + controller
+entities/PlayerController, Targeting
+ai/steering          "fly toward point" → stick controls; obstacle avoidance
+ai/FighterAI         dogfight state machine (attack / breakoff / evade)
+combat/              weapons, projectiles (swept-sphere collision), ballistics (lead)
+game/Game            orchestrator: renderer, fixed-step loop, events→audio/HUD/fx, menus
+game/Waves           combat scenario (difficulty-aware)
+game/FlightSchool    tutorial scenario (lessons with measurable completion checks)
+cockpit/             3D cockpit (separate scene/camera) + canvas instrument screens
+hud/Hud              2D canvas HUD overlay
+fx/, world/, audio/  cosmetic effects, environment/models, WebAudio synth
+research/Telemetry   10 Hz snapshots + events → JSON
+input/               Gamepad API + keyboard/mouse → actions; per-device bindings in localStorage
+ui/Menus             DOM menus and the controls/calibration screen
+```
+
+## Key conventions
+- **Coordinates.** Ship forward is local −Z, up +Y, right +X. SI units.
+- **Controls struct** (every ship): `pitch` (+ = nose up), `yaw` (+ = nose right),
+  `roll` (+ = right), `throttle` 0..1, `boost`, `firePrimary`, `fireSecondary`.
+  Controllers implement `update(ship, dt) → controls`. They may also implement
+  `onDamaged`.
+- **Determinism.** The simulation advances only in `Game.simStep(1/60)`. All
+  gameplay randomness uses `world.rng`. Cosmetic effects may use `Math.random`.
+  Never put gameplay logic in `updateVisuals`.
+- **Events** (`world.events`): `laserFired`, `boltHit`, `shipDamaged`,
+  `shipDestroyed`, `missileFired`, `missileLocked`, `pilotGLOC`, and so on.
+  Telemetry subscribes to everything (`'*'`).
+- **Rendering.** The world renders with the main camera, then the cockpit
+  scene renders on top after a depth clear (`RenderPass.clearDepth`), then
+  bloom. Head look, G-lag and shake rotate both cameras identically.
+- **Input.** Never read `navigator.getGamepads()` outside `InputManager`.
+  Add new actions to `input/bindings.js` (all three default profiles plus
+  `KEYBOARD`).
+- **Control conventions** follow flight-sim and console fighter norms. See the
+  README table. Do not invert defaults.
+- **Physics.** Keep it linear where possible. Document any new nonlinear term
+  and make it optional.
+
+## Swarm / drones
+Drones are optional for gameplay (off by default). A drone is a `Ship` with
+`team: 'blue'`, no `pilot` (unmanned, so a much higher `gLimit`) and a
+controller that takes squad orders. Squad commands (`squadAttack`,
+`squadDefend`, `squadFormUp`, `squadRecall`) are bound to the D-pad and keys
+1–4 and routed through `Game.onSquadCommand`.
+
+## Git
+Commit and push to `main` as you go. Commit messages end with the
+Co-Authored-By trailer.

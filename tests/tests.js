@@ -1,0 +1,166 @@
+// Minimal in-browser test runner. Run: scripts/test.sh (headless) or open
+// tests/index.html via the local server. Writes "RESULT: n passed, m failed".
+import * as THREE from 'three';
+import { segmentSphere, clamp } from '../src/core/math.js';
+import { Rng } from '../src/core/rng.js';
+import { interceptTime, leadPoint } from '../src/combat/ballistics.js';
+import { applyDeadzone, shapeAxis, shapeThrottle, readButtonBinding } from '../src/input/axisMath.js';
+import { defaultBindings } from '../src/input/bindings.js';
+import { FlightModel, makeFlightParams } from '../src/flight/FlightModel.js';
+import { Pilot } from '../src/flight/Pilot.js';
+import { fmtDistance } from '../src/core/units.js';
+import { CONFIG } from '../src/config.js';
+
+const results = [];
+const test = (name, fn) => { try { fn(); results.push([name, true]); } catch (e) { results.push([name, false, e.message]); } };
+const ok = (c, msg = 'assertion failed') => { if (!c) throw new Error(msg); };
+const near = (a, b, eps = 1e-6, msg = '') => ok(Math.abs(a - b) <= eps, `${msg} expected ${b}, got ${a}`);
+
+const params = () => makeFlightParams({
+  mass: 10000, inertia: [50000, 50000, 50000], maxSpeed: 100, boostMultiplier: 2,
+  accel: 40, retro: 30, lateral: 60, pitchRate: 1.5, yawRate: 1, rollRate: 3, angAccel: [10, 10, 10], gLimit: 9,
+});
+const zero = { pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false };
+function run(fm, obj, controls, seconds, hz = 60) { for (let i = 0; i < seconds * hz; i++) fm.step(obj, controls, 1 / hz); }
+
+// ---------- math
+test('segmentSphere hit / miss / inside', () => {
+  const c = { x: 0, y: 0, z: 0 };
+  near(segmentSphere({ x: -10, y: 0, z: 0 }, { x: 10, y: 0, z: 0 }, c, 1), 0.45, 1e-9);
+  ok(segmentSphere({ x: -10, y: 5, z: 0 }, { x: 10, y: 5, z: 0 }, c, 1) === -1);
+  ok(segmentSphere({ x: 0, y: 0, z: 0 }, { x: 10, y: 0, z: 0 }, c, 1) === 0);
+  ok(segmentSphere({ x: 5, y: 0, z: 0 }, { x: 10, y: 0, z: 0 }, c, 1) === -1, 'moving away');
+});
+test('Rng is deterministic per seed', () => {
+  const a = new Rng(42), b = new Rng(42), c = new Rng(43);
+  const sa = [a.next(), a.next(), a.next()], sb = [b.next(), b.next(), b.next()];
+  ok(sa.every((v, i) => v === sb[i]));
+  ok(c.next() !== sa[0]);
+  const v = new Rng(1).unitVector(new THREE.Vector3()); near(v.length(), 1, 1e-9);
+});
+test('interceptTime stationary and moving', () => {
+  near(interceptTime(new THREE.Vector3(100, 0, 0), new THREE.Vector3(), 50), 2, 1e-9);
+  const t = interceptTime(new THREE.Vector3(100, 0, 0), new THREE.Vector3(0, 30, 0), 50);
+  near(t, 2.5, 1e-9); // sqrt(100²+(30t)²)=50t -> t=2.5
+  ok(interceptTime(new THREE.Vector3(100, 0, 0), new THREE.Vector3(100, 0, 0), 50) === null, 'unreachable');
+});
+test('leadPoint leads a crossing target', () => {
+  const out = new THREE.Vector3();
+  leadPoint(out, new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(0, 0, -500), new THREE.Vector3(50, 0, 0), 500, new THREE.Vector3(), new THREE.Vector3());
+  ok(out.x > 40 && out.x < 60, `lead x ${out.x}`);
+});
+test('fmtDistance metric', () => { ok(fmtDistance(850) === '850 m'); ok(fmtDistance(1240) === '1.24 km'); ok(fmtDistance(12500) === '12.5 km'); });
+
+// ---------- input
+test('deadzone and axis shaping', () => {
+  ok(applyDeadzone(0.05, 0.1) === 0);
+  near(applyDeadzone(1, 0.1), 1);
+  near(applyDeadzone(-0.55, 0.1), -0.5);
+  near(shapeAxis(1, { invert: true, deadzone: 0, expo: 0 }), -1);
+  ok(Math.abs(shapeAxis(0.5, { deadzone: 0, expo: 1 })) < 0.2, 'expo softens center');
+  ok(shapeAxis(NaN) === 0);
+});
+test('throttle shaping maps -1..1 to 0..1', () => {
+  ok(shapeThrottle(-1) === 0); ok(shapeThrottle(1) === 1);
+  near(shapeThrottle(0, { deadzone: 0 }), 0.5);
+  ok(shapeThrottle(-1, { invert: true }) === 1);
+});
+test('button bindings: button and axis-direction (hat)', () => {
+  const gp = { buttons: [{ pressed: false, value: 0 }, { pressed: true, value: 1 }], axes: [0, -1] };
+  ok(readButtonBinding(gp, { kind: 'button', index: 1 }) === 1);
+  ok(readButtonBinding(gp, { kind: 'button', index: 0 }) === 0);
+  ok(readButtonBinding(gp, { kind: 'axis', index: 1, dir: -1 }) === 1);
+  ok(readButtonBinding(gp, { kind: 'axis', index: 1, dir: 1 }) === 0);
+});
+test('default profiles: Dual Action raw, standard, flight stick', () => {
+  const da = defaultBindings({ id: 'Logitech Dual Action (Vendor: 046d Product: c216)', mapping: '' });
+  ok(da.buttons.fire.index === 1 && da.buttons.throttleUp.index === 7 && da.buttons.yawLeft.index === 4, 'dual action raw');
+  const st = defaultBindings({ id: 'x', mapping: 'standard' });
+  ok(st.buttons.fire.index === 0 && st.axes.pitch.index === 1 && st.axes.lookX.index === 2, 'standard');
+  const js = defaultBindings({ id: 'Some HOTAS', mapping: '' });
+  ok(js.buttons.fire.index === 0 && js.axes.throttle.index === 3 && js.axes.yaw.index === 2, 'stick');
+});
+
+// ---------- physics / control
+test("Newton's 1st law: assist off + zero throttle coasts", () => {
+  const fm = new FlightModel(params()); fm.assist = false;
+  const o = new THREE.Object3D();
+  fm.velocity.set(10, -5, 20);
+  run(fm, o, zero, 2);
+  near(fm.velocity.x, 10, 1e-9); near(fm.velocity.z, 20, 1e-9);
+  near(o.position.x, 20, 1e-6); near(o.position.y, -10, 1e-6);
+});
+test('assist tracks commanded speed along nose', () => {
+  const fm = new FlightModel(params()); const o = new THREE.Object3D();
+  run(fm, o, { ...zero, throttle: 0.5 }, 6);
+  near(fm.velocity.z, -50, 0.5, 'vz'); near(fm.velocity.x, 0, 1e-6);
+});
+test('acceleration respects main engine limit (a = F/m)', () => {
+  const fm = new FlightModel(params()); const o = new THREE.Object3D();
+  fm.step(o, { ...zero, throttle: 1 }, 1 / 60);
+  near(fm.acceleration.length(), 40, 1e-6);
+});
+test('rate controller converges to commanded pitch rate', () => {
+  const fm = new FlightModel(params()); const o = new THREE.Object3D();
+  run(fm, o, { ...zero, pitch: 1 }, 2);
+  near(fm.angularVelocity.x, 1.5, 1e-3);
+});
+test('torque saturation limits angular acceleration', () => {
+  const fm = new FlightModel(params()); const o = new THREE.Object3D();
+  fm.step(o, { ...zero, roll: 1 }, 0.01);
+  near(Math.abs(fm.angularVelocity.z), 0.1, 1e-9); // 10 rad/s² * 0.01 s
+});
+test('first-order attitude integration: 90° pitch', () => {
+  const fm = new FlightModel(params()); const o = new THREE.Object3D();
+  fm.angularVelocity.set(Math.PI / 2, 0, 0);
+  const p = { ...params(), rateGain: 0 }; fm.p = p; // hold rate
+  run(fm, o, zero, 1, 240);
+  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(o.quaternion);
+  near(f.y, 1, 1e-3, 'nose points up');
+});
+test('controls convention: +yaw turns nose right, +roll rolls right', () => {
+  const fm = new FlightModel(params()); const o = new THREE.Object3D();
+  run(fm, o, { ...zero, yaw: 1 }, 0.5);
+  ok(new THREE.Vector3(0, 0, -1).applyQuaternion(o.quaternion).x > 0.1, 'nose right');
+  const fm2 = new FlightModel(params()); const o2 = new THREE.Object3D();
+  run(fm2, o2, { ...zero, roll: 1 }, 0.5);
+  ok(new THREE.Vector3(1, 0, 0).applyQuaternion(o2.quaternion).y < -0.1, 'right wing down');
+});
+test('G-limiter caps total acceleration', () => {
+  const p = makeFlightParams({ mass: 1000, inertia: [1, 1, 1], maxSpeed: 1000, boostMultiplier: 1, accel: 200, retro: 200, lateral: 200, pitchRate: 1, yawRate: 1, rollRate: 1, angAccel: [1, 1, 1], gLimit: 5 });
+  const fm = new FlightModel(p); const o = new THREE.Object3D();
+  fm.velocity.set(300, 0, 0);
+  fm.step(o, { ...zero, throttle: 1 }, 1 / 60);
+  ok(fm.gLoad <= 5.0001, `g ${fm.gLoad}`);
+});
+test('pilot: strain builds above tolerance, G-LOC, recovery', () => {
+  const pl = new Pilot({ tolerance: 6, onsetTau: 6, glocDuration: 4 });
+  const f = new THREE.Vector3(0, 8 * 9.81 * 1000, 0); // 8 g positive
+  let gloc = false, t = 0;
+  while (!gloc && t < 10) { gloc = pl.step(f, 1000, 1 / 60) === 'gloc'; t += 1 / 60; }
+  ok(gloc, 'reached G-LOC'); near(t, 3, 0.05, 'time to G-LOC'); // excess 2 g, tau 6 -> 3 s
+  ok(!pl.conscious);
+  const none = new THREE.Vector3();
+  for (let i = 0; i < 4.1 * 60; i++) pl.step(none, 1000, 1 / 60);
+  ok(pl.conscious, 'wakes up');
+  const eyeballsIn = new THREE.Vector3(0, 0, -9 * 9.81 * 1000); // 9 g forward
+  pl.reset(); for (let i = 0; i < 600; i++) pl.step(eyeballsIn, 1000, 1 / 60);
+  ok(pl.strain === 0, 'forward G well tolerated');
+});
+test('config sanity', () => {
+  ok(CONFIG.player.flight.gLimit === 9);
+  ok(CONFIG.difficulty.trainee.enemyDamage < 1);
+  ok(clamp(5, 0, 1) === 1);
+});
+
+const out = document.getElementById('out');
+let pass = 0, fail = 0;
+for (const [name, good, err] of results) {
+  const d = document.createElement('div');
+  d.className = good ? 'pass' : 'fail';
+  d.textContent = `${good ? 'PASS' : 'FAIL'} ${name}${err ? ' — ' + err : ''}`;
+  out.append(d);
+  good ? pass++ : fail++;
+}
+const r = document.createElement('pre'); r.id = 'result'; r.textContent = `RESULT: ${pass} passed, ${fail} failed`;
+document.body.append(r);
