@@ -246,6 +246,11 @@ n = 20 paired).**
 ## 6. Suggested next experiments
 
 1. ~~Latency-as-damping~~: done, not supported (§4).
+1a. **Point defense:** AI gun lead now uses each shooter's own projectile
+   speed (drones previously led for 650 m/s instead of 750). This had no
+   measurable effect on screening accuracy (about 5%). The limit is geometric:
+   head-on shots at 2.5 m targets closing at about 400 m/s. A proximity-fused
+   flak weapon for drones is the logical next test.
 1b. **Screen geometry optimization:** sweep screen range (100–500 m) and disk
    density, and add a point-defense firing rule (lead with closing speed) to
    raise drone kill share while keeping survival.

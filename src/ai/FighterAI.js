@@ -92,7 +92,8 @@ export class FighterAI {
 
     switch (this.state) {
       case 'attack': {
-        const lead = leadPoint(_aim, ship.position, ship.velocity, t.position, t.velocity, 650, _a, _b) || _aim.copy(t.position);
+        const boltSpeed = ship.weapons[0] && ship.weapons[0].cfg ? ship.weapons[0].cfg.speed : 650;
+        const lead = leadPoint(_aim, ship.position, ship.velocity, t.position, t.velocity, boltSpeed, _a, _b) || _aim.copy(t.position);
         // Slowly wandering aim error, smaller for skilled pilots.
         this.aimErrorTimer -= dt;
         if (this.aimErrorTimer <= 0) {
