@@ -17,7 +17,7 @@ try {
   window.__game = game;
   game.start();
   if (params.has('difficulty')) game.setDifficulty(params.get('difficulty'));
-  if (params.has('autostart')) game.startGame({ scenario: params.has('school') ? 'school' : 'combat' });
+  if (params.has('autostart')) game.startGame({ scenario: params.has('school') ? 'school' : 'combat', ...(params.has('wing') ? { wing: parseInt(params.get('wing'), 10) } : {}) });
   // ?presim=N: fast-forward N simulated seconds (debug / screenshots).
   if (params.has('presim') && game.player) {
     const n = Math.round(parseFloat(params.get('presim')) * 60);

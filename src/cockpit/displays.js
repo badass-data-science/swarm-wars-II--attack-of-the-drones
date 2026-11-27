@@ -41,6 +41,7 @@ export function drawStatus(ctx, w, h, s) {
   }
   ctx.fillStyle = s.assist ? GREEN : AMBER;
   ctx.fillText(s.assist ? 'ASSIST ON' : 'ASSIST OFF - DRIFT', 14, 200);
+  if (s.squad) { ctx.fillStyle = CYAN; ctx.textAlign = 'right'; ctx.fillText(`WING ${s.squad.alive}/${s.squad.total}`, w - 14, 180); ctx.textAlign = 'left'; }
   ctx.textAlign = 'right'; ctx.fillStyle = '#cfe9ff';
   ctx.fillText(fmtSpeed(s.speed), w - 14, 200);
   ctx.textAlign = 'left';

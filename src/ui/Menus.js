@@ -105,6 +105,10 @@ export class Menus {
       ['Flight School (start here)', () => g.startGame({ scenario: 'school' })],
       [`Combat — ${g.difficulty.label}`, () => g.startGame({ scenario: 'combat' })],
       [`Difficulty: ${g.difficulty.label}  (change)`, () => { g.setDifficulty(ids[(ids.indexOf(g.difficultyId) + 1) % ids.length]); const f = this.focus; this.showMain(); this._setFocus(f); }],
+      [`Drone wing: ${g.settings.wing ? g.settings.wing + ' drones' : 'Off'}  (change)`, () => {
+        const sizes = CONFIG.wingSizes; g.settings.wing = sizes[(sizes.indexOf(g.settings.wing) + 1) % sizes.length]; g.saveSettings();
+        const f = this.focus; this.showMain(); this._setFocus(f);
+      }],
       ['Controls & calibration', () => this.showControls('main')],
     ], extra);
   }

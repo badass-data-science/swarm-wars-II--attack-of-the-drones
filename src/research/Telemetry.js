@@ -26,6 +26,7 @@ export class Telemetry {
     if (p && p.source) e.source = p.source.id;
     if (p && p.target) e.target = p.target.id;
     if (p && p.amount !== undefined) e.amount = +p.amount.toFixed(2);
+    if (p && p.command) { e.command = p.command; e.formation = p.formation; }
     this.events.push(e);
   }
 
@@ -43,7 +44,8 @@ export class Telemetry {
         q: [r(s.quaternion.x * 100) / 100, r(s.quaternion.y * 100) / 100, r(s.quaternion.z * 100) / 100, r(s.quaternion.w * 100) / 100],
         hull: r(s.hull), shield: r(s.shield),
         c: [r(s.controls.pitch), r(s.controls.yaw), r(s.controls.roll), r(s.controls.throttle), s.controls.firePrimary ? 1 : 0],
-        state: s.controller && s.controller.state,
+        state: s.controller && (s.controller.mode === 'formation' ? 'formation' : s.controller.state),
+        g: r(s.flight.gLoad), strain: s.pilot ? r(s.pilot.strain) : undefined,
       })),
     });
   }

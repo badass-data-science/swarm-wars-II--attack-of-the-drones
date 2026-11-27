@@ -71,13 +71,14 @@ export class Ship {
     if (!this.alive) return;
     this.sinceDamage = 0;
     this.lastAttacker = source || null;
+    const total = amount;
     let shieldHit = false;
     if (this.shield > 0) {
       const absorbed = Math.min(this.shield, amount);
       this.shield -= absorbed; amount -= absorbed; shieldHit = true;
     }
     this.hull -= amount;
-    this.world.events.emit('shipDamaged', { ship: this, amount, shieldHit, source, point });
+    this.world.events.emit('shipDamaged', { ship: this, amount: total, hullDamage: amount, shieldHit, source, point });
     if (this.controller && this.controller.onDamaged) this.controller.onDamaged(this, source);
     if (this.hull <= 0) this.destroy(source);
   }

@@ -12,6 +12,28 @@ const _b = new THREE.Vector3();
 const _avoid = new THREE.Vector3();
 const _fwd = new THREE.Vector3();
 
+/**
+ * G-aware stick limiting for manned AI. Centripetal acceleration a ≈ ω·v, so
+ * the commanded pitch rate is capped at ω_max = a_budget / v. The budget is
+ * below the pilot's tolerance and shrinks as strain accumulates; negative G
+ * (nose-down) gets its own, smaller budget. Hard turns also pull the throttle
+ * back toward "corner speed" (tighter turn radius r = v²/a at the same G).
+ */
+export function limitG(ship, c) {
+  const pl = ship.pilot, f = ship.flight.p;
+  const v = Math.max(25, ship.flight.speed);
+  const g0 = 9.81;
+  const posBudget = Math.max(1.5, pl.p.tolerance - 0.6 - pl.strain * 4) * g0;
+  const negBudget = Math.max(0.8, pl.p.negTolerance - 0.5 - pl.redout * 2) * g0;
+  const kUp = Math.min(1, posBudget / v / f.pitchRate);
+  const kDown = Math.min(1, negBudget / v / f.pitchRate);
+  c.pitch = c.pitch > 0 ? Math.min(c.pitch, kUp) : Math.max(c.pitch, -kDown);
+  // Lateral (yaw) G is weighted 0.6 in the strain model.
+  const kYaw = Math.min(1, posBudget / 0.6 / v / f.yawRate);
+  c.yaw = Math.max(-kYaw, Math.min(kYaw, c.yaw));
+  if (kUp < 0.6 && Math.abs(c.roll) > 0.3) c.throttle = Math.min(c.throttle, 0.6);
+}
+
 export class FighterAI {
   /**
    * @param {object} opts
@@ -109,11 +131,7 @@ export class FighterAI {
       }
     }
 
-    // Manned AI pilots ease off the stick as G-strain builds (self-preservation).
-    if (ship.pilot && ship.pilot.strain > 0.55) {
-      const k = Math.max(0.25, 1 - (ship.pilot.strain - 0.55) * 2.2);
-      c.pitch *= k; c.yaw *= k;
-    }
+    if (ship.pilot) limitG(ship, c);
 
     // Obstacle avoidance overrides steering.
     const look = ship.flight.speed * 1.6 + 40;

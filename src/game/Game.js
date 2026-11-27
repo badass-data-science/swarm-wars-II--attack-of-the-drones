@@ -12,11 +12,11 @@ import { Rng } from '../core/rng.js';
 import { Ship } from '../entities/Ship.js';
 import { PlayerController } from '../entities/PlayerController.js';
 import { Targeting } from '../entities/Targeting.js';
-import { FighterAI } from '../ai/FighterAI.js';
 import { LaserCannons, MissileRack } from '../combat/Weapons.js';
 import { leadPoint } from '../combat/ballistics.js';
 import { Environment, SUN_DIR } from '../world/Environment.js';
-import { createRaiderModel } from '../world/models.js';
+import { Squad } from '../swarm/Squad.js';
+import { createRaider, createDrone } from './factory.js';
 import { Effects, SpaceDust } from '../fx/Effects.js';
 import { Cockpit } from '../cockpit/Cockpit.js';
 import { Hud } from '../hud/Hud.js';
@@ -39,7 +39,7 @@ export class Game {
   constructor({ canvas, hudCanvas, overlay, params }) {
     this.params = params;
     this.canvas = canvas;
-    this.settings = { bloom: !params.has('nobloom'), volume: 0.6 };
+    this.settings = { bloom: !params.has('nobloom'), volume: 0.6, wing: 0 };
     try { Object.assign(this.settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch { /* ignore */ }
     if (params.has('nobloom')) this.settings.bloom = false;
     this.baseSeed = params.has('seed') ? parseInt(params.get('seed'), 10) >>> 0 : (Math.random() * 2 ** 31) >>> 0;
@@ -165,6 +165,9 @@ export class Game {
     this._acc = 0;
     this.scenario = school ? new FlightSchool(this) : new Waves(this, diff);
     this.scenario.start();
+    this.squad = null;
+    const wing = opts.wing !== undefined ? opts.wing : (school ? 0 : this.settings.wing);
+    if (wing > 0) this.deployWing(wing);
     this.hud.message(school ? 'FLIGHT SCHOOL' : `LAUNCH — ${diff.label.toUpperCase()}`, '#7dffc4', 2, true);
     this.hud.message(`Seed ${w.rng.initialSeed}`, 'rgba(125,255,196,0.5)', 3);
     this.input.requestPointerLock();
@@ -187,6 +190,7 @@ export class Game {
   toMainMenu() {
     if (this.scenario) this.scenario.dispose();
     this.scenario = null;
+    this.squad = null;
     this.world.clearShips();
     this.player = null;
     this.mode = 'menu';
@@ -199,23 +203,30 @@ export class Game {
     this.input.releasePointerLock();
   }
 
+  /** Deploy (or top up to) `n` drones in formation around the player. */
+  deployWing(n) {
+    const w = this.world, p = this.player;
+    if (!this.squad) { this.squad = new Squad(w, p); this.squad.size = n; }
+    const sq = this.squad;
+    let made = 0;
+    while (sq.alive.length < n) {
+      const idx = sq.drones.length + 1;
+      const d = createDrone(w, { name: `Drone ${idx}` });
+      sq.drones = sq.drones.filter((x) => x.alive);
+      sq.add(d);
+      sq.slotFor(d, d.object.position);
+      d.object.quaternion.copy(p.quaternion);
+      d.velocity.copy(p.velocity);
+      w.addShip(d);
+      made++;
+    }
+    return made;
+  }
+
   spawnEnemy(position, skill, wave, index) {
-    const w = this.world;
     const d = this.scenario.difficulty || this.difficulty;
-    const ai = new FighterAI({ world: w, skill });
-    const stats = { ...CONFIG.enemy, flight: { ...CONFIG.enemy.flight, maxSpeed: CONFIG.enemy.flight.maxSpeed * d.enemySpeed } };
-    const ship = new Ship({
-      world: w, team: 'red', kind: 'raider', name: `Raider ${NATO[(wave - 1) % NATO.length]}-${index + 1}`,
-      stats, mesh: createRaiderModel(), controller: ai, pilot: CONFIG.pilot,
-    });
-    ship.object.position.copy(position);
-    _v.copy(this.player.position).sub(position).normalize();
-    ship.object.quaternion.setFromUnitVectors(_v2.set(0, 0, -1), _v);
-    ship.velocity.copy(_v).multiplyScalar(90);
-    const lasers = new LaserCannons({ ...CONFIG.enemy.lasers, cooldown: CONFIG.enemy.lasers.cooldown / d.enemyFireRate });
-    lasers.damageScale = (1 + 0.08 * (wave - 1)) * d.enemyDamage;
-    ship.weapons.push(lasers);
-    w.addShip(ship);
+    const ship = createRaider(this.world, { position, lookAt: this.player.position, skill, wave, index, d, name: `Raider ${NATO[(wave - 1) % NATO.length]}-${index + 1}` });
+    this.world.addShip(ship);
     return ship;
   }
 
@@ -230,6 +241,10 @@ export class Game {
     this.stats.score += 250 * wave;
     p.missiles.rearm();
     p.hull = Math.min(p.maxHull, p.hull + 30);
+    if (this.squad) {
+      const n = this.deployWing(this.squad.size);
+      if (n) setTimeout(() => this.hud.message(`WING RESUPPLIED: +${n} DRONES`, '#7dffc4', 3), 1200);
+    }
     this.hud.message('WAVE CLEARED', '#7dffc4', 3, true);
     this.hud.message('Missiles rearmed, hull repaired +30', '#79c9ff', 3);
     this.audio.blip(880, 0.3, 0.12, 'triangle');
@@ -275,8 +290,11 @@ export class Game {
       if (ship === this.player) {
         this.hud.message('FIGHTER DESTROYED', '#ff5040', 4, true);
         this.gameOver();
+      } else if (ship.kind === 'drone') {
+        this.hud.message(`WING: ${ship.name.toUpperCase()} LOST`, '#ff5040', 2);
       } else if (source === this.player || (source && source.team === 'blue')) {
         this.stats.kills++;
+        if (source !== this.player) this.stats.droneKills = (this.stats.droneKills || 0) + 1;
         this.stats.score += 100 * Math.max(1, this.waves.wave);
         this.hud.killMarker = 1;
         this.hud.message(`${ship.name.toUpperCase()} DESTROYED`, '#ffc04d', 2);
@@ -359,9 +377,16 @@ export class Game {
     }
   }
 
-  /** Hook for the drone swarm. */
+  /** Squad orders from the pilot (D-pad / 1-4). */
   onSquadCommand(cmd) {
-    this.hud.message(`SQUAD COMMAND "${cmd}" — no drones deployed`, 'rgba(125,255,196,0.6)', 1.5);
+    if (!this.squad || !this.squad.alive.length) {
+      this.hud.message('NO DRONE WING DEPLOYED (enable in main menu)', 'rgba(125,255,196,0.6)', 1.5);
+      return;
+    }
+    const ack = this.squad.command(cmd, this.targeting.target);
+    this.hud.message(`WING: ${ack}`, '#7dffc4', 2);
+    this.audio.blip(1500, 0.05, 0.08, 'sine');
+    setTimeout(() => this.audio.blip(1900, 0.05, 0.08, 'sine'), 70);
   }
 
   simStep(h) {
@@ -373,6 +398,7 @@ export class Game {
       const locked = this.targeting.step(w, this.player, h);
       this.player.missiles.lockTarget = locked;
       if (this.scenario) this.scenario.step(h);
+      if (this.squad) this.squad.step(h);
     }
     // Remove destroyed non-player ships.
     for (const s of [...w.ships]) if (!s.alive && s !== this.player) w.removeShip(s);
@@ -484,6 +510,7 @@ export class Game {
     s.lock = this.targeting.lock; s.locked = this.targeting.locked;
     s.outOfBounds = p.position.length() > CONFIG.arenaRadius;
     s.pilot = p.pilot;
+    s.squad = this.squad ? this.squad.status() : null;
     s.lesson = this.scenario && this.scenario.hudInfo ? this.scenario.hudInfo() : null;
     if (s.lesson && s.lesson.waypoint) {
       s.waypoint = { screen: this.hud.project(cam, s.lesson.waypoint), distance: p.position.distanceTo(s.lesson.waypoint) };
@@ -494,7 +521,7 @@ export class Game {
     const tgt = this.targeting.target;
     for (const o of w.ships) {
       if (o === p || !o.alive) continue;
-      s.contacts.push({ team: o.team, distance: o.distanceTo(p), screen: this.hud.project(cam, o.position), selected: o === tgt });
+      s.contacts.push({ team: o.team, kind: o.kind, distance: o.distanceTo(p), screen: this.hud.project(cam, o.position), selected: o === tgt, engaged: !!(o.controller && o.controller.mode === 'combat') });
     }
     const incoming = w.projectiles.incomingFor(p);
     s.incoming = incoming.length;
@@ -542,7 +569,7 @@ export class Game {
       screens: {
         time: w.time, shield: s.shieldFrac, hull: s.hullFrac, energy: s.energy, boost: s.boostFuel,
         missiles: s.missiles, missilesMax: p.missiles.cfg.count, assist: s.assist, speed: s.speed,
-        gLoad: s.gLoad, strain: p.pilot ? p.pilot.strain : 0,
+        gLoad: s.gLoad, strain: p.pilot ? p.pilot.strain : 0, squad: s.squad,
         target: tgtInfo, hostiles: s.hostiles, lock: s.lock, locked: s.locked, blips, range,
       },
     };

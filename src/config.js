@@ -37,11 +37,30 @@ export const CONFIG = {
     }),
     lasers: {
       hardpoints: [[-1.2, 0, -4], [1.2, 0, -4]],
-      cooldown: 0.32, speed: 650, damage: 5, life: 1.8,
+      cooldown: 0.32, speed: 650, damage: 6, life: 1.8,
       energyMax: 60, energyCost: 4, energyRegen: 10, convergence: 400,
       color: 0xff4422,
     },
   },
+
+  // Unmanned wing drone: light, agile, no pilot → 20 g limit.
+  drone: {
+    radius: 3.5,
+    shield: 15, hull: 25,
+    shieldRegen: 5, shieldRegenDelay: 3,
+    flight: makeFlightParams({
+      mass: 1500, inertia: [2000, 2500, 1200],
+      maxSpeed: 170, boostMultiplier: 1.5, accel: 60, retro: 50, lateral: 150, gLimit: 20,
+      pitchRate: 2.6, yawRate: 1.6, rollRate: 4, angAccel: [16, 9, 22],
+    }),
+    lasers: {
+      hardpoints: [[0, -0.5, -2.5]],
+      cooldown: 0.28, speed: 750, damage: 4, life: 1.6,
+      energyMax: 60, energyCost: 3, energyRegen: 14, convergence: 400,
+      color: 0x66ddff,
+    },
+  },
+  wingSizes: [0, 4, 8, 12],
 
   // Human pilot G tolerance (see flight/Pilot.js).
   pilot: { tolerance: 6, negTolerance: 2.5, onsetTau: 6, recoverTau: 4, glocDuration: 4 },

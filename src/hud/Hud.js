@@ -57,6 +57,7 @@ export class Hud {
       if (s.waypoint) this._drawWaypoint(ctx, s.waypoint, scale);
       if (s.lesson) this._drawLesson(ctx, s.lesson, scale);
       if (s.pilot) this._drawPilot(ctx, s, scale);
+      if (s.squad) this._drawSquad(ctx, s.squad, scale);
     }
     this._drawMessages(ctx, dt, scale);
 
@@ -138,6 +139,14 @@ export class Hud {
       if (c.selected) continue;
       const p = c.screen;
       if (p.behind || p.x < 0 || p.y < 0 || p.x > this.w || p.y > this.h) continue;
+      if (c.kind === 'drone') {
+        // Wing drones: small chevrons (filled when engaged in combat).
+        const r = 5 * k;
+        ctx.strokeStyle = C.main; ctx.fillStyle = C.main;
+        ctx.beginPath(); ctx.moveTo(p.x - r, p.y - r * 0.4); ctx.lineTo(p.x, p.y + r * 0.6); ctx.lineTo(p.x + r, p.y - r * 0.4);
+        c.engaged ? ctx.fill() : ctx.stroke();
+        continue;
+      }
       const col = c.team === 'blue' ? C.main : C.red;
       ctx.strokeStyle = col;
       const r = Math.max(5, Math.min(18, 3000 / c.distance)) * k;
@@ -257,6 +266,23 @@ export class Hud {
     ctx.font = `${Math.round(11 * Math.max(1, k))}px monospace`; ctx.fillStyle = 'rgba(232,255,245,0.5)'; ctx.textAlign = 'right';
     ctx.fillText('N: skip', x + width - 10, y + lh * 0.9);
     ctx.font = `${Math.round(13 * Math.max(1, k))}px monospace`;
+  }
+
+  /** Drone wing status (bottom-left of the forward view). */
+  _drawSquad(ctx, q, k) {
+    const x = 16, y = this.h * 0.52;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = C.main;
+    ctx.fillText(`WING ${q.alive}/${q.total}`, x, y);
+    for (let i = 0; i < q.total; i++) {
+      ctx.fillStyle = i < q.alive ? C.main : 'rgba(255,80,64,0.5)';
+      ctx.fillRect(x + 80 * k + i * 9 * k, y - 4, 6 * k, 8);
+    }
+    ctx.fillStyle = q.order === 'attack' ? C.red : q.order === 'recall' ? C.amber : C.main;
+    ctx.fillText(q.label + (q.order === 'formUp' ? ` (${q.formation})` : ''), x, y + 18 * k);
+    ctx.fillStyle = C.dim;
+    ctx.fillText(`engaged ${q.engaged}`, x, y + 36 * k);
+    ctx.fillText('D-pad/1-4: ↑atk ↓def ←form →recall', x, y + 54 * k);
   }
 
   /** Pilot G-strain meter under the speed tape. */

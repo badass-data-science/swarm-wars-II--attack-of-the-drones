@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Swarm Lab</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.min.js", "three/addons/": "../vendor/addons/" } }</script>
+<style>
+  body { background:#05090d; color:#cfe9ff; font-family: ui-monospace, Menlo, monospace; margin: 24px; }
+  h1 { color:#7dffc4; letter-spacing:.2em; margin: 0 0 4px; } p.sub { color:#6a8a9a; margin-top: 0; }
+  fieldset { border:1px solid #2a4a5a; margin: 12px 0; } legend { color:#ffc04d; }
+  label { display:inline-block; margin: 4px 14px 4px 0; } input[type=text], input[type=number] { background:#0b141b; color:#cfe9ff; border:1px solid #2a4a5a; padding:4px; width: 120px; }
+  button { background:transparent; color:#7dffc4; border:1px solid #7dffc4; padding:8px 16px; font: inherit; cursor:pointer; margin-right: 8px; }
+  table { border-collapse: collapse; margin-top: 14px; font-size: 13px; } th, td { border-bottom:1px solid #1d3442; padding: 4px 10px; text-align: right; } th { color:#ffc04d; font-weight: normal; }
+  td:first-child, th:first-child, td:nth-child(2), th:nth-child(2) { text-align: left; }
+  #progress { color:#ffc04d; margin: 8px 0; } canvas { background:#081018; border:1px solid #1d3442; margin-top: 14px; }
+  .note { color:#6a8a9a; font-size: 12px; max-width: 900px; }
+</style></head>
+<body>
+<h1>SWARM LAB</h1>
+<p class="sub">Headless Monte Carlo experiments: manned leader (AI proxy) + unmanned drone wing vs raiders.</p>
+<fieldset><legend>Design</legend>
+  <label>Drone counts <input type="text" id="drones" value="0,4,8,12"></label>
+  <label>Orders <input type="text" id="orders" value="defend,attack,formUp"></label>
+  <label>Seeds per cell <input type="number" id="seeds" value="8" min="1"></label>
+  <label>Raiders <input type="number" id="raiders" value="6" min="1"></label>
+  <label>Raider skill <input type="number" id="rskill" value="0.6" step="0.05"></label>
+  <label>Leader skill <input type="number" id="lskill" value="0.6" step="0.05"></label>
+  <label>Max time (s) <input type="number" id="maxTime" value="180"></label>
+  <label>Asteroids <input type="checkbox" id="asteroids" checked></label>
+</fieldset>
+<button id="run">Run experiment</button><button id="csv" disabled>Download CSV</button><button id="json" disabled>Download JSON</button>
+<div id="progress"></div>
+<canvas id="chart" width="900" height="300"></canvas>
+<div id="table"></div>
+<p class="note">Each trial is a full 60 Hz simulation with the same flight model, pilot G model and AI as the game.
+Seeds are paired across cells (seed i is the same initial raider placement in every cell) so differences are
+within-subject. Win-rate intervals are Wilson 95%. Columns: time-to-win among wins; drone kill share = drone kills / raiders killed.</p>
+<script type="module" src="./lab.js"></script>
+</body></html>
