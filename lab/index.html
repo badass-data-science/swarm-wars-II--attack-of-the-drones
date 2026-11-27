@@ -28,6 +28,10 @@
   <label>Max time (s) <input type="number" id="maxTime" value="180"></label>
   <label>Asteroids <input type="checkbox" id="asteroids" checked></label>
 </fieldset>
+<fieldset><legend>Parameter sweep (optional)</legend>
+  <label>Parameter <select id="sweepParam"><option value="">— none —</option><option value="loss">packet loss</option><option value="latency">latency (s)</option><option value="range">radio range (m)</option><option value="droneG">drone G-limit</option><option value="drones">drone count</option><option value="raiderSkill">raider skill</option><option value="locusts">locust swarm size</option></select></label>
+  <label>Values <input type="text" id="sweepValues" value="" placeholder="0,0.1,0.2,0.3,0.4,0.5" style="width:260px"></label>
+</fieldset>
 <button id="run">Run experiment</button><button id="csv" disabled>Download CSV</button><button id="json" disabled>Download JSON</button>
 <div id="progress"></div>
 <canvas id="chart" width="900" height="300"></canvas>

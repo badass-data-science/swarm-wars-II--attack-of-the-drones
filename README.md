@@ -168,23 +168,33 @@ Seeds are paired across conditions. The lab reports win and loss rates with
 Wilson 95% CIs, time-to-win, drones lost, leader damage, drone kill share and
 G-LOCs, and exports CSV/JSON. About 1 s per simulated engagement.
 
-Early pilot results (n = 6 per cell; directional only):
-- vs 6 raiders: **Attack** (focus fire) wins about twice as fast as **Defend**.
-- vs a 16-locust swarm: **Defend** wins more often than **Attack** at 8 drones (83% vs 50%).
+**Methodology note: common random numbers.** Every subsystem and agent
+draws from its own keyed RNG stream (`world.stream('comms')`,
+`raider:w:i`, `drone:i`, `leader`). Changing one factor, such as packet loss,
+therefore can't perturb the random sequence everything else sees, and seed *i*
+is a true paired replicate across conditions. An earlier version used one shared
+stream, which made comms conditions look strongly different when they weren't.
 
-So the best order depends on the threat type, which makes it a good candidate
-for a human–swarm interaction study.
+Results with CRN (n = 16 paired seeds per cell, 8 drones, Wilson 95% CIs):
 
-Adaptive autonomy (`orders=auto`, n = 8 per cell):
-
-| Threat | Defend | Attack | **Auto** |
+| Scenario | Defend | Attack | Auto (adaptive) |
 |---|---|---|---|
-| 2 raiders + 16 locusts: win / loss | 75% / 25% | 62% / 0% | **88% / 0%** |
-| 6 raiders: win, time-to-win | 75%, 121 s | 100%, 61 s | **100%, 61 s** |
+| 6 raiders: win | 81% [57–93] | **100%** [81–100] | **100%** [81–100] |
+| 6 raiders: time-to-win | 126 s | 69 s | **61 s** |
+| 2 raiders + 16 locusts: win | 56% [33–77] | 50% [28–72] | 62% [39–82] |
 
-C2 degradation (8 drones, adaptive autonomy, 2 raiders + 16 locusts, n = 10):
-ideal 90% wins / 0% losses; degraded 50% / 30%; contested 70% / 10%. The
-non-monotonic result is within the CIs, so it needs larger n.
+| C2 mode (auto, 2 raiders + 16 locusts) | Ideal | Degraded | Contested |
+|---|---|---|---|
+| Win | 62% [39–82] | 81% [57–93] | 88% [64–97] |
+
+Takeaways:
+- **Robust:** against a few manned raiders, focus fire (Attack, or Auto choosing
+  it) wins far faster than zone defense.
+- **Not significant:** order effects against swarms.
+- **Open question:** degraded comms *did not hurt* and trended better. One
+  hypothesis is that latency damps the adaptive policy's order switching.
+  Sweeps over radio range (300 m to ∞) were flat (75–81%). Worth a larger,
+  pre-registered study.
 
 ## URL options
 

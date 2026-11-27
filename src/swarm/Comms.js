@@ -15,13 +15,16 @@ export const COMMS_MODES = {
 export class CommsNet {
   constructor(world, mode = 'ideal') {
     this.world = world;
+    this.rng = world.stream('comms'); // own stream: loss draws don't perturb the rest of the sim
     this.setMode(mode);
     this.inflight = []; // {to, at, msg}
     this.sent = 0; this.lost = 0; this.delivered = 0;
     this._hb = 0;
   }
 
-  setMode(mode) { this.mode = mode; this.p = COMMS_MODES[mode] || COMMS_MODES.ideal; }
+  setMode(mode) { this.mode = mode; this.p = { ...(COMMS_MODES[mode] || COMMS_MODES.ideal) }; }
+  /** Override individual parameters (range, latency, loss, relay, heartbeat). */
+  configure(over) { Object.assign(this.p, over); if (over && Object.keys(over).length) this.mode = 'custom'; }
 
   inRange(a, b) { return this.p.range === Infinity || a.position.distanceToSquared(b.position) <= this.p.range * this.p.range; }
 
@@ -30,7 +33,7 @@ export class CommsNet {
     for (const n of nodes) {
       if (n === from || !n.alive || !this.inRange(from, n)) continue;
       this.sent++;
-      if (this.p.loss > 0 && this.world.rng.next() < this.p.loss) { this.lost++; continue; }
+      if (this.p.loss > 0 && this.rng.next() < this.p.loss) { this.lost++; continue; }
       if (this.p.latency === 0) this._deliver(n, msg, nodes);
       else this.inflight.push({ to: n, at: this.world.time + this.p.latency, msg });
     }

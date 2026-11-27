@@ -16,6 +16,17 @@ export class World {
     this.projectiles = new ProjectileSystem(this);
   }
 
+  /**
+   * Independent, keyed RNG stream (common random numbers): each subsystem or
+   * agent draws from its own stream, so changing one factor (e.g. packet
+   * loss) does not perturb the random sequence seen by everything else.
+   */
+  stream(key) {
+    let h = 0x811c9dc5 ^ this.rng.initialSeed;
+    for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return new Rng(h);
+  }
+
   addShip(ship) {
     this.ships.push(ship);
     this.scene.add(ship.object);

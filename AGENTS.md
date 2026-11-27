@@ -57,7 +57,9 @@ ui/Menus             DOM menus and the controls/calibration screen
   `scripts/smoke.sh "&wing=8&comms=degraded&presim=40&replaycheck"` after any
   sim change; `replayVerified` must be `true`.
 - **Determinism.** The simulation advances only in `Game.simStep(1/60)`. All
-  gameplay randomness uses `world.rng`. Cosmetic effects may use `Math.random`.
+  gameplay randomness uses `world.rng` (spawns/waves) or a keyed stream
+  `world.stream(key)` per agent/subsystem (common random numbers — keep new
+  stochastic components on their own stream so experiments stay paired). Cosmetic effects may use `Math.random`.
   Never put gameplay logic in `updateVisuals`.
 - **Events** (`world.events`): `laserFired`, `boltHit`, `shipDamaged`,
   `shipDestroyed`, `missileFired`, `missileLocked`, `pilotGLOC`, and so on.

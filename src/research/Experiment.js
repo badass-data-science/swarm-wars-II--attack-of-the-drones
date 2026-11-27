@@ -28,23 +28,36 @@ const _v = new THREE.Vector3();
  * Prepare a trial. Returns {step(n) → done?, result()} so the caller can run it
  * in chunks (keeps the browser responsive).
  */
-export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', raiderSkill = 0.6, leaderSkill = 0.6, maxTime = 180, withAsteroids = true }) {
+/** Parameters the Swarm Lab can sweep, and how each is applied to a trial. */
+export const SWEEPABLE = {
+  loss: { label: 'packet loss (0–1)', apply: (o, v) => { o.commsOver = { ...(o.commsOver || {}), loss: v, relay: true, range: o.commsOver?.range ?? 1200, latency: o.commsOver?.latency ?? 0.6 }; } },
+  latency: { label: 'latency per hop (s)', apply: (o, v) => { o.commsOver = { ...(o.commsOver || {}), latency: v, relay: true, range: o.commsOver?.range ?? 1200, loss: o.commsOver?.loss ?? 0.15 }; } },
+  range: { label: 'radio range (m)', apply: (o, v) => { o.commsOver = { ...(o.commsOver || {}), range: v, relay: true, latency: o.commsOver?.latency ?? 0.6, loss: o.commsOver?.loss ?? 0.15 }; } },
+  droneG: { label: 'drone G-limit (g)', apply: (o, v) => { o.droneGLimit = v; } },
+  drones: { label: 'drone count', apply: (o, v) => { o.drones = v; } },
+  raiderSkill: { label: 'raider skill (0–1)', apply: (o, v) => { o.raiderSkill = v; } },
+  locusts: { label: 'locust swarm size', apply: (o, v) => { o.locusts = v; } },
+};
+
+export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', commsOver = null, droneGLimit = null, raiderSkill = 0.6, leaderSkill = 0.6, maxTime = 180, withAsteroids = true }) {
   const scene = new THREE.Scene();
   const world = new World(scene, seed);
   world.obstacles = withAsteroids ? obstacles(new THREE.Scene()) : [];
   const rng = world.rng;
 
-  const leader = new Ship({ world, team: 'blue', kind: 'leader', name: 'Leader', stats: CONFIG.player, controller: new FighterAI({ world, skill: leaderSkill }), pilot: CONFIG.pilot });
+  const leader = new Ship({ world, team: 'blue', kind: 'leader', name: 'Leader', stats: CONFIG.player, controller: new FighterAI({ world, skill: leaderSkill, rngKey: 'leader' }), pilot: CONFIG.pilot });
   leader.object.position.set(0, 0, 800);
   leader.velocity.set(0, 0, -60);
   leader.weapons.push(new LaserCannons(CONFIG.player.lasers));
   world.addShip(leader);
 
   const squad = new Squad(world, leader, { comms });
+  if (commsOver) squad.net.configure(commsOver);
   if (order === 'auto') { squad.autonomy = 'adaptive'; squad.order = 'defend'; } else squad.order = order;
   squad.formation = formation;
   for (let i = 0; i < drones; i++) {
     const d = createDrone(world, { name: `D${i + 1}`, withMesh: false });
+    if (droneGLimit) d.flight.p = { ...d.flight.p, gLimit: droneGLimit, rcsThrust: d.flight.p.mass * Math.min(150, droneGLimit * 9.81) };
     squad.add(d);
     squad.slotFor(d, d.object.position);
     d.velocity.copy(leader.velocity);

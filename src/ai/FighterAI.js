@@ -40,9 +40,9 @@ export class FighterAI {
    * @param {World} opts.world
    * @param {number} opts.skill 0..1, affects aim error, reaction and fire discipline
    */
-  constructor({ world, skill = 0.5 }) {
+  constructor({ world, skill = 0.5, rngKey = null }) {
     this.world = world;
-    this.rng = world.rng;
+    this.rng = rngKey ? world.stream(rngKey) : world.rng;
     this.skill = skill;
     this.controls = emptyControls();
     this.state = 'attack';

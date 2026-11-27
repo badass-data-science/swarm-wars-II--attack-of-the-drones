@@ -1,8 +1,8 @@
-import { createTrial, summarize } from '../src/research/Experiment.js';
+import { createTrial, summarize, SWEEPABLE } from '../src/research/Experiment.js';
 
 const $ = (id) => document.getElementById(id);
 const q = new URLSearchParams(location.search);
-for (const k of ['drones', 'orders', 'comms', 'seeds', 'raiders', 'locusts', 'rskill', 'lskill', 'maxTime']) if (q.has(k)) $(k).value = q.get(k);
+for (const k of ['drones', 'orders', 'comms', 'seeds', 'raiders', 'locusts', 'rskill', 'lskill', 'maxTime', 'sweepParam', 'sweepValues']) if (q.has(k)) $(k).value = q.get(k);
 let trials = [];
 
 function design() {
@@ -13,6 +13,7 @@ function design() {
     seeds: parseInt($('seeds').value, 10), raiders: parseInt($('raiders').value, 10), locusts: parseInt($('locusts').value, 10),
     raiderSkill: parseFloat($('rskill').value), leaderSkill: parseFloat($('lskill').value),
     maxTime: parseFloat($('maxTime').value), withAsteroids: $('asteroids').checked,
+    sweepParam: $('sweepParam').value, sweepValues: $('sweepValues').value.split(',').map(parseFloat).filter(Number.isFinite),
   };
 }
 
@@ -20,15 +21,18 @@ async function run() {
   const d = design();
   trials = [];
   const cells = [];
-  for (const drones of d.drones) for (const order of (drones ? d.orders : [d.orders[0]])) for (const comms of (drones ? d.comms : [d.comms[0]])) cells.push({ drones, order, comms });
+  const sweep = d.sweepParam && d.sweepValues.length ? d.sweepValues : [null];
+  for (const sv of sweep) for (const drones of d.drones) for (const order of (drones ? d.orders : [d.orders[0]])) for (const comms of (drones ? d.comms : [d.comms[0]])) cells.push({ drones, order, comms, sweep: sv });
   const total = cells.length * d.seeds;
   const t0 = performance.now();
   let i = 0;
   for (const cell of cells) {
     for (let s = 1; s <= d.seeds; s++) {
-      const trial = createTrial({ ...d, ...cell, seed: 1000 + s });
+      const opts = { ...d, ...cell, seed: 1000 + s };
+      if (cell.sweep !== null) SWEEPABLE[d.sweepParam].apply(opts, cell.sweep);
+      const trial = createTrial(opts);
       while (!trial.step(1200)) await new Promise((r) => setTimeout(r, 0));
-      trials.push(trial.result());
+      trials.push({ ...trial.result(), sweep: cell.sweep, cellDrones: cell.drones });
       i++;
       $('progress').textContent = `trial ${i}/${total}  (${((performance.now() - t0) / 1000).toFixed(1)} s)`;
     }
@@ -38,7 +42,7 @@ async function run() {
   $('csv').disabled = $('json').disabled = false;
   const out = document.createElement('pre');
   out.id = 'labresult'; out.style.display = 'none';
-  out.textContent = JSON.stringify(cells.map((c) => ({ ...c, ...summarize(trials.filter((t) => t.drones === c.drones && t.order === c.order && t.comms === c.comms)) })));
+  out.textContent = JSON.stringify(cells.map((c) => ({ ...c, ...summarize(trials.filter((t) => t.cellDrones === c.drones && t.order === c.order && t.comms === c.comms && t.sweep === c.sweep)) })));
   document.body.append(out);
 }
 
@@ -46,12 +50,13 @@ const pct = (x) => `${Math.round(x * 100)}%`;
 const f1 = (x) => (Number.isFinite(x) ? x.toFixed(1) : '—');
 
 function render(cells, d) {
-  const rows = cells.map((c) => ({ c, s: summarize(trials.filter((t) => t.drones === c.drones && t.order === c.order && t.comms === c.comms)) })).filter((r) => r.s.n);
-  $('table').innerHTML = `<table><tr><th>drones</th><th>order</th><th>comms</th><th>n</th><th>win</th><th>95% CI</th><th>loss</th><th>t-win (s)</th><th>drones lost</th><th>leader dmg</th><th>drone kill share</th><th>G-LOCs</th></tr>${
-    rows.map(({ c, s }) => `<tr><td>${c.drones}</td><td>${c.drones ? c.order : '—'}</td><td>${c.drones ? c.comms : '—'}</td><td>${s.n}</td><td>${pct(s.winRate)}</td><td>${pct(s.winCI[0])}–${pct(s.winCI[1])}</td><td>${pct(s.lossRate)}</td><td>${f1(s.timeToWin)} ± ${f1(s.timeToWinSd)}</td><td>${f1(s.dronesLost)} ± ${f1(s.dronesLostSd)}</td><td>${f1(s.leaderDamage)} ± ${f1(s.leaderDamageSd)}</td><td>${pct(s.droneKillShare)}</td><td>${f1(s.glocs)}</td></tr>`).join('')}</table>`;
-  // Chart: win rate with CI per cell, grouped by order.
+  const rows = cells.map((c) => ({ c, s: summarize(trials.filter((t) => t.cellDrones === c.drones && t.order === c.order && t.comms === c.comms && t.sweep === c.sweep)) })).filter((r) => r.s.n);
+  $('table').innerHTML = `<table><tr><th>drones</th><th>order</th><th>comms</th>${d.sweepParam && d.sweepValues.length ? `<th>${d.sweepParam}</th>` : ''}<th>n</th><th>win</th><th>95% CI</th><th>loss</th><th>t-win (s)</th><th>drones lost</th><th>leader dmg</th><th>drone kill share</th><th>G-LOCs</th></tr>${
+    rows.map(({ c, s }) => `<tr><td>${c.drones}</td><td>${c.drones ? c.order : '—'}</td><td>${c.drones ? c.comms : '—'}</td>${c.sweep !== null ? `<td>${c.sweep}</td>` : ''}<td>${s.n}</td><td>${pct(s.winRate)}</td><td>${pct(s.winCI[0])}–${pct(s.winCI[1])}</td><td>${pct(s.lossRate)}</td><td>${f1(s.timeToWin)} ± ${f1(s.timeToWinSd)}</td><td>${f1(s.dronesLost)} ± ${f1(s.dronesLostSd)}</td><td>${f1(s.leaderDamage)} ± ${f1(s.leaderDamageSd)}</td><td>${pct(s.droneKillShare)}</td><td>${f1(s.glocs)}</td></tr>`).join('')}</table>`;
   const cv = $('chart'), ctx = cv.getContext('2d');
   ctx.clearRect(0, 0, cv.width, cv.height);
+  if (d.sweepParam && d.sweepValues.length) { sweepChart(ctx, cv, rows, d); return; }
+  // Chart: win rate with CI per cell, grouped by order.
   const colors = { defend: '#7dffc4', attack: '#ff7a5a', formUp: '#79c9ff', recall: '#ffc04d' };
   const W = cv.width - 60, H = cv.height - 50, x0 = 45, y0 = 15;
   ctx.strokeStyle = '#2a4a5a'; ctx.fillStyle = '#6a8a9a'; ctx.font = '11px monospace';
@@ -68,13 +73,41 @@ function render(cells, d) {
   ctx.fillStyle = '#ffc04d'; ctx.fillText('win rate by condition (bars) with Wilson 95% CI', x0, y0 + H + 34);
 }
 
+/** Win rate vs swept parameter: one line (with Wilson band) per condition. */
+function sweepChart(ctx, cv, rows, d) {
+  const W = cv.width - 70, H = cv.height - 60, x0 = 50, y0 = 15;
+  const xs = d.sweepValues, xmin = Math.min(...xs), xmax = Math.max(...xs);
+  const X = (v) => x0 + (xmax === xmin ? 0.5 : (v - xmin) / (xmax - xmin)) * W, Y = (p) => y0 + H - p * H;
+  ctx.strokeStyle = '#2a4a5a'; ctx.fillStyle = '#6a8a9a'; ctx.font = '11px monospace';
+  for (let k = 0; k <= 4; k++) { const y = Y(k / 4); ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + W, y); ctx.stroke(); ctx.fillText(`${k * 25}%`, 10, y + 4); }
+  for (const v of xs) ctx.fillText(String(v), X(v) - 8, y0 + H + 16);
+  const groups = new Map();
+  for (const r of rows) { const key = `${r.c.drones} ${r.c.drones ? r.c.order : ''} ${r.c.drones && d.comms.length > 1 ? r.c.comms : ''}`.trim(); if (!groups.has(key)) groups.set(key, []); groups.get(key).push(r); }
+  const palette = ['#7dffc4', '#ff7a5a', '#79c9ff', '#ffc04d', '#c38cff', '#ffffff'];
+  let gi = 0;
+  for (const [key, rs] of groups) {
+    const col = palette[gi++ % palette.length];
+    rs.sort((a, b) => a.c.sweep - b.c.sweep);
+    ctx.fillStyle = col; ctx.globalAlpha = 0.12; ctx.beginPath();
+    rs.forEach((r, i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, X(r.c.sweep), Y(r.s.winCI[1])));
+    [...rs].reverse().forEach((r) => ctx.lineTo(X(r.c.sweep), Y(r.s.winCI[0])));
+    ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath();
+    rs.forEach((r, i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, X(r.c.sweep), Y(r.s.winRate)));
+    ctx.stroke(); ctx.lineWidth = 1;
+    rs.forEach((r) => { ctx.beginPath(); ctx.arc(X(r.c.sweep), Y(r.s.winRate), 3, 0, Math.PI * 2); ctx.fill(); });
+    ctx.fillText(key || 'baseline', x0 + W - 150, y0 + 14 * gi);
+  }
+  ctx.fillStyle = '#ffc04d'; ctx.fillText(`win rate vs ${SWEEPABLE[d.sweepParam].label} (band: Wilson 95% CI)`, x0, y0 + H + 34);
+}
+
 function download(name, text, type) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
 }
 $('run').onclick = () => { $('run').disabled = true; run().finally(() => { $('run').disabled = false; }); };
 $('json').onclick = () => download(`swarmlab-${Date.now()}.json`, JSON.stringify({ design: design(), trials }, null, 1), 'application/json');
 $('csv').onclick = () => {
-  const cols = ['seed', 'drones', 'order', 'comms', 'raiders', 'locusts', 'raiderSkill', 'leaderSkill', 'outcome', 'time', 'raidersKilled', 'killsByLeader', 'killsByDrones', 'dronesLost', 'leaderDamage', 'droneDamage', 'leaderHullEnd', 'glocs', 'maxLeaderStrain', 'accuracyBlue', 'accuracyRed', 'firstKillTime', 'autoDecisions', 'msgsSent', 'msgsLost'];
+  const cols = ['seed', 'sweep', 'drones', 'order', 'comms', 'raiders', 'locusts', 'raiderSkill', 'leaderSkill', 'outcome', 'time', 'raidersKilled', 'killsByLeader', 'killsByDrones', 'dronesLost', 'leaderDamage', 'droneDamage', 'leaderHullEnd', 'glocs', 'maxLeaderStrain', 'accuracyBlue', 'accuracyRed', 'firstKillTime', 'autoDecisions', 'msgsSent', 'msgsLost'];
   download(`swarmlab-${Date.now()}.csv`, [cols.join(','), ...trials.map((t) => cols.map((c) => t[c]).join(','))].join('\n'), 'text/csv');
 };
 if (q.has('auto')) $('run').click();

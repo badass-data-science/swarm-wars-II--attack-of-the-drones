@@ -16,8 +16,8 @@ const _qi = new THREE.Quaternion();
 const _avoid = new THREE.Vector3();
 
 export class DroneController extends FighterAI {
-  constructor({ world, skill = 0.8 }) {
-    super({ world, skill });
+  constructor({ world, skill = 0.8, rngKey = null }) {
+    super({ world, skill, rngKey });
     this.mode = 'formation';
   }
 

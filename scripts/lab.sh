@@ -14,5 +14,5 @@ $CHROME --headless=new --no-sandbox --virtual-time-budget=600000 --dump-dom "htt
 import json,sys
 rows=json.loads(sys.stdin.read() or '[]')
 for r in rows:
-  print(f\"drones={r['drones']:>2} {r['order']:<7} {r.get('comms','ideal'):<9} n={r['n']} win={r['winRate']:.0%} [{r['winCI'][0]:.0%}-{r['winCI'][1]:.0%}] loss={r['lossRate']:.0%} tWin={r['timeToWin'] if r['timeToWin'] is not None else float('nan'):.1f}s dronesLost={r['dronesLost']:.1f} leaderDmg={r['leaderDamage']:.0f} droneKillShare={r['droneKillShare']:.0%} glocs={r['glocs']:.2f} accB={r.get('accBlue',0):.1%} accR={r.get('accRed',0):.1%}\")
+  print(f\"{('sweep='+str(r['sweep'])+' ') if r.get('sweep') is not None else ''}drones={r['drones']:>2} {r['order']:<7} {r.get('comms','ideal'):<9} n={r['n']} win={r['winRate']:.0%} [{r['winCI'][0]:.0%}-{r['winCI'][1]:.0%}] loss={r['lossRate']:.0%} tWin={r['timeToWin'] if r['timeToWin'] is not None else float('nan'):.1f}s dronesLost={r['dronesLost']:.1f} leaderDmg={r['leaderDamage']:.0f} droneKillShare={r['droneKillShare']:.0%} glocs={r['glocs']:.2f} accB={r.get('accBlue',0):.1%} accR={r.get('accRed',0):.1%}\")
 "
