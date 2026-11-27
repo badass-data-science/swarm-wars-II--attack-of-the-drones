@@ -40,6 +40,7 @@ try {
 if (params.has('selftest')) {
   setTimeout(() => {
     const g = window.__game;
+    if (params.has('debrief') && g.player) { g.mode = 'paused'; g.menus.showDebrief(); }
     const report = { errors, mode: g && g.mode, tick: g && g.world.tick, ships: g && g.world.ships.length,
       player: g && g.player ? { pos: g.player.position.toArray().map((v) => +v.toFixed(1)), speed: +g.player.flight.speed.toFixed(1) } : null };
     const pre = document.createElement('pre');

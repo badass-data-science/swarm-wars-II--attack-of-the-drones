@@ -1,6 +1,7 @@
 // DOM overlay menus: main, pause, game over, and the controls/calibration screen.
 import { AXIS_ACTIONS, BUTTON_ACTIONS, KEYBOARD } from '../input/bindings.js';
 import { CONFIG } from '../config.js';
+import { analyze, buildDebrief } from './Debrief.js';
 
 const el = (tag, attrs = {}, ...children) => {
   const e = document.createElement(tag);
@@ -126,20 +127,34 @@ export class Menus {
       ['Resume', () => this.game.resume()],
       ...(sc && sc.kind === 'school' ? [['Skip this lesson', () => { sc.skip(); this.game.resume(); }]] : []),
       ['Controls & calibration', () => this.showControls('pause')],
+      ['Mission debrief', () => this.showDebrief()],
       ['Export telemetry (JSON)', () => this.game.telemetry.download()],
       ['Restart', () => this.game.startGame()],
       ['Main menu', () => this.game.toMainMenu()],
     ], this._deviceLine());
   }
 
+  _debrief() {
+    const g = this.game;
+    if (!g.player) return null;
+    return buildDebrief(analyze(g.telemetry, g.player.id, g.stats));
+  }
+
+  showDebrief() {
+    this.current = 'debrief';
+    const panel = this._panel('MISSION DEBRIEF', null, [['Back', () => this.showPause()]], this._debrief());
+    panel.classList.add('wide');
+  }
+
   showGameOver(stats) {
     this.current = 'over';
-    const p = el('p', { class: 'sub' }, `Score ${stats.score} — Wave ${stats.wave} — Kills ${stats.kills} — Accuracy ${stats.accuracy}%`);
-    this._panel('FIGHTER DESTROYED', null, [
+    const p = el('div', {}, el('p', { class: 'sub' }, `Score ${stats.score} — Wave ${stats.wave} — Kills ${stats.kills} — Accuracy ${stats.accuracy}%`), this._debrief());
+    const panel = this._panel('FIGHTER DESTROYED', null, [
       ['Relaunch', () => this.game.startGame()],
       ['Export telemetry (JSON)', () => this.game.telemetry.download()],
       ['Main menu', () => this.game.toMainMenu()],
     ], p);
+    panel.classList.add('wide');
   }
 
   showControls(back) {
