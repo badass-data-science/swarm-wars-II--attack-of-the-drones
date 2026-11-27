@@ -19,6 +19,15 @@ export const ORDERS = {
 
 export const FORMATIONS = ['wedge', 'line', 'column', 'ring'];
 
+/**
+ * Levels of automation (after Sheridan & Verplank / Parasuraman et al.):
+ *   manual   — drones execute only the operator's orders.
+ *   adaptive — the squad selects its own order from a threat assessment;
+ *              an operator order takes precedence for `overrideHold` seconds
+ *              (management by exception), then autonomy resumes.
+ */
+export const AUTONOMY = ['manual', 'adaptive'];
+
 
 export class Squad {
   constructor(world, leader, { defendRadius = 1400 } = {}) {
@@ -32,6 +41,11 @@ export class Squad {
     this.focus = null;          // attack-order target
     this.assignments = new Map(); // drone -> target
     this.commandCount = 0;
+    this.autonomy = 'manual';
+    this.overrideHold = 20;
+    this.overrideTimer = 0;
+    this.autoDecisions = 0;
+    this.pilotTarget = null;
     this.orderTime = { attack: 0, defend: 0, formUp: 0, recall: 0 };
     this._assignTimer = 0;
   }
@@ -43,6 +57,7 @@ export class Squad {
   /** @returns {string} human-readable acknowledgement */
   command(cmd, pilotTarget) {
     this.commandCount++;
+    this.overrideTimer = this.overrideHold;
     let ack;
     if (cmd === 'squadAttack') {
       this.order = 'attack';
@@ -90,8 +105,31 @@ export class Squad {
   /** Is the drone currently flying a combat order with a valid target? */
   targetFor(drone) { return this.assignments.get(drone) || null; }
 
+  /** Adaptive policy: pick an order from the current threat picture. */
+  _autoSelect() {
+    const L = this.leader.position;
+    const hostiles = this.world.hostilesOf(this.leader.team);
+    const near = (h, r) => h.position.distanceTo(L) < r;
+    const swarm = hostiles.filter((h) => h.kind === 'locust' && near(h, 1800)).length;
+    const raiders = hostiles.filter((h) => h.kind !== 'locust');
+    let order, focus = null;
+    if (!hostiles.length) order = 'formUp';
+    else if (swarm >= 4) order = 'defend';                    // close swarm: protect the manned ship
+    else if (this.pilotTarget && this.pilotTarget.alive && this.pilotTarget.kind !== 'locust') { order = 'attack'; focus = this.pilotTarget; }
+    else if (raiders.length && raiders.length <= this.alive.length) order = 'attack'; // outnumber them: focus fire
+    else order = 'defend';
+    if (order !== this.order || (focus && focus !== this.focus)) {
+      this.order = order;
+      if (order === 'attack') this.focus = focus;
+      this.autoDecisions++;
+      this.world.events.emit('squadAuto', { command: order, formation: this.formation, target: focus });
+    }
+  }
+
   step(dt) {
     this.orderTime[this.order] += dt;
+    this.overrideTimer = Math.max(0, this.overrideTimer - dt);
+    if (this.autonomy === 'adaptive' && this.overrideTimer <= 0 && this._assignTimer - dt <= 0) this._autoSelect();
     this._assignTimer -= dt;
     if (this._assignTimer > 0) return;
     this._assignTimer = 0.5;
@@ -120,6 +158,7 @@ export class Squad {
   /** Compact status for the HUD. */
   status() {
     const alive = this.alive.length;
-    return { alive, total: this.drones.length, order: this.order, label: ORDERS[this.order].label, formation: this.formation, engaged: this.assignments.size };
+    return { alive, total: this.drones.length, order: this.order, label: ORDERS[this.order].label, formation: this.formation, engaged: this.assignments.size,
+      autonomy: this.autonomy, override: this.overrideTimer };
   }
 }

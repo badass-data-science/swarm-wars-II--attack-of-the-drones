@@ -40,7 +40,7 @@ export class Game {
   constructor({ canvas, hudCanvas, overlay, params }) {
     this.params = params;
     this.canvas = canvas;
-    this.settings = { bloom: !params.has('nobloom'), volume: 0.6, wing: 0 };
+    this.settings = { bloom: !params.has('nobloom'), volume: 0.6, wing: 0, autonomy: 'manual' };
     try { Object.assign(this.settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch { /* ignore */ }
     if (params.has('nobloom')) this.settings.bloom = false;
     this.baseSeed = params.has('seed') ? parseInt(params.get('seed'), 10) >>> 0 : (Math.random() * 2 ** 31) >>> 0;
@@ -209,7 +209,7 @@ export class Game {
   /** Deploy (or top up to) `n` drones in formation around the player. */
   deployWing(n) {
     const w = this.world, p = this.player;
-    if (!this.squad) { this.squad = new Squad(w, p); this.squad.size = n; }
+    if (!this.squad) { this.squad = new Squad(w, p); this.squad.size = n; this.squad.autonomy = this.settings.autonomy; }
     const sq = this.squad;
     let made = 0;
     while (sq.alive.length < n) {
@@ -324,6 +324,9 @@ export class Game {
     ev.on('locustDetonated', ({ target }) => {
       if (target === this.player) { this.shake = Math.min(1, this.shake + 0.6); this.cockpit.pulse(8); }
     });
+    ev.on('squadAuto', ({ command }) => {
+      this.hud.message(`WING (AUTO): ${command === 'attack' ? 'ATTACKING' : command === 'defend' ? 'DEFENDING YOU' : 'FORMING UP'}`, 'rgba(125,255,196,0.75)', 1.8);
+    });
     ev.on('pilotGLOC', ({ ship }) => {
       if (ship === this.player) this.hud.message('G-LOC', '#ff5040', 2, true);
     });
@@ -413,7 +416,7 @@ export class Game {
       const locked = this.targeting.step(w, this.player, h);
       this.player.missiles.lockTarget = locked;
       if (this.scenario) this.scenario.step(h);
-      if (this.squad) this.squad.step(h);
+      if (this.squad) { this.squad.pilotTarget = this.targeting.target; this.squad.step(h); }
       this._sampleScope();
     }
     // Remove destroyed non-player ships.

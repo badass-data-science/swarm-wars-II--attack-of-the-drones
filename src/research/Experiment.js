@@ -41,7 +41,8 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
   world.addShip(leader);
 
   const squad = new Squad(world, leader);
-  squad.order = order; squad.formation = formation;
+  if (order === 'auto') { squad.autonomy = 'adaptive'; squad.order = 'defend'; } else squad.order = order;
+  squad.formation = formation;
   for (let i = 0; i < drones; i++) {
     const d = createDrone(world, { name: `D${i + 1}`, withMesh: false });
     squad.add(d);
@@ -99,7 +100,7 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
       return done;
     },
     result() {
-      return { ...m, leaderHullEnd: Math.max(0, leader.hull), accuracyBlue: m.shots.blue ? m.hits.blue / m.shots.blue : 0, accuracyRed: m.shots.red ? m.hits.red / m.shots.red : 0 };
+      return { ...m, autoDecisions: squad.autoDecisions, leaderHullEnd: Math.max(0, leader.hull), accuracyBlue: m.shots.blue ? m.hits.blue / m.shots.blue : 0, accuracyRed: m.shots.red ? m.hits.red / m.shots.red : 0 };
     },
   };
 }

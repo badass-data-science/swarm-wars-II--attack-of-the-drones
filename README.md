@@ -97,6 +97,14 @@ and roughly 6 g sustained. You command them; they fly themselves.
 | ← / 3 **Form up** | Formation flight (press again: wedge → line → column → ring) |
 | → / 4 **Recall** | Tight escort, weapons hold |
 
+**Wing autonomy** (main menu, when the wing is enabled):
+- **Manual:** drones execute only your orders.
+- **Adaptive:** the squad picks its own order from a threat assessment. A close
+  locust swarm → Defend; a raider you have selected → Attack it; outnumbered
+  raiders → Attack; nothing around → Form up. Any order you give takes
+  precedence for 20 s, then autonomy resumes (management by exception). The
+  HUD shows `AUTO in Ns`.
+
 Formation keeping uses a PD controller on the slot position (with velocity
 feed-forward) plus boids separation. Combat reuses the fighter AI. Flight
 School lesson 9 teaches the commands.
@@ -138,6 +146,13 @@ Early pilot results (n = 6 per cell; directional only):
 
 So the best order depends on the threat type, which makes it a good candidate
 for a human–swarm interaction study.
+
+Adaptive autonomy (`orders=auto`, n = 8 per cell):
+
+| Threat | Defend | Attack | **Auto** |
+|---|---|---|---|
+| 2 raiders + 16 locusts: win / loss | 75% / 25% | 62% / 0% | **88% / 0%** |
+| 6 raiders: win, time-to-win | 75%, 121 s | 100%, 61 s | **100%, 61 s** |
 
 ## URL options
 

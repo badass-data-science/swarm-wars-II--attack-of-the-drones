@@ -17,6 +17,7 @@ try {
   window.__game = game;
   game.start();
   if (params.has('difficulty')) game.setDifficulty(params.get('difficulty'));
+  if (params.has('autonomy')) game.settings.autonomy = params.get('autonomy');
   if (params.has('autostart')) game.startGame({ scenario: params.has('school') ? 'school' : 'combat', ...(params.has('wing') ? { wing: parseInt(params.get('wing'), 10) } : {}) });
   if (params.has('views')) for (const v of params.get('views').split(',')) game.views[v] = true;
   // ?presim=N: fast-forward N simulated seconds (debug / screenshots).

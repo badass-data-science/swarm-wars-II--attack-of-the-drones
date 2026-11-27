@@ -285,7 +285,8 @@ export class Hud {
     ctx.fillStyle = q.order === 'attack' ? C.red : q.order === 'recall' ? C.amber : C.main;
     ctx.fillText(q.label + (q.order === 'formUp' ? ` (${q.formation})` : ''), x, y + 18 * k);
     ctx.fillStyle = C.dim;
-    ctx.fillText(`engaged ${q.engaged}`, x, y + 36 * k);
+    const auto = q.autonomy === 'adaptive' ? (q.override > 0 ? `  AUTO in ${Math.ceil(q.override)}s` : '  AUTO') : '  MANUAL';
+    ctx.fillText(`engaged ${q.engaged}${auto}`, x, y + 36 * k);
     ctx.fillText('D-pad/1-4: ↑atk ↓def ←form →recall', x, y + 54 * k);
   }
 

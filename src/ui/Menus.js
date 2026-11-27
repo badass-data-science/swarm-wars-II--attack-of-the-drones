@@ -111,6 +111,10 @@ export class Menus {
         const sizes = CONFIG.wingSizes; g.settings.wing = sizes[(sizes.indexOf(g.settings.wing) + 1) % sizes.length]; g.saveSettings();
         const f = this.focus; this.showMain(); this._setFocus(f);
       }],
+      ...(g.settings.wing ? [[`Wing autonomy: ${g.settings.autonomy === 'adaptive' ? 'Adaptive (auto orders)' : 'Manual (your orders only)'}  (change)`, () => {
+        g.settings.autonomy = g.settings.autonomy === 'adaptive' ? 'manual' : 'adaptive'; g.saveSettings();
+        const f = this.focus; this.showMain(); this._setFocus(f);
+      }]] : []),
       ['Controls & calibration', () => this.showControls('main')],
     ], extra);
   }
