@@ -65,7 +65,7 @@ export function drawScope(ctx, x, y, w, buf, lim) {
       ctx.fillText(Number(v).toFixed(2), rx + rw, ry - 8); ctx.textAlign = 'left';
     }
   });
-  ctx.fillStyle = C.dim; ctx.fillText('10 s · red = actuator/G-limit saturation · F3', x + 10, y + H - 8);
+  ctx.fillStyle = C.dim; ctx.fillText('10 s · red = actuator/G-limit saturation · F3 next', x + 10, y + H - 8);
   return H;
 }
 
@@ -126,4 +126,43 @@ export function drawTacMap(ctx, cx, cy, R, d) {
   ctx.fillText(`TACTICAL — heading up${d.order ? ` — WING: ${d.order}${d.formation ? ` (${d.formation})` : ''}` : ''}${d.comms && d.comms !== 'ideal' ? ` — C2: ${d.comms}` : ''}`, cx, cy - R - 18);
   ctx.fillStyle = C.dim; ctx.font = '11px monospace';
   ctx.fillText('green dashes: drone → target · red dots: raider → target · blue: radio links · amber drone: stale orders', cx, cy + R + 22);
+}
+
+/** Swarm order-parameter strip charts (blue wing vs red locust swarm). */
+export function drawSwarmScope(ctx, x, y, w, buf) {
+  const rowH = 62, pad = 18, data = buf.data;
+  const rows = [
+    { title: 'POLARIZATION |Σv̂|/N   wing ─  locusts ─', keys: ['bP', 'rP'], lo: 0, hi: 1 },
+    { title: 'MILLING |Σ r̂×v̂|/N   wing ─  locusts ─', keys: ['bM', 'rM'], lo: 0, hi: 1 },
+    { title: 'DISPERSION (RMS radius, m)', keys: ['bR', 'rR'], lo: 0, hi: 800 },
+    { title: 'MEAN NEAREST-NEIGHBOUR DIST (m)', keys: ['bN', 'rN'], lo: 0, hi: 200 },
+  ];
+  const H = rows.length * (rowH + pad) + 14;
+  ctx.fillStyle = 'rgba(2,10,16,0.78)'; ctx.fillRect(x, y, w, H);
+  ctx.strokeStyle = 'rgba(121,201,255,0.5)'; ctx.strokeRect(x, y, w, H);
+  ctx.font = '11px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const last = data[data.length - 1] || {};
+  rows.forEach((r, i) => {
+    const ry = y + 10 + i * (rowH + pad) + pad - 4, rx = x + 10, rw = w - 20;
+    ctx.fillStyle = C.blue; ctx.fillText(r.title, rx, ry - 8);
+    ctx.strokeStyle = C.grid; ctx.strokeRect(rx, ry, rw, rowH);
+    const segs = (key, color) => { // NaN-aware polyline
+      ctx.strokeStyle = color; ctx.beginPath(); let pen = false;
+      data.forEach((d, j) => {
+        const v = d[key];
+        if (!Number.isFinite(v)) { pen = false; return; }
+        const px = rx + (j / Math.max(1, data.length - 1)) * rw, py = ry + rowH - ((Math.min(r.hi, v) - r.lo) / (r.hi - r.lo)) * rowH;
+        pen ? ctx.lineTo(px, py) : ctx.moveTo(px, py); pen = true;
+      });
+      ctx.stroke();
+    };
+    segs(r.keys[0], C.main); segs(r.keys[1], C.red);
+    ctx.textAlign = 'right';
+    const f = (v) => (Number.isFinite(v) ? (r.hi > 1 ? v.toFixed(0) : v.toFixed(2)) : '—');
+    ctx.fillStyle = C.main; ctx.fillText(f(last[r.keys[0]]), rx + rw - 46, ry - 8);
+    ctx.fillStyle = C.red; ctx.fillText(f(last[r.keys[1]]), rx + rw, ry - 8);
+    ctx.textAlign = 'left';
+  });
+  ctx.fillStyle = C.dim;
+  ctx.fillText(`50 s · wing n=${last.nb ?? 0} · locusts n=${last.nr ?? 0} · F3 next`, x + 10, y + H - 8);
 }

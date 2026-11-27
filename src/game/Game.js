@@ -21,6 +21,7 @@ import { Effects, SpaceDust } from '../fx/Effects.js';
 import { Cockpit } from '../cockpit/Cockpit.js';
 import { Hud } from '../hud/Hud.js';
 import { ScopeBuffer } from '../hud/SystemsViews.js';
+import { orderParameters } from '../swarm/metrics.js';
 import { AudioEngine } from '../audio/AudioEngine.js';
 import { InputManager } from '../input/InputManager.js';
 import { Telemetry } from '../research/Telemetry.js';
@@ -98,6 +99,7 @@ export class Game {
     this._deadTimer = 0;
     this._laserPan = 1;
     this.scope = new ScopeBuffer(600);
+    this.swarmScope = new ScopeBuffer(300); // 6 Hz samples → 50 s window
     this.views = { scope: false, map: false };
 
     this._wireEvents();
@@ -466,16 +468,21 @@ export class Game {
   _handlePlayerButtons() {
     const i = this.input;
     if (i.justPressed('pause')) { this.pause(); return; }
-    if (i.justPressed('toggleScope')) this.views.scope = !this.views.scope; // cosmetic, not recorded
+    if (i.justPressed('toggleScope')) this._cycleScope(); // cosmetic, not recorded
     for (const a of ['toggleMap', 'targetNearest', 'targetNext', 'toggleAssist', 'squadAttack', 'squadDefend', 'squadFormUp', 'squadRecall']) {
       if (i.justPressed(a)) this._act(a);
     }
   }
 
+  /** F3 cycles: off → control loops → swarm order parameters → off. */
+  _cycleScope() {
+    this.views.scope = this.views.scope === false ? 'control' : this.views.scope === 'control' ? 'swarm' : false;
+  }
+
   _replayFrame(dt) {
     const i = this.input, rec = this.replay, w = this.world;
     if (i.justPressed('pause')) { this.pause(); return; }
-    if (i.justPressed('toggleScope')) this.views.scope = !this.views.scope;
+    if (i.justPressed('toggleScope')) this._cycleScope();
     if (i.justPressed('toggleMap')) this.views.map = !this.views.map;
     if (i.justPressed('targetNext') || i.justPressed('targetNearest')) {
       const modes = ['chase', 'orbit', 'tactical', 'cockpit'];
@@ -534,6 +541,7 @@ export class Game {
       if (this.scenario) this.scenario.step(h);
       if (this.squad) { this.squad.pilotTarget = this.targeting.target; this.squad.step(h); }
       this._sampleScope();
+      if (w.tick % 10 === 0) this._sampleSwarm();
     }
     // Remove destroyed non-player ships.
     for (const s of [...w.ships]) if (!s.alive && s !== this.player) w.removeShip(s);
@@ -549,6 +557,19 @@ export class Game {
       g: f.gLoad, strain: p.pilot ? p.pilot.strain : 0,
       tsat: f.saturated.torque, lsat: f.saturated.lateral || f.gLimited,
     });
+  }
+
+  _sampleSwarm() {
+    const blue = this.world.ships.filter((s) => s.alive && s.kind === 'drone');
+    const red = this.world.ships.filter((s) => s.alive && s.kind === 'locust');
+    const b = orderParameters(blue), r = orderParameters(red);
+    const nan = NaN;
+    this.swarmScope.push({
+      bP: b ? b.polarization : nan, bM: b ? b.milling : nan, bR: b ? b.dispersion : nan, bN: b ? b.nnd : nan,
+      rP: r ? r.polarization : nan, rM: r ? r.milling : nan, rR: r ? r.dispersion : nan, rN: r ? r.nnd : nan,
+      nb: blue.length, nr: red.length,
+    });
+    this.swarmNow = { blue: b, red: r };
   }
 
   _tacMapData() {
@@ -731,7 +752,8 @@ export class Game {
     s.outOfBounds = p.position.length() > CONFIG.arenaRadius;
     s.pilot = p.pilot;
     s.squad = this.squad ? this.squad.status() : null;
-    if (this.views.scope) { s.scope = this.scope; s.scopeLim = { pitchRate: f.p.pitchRate, rollRate: f.p.rollRate, vMax: f.p.maxSpeed * f.p.boostMultiplier, tol: p.pilot ? p.pilot.p.tolerance : 9 }; }
+    if (this.views.scope === 'swarm') s.swarmScope = this.swarmScope;
+    else if (this.views.scope) { s.scope = this.scope; s.scopeLim = { pitchRate: f.p.pitchRate, rollRate: f.p.rollRate, vMax: f.p.maxSpeed * f.p.boostMultiplier, tol: p.pilot ? p.pilot.p.tolerance : 9 }; }
     if (this.views.map) s.tacMap = this._tacMapData();
     s.lesson = this.scenario && this.scenario.hudInfo ? this.scenario.hudInfo() : null;
     if (s.lesson && s.lesson.waypoint) {

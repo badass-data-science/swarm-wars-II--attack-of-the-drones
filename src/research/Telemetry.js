@@ -1,6 +1,7 @@
 // Records simulation state and events for offline analysis (swarm research).
 // Snapshots at a fixed tick interval + every event, exportable as JSON.
 import { BUTTON_ACTIONS } from '../input/bindings.js';
+import { orderParameters } from '../swarm/metrics.js';
 
 export class Telemetry {
   constructor(world, { everyTicks = 6, maxSnapshots = 36000 } = {}) {
@@ -35,8 +36,10 @@ export class Telemetry {
     if (!this.enabled || w.tick % this.everyTicks !== 0) return;
     if (this.snapshots.length >= this.maxSnapshots) return;
     const r = (v) => Math.round(v * 100) / 100;
+    const op = (kind) => { const o = orderParameters(w.ships.filter((s) => s.alive && s.kind === kind)); return o ? { n: o.n, P: r(o.polarization), M: r(o.milling), R: r(o.dispersion), nnd: r(o.nnd) } : null; };
     this.snapshots.push({
       t: +w.time.toFixed(3), tick: w.tick,
+      swarm: { drones: op('drone'), locusts: op('locust') },
       ships: w.ships.filter((s) => s.alive).map((s) => ({
         id: s.id, team: s.team, kind: s.kind,
         p: [r(s.position.x), r(s.position.y), r(s.position.z)],

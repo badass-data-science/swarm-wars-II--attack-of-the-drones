@@ -2,7 +2,7 @@
 // target brackets, off-screen arrows, lock indicator, flight data, messages.
 import * as THREE from 'three';
 import { fmtDistance, fmtSpeed, fmtAccel, fmtG } from '../core/units.js';
-import { drawScope, drawTacMap } from './SystemsViews.js';
+import { drawScope, drawTacMap, drawSwarmScope } from './SystemsViews.js';
 
 const C = { main: '#7dffc4', dim: 'rgba(125,255,196,0.35)', red: '#ff5040', amber: '#ffc04d', blue: '#79c9ff', white: '#e8fff5' };
 const _p = new THREE.Vector3();
@@ -60,6 +60,7 @@ export class Hud {
       if (s.pilot) this._drawPilot(ctx, s, scale);
       if (s.squad) this._drawSquad(ctx, s.squad, scale);
       if (s.scope) drawScope(ctx, w - 376, 54, 360, s.scope, s.scopeLim);
+      if (s.swarmScope) drawSwarmScope(ctx, w - 376, 54, 360, s.swarmScope);
       if (s.tacMap) { const R = Math.min(w, h) * 0.3; drawTacMap(ctx, w / 2, h * 0.42, R, s.tacMap); }
       ctx.font = `${Math.round(13 * Math.max(1, scale))}px monospace`; ctx.lineWidth = 1.5;
     }

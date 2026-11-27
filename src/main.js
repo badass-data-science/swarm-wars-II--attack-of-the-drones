@@ -20,7 +20,7 @@ try {
   if (params.has('autonomy')) game.settings.autonomy = params.get('autonomy');
   if (params.has('comms')) game.settings.comms = params.get('comms');
   if (params.has('autostart')) game.startGame({ scenario: params.has('school') ? 'school' : 'combat', ...(params.has('wing') ? { wing: parseInt(params.get('wing'), 10) } : {}) });
-  if (params.has('views')) for (const v of params.get('views').split(',')) game.views[v] = true;
+  if (params.has('views')) for (const v of params.get('views').split(',')) { if (v === 'swarm') game.views.scope = 'swarm'; else if (v === 'scope') game.views.scope = 'control'; else game.views[v] = true; }
   // ?presim=N: fast-forward N simulated seconds (debug / screenshots).
   if (params.has('presim') && game.player) {
     const n = Math.round(parseFloat(params.get('presim')) * 60);

@@ -150,6 +150,10 @@ Your missiles also use proportional navigation (a = N·V_c·Ω×r̂, N = 4).
 - **Tactical map** (M / Back): heading-up and auto-ranging. It shows the
   engagement network (drone → assigned target, raider → its target),
   formation slots and elevation stalks.
+- **Swarm order parameters** (press F3 twice): live polarization |Σv̂|/N,
+  milling |Σr̂×v̂|/N, dispersion (RMS radius) and mean nearest-neighbor
+  distance for your wing and the locust swarm (after Vicsek and Couzin). They
+  are also logged in telemetry snapshots.
 - **Control-loop scope** (F3): strip charts of commanded vs actual pitch and
   roll rate, commanded vs actual speed, and g-load vs pilot strain and
   tolerance, with actuator and G-limit saturation shaded.

@@ -39,6 +39,7 @@ swarm/Comms          C2 radio: range, latency, loss, mesh relay, heartbeat (dete
 swarm/DroneController drone brain: formation PD control + boids separation; combat via FighterAI
 swarm/Flock          enemy locust boids + PN terminal guidance (kamikaze)
 combat/guidance      proportional navigation
+swarm/metrics        collective-motion order parameters (polarization, milling, dispersion, NND)
 game/factory         createRaider / createDrone / createLocust (shared by game + lab)
 hud/SystemsViews     control-loop scope + tactical map
 input/               Gamepad API + keyboard/mouse → actions; per-device bindings in localStorage

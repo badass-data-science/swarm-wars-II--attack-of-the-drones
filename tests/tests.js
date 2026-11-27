@@ -10,6 +10,7 @@ import { FlightModel, makeFlightParams } from '../src/flight/FlightModel.js';
 import { Pilot } from '../src/flight/Pilot.js';
 import { fmtDistance } from '../src/core/units.js';
 import { pnAccel } from '../src/combat/guidance.js';
+import { orderParameters } from '../src/swarm/metrics.js';
 import { CONFIG } from '../src/config.js';
 
 const results = [];
@@ -57,6 +58,14 @@ test('PN: zero accel on collision course, lateral accel on crossing target', () 
   pnAccel(a, new THREE.Vector3(), new THREE.Vector3(200, 0, 0), new THREE.Vector3(1000, 0, 0), new THREE.Vector3(0, 50, 0), 4);
   ok(a.y > 0 && Math.abs(a.x) < 1e-9, `turns toward target motion ${a.toArray()}`);
   near(a.y, 4 * 200 * (50 / 1000), 1e-9, 'N·Vc·λ̇');
+});
+test('order parameters: aligned flock P=1; rotating ring M≈1', () => {
+  const mk = (p, v) => ({ position: new THREE.Vector3(...p), velocity: new THREE.Vector3(...v) });
+  const aligned = [mk([0, 0, 0], [1, 0, 0]), mk([10, 0, 0], [2, 0, 0]), mk([0, 10, 0], [5, 0, 0])];
+  near(orderParameters(aligned).polarization, 1, 1e-9);
+  const ring = []; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; ring.push(mk([Math.cos(a) * 50, 0, Math.sin(a) * 50], [-Math.sin(a), 0, Math.cos(a)])); }
+  const o = orderParameters(ring);
+  near(o.milling, 1, 1e-9, 'milling'); near(o.polarization, 0, 1e-9, 'polarization'); near(o.dispersion, 50, 1e-9);
 });
 test('fmtDistance metric', () => { ok(fmtDistance(850) === '850 m'); ok(fmtDistance(1240) === '1.24 km'); ok(fmtDistance(12500) === '12.5 km'); });
 
