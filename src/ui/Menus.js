@@ -4,7 +4,7 @@ import { CONFIG } from '../config.js';
 import { analyze, buildDebrief } from './Debrief.js';
 import { COMMS_MODES } from '../swarm/Comms.js';
 import { AUTONOMY, AUTONOMY_LABEL } from '../swarm/Squad.js';
-import { DEFAULT_PROTOCOL, PROTOCOLS, TLX_SCALES } from '../research/Study.js';
+import { DEFAULT_PROTOCOL, PROTOCOLS, TLX_SCALES, DRONE_VALUE_ITEM } from '../research/Study.js';
 import { bindingLabel, rawButtonLabel, controlsRows, padStyle } from '../input/labels.js';
 import { TITLE, SUBTITLE, TEASER, STORY, BOOKS } from './story.js';
 import { SIM_VERSION } from '../research/version.js';
@@ -264,11 +264,17 @@ export class Menus {
       r.addEventListener('input', () => { vals[sc.id] = parseInt(r.value, 10); out.textContent = r.value; });
       box.append(el('div', { class: 'tlx-row' }, el('div', {}, el('b', {}, sc.label), el('div', { class: 'sub' }, sc.hint)), el('div', {}, el('span', { class: 'lbl' }, sc.id === 'performance' ? 'perfect' : 'low'), r, el('span', { class: 'lbl' }, sc.id === 'performance' ? 'failure' : 'high'), out)));
     }
+    // Stated value of a drone (λ). Recorded only if the participant moves the slider (no default answer).
+    let droneValue = null;
+    { const D = DRONE_VALUE_ITEM, out = el('span', { class: 'lbl' }, '—');
+      const r = el('input', { type: 'range', min: String(D.min), max: String(D.max), step: String(D.step), value: String((D.min + D.max) / 2) });
+      r.addEventListener('input', () => { droneValue = parseInt(r.value, 10); out.textContent = `${r.value} pts`; });
+      box.append(el('div', { class: 'tlx-row' }, el('div', {}, el('b', {}, D.label), el('div', { class: 'sub' }, D.hint)), el('div', {}, el('span', { class: 'lbl' }, `${D.min}`), r, el('span', { class: 'lbl' }, `${D.max}`), out))); }
     const comment = el('textarea', { rows: '2', placeholder: 'Optional comments', style: 'width:100%;background:#0b141b;color:#cfe9ff;border:1px solid #2a4a5a' });
     box.append(comment);
     const r = st.trials[st.trials.length - 1].result;
     this._panel('WORKLOAD (NASA-TLX)', `Trial ${st.index + 1} complete — ${r.survived ? 'survived' : 'destroyed'}, ${r.kills} kills. Rate the trial you just flew.`, [
-      ['Submit ratings', () => { st.recordTLX({ ...vals }, comment.value); this.showStudyBrief(); }],
+      ['Submit ratings', () => { st.recordTLX({ ...vals }, comment.value, droneValue); this.showStudyBrief(); }],
     ], box, true).classList.add('wide');
   }
 

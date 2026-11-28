@@ -5,6 +5,9 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 ## 2026-11-28
 
 ### Added
+- Value-of-drones split rule (`Squad.screenSplitRule = 'value'`, Swarm Lab parameter `droneValue`): you state how many pilot damage points one drone is worth (λ), and the wing uses the screen that minimizes expected pilot damage + λ × drones lost (urgency split below λ = 6.5, threat-aware up to 21, otherwise a single screen). A per-group pricing rule was tested and did not do better; it stays available for comparison (`droneValueThreshold`, `splitCommit`). Results in docs/FINDINGS.md section 13; the split stays off by default.
+- Study mode asks after each trial how much damage to your own ship you would accept to keep one drone from being destroyed. The answer is saved as `droneValue` in the study bundle and summarized by `analysis/analyze_study.py`.
+- `analysis/value_of_drones.py` analyses price-per-drone trade-offs from Swarm Lab per-trial data (`LAB_TRIALS=file scripts/lab.sh …`). New lab options: `seedBase` (a different seed set for out-of-sample runs), `swarmSideShare` (one smaller side group) and `splitMinN` (split only for groups of at least N locusts).
 - Threat-aware split rule for the screen (`Squad.screenSplitRule = 'threat'`): groups are weighed by urgency (size ÷ time to arrival), each disk gets at least 3 drones, and the split skips small groups and later waves. Swarm Lab parameters `splitRule` (0 single, 1 always split, 2 gate 4, 3 threat-aware, 4 urgency allocation only) and `swarmMainShare` (uneven group sizes). Results in docs/FINDINGS.md section 12; the split stays off by default.
 - Swarm Lab paired comparisons now include the difference in drones lost.
 - Seeds you can reuse: the mission debrief shows the run's seed, settings and simulation version; **Fly this scenario again (same seed)** in the pause and game-over menus; **Next mission seed** in the main menu.

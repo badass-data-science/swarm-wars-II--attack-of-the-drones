@@ -10,6 +10,9 @@ let trials = [];
 // ?set=key:value,...: hold SWEEPABLE parameters fixed for every cell (applied before the sweep).
 const FIXED = (q.get('set') || '').split(',').map((kv) => kv.split(':')).filter(([k, v]) => SWEEPABLE[k] && Number.isFinite(parseFloat(v))).map(([k, v]) => [k, parseFloat(v)]);
 
+// ?seedBase=N: trial seeds are N+1 … N+seeds (default 1000; use another base for out-of-sample runs).
+const SEED_BASE = q.has('seedBase') ? parseInt(q.get('seedBase'), 10) : 1000;
+
 function design() {
   return {
     drones: $('drones').value.split(',').map((x) => parseInt(x, 10)).filter((x) => x >= 0),
@@ -33,7 +36,7 @@ async function run() {
   let i = 0;
   for (const cell of cells) {
     for (let s = 1; s <= d.seeds; s++) {
-      const opts = { ...d, ...cell, seed: 1000 + s };
+      const opts = { ...d, ...cell, seed: SEED_BASE + s };
       for (const [k, v] of FIXED) SWEEPABLE[k].apply(opts, v);
       if (cell.sweep !== null) SWEEPABLE[d.sweepParam].apply(opts, cell.sweep);
       const trial = createTrial(opts);
@@ -51,6 +54,11 @@ async function run() {
   out.id = 'labresult'; out.style.display = 'none';
   out.textContent = JSON.stringify(cells.map((c) => ({ ...c, ...summarize(trials.filter((t) => t.cellDrones === c.drones && t.order === c.order && t.comms === c.comms && t.sweep === c.sweep)) })));
   document.body.append(out);
+  // Compact per-trial rows (for analyses that need paired per-seed data, e.g. scripts/lab.sh with LAB_TRIALS=file).
+  const tr = document.createElement('pre');
+  tr.id = 'labtrials'; tr.style.display = 'none';
+  tr.textContent = JSON.stringify(trials.map((t) => ({ drones: t.cellDrones, order: t.order, comms: t.comms, sweep: t.sweep, seed: t.seed, outcome: t.outcome, time: +t.time.toFixed(2), leaderDamage: +t.leaderDamage.toFixed(2), dronesLost: t.dronesLost, raidersKilled: t.raidersKilled, killsByDrones: t.killsByDrones })));
+  document.body.append(tr);
 }
 
 /** Link that opens the game spectating this condition's first seed. */

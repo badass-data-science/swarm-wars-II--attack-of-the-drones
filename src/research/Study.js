@@ -52,6 +52,13 @@ export const TLX_SCALES = [
   { id: 'frustration', label: 'Frustration', hint: 'How insecure, discouraged, irritated, stressed and annoyed were you?' },
 ];
 
+/** Stated value-of-drones item, asked after each trial with the TLX (λ in docs/RESEARCH_NOTES.md). */
+export const DRONE_VALUE_ITEM = {
+  label: 'Value of a drone',
+  hint: 'To keep one of your drones from being destroyed, how much damage to your own ship would you accept? Your ship has 200 points (shield 100 + hull 100).',
+  min: 0, max: 100, step: 5,
+};
+
 export class Study {
   constructor(game, participant, protocol = DEFAULT_PROTOCOL) {
     this.game = game;
@@ -78,8 +85,10 @@ export class Study {
     this._save();
   }
 
-  recordTLX(tlx, comment) {
+  /** droneValue: stated value of one drone in pilot damage points (λ, 0–100; null = not answered). */
+  recordTLX(tlx, comment, droneValue = null) {
     const t = this.trials[this.trials.length - 1];
+    t.droneValue = droneValue;
     t.tlx = { ...tlx, raw: TLX_SCALES.reduce((a, s) => a + tlx[s.id], 0) / TLX_SCALES.length }; // Raw TLX (unweighted mean)
     t.comment = comment;
     this.index++;
