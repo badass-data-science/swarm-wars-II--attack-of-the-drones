@@ -85,15 +85,21 @@ class OverrideOperator {
   constructor(world, squad, leader, { type, latency = 1.5, rate = 1 / 15, early = 2600, arms = null } = {}) {
     Object.assign(this, { world, squad, leader, type, latency, rate, early });
     this.rng = world.stream('overrideOperator'); this.pending = null; this.hit = false; this.overrides = 0;
-    // Counterfactual arms for trust calibration: { k: 'suppress' | hold s } applied to the k-th override attempt.
-    this.arms = arms || {}; this.attempts = 0; this.suppressed = 0; this.log = [];
+    // Counterfactual arms for trust calibration: { k: 'suppress' | hold s } for the episode starting at attempt k.
+    this.arms = arms || {}; this.attempts = 0; this.suppressed = 0; this.log = []; this.episode = null;
     this.nextRandom = this._exp();
     world.events.on('shipDamaged', ({ ship }) => { if (ship === leader) this.hit = true; });
   }
   _exp() { return -Math.log(Math.max(1e-12, this.rng.next())) / this.rate; }
   _lat() { const u1 = Math.max(1e-12, this.rng.next()), u2 = this.rng.next(); return this.latency * Math.exp(0.5 * Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2)); }
   _press(cmds) {
-    const k = this.attempts++, arm = this.arms[k], sq = this.squad, L = this.leader.position;
+    const k = this.attempts++, sq = this.squad, L = this.leader.position, t = this.world.time, key = cmds.join('+');
+    // An arm applies to the whole override *episode*: override k and any repeat of the same
+    // order within the 20 s it would have held. Otherwise a persistent operator would simply
+    // re-issue a suppressed order a moment later, and 'suppress' would only measure a delay.
+    let arm;
+    if (this.episode && this.episode.key === key && t < this.episode.until) arm = this.episode.arm;
+    else { arm = this.arms[k]; this.episode = arm !== undefined ? { key, until: t + 20, arm } : null; }
     const near = this.world.hostilesOf('blue').filter((h) => h.kind === 'locust' && h.position.distanceTo(L) < 2500).length;
     this.log.push({ k, t: +this.world.time.toFixed(2), cmds, orderBefore: sq.order, locustsNear: near, hullBefore: +this.leader.hull.toFixed(1), arm: arm ?? null });
     if (arm === 'suppress') { this.suppressed++; return; }
