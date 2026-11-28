@@ -35,6 +35,7 @@ import { Study } from '../research/Study.js';
 import { createTrial } from '../research/Experiment.js';
 import { FlightSchool } from './FlightSchool.js';
 import { dampFactor } from '../core/math.js';
+import { SIM_VERSION, versionMismatch } from '../research/version.js';
 
 const SETTINGS_KEY = 'starfighter.gameSettings';
 const FOV = 75;
@@ -52,6 +53,7 @@ export class Game {
     if (params.has('nobloom')) this.settings.bloom = false;
     this.baseSeed = params.has('seed') ? parseInt(params.get('seed'), 10) >>> 0 : (Math.random() * 2 ** 31) >>> 0;
     this.runIndex = 0;
+    this._seedCursor = this.baseSeed; // seed of the next fresh mission; replays, fly-again and study trials don't advance it
 
     // Renderer
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -175,21 +177,24 @@ export class Game {
     // Run configuration: from the replay header, or from current settings.
     const school0 = opts.scenario === 'school';
     const run = replay ? { ...replay.header } : {
-      seed: this.baseSeed + this.runIndex - 1, scenario: opts.scenario || 'combat',
+      seed: opts.overrides && opts.overrides.seed !== undefined ? opts.overrides.seed : this._seedCursor, scenario: opts.scenario || 'combat',
       difficulty: this.difficultyId, wing: opts.wing !== undefined ? opts.wing : (school0 ? 0 : this.settings.wing),
       autonomy: this.settings.autonomy, comms: this.settings.comms, createdAt: new Date().toISOString(),
       ...(opts.overrides || {}),
+      simVersion: SIM_VERSION.id,
     };
+    if (!replay && !(opts.overrides && opts.overrides.seed !== undefined)) this._seedCursor = (this._seedCursor + 1) >>> 0;
     this._runEnded = false;
     this.run = run;
     opts = { ...opts, scenario: run.scenario };
     w.rng.seed(run.seed);
     w.time = 0; w.tick = 0;
-    this.telemetry.reset({ run: this.runIndex, baseSeed: this.baseSeed });
+    // Full run header (seed + settings + simulation version) so a telemetry file alone can set the scenario up again.
+    this.telemetry.reset({ run: this.runIndex, baseSeed: this.baseSeed, ...run, replayOf: replay ? replay.header.createdAt : undefined, pageSimVersion: SIM_VERSION.id });
     this.stats = { score: 0, kills: 0, shots: 0, hits: 0 };
     const school = opts.scenario === 'school';
     const diff = school ? CONFIG.difficulty.trainee : CONFIG.difficulty[run.difficulty] || this.difficulty;
-    this.telemetry.meta.scenario = opts.scenario; this.telemetry.meta.difficulty = school ? 'school' : this.difficultyId;
+    this.telemetry.meta.scenario = opts.scenario; this.telemetry.meta.difficulty = school ? 'school' : run.difficulty;
 
     const live = new PlayerController(this.input);
     live.boostCfg = CONFIG.player.boost;
@@ -221,6 +226,8 @@ export class Game {
     if (run.wing > 0) this.deployWing(run.wing);
     if (replay) {
       this.hud.message('REPLAY', '#79c9ff', 2, true);
+      const mismatch = versionMismatch(replay.header.simVersion);
+      if (mismatch) { this.hud.message(mismatch, '#ffc04d', 8); console.warn(mismatch); }
       const h = this.controlHints();
       this.hud.message(`${h.camera}: camera · ${h.speed}: speed · ${h.menu}: menu`, 'rgba(121,201,255,0.7)', 4);
       this.camMode = 'chase';
@@ -249,9 +256,9 @@ export class Game {
     this.squad = this.spectate.squad;
     this.playerController = { boostFuel: 100, boostMax: 100, throttle: 0 };
     this.targeting = new Targeting(CONFIG.player.missiles);
-    this.telemetry.reset({ spectate: opts });
+    this.telemetry.reset({ spectate: opts, seed: opts.seed, simVersion: SIM_VERSION.id });
     this.stats = { score: 0, kills: 0, shots: 0, hits: 0 };
-    this.run = { seed: opts.seed, spectate: true };
+    this.run = { seed: opts.seed, spectate: true, simVersion: SIM_VERSION.id };
     this.mode = 'spectate'; this.camMode = 'chase'; this.replaySpeed = 1; this._acc = 0; this._spectateDone = false;
     this.views.map = false;
     this.hud.message('SWARM LAB TRIAL', '#79c9ff', 2.5, true);
@@ -309,7 +316,7 @@ export class Game {
     const rec = this.replay, p = this.player, w = this.world;
     if (!rec || !p || !p.alive) return false;
     const rc = p.controller;
-    const nrec = new Recording({ ...rec.header, branchOf: rec.header.createdAt, branchTick: w.tick, createdAt: new Date().toISOString() });
+    const nrec = new Recording({ ...rec.header, branchOf: rec.header.createdAt, branchTick: w.tick, createdAt: new Date().toISOString(), simVersion: SIM_VERSION.id });
     nrec.controls = rec.controls.slice(0, rc.i);
     nrec.actions = rec.actions.filter((a) => a.tick < w.tick);
     const live = new PlayerController(this.input);
@@ -686,6 +693,20 @@ export class Game {
     for (const s of [...w.ships]) if (!s.alive && s !== this.player) w.removeShip(s);
     this.telemetry.sample();
     if (this.run && this.run.timeLimit && w.time >= this.run.timeLimit && this.mode === 'playing') this.endRun('time');
+  }
+
+  /** Seed of the next mission started from the menu. */
+  get nextSeed() { return this._seedCursor; }
+  /** Choose the seed of the next mission; later missions continue from it (n + 1, n + 2, …). */
+  setNextSeed(n) { this._seedCursor = n >>> 0; }
+
+  /** Fly the current (or last) run's scenario again: same seed and settings, flown fresh. */
+  flyAgain() {
+    const r = this.run;
+    if (!r || r.spectate) return;
+    const keep = ['seed', 'difficulty', 'wing', 'autonomy', 'comms', 'timeLimit', 'firstWave'];
+    const overrides = Object.fromEntries(keep.filter((k) => r[k] !== undefined).map((k) => [k, r[k]]));
+    this.startGame({ scenario: r.scenario || 'combat', overrides });
   }
 
   /** Summary metrics for a finished run (used by study mode). */

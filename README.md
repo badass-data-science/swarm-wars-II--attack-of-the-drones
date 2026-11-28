@@ -127,9 +127,9 @@ voice installed; without it the game simply stays quiet.
 
 ## Research features
 
-- **Deterministic simulation.** A fixed 60 Hz step and a seeded PRNG. Add
-  `?seed=123` to the URL to reproduce a run (your control inputs are logged
-  too).
+- **Deterministic simulation.** A fixed 60 Hz step and a seeded PRNG. The same seed and settings always set up the same scenario.
+- **Seeds and flying a scenario again.** The mission debrief shows the run's seed, settings and simulation version. **Fly this scenario again (same seed)** in the pause and game-over menus restarts the same scenario fresh; **Restart (new scenario)** moves on to the next seed. **Next mission seed** in the main menu picks the seed for the next mission (later missions continue from it), and `?seed=123` in the URL does the same at page load.
+- **Every file records how to reproduce it.** Replays, telemetry exports, study bundles and Swarm Lab results all carry the seed, the settings and a *simulation version fingerprint* (`sim-…-cfg-…`): a hash of the simulation code and its tunables. A seed reproduces a fight only with the same version, so loading a replay recorded with a different version shows a warning. `analysis/analyze_study.py` also warns when bundles come from different versions.
 - **Telemetry.** 10 Hz snapshots of every ship (position, velocity, attitude,
   health, controls, AI state) plus all events, exported as JSON (F9, or from the
   pause and game-over menus).

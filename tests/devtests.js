@@ -6,6 +6,7 @@ import { steerToward } from '../src/ai/steering.js';
 import { leadPoint } from '../src/combat/ballistics.js';
 import { emptyControls } from '../src/entities/Ship.js';
 import { PROTOCOLS } from '../src/research/Study.js';
+import { stateHash } from '../src/research/Replay.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
 
@@ -127,6 +128,38 @@ export function branch(game) {
   while (game.mode === 'replay' && g++ < 100000) game._replayFrame(1);
   return { branched: ok, branchTick: rec.header.branchTick, ticks: rec.controls.length, actions: rec.actions.map((a) => `${a.tick}:${a.type}`),
     divergedFromOriginal: before.distanceTo(branchEnd) > 1, replayVerified: game.replayVerified };
+}
+
+/**
+ * Seeds and "fly again": the same seed + settings must give the same fight.
+ * Fly a run with scripted inputs, then fly it again with the same inputs via
+ * flyAgain(); the state hashes must match. Also checks the telemetry metadata
+ * carries the seed and that everything is stamped with the simulation version.
+ */
+export function seedRepeat(game) {
+  game.settings.wing = 4;
+  game.setNextSeed(424242);
+  const fly = () => {
+    const ax = game.input.axes, dn = game.input.down;
+    for (let i = 0; i < 1200; i++) { ax.pitch = Math.sin(i / 50) * 0.6; ax.roll = Math.cos(i / 80) * 0.4; dn.fire = i % 70 < 30; if (i === 200) game._act('squadAttack'); game.simStep(1 / 60); }
+    ax.pitch = ax.roll = 0; dn.fire = false;
+    return stateHash(game.world);
+  };
+  game.startGame({ scenario: 'combat' });
+  const first = { ...game.run }, meta = { ...game.telemetry.meta };
+  const h1 = fly();
+  game.flyAgain();
+  const second = { ...game.run };
+  const h2 = fly();
+  game.startGame({ scenario: 'combat' }); // a fresh mission continues from the chosen seed
+  const third = game.run.seed;
+  return {
+    firstSeed: first.seed, secondSeed: second.seed, nextSeed: third,
+    sameHash: h1 === h2, sameSettings: ['difficulty', 'wing', 'autonomy', 'comms'].every((k) => first[k] === second[k]),
+    telemetryHasSeed: meta.seed === first.seed, simVersion: first.simVersion,
+    versioned: !!first.simVersion && !first.simVersion.includes('unknown') && meta.simVersion === first.simVersion,
+    ok: first.seed === 424242 && second.seed === 424242 && third === 424243 && h1 === h2 && meta.seed === first.seed && !!first.simVersion && !first.simVersion.includes('unknown'),
+  };
 }
 
 export function studyLOA(game) { return study(game, 'loa-4level'); }

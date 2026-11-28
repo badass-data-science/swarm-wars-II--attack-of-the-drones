@@ -275,6 +275,15 @@ These are logged at 10 Hz in telemetry and plotted live (F3 twice).
   bit-identically, verified by a state hash (FNV-1a over tick, RNG state, and
   every ship's pose and hull). The check runs under 8 drones, lossy comms and
   scripted pilot input (`scripts/check.sh`).
+- **Provenance.** Every replay, telemetry file, study bundle and Swarm Lab
+  trial records its seed, settings and a simulation version fingerprint,
+  `sim-<code>-cfg-<config>`: FNV-1a hashes of the source text of the
+  simulation modules (`SIM_FILES` in `src/research/version.js`; UI, HUD,
+  audio and input code excluded) and of `CONFIG`. A seed reproduces a run
+  only under the same fingerprint; replays and the analysis script warn on a
+  mismatch. Results in §4 recorded before 2026-11-28 predate the fingerprint.
+  "Fly again" (same seed and settings, flown fresh) is checked to reproduce
+  the same state hash under the same scripted inputs.
 - **Common random numbers.** Every agent and subsystem has its own keyed RNG
   stream, so a seed is a true paired replicate across conditions. *Lesson
   learned:* a single shared stream made comms conditions appear to differ

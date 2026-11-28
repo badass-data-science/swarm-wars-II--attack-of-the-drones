@@ -39,7 +39,8 @@ def load(paths):
         if b.get('kind') != 'starfighter-study': print(f'skip {p}: not a study bundle'); continue
         for t in b['trials']:
             r = {'participant': b['participant'], 'protocol': b['protocol']['name'], 'position': t['index'] + 1,
-                 'condition': t['condition']['id'], 'autonomy': t['condition']['autonomy'], 'comms': t['condition']['comms'], 'seed': t['seed']}
+                 'condition': t['condition']['id'], 'autonomy': t['condition']['autonomy'], 'comms': t['condition']['comms'], 'seed': t['seed'],
+                 'simVersion': b.get('simVersion', 'unversioned')}
             for m in METRICS:
                 v = t['result'].get(m)
                 r[m] = (1 if v else 0) if m == 'survived' else v
@@ -56,6 +57,9 @@ def main():
     a = ap.parse_args()
     rows = load(a.bundles)
     if not rows: print('no data'); return
+    versions = sorted({r['simVersion'] for r in rows})
+    print('simulation version(s):', ', '.join(versions))
+    if len(versions) > 1: print('WARNING: bundles come from different simulation versions; the same seed may not have produced the same scenario.')
     os.makedirs(a.outdir, exist_ok=True)
     cols = list(rows[0].keys())
     with open(os.path.join(a.outdir, 'trials.csv'), 'w', newline='') as f:

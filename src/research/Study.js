@@ -1,6 +1,7 @@
 // Human-subjects study mode: counterbalanced within-subjects protocol with
 // NASA-TLX workload ratings after each trial. Every trial stores its full
 // deterministic replay, so it can be re-simulated and re-analysed later.
+import { SIM_VERSION } from './version.js';
 
 /** Balanced Latin square (Williams design) row for n conditions (n even). */
 export function williamsRow(n, row) {
@@ -86,7 +87,7 @@ export class Study {
   }
 
   bundle() {
-    return { kind: 'starfighter-study', version: 1, protocol: this.protocol, participant: this.participant, order: this.order.map((i) => this.protocol.conditions[i].id), startedAt: this.startedAt, finishedAt: this.done ? new Date().toISOString() : null, trials: this.trials };
+    return { kind: 'starfighter-study', version: 1, simVersion: SIM_VERSION.id, protocol: this.protocol, participant: this.participant, order: this.order.map((i) => this.protocol.conditions[i].id), startedAt: this.startedAt, finishedAt: this.done ? new Date().toISOString() : null, trials: this.trials };
   }
 
   _save() { try { localStorage.setItem(`starfighter.study.${this.participant}`, JSON.stringify(this.bundle())); } catch { /* quota: export manually */ } }

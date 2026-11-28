@@ -154,6 +154,11 @@ export class Menus {
         const ks = Object.keys(COMMS_MODES); g.settings.comms = ks[(ks.indexOf(g.settings.comms) + 1) % ks.length]; g.saveSettings();
         const f = this.focus; this.showMain(); this._setFocus(f);
       }]] : []),
+      [`Next mission seed: ${g.nextSeed}  (set…)`, () => {
+        const v = window.prompt('Seed for the next mission (a whole number). Later missions continue from it. Leave empty to keep the current one.', String(g.nextSeed));
+        if (v !== null && v.trim() !== '' && Number.isFinite(Number(v))) g.setNextSeed(Math.floor(Number(v)));
+        const f = this.focus; this.showMain(); this._setFocus(f);
+      }],
       ['Controls & calibration', () => this.showControls('main')],
       ...(g.lastRecording || g.recording ? [['Watch last replay', () => g.watchReplay(g.lastRecording || g.recording)]] : []),
       ['Load replay file…', () => g.loadReplayFile()],
@@ -169,6 +174,8 @@ export class Menus {
     this._panel('MISSION BRIEFING', `${TITLE}: ${SUBTITLE}`, [['Back', () => this.showMain()]], body, true);
   }
 
+  _canFlyAgain() { const g = this.game; return !!(g.run && !g.run.spectate && !g.study); }
+
   showPause() {
     this.current = 'pause';
     const sc = this.game.scenario;
@@ -180,7 +187,8 @@ export class Menus {
       ['Watch replay (so far)', () => this.game.watchReplay()],
       ['Export replay', () => this.game.exportReplay()],
       ['Export telemetry (JSON)', () => this.game.telemetry.download()],
-      ['Restart', () => this.game.startGame()],
+      ['Restart (new scenario)', () => this.game.startGame()],
+      ...(this._canFlyAgain() ? [['Fly this scenario again (same seed)', () => this.game.flyAgain()]] : []),
       ['Main menu', () => this.game.toMainMenu()],
     ], this._deviceLine());
   }
@@ -188,7 +196,14 @@ export class Menus {
   _debrief() {
     const g = this.game;
     if (!g.player) return null;
-    return buildDebrief(analyze(g.telemetry, g.player.id, g.stats, g.recording || g.replay));
+    const box = el('div', {});
+    const r = g.run;
+    if (r && !r.spectate) {
+      const parts = [`Seed ${r.seed}`, r.scenario === 'school' ? 'Flight School' : `combat · ${r.difficulty}`, r.wing ? `wing ${r.wing} · ${r.autonomy} · ${r.comms} comms` : 'no wing'];
+      box.append(el('p', { class: 'sub', title: 'Simulation version: a seed reproduces a fight only with the same version.' }, `${parts.join(' · ')} · ${r.simVersion || 'unversioned'}`));
+    }
+    box.append(buildDebrief(analyze(g.telemetry, g.player.id, g.stats, g.recording || g.replay)));
+    return box;
   }
 
   showDebrief() {
@@ -294,7 +309,8 @@ export class Menus {
     this.current = 'over';
     const p = el('div', {}, el('p', { class: 'sub' }, `Score ${stats.score} — Wave ${stats.wave} — Kills ${stats.kills} — Accuracy ${stats.accuracy}%`), this._debrief());
     const panel = this._panel('FIGHTER DESTROYED', null, [
-      ['Relaunch', () => this.game.startGame()],
+      ['Relaunch (new scenario)', () => this.game.startGame()],
+      ...(this._canFlyAgain() ? [['Fly this scenario again (same seed)', () => this.game.flyAgain()]] : []),
       ['Watch replay', () => this.game.watchReplay()],
       ['Export replay', () => this.game.exportReplay()],
       ['Export telemetry (JSON)', () => this.game.telemetry.download()],

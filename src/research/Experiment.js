@@ -11,6 +11,7 @@ import { LaserCannons } from '../combat/Weapons.js';
 import { Squad } from '../swarm/Squad.js';
 import { createRaider, createDrone, createLocust } from '../game/factory.js';
 import { Flock } from '../swarm/Flock.js';
+import { SIM_VERSION } from './version.js';
 import { Environment } from '../world/Environment.js';
 import { createPlayerModel } from '../world/models.js';
 
@@ -204,7 +205,7 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
     result() {
       const ps = squad.proposalStats;
       const dc = squad.drones.map((d) => d.controller);
-      return { ...m, nearMisses: squad.nearMisses, safetyOverrides: dc.reduce((s, c) => s + (c.safetyOverrides || 0), 0), holdFires: dc.reduce((s, c) => s + (c.holdFires || 0), 0), autoDecisions: squad.autoDecisions, proposals: ps.proposed, approved: ps.accepted, vetoed: ps.vetoed, autoExecuted: ps.autoExecuted, expired: ps.expired, msgsSent: squad.net.sent, msgsLost: squad.net.lost, leaderHullEnd: Math.max(0, leader.hull), accuracyBlue: m.shots.blue ? m.hits.blue / m.shots.blue : 0, accuracyRed: m.shots.red ? m.hits.red / m.shots.red : 0 };
+      return { ...m, simVersion: SIM_VERSION.id, nearMisses: squad.nearMisses, safetyOverrides: dc.reduce((s, c) => s + (c.safetyOverrides || 0), 0), holdFires: dc.reduce((s, c) => s + (c.holdFires || 0), 0), autoDecisions: squad.autoDecisions, proposals: ps.proposed, approved: ps.accepted, vetoed: ps.vetoed, autoExecuted: ps.autoExecuted, expired: ps.expired, msgsSent: squad.net.sent, msgsLost: squad.net.lost, leaderHullEnd: Math.max(0, leader.hull), accuracyBlue: m.shots.blue ? m.hits.blue / m.shots.blue : 0, accuracyRed: m.shots.red ? m.hits.red / m.shots.red : 0 };
     },
   };
 }

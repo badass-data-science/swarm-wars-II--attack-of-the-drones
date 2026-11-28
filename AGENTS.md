@@ -20,8 +20,8 @@ SI units, reproducibility and telemetry over arcade hacks.
   (`errors` must be empty) and writes a screenshot to `.smoke/`. Snap Chromium
   cannot write to `/tmp`, so the output stays inside the repo (git-ignored).
 - `scripts/devtest.sh <name>`: scripted gameplay tests in the real game
-  (`tests/devtests.js`): `school`, `study`, `studyLOA`, `branch` and
-  `spectateEquiv`. The `school` "autopilot student" flies every Flight School
+  (`tests/devtests.js`): `school`, `study`, `studyLOA`, `branch`,
+  `spectateEquiv` and `seedRepeat`. The `school` "autopilot student" flies every Flight School
   lesson through the real input layer. If you add or change a lesson, teach
   the student how to pass it.
 - `scripts/lab.sh "<query>"`: headless Swarm Lab experiment with paired
@@ -137,6 +137,12 @@ above 0 for AI means the G limiter is broken. Trace scripts can go in `.smoke/`
   file prefixes keep the old name on purpose, so saved bindings, settings and
   existing data files keep working. The title and story live in
   `src/ui/story.js` (README carries the same story; keep them in step).
+- **Simulation version fingerprint.** `src/research/version.js` hashes the
+  files in `SIM_FILES`. When you add a module that affects simulation
+  outcomes, add it there; `scripts/check.sh` fails if a file in core/,
+  flight/, entities/, ai/, combat/ or swarm/ is missing. Fresh missions take
+  seeds from `Game._seedCursor`; replays, fly-again and study trials don't
+  advance it.
 - Spectating reuses the game's `World`. Anything pooled in the World must be
   reset in `clear()` (see the bolt-pool cursor), or spectated trials diverge
   from the lab.

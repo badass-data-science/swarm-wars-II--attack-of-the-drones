@@ -13,5 +13,7 @@ step "study session (4 trials, TLX, bundle replay determinism)"; scripts/devtest
 step "LOA study protocol";     scripts/devtest.sh studyLOA | grep -q '"replayVerified": true' && echo ok || { echo FAIL; fail=1; }
 step "counterfactual branch replays deterministically"; scripts/devtest.sh branch | grep -q '"replayVerified": true' && echo ok || { echo FAIL; fail=1; }
 step "spectated trial == headless lab trial"; scripts/devtest.sh spectateEquiv | grep -q '"allEqual": true' && echo ok || { echo FAIL; fail=1; }
+step "seed + fly again reproduce the same fight"; scripts/devtest.sh seedRepeat | grep -q '"ok": true' && echo ok || { scripts/devtest.sh seedRepeat; fail=1; }
+step "version fingerprint covers every simulation module"; missing=$(for f in src/core/*.js src/flight/*.js src/entities/*.js src/ai/*.js src/combat/*.js src/swarm/*.js; do grep -q "'$f'" src/research/version.js || echo "$f"; done); [ -z "$missing" ] && echo ok || { echo "FAIL: add to SIM_FILES in src/research/version.js: $missing"; fail=1; }
 step "swarm lab runs";        scripts/lab.sh "drones=4&orders=defend,screen&seeds=2&raiders=1&locusts=4&maxTime=30" | grep -q "drones= 4 screen" && echo ok || { echo FAIL; fail=1; }
 [ $fail = 0 ] && echo "ALL CHECKS PASSED" || { echo "CHECKS FAILED"; exit 1; }
