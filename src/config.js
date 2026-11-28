@@ -3,7 +3,9 @@ import { makeFlightParams } from './flight/FlightModel.js';
 
 export const CONFIG = {
   simHz: 60,                 // fixed simulation step rate
-  arenaRadius: 5000,         // warning beyond this distance from origin
+  arenaRadius: 5000,         // combat: warning beyond this distance from origin
+  // Flight School training area, centred on its start point: warn, then return the student.
+  school: { warnRadius: 5000, returnRadius: 6000, courseMargin: 400 },
 
   player: {
     radius: 5,

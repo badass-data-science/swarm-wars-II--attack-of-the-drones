@@ -59,6 +59,8 @@ export class FlightSchool {
   }
 
   get lesson() { return this.lessons[this.lessonIndex]; }
+  /** Training area: warn beyond warnRadius of START (the student is returned beyond returnRadius). */
+  get area() { return { center: START, radius: CONFIG.school.warnRadius, label: 'training area' }; }
 
   next() {
     this._cleanup();
@@ -91,7 +93,7 @@ export class FlightSchool {
       this.game.audio.blip(990, 0.2, 0.12, 'triangle');
     }
     // Keep student near the school area if they wander off.
-    if (p.position.distanceTo(START) > 6000) {
+    if (p.position.distanceTo(START) > CONFIG.school.returnRadius) {
       this.game.hud.message('Returning you to the training area', '#ffc04d', 2);
       p.object.position.copy(START); p.velocity.set(0, 0, -40); p.object.quaternion.identity();
     }
@@ -125,12 +127,33 @@ export class FlightSchool {
     return ship;
   }
 
-  _ahead(dist, right = 0, up = 0) {
+  /** Point `dist` ahead of the player (or along frame `q`), offset right/up in that frame. */
+  _ahead(dist, right = 0, up = 0, q = this.game.player.quaternion) {
     const p = this.game.player;
-    return p.forward(new THREE.Vector3()).multiplyScalar(dist)
-      .add(new THREE.Vector3(1, 0, 0).applyQuaternion(p.quaternion).multiplyScalar(right))
-      .add(new THREE.Vector3(0, 1, 0).applyQuaternion(p.quaternion).multiplyScalar(up))
+    return new THREE.Vector3(0, 0, -1).applyQuaternion(q).multiplyScalar(dist)
+      .add(new THREE.Vector3(1, 0, 0).applyQuaternion(q).multiplyScalar(right))
+      .add(new THREE.Vector3(0, 1, 0).applyQuaternion(q).multiplyScalar(up))
       .add(p.position);
+  }
+
+  /**
+   * Orientation for laying out a course of points [dist, right, up]: the
+   * player's own heading if every point fits inside the training area (with a
+   * margin), otherwise a frame aimed at the area's centre (START), so the course
+   * runs back into the area. A point also counts as fitting if it is no farther
+   * from START than the player already is.
+   */
+  _courseFrame(points) {
+    const p = this.game.player, S = CONFIG.school;
+    const limit = Math.max(S.warnRadius - S.courseMargin, p.position.distanceTo(START));
+    const fits = (q) => points.every(([d, r, u]) => this._ahead(d, r, u, q).distanceTo(START) <= limit);
+    if (fits(p.quaternion)) return p.quaternion;
+    const up = new THREE.Vector3(0, 1, 0);
+    const toC = START.clone().sub(p.position);
+    if (toC.lengthSq() < 1) return p.quaternion;
+    if (Math.abs(toC.clone().normalize().dot(up)) > 0.98) up.set(0, 0, 1).applyQuaternion(p.quaternion);
+    const m = new THREE.Matrix4().lookAt(p.position, START, up); // −Z toward START
+    return new THREE.Quaternion().setFromRotationMatrix(m);
   }
 
   _lessons() {
@@ -212,14 +235,17 @@ export class FlightSchool {
           'Fly through the 6 rings. The cyan diamond on the HUD marks the next one;',
           'an arrow at the screen edge points to it when it is off-screen.',
           'Tip: roll so the gate is "above" your nose, then pull back. Use ~50% throttle.',
+          ...(this.data && this.data.courseTurned ? ['The course is laid out back toward the training area, so turn around and follow the arrow.'] : []),
         ],
         setup() {
           const p = this.game.player;
           const offsets = [[0, 0], [120, 60], [260, -40], [140, -160], [-120, -60], [-60, 120]];
+          const q = this._courseFrame(offsets.map(([r, u], i) => [450 * (i + 1), r, u]));
           this.data.gates = [];
+          this.data.courseTurned = q !== p.quaternion;
           let prev = p.position.clone();
           offsets.forEach(([r, u], i) => {
-            const pos = this._ahead(450 * (i + 1), r, u);
+            const pos = this._ahead(450 * (i + 1), r, u, q);
             const m = gateMesh(32);
             m.position.copy(pos);
             const n = pos.clone().sub(prev).normalize();

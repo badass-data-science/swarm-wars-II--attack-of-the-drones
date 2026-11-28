@@ -162,6 +162,64 @@ export function seedRepeat(game) {
   };
 }
 
+/**
+ * Flight School ring course vs the training area. From awkward start poses
+ * (various headings, far from the centre, heading outward) the ring lesson must
+ * lay every ring inside the training area and be flyable without a boundary
+ * warning. Also reports how the old placement (straight ahead, checked against
+ * the combat area around the origin) would have fared from the same poses.
+ */
+export function schoolBounds(game) {
+  game.startGame({ scenario: 'school' });
+  const sc = game.scenario, ax = game.input.axes, dn = game.input.down;
+  const gatesIdx = sc.lessons.findIndex((l) => l.title === 'Gates');
+  const S0 = game.player.position.clone(); // START
+  const R = 5000, margin = 400;
+  const yawQ = (deg, pitchDeg = 0) => new THREE.Quaternion().setFromEuler(new THREE.Euler(pitchDeg * Math.PI / 180, deg * Math.PI / 180, 0, 'YXZ'));
+  const out = (dir, dist) => S0.clone().addScaledVector(dir.clone().normalize(), dist);
+  const poses = [
+    { name: 'start, heading -Z', pos: S0.clone(), q: yawQ(0) },
+    { name: 'start, heading +X', pos: S0.clone(), q: yawQ(-90) },
+    { name: 'start, heading +Z', pos: S0.clone(), q: yawQ(180) },
+    { name: 'start, heading -X', pos: S0.clone(), q: yawQ(90) },
+    { name: 'start, nose up 60°', pos: S0.clone(), q: yawQ(0, 60) },
+    { name: '3.5 km out (+Z), heading outward', pos: out(new THREE.Vector3(0, 0, 1), 3500), q: yawQ(180) },
+    { name: '4.5 km out (+X), heading outward', pos: out(new THREE.Vector3(1, 0, 0), 4500), q: yawQ(-90) },
+    { name: '5.5 km out (+Y), climbing', pos: out(new THREE.Vector3(0, 1, 0), 5500), q: yawQ(0, 80) },
+  ];
+  const c = emptyControls();
+  const res = [];
+  for (const pose of poses) {
+    const p = game.player;
+    sc.lessonIndex = gatesIdx - 1;
+    p.object.position.copy(pose.pos); p.object.quaternion.copy(pose.q);
+    p.velocity.set(0, 0, -60).applyQuaternion(pose.q); p.flight.angularVelocity.set(0, 0, 0);
+    // Old behaviour, for comparison: rings straight ahead, combat-area check around the origin.
+    const oldOut = [450, 900, 1350, 1800, 2250, 2700].filter((d) => p.position.clone().add(new THREE.Vector3(0, 0, -d).applyQuaternion(pose.q)).length() > 5000).length;
+    sc.next(); // lays out the ring course from this pose
+    const startDist = p.position.distanceTo(S0);
+    const limit = Math.max(R - margin, startDist);
+    const ringDists = sc.data.gates.map((g) => g.pos.distanceTo(S0));
+    const ringsInside = ringDists.every((d) => d <= limit + 1e-6);
+    let outFrames = 0, t = 0;
+    const startedOut = startDist > R;
+    while (sc.lessonIndex === gatesIdx && t < 240) {
+      ax.pitch = ax.yaw = ax.roll = 0; for (const k of Object.keys(dn)) dn[k] = false;
+      if (sc.data.waypoint) { steerToward(p, sc.data.waypoint, c, 2.5); ax.pitch = c.pitch; ax.yaw = c.yaw; ax.roll = c.roll; }
+      dn.throttleDown = p.controls.throttle > 0.5; dn.throttleUp = p.controls.throttle < 0.45;
+      game.simStep(1 / 60); t += 1 / 60;
+      if (game.boundsStatus().out) outFrames++;
+      if (sc.doneTimer >= 0) break;
+    }
+    const completed = sc.doneTimer >= 0;
+    res.push({ pose: pose.name, startDist: Math.round(startDist), courseTurned: sc.data.courseTurned, maxRingDist: Math.round(Math.max(...ringDists)),
+      ringsInside, completed, t: +t.toFixed(1), outSeconds: +(outFrames / 60).toFixed(1), oldRingsOutsideCombatArea: oldOut,
+      ok: ringsInside && completed && (startedOut || outFrames === 0) });
+    ax.pitch = ax.yaw = ax.roll = 0; for (const k of Object.keys(dn)) dn[k] = false;
+  }
+  return { poses: res, ok: res.every((r) => r.ok) };
+}
+
 export function studyLOA(game) { return study(game, 'loa-4level'); }
 
 /** A spectated trial must reproduce the headless lab trial exactly. */

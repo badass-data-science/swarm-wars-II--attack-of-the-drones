@@ -21,7 +21,7 @@ SI units, reproducibility and telemetry over arcade hacks.
   cannot write to `/tmp`, so the output stays inside the repo (git-ignored).
 - `scripts/devtest.sh <name>`: scripted gameplay tests in the real game
   (`tests/devtests.js`): `school`, `study`, `studyLOA`, `branch`,
-  `spectateEquiv` and `seedRepeat`. The `school` "autopilot student" flies every Flight School
+  `spectateEquiv`, `seedRepeat` and `schoolBounds`. The `school` "autopilot student" flies every Flight School
   lesson through the real input layer. If you add or change a lesson, teach
   the student how to pass it.
 - `scripts/lab.sh "<query>"`: headless Swarm Lab experiment with paired
@@ -137,6 +137,10 @@ above 0 for AI means the G limiter is broken. Trace scripts can go in `.smoke/`
   file prefixes keep the old name on purpose, so saved bindings, settings and
   existing data files keep working. The title and story live in
   `src/ui/story.js` (README carries the same story; keep them in step).
+- **Play areas are per scenario.** `scenario.area` ({center, radius, label})
+  drives the out-of-bounds warning (`Game.boundsStatus`). Flight School's
+  training area is centred on its start point, not the origin; lay out
+  courses with `FlightSchool._courseFrame` so they stay inside it.
 - **Simulation version fingerprint.** `src/research/version.js` hashes the
   files in `SIM_FILES`. When you add a module that affects simulation
   outcomes, add it there; `scripts/check.sh` fails if a file in core/,

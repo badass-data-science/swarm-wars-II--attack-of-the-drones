@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { Flock } from '../swarm/Flock.js';
+const ORIGIN = new THREE.Vector3();
 
 const _dir = new THREE.Vector3();
 const _q = new THREE.Quaternion();
@@ -17,6 +18,8 @@ export class Waves {
   reset() { this.wave = 0; this.state = 'break'; this.timer = 3; }
   start() { this.reset(); const fw = this.game.run && this.game.run.firstWave; if (fw > 1) this.wave = fw - 1; }
   hudInfo() { return null; }
+  /** Play area: warn beyond `radius` of `center`. */
+  get area() { return { center: ORIGIN, radius: CONFIG.arenaRadius, label: 'combat area' }; }
   dispose() {}
 
   step(dt) {

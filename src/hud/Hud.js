@@ -393,7 +393,7 @@ export class Hud {
     if (s.fps) ctx.fillText(`${s.fps} fps`, this.w - 16, 38);
     if (s.outOfBounds) {
       ctx.textAlign = 'center'; ctx.fillStyle = (s.time * 2) % 1 < 0.5 ? C.red : C.amber;
-      ctx.fillText('LEAVING COMBAT AREA - TURN BACK', this.w / 2, this.h * 0.25);
+      ctx.fillText(`LEAVING ${(s.boundsLabel || 'combat area').toUpperCase()} - TURN BACK`, this.w / 2, this.h * 0.25);
     }
     if (s.incoming > 0) {
       ctx.textAlign = 'center'; ctx.fillStyle = (s.time * 4) % 1 < 0.5 ? C.red : C.amber;

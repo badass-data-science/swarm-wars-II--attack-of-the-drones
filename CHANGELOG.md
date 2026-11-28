@@ -23,6 +23,7 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 - The README controls table now leads with the Logitech Dual Action and explains where each numbered button and the D-pad are; Xbox names are in their own column.
 
 ### Fixed
+- Flight School warned "Leaving combat area" while you flew the ring course. The combat-area check (5 km around the combat map's centre) applied in Flight School, whose start point is already 4.1 km from that centre, and rings were laid out straight ahead of wherever you were pointing. Each scenario now has its own play area: Flight School warns about leaving the *training area* (5 km around its start point), 1 km before it returns you. The ring course is laid out to fit inside it, turning back toward the centre when needed (the lesson tells you to turn around).
 - The game could appear out of date after an update because the browser reused cached copies of the code. `scripts/serve.sh` now runs a small server (`scripts/serve.py`) that disables caching, and the main menu shows the simulation version so you can tell what a tab is running.
 - Watching a Swarm Lab trial in 3D ignored most newer lab parameters (multi-axis attacks, split screen, safety settings and others), so the wrong scenario was shown. The spectate view now applies every lab parameter in the link.
 - The replay hint said T/Y switch the camera; the keys are R/T.

@@ -38,6 +38,7 @@ import { dampFactor } from '../core/math.js';
 import { SIM_VERSION, versionMismatch } from '../research/version.js';
 
 const SETTINGS_KEY = 'starfighter.gameSettings';
+const _origin = new THREE.Vector3();
 const FOV = 75;
 const NATO = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel', 'India', 'Juliet', 'Kilo', 'Lima'];
 
@@ -695,6 +696,13 @@ export class Game {
     if (this.run && this.run.timeLimit && w.time >= this.run.timeLimit && this.mode === 'playing') this.endRun('time');
   }
 
+  /** Is `ship` outside the current scenario's play area? (Combat: 5 km around the origin; Flight School: its training area.) */
+  boundsStatus(ship = this.player) {
+    const a = (this.scenario && this.scenario.area) || { center: _origin, radius: CONFIG.arenaRadius, label: 'combat area' };
+    const d = ship ? ship.position.distanceTo(a.center) : 0;
+    return { out: d > a.radius, distance: d, radius: a.radius, label: a.label };
+  }
+
   /** Seed of the next mission started from the menu. */
   get nextSeed() { return this._seedCursor; }
   /** Choose the seed of the next mission; later missions continue from it (n + 1, n + 2, …). */
@@ -883,7 +891,7 @@ export class Game {
     W.hull = hullCrit;
     if (p.pilot && p.pilot.strain > 0.6) v.say('Over G. Over G.', { key: 'overg', priority: 3, cooldown: 5 });
     if (s.incoming > 0) v.say('Missile. Missile.', { key: 'missile', priority: 3, cooldown: 4 });
-    if (s.outOfBounds) v.say('Leaving combat area.', { key: 'bounds', priority: 1, cooldown: 12 });
+    if (s.outOfBounds) v.say(`Leaving ${s.boundsLabel}.`, { key: 'bounds', priority: 1, cooldown: 12 });
   }
 
   /** Replay cameras: chase, orbit, tactical (overhead). */
@@ -982,7 +990,8 @@ export class Game {
     s.score = this.stats.score; s.wave = this.waves.wave; s.kills = this.stats.kills;
     s.mouse = this.input.mouse;
     s.lock = this.targeting.lock; s.locked = this.targeting.locked;
-    s.outOfBounds = p.position.length() > CONFIG.arenaRadius;
+    const b = this.boundsStatus(p);
+    s.outOfBounds = b.out; s.boundsLabel = b.label;
     s.pilot = p.pilot;
     s.squad = this.squad ? this.squad.status() : null;
     if (this.views.scope === 'swarm') s.swarmScope = this.swarmScope;
