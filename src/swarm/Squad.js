@@ -80,6 +80,9 @@ export class Squad {
     // give each cluster a share of the wing proportional to its size, one disk per axis.
     this.screenSplit = false;
     this.screenSplitMin = 0;         // gated split: split only if every disk would get ≥ this many drones (0 = always)
+    // 'proportional' (drones ∝ group size, all groups) or 'threat' (see _threatSplit).
+    this.screenSplitRule = 'proportional';
+    this.splitThreat = { horizon: 15, overlap: 6, minShare: 0.2, minN: 4, minPerDisk: 3 };
     // Drone safety layer around the leader (see DroneController._safety); per-squad copy so the lab can vary it.
     this.safety = { ...CONFIG.safety };
     this.nearMisses = 0;             // drones entering safety.nearMiss of the leader (rising edges)
@@ -170,6 +173,35 @@ export class Squad {
     }
   }
 
+  /**
+   * Threat-aware split. For each bearing cluster k: size n_k, nearest range
+   * r_k, mean closing speed v̄_k, time to arrival τ_k = r_k / max(v̄_k, 30 m/s),
+   * urgency w_k = n_k / max(τ_k, 1 s). A cluster is a significant threat if
+   * n_k ≥ max(minN, minShare · N_locusts) and τ_k ≤ horizon. Split only across
+   * significant clusters that arrive together (τ_k − τ_min ≤ overlap); later
+   * waves and small decoy groups are left to the single screen's tracking.
+   * Each disk gets minPerDisk drones, the rest ∝ urgency (largest remainder);
+   * if the wing can't cover every disk, the least urgent cluster is dropped.
+   * Fewer than two clusters left → single screen.
+   */
+  _threatSplit(cl, drones, nLocusts) {
+    const T = this.splitThreat, N = drones.length;
+    for (const c of cl) { c.tau = c.minD / Math.max(30, c.closing / c.n); c.wt = c.n / Math.max(1, c.tau); }
+    let use = cl.filter((c) => c.n >= Math.max(T.minN, T.minShare * nLocusts) && c.tau <= T.horizon);
+    if (use.length) { const t0 = Math.min(...use.map((c) => c.tau)); use = use.filter((c) => c.tau - t0 <= T.overlap); }
+    while (use.length >= 2 && N < T.minPerDisk * use.length) use = use.filter((c) => c !== use.reduce((a, b) => (b.wt < a.wt ? b : a)));
+    if (use.length < 2) { this.screenAxes = []; return; }
+    const spare = N - T.minPerDisk * use.length, W = use.reduce((s, c) => s + c.wt, 0);
+    const share = use.map((c) => spare * c.wt / W);
+    const q = share.map((x) => T.minPerDisk + Math.floor(x));
+    let extra = N - q.reduce((s, x) => s + x, 0);
+    const byRem = use.map((c, k) => k).sort((a, b) => (share[b] - Math.floor(share[b])) - (share[a] - Math.floor(share[a])));
+    for (let t = 0; extra > 0; t++) { q[byRem[t % byRem.length]]++; extra--; }
+    this.screenAxes = use.map((c) => c.u);
+    let k = 0, j = 0;
+    for (const d of drones) { while (j >= q[k]) { k++; j = 0; } this._screenGroup.set(d, { k, j }); j++; }
+  }
+
   /** Count drones entering the near-miss radius of the leader (hysteresis 20%). */
   _trackNearMisses() {
     const L = this.leader, R = this.safety.nearMiss;
@@ -244,15 +276,16 @@ export class Squad {
       if (h.kind !== 'locust') continue;
       const d = h.position.distanceTo(L);
       if (d > 2500 || d < 1) continue;
-      items.push({ u: h.position.clone().sub(L).divideScalar(d), w: 1 / d });
+      const u = h.position.clone().sub(L).divideScalar(d);
+      items.push({ u, w: 1 / d, d, closing: -h.velocity.clone().sub(this.leader.velocity).dot(u) });
     }
     items.sort((a, c) => c.w - a.w);
     const cl = [];
     for (const it of items) {
       let best = null, bc = -2;
       for (const c of cl) { const cd = c.u.dot(it.u) / c.u.length(); if (cd > bc) { bc = cd; best = c; } }
-      if (best && (bc > Math.SQRT1_2 || cl.length >= 3)) { best.u.addScaledVector(it.u, it.w); best.n++; }
-      else cl.push({ u: it.u.clone().multiplyScalar(it.w), n: 1 });
+      if (best && (bc > Math.SQRT1_2 || cl.length >= 3)) { best.u.addScaledVector(it.u, it.w); best.n++; best.minD = Math.min(best.minD, it.d); best.closing += it.closing; }
+      else cl.push({ u: it.u.clone().multiplyScalar(it.w), n: 1, minD: it.d, closing: it.closing });
     }
     const drones = this.alive;
     if (cl.length < 2 || drones.length < 2) { this.screenAxes = []; return; }
@@ -265,6 +298,7 @@ export class Squad {
       c.az = Math.atan2(c.u.x, -c.u.z); // stable ordering so drones keep their disk
     }
     cl.sort((a, c) => a.az - c.az);
+    if (this.screenSplitRule === 'threat') { this._threatSplit(cl, drones, items.length); return; }
     // Largest-remainder allocation proportional to cluster size, at least one drone each.
     const N = drones.length, tot = cl.reduce((s, c) => s + c.n, 0);
     const q = cl.map((c) => Math.max(1, Math.floor(N * c.n / tot)));

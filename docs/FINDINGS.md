@@ -21,6 +21,7 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 | 11 | Drones were flying into the pilot in up to a third of fights; a safety bubble with look-ahead stopped all of it at no measurable cost | Contacts 22–35% of fights → 0 (p ≤ 0.004); no significant change in wins or damage |
 | 12 | The safety bubble has a sweet spot: 25–40 m. At 100 m the pilot is lost four times as often | Pilot lost 8% → 32%, p = 0.006 |
 | 13 | Splitting the screen only when each disk gets enough drones did not beat the trade-off; it just chose a side of it depending on wing size | Pooled pilot-survival benefit at best marginal (p = 0.035 uncorrected); no win difference |
+| 14 | Splitting by urgency (group size ÷ time to arrival) is better than splitting by size; skipping later waves or small groups saves drones but lets them through | Threat-aware vs single: −26 to −50 damage in 4/4 simultaneous scenarios; filters cost +31 and +17 damage |
 
 ## How the experiments were run
 
@@ -262,6 +263,62 @@ Section 9 was measured before ship collisions and the safety layer existed. With
 
 Splitting buys pilot protection with drone losses and longer fights. A threshold on drones per disk doesn't change that price; it only decides, by wing size, whether to pay it. A better rule would look at the threat itself (how many directions, how close, how large each group is) or at how much the drones are worth, not just at how many there are. The split screen stays off by default. The most promising version (a gate of 4, against three or more directions) deserves a dedicated confirmation run with more seeds before anyone relies on it.
 
+## 12. Threat-aware split: split by urgency, not just by size
+
+Sections 9 and 11 split the wing in proportion to how many locusts each group has, and a drone-count gate only decided whether to pay for splitting. This experiment tests a rule that looks at the threat itself. For each incoming group it measures the size and the time until it reaches the pilot, and treats **urgency = size ÷ time to arrival** as the measure of threat. The rule:
+
+- **Splits only for groups that matter:** at least 4 locusts and 20% of the swarm, arriving within 15 s.
+- **Splits only for groups arriving together:** within 6 s of the first. Later waves are left to the single screen.
+- **Gives each disk at least 3 drones,** then shares the rest by urgency. If the wing is too small for every disk, it drops the least urgent group.
+
+I fixed these numbers before running anything. The scenarios were 48 locusts in three groups arriving together (8, 12 and 18 drones), uneven groups (50/25/25%), staggered groups (10 s apart), a main group with two small "decoy" groups (70/15/15%), and two groups, with 40 paired seeds each.
+
+### Against attacks from several directions at once, it is the best policy so far
+
+Pilot damage / drones lost / wins:
+
+| Scenario | Single screen | Always split | Threat-aware |
+|---|---|---|---|
+| 3 groups, 8 drones | 122 / 2.8 / 18% | 70 / 5.9 / 12% | 73 / 5.0 / 18% |
+| 3 groups, 12 drones | 83 / 2.2 / 60% | 63 / 5.0 / 50% | **48** / 3.8 / 62% |
+| 3 groups, 18 drones | 73 / 2.4 / 72% | 46 / 3.7 / 68% | **35** / 3.0 / 80% |
+| Uneven 50/25/25 | 56 / 2.8 / 62% | 39 / 5.0 / 55% | **30** / 4.0 / 70% |
+
+- **Against a single screen,** it cut pilot damage in all four scenarios (−26 to −50, every interval excluding zero). Pooled over the four, it saved the pilot in 15 fights and lost her in 3 (p = 0.008).
+- **Against always-split,** it gave the same or better protection with 0.7–1.2 fewer drones lost per fight (significant with 8 and 12 drones). It also won more often: pooled, 39 fights won only with the threat-aware rule versus 21 only with always-split (p = 0.027).
+
+### But its "don't split" filters backfired
+
+| Scenario | Threat-aware vs always split: Δpilot damage | Δdrones lost |
+|---|---|---|
+| Staggered groups (10 s apart) | **+31.1 [+8.5, +53.6]** | −0.35 (not significant) |
+| Main group + two small groups | **+17.3 [+2.6, +32.0]** | −1.52 [−2.49, −0.56] |
+
+The idea that a single screen can deal with staggered waves one at a time was wrong here: splitting still protected the pilot better. The idea that small groups can be ignored was also wrong: 7 locusts still hurt.
+
+### Separating the two parts
+
+To see which part does what, I also ran the rule's **urgency allocation without the filters** (always split, but share drones by urgency with at least 3 per disk). Compared with ordinary size-proportional splitting:
+
+- **Pilot damage was never worse,** and better in two scenarios: −13.2 [−22.5, −3.9] with 18 drones, and −11.1 [−21.1, −1.1] with uneven groups. The staggered and decoy problems disappeared.
+- **Drone losses were the same** everywhere (no significant difference).
+- **It won more** with 18 drones: 8 fights versus 0 (p = 0.008).
+
+### What it means
+
+There are two separate decisions, and they behave differently:
+
+1. **How to share the drones among the groups.** Sharing by urgency, with a minimum per disk, is simply better than sharing by size: more protection, no extra drone cost.
+2. **Whether to split for a given group.** Every "don't split" rule tested so far (drone-count gates, skipping later waves, skipping small groups) just trades the pilot's protection for drones. That is a value judgement, not an optimization.
+
+So the practical rule is:
+- **If the pilot's safety comes first,** split for every group and share drones by urgency.
+- **If drones are scarce,** the full threat-aware rule keeps most of the protection against simultaneous attacks and loses fewer drones.
+
+Making that choice explicit, with a stated value per drone, is the natural next model, and a clean question for human operators: how many drones is the pilot's safety worth to them?
+
+The split stays off by default in the game; both rules are available in the Swarm Lab (`splitRule` 3 and 4). The single-screen, always-split and gate cells reproduced the previous experiment exactly, confirming the new code left the old rules unchanged.
+
 ## Other observations
 
 - **Crewed–uncrewed asymmetry.** Drones (20 g, 3.5 m radius) are rarely lost to raiders (≤ 0.4 per engagement) and score about 90% of raider kills, while the human pilot is limited to 9 g and can black out.
@@ -277,7 +334,7 @@ Splitting buys pilot protection with drone losses and longer fights. A threshold
 
 ## Next experiments
 
-1. **Threat-aware split rule:** split based on the threat (number of directions, time to arrival, group sizes) and an explicit value per drone, and confirm the gate-of-4 survival signal with a larger pre-registered run (n ≥ 100).
+1. **Value-of-drones model:** make the protection-versus-drone-loss choice explicit with a value per drone λ, choose splits to minimize expected pilot damage + λ × drones lost, and ask human operators what λ they act on.
 2. **Order-switching cost:** add a re-tasking delay and find the best override hold time (5–40 s).
 3. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
 4. **Swarm-size scaling with flak:** drones 0–24 against locusts 8–48, looking for diminishing returns or phase transitions in win rate and wing polarization.

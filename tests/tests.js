@@ -226,6 +226,22 @@ test('drone safety layer: dodges a collision course, ignores a safe pass, holds 
   sq.safety.enabled = false; d.object.position.set(0, 0, 200); d.velocity.set(0, 0, -100);
   dc._safety(d, neutral()); ok(!dc.safetyActive, 'disabled');
 });
+test('Threat-aware split: ignores decoys and later waves, splits for big simultaneous groups', () => {
+  const setup = (groups) => {
+    const { w, mk } = miniWorld();
+    const L = mk('blue', 'leader', 0);
+    const ds = Array.from({ length: 12 }, (_, i) => mk('blue', 'drone', 10 + i));
+    for (const [x, n] of groups) for (let i = 0; i < n; i++) { const h = mk('red', 'locust', x + Math.sign(x) * i * 5); h.velocity.set(-Math.sign(x) * 120, 0, 0); }
+    const sq = new Squad(w, L); ds.forEach((d) => sq.add(d)); sq.screenSplit = true; sq.screenSplitRule = 'threat'; sq.setOrder('screen');
+    sq._updateScreenSplit(w.hostilesOf('blue'));
+    return sq;
+  };
+  ok(setup([[1200, 16], [-1200, 3]]).screenAxes.length === 0, 'decoy (3 of 19) ignored → single screen');
+  const both = setup([[1200, 10], [-1300, 10]]);
+  ok(both.screenAxes.length === 2 && both._screenGroup.size === 12, 'two big groups arriving together → split');
+  ok(setup([[800, 10], [-2400, 10]]).screenAxes.length === 0, 'second group ~13 s later → single screen (serve in turn)');
+  { const sq = setup([[1200, 10], [-1300, 10]]); sq.screenSplitRule = 'proportional'; sq._updateScreenSplit(sq.world.hostilesOf('blue')); ok(sq.screenAxes.length === 2, 'proportional rule unchanged'); }
+});
 test('control activity: reversal rate and RMS of a known stick signal', () => {
   // 1 Hz square-ish wave on pitch for 60 s → 2 reversals per second → 120 /min
   const c = []; for (let i = 0; i < 3600; i++) c.push([Math.sin(2 * Math.PI * i / 60) > 0 ? 0.8 : -0.8, 0, 0, 0.5, 0, 0, 0]);
