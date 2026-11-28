@@ -24,6 +24,9 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 | 14 | Splitting by urgency (group size ÷ time to arrival) is better than splitting by size; skipping later waves or small groups saves drones but lets them through | Threat-aware vs single: −26 to −50 damage in 4/4 simultaneous scenarios; filters cost +31 and +17 damage |
 | 15 | With an explicit price per drone λ (in pilot damage points), urgency split is best below about 6.5 points, threat-aware from 6.5 to about 21, and a single screen above that. A rule that prices each group separately could not do better than choosing among those three | Pooled break-even points replicated on a second seed set (6.5 vs 6.4; 18.8 vs 23.5); the per-group rule did worse than threat-aware at λ = 20 and 40 (both CIs exclude zero) |
 | 16 | A study protocol can now infer the drone value λ an operator acts on from their choices. In simulation, 12 choices recover a consistent operator's λ to within one policy band; very noisy choosers need many more. λ above about 42 can only be bounded from below | Parameter recovery with 16,800 simulated operators; no human data yet |
+| 17 | A short re-tasking delay (2–5 s per order change) more than doubled pilot losses, because the drones are re-tasking just as the swarm arrives. Starting the screen earlier by the distance the swarm closes during the delay recovered much of that loss | Pilot lost 13% → 31% (p < 0.001); with a 230 m/s lead 31% → 23% (p = 0.004), n = 120 |
+| 18 | The best override hold time depends on the operator: 20 s suited operators whose orders have a purpose, while for erratic operators the shortest hold was best (+11.5 J per 10 s of hold) | Purposeful operators, 2.5 s vs 20 s hold: the pilot was lost in 64 fights only with the shorter hold and 23 only with 20 s (p < 0.001); erratic operator at a 40 s hold: pilot lost 33% vs 13% with no operator |
+| 19 | A hold that adapts to whether the operator insists on their orders did no better than the fixed hold it started from. A single fight gives too little evidence, and insisting is the wrong signal for operators whose useful orders are rare | Starting at 20 s: ΔJ +0.4 [−0.6, +1.3] vs fixed 20 s; starting at 2.5 s: +1.5 [−0.3, +3.3] vs fixed 2.5 s; n = 1080 paired fights each |
 
 ## How the experiments were run
 
@@ -449,6 +452,100 @@ Replays of runs that ended with the pilot destroyed never passed the determinism
 - **The expected values shown come from the lab's AI pilot.** In the game a human flies, and outcomes will differ. A hands-off test pilot was destroyed within 15–20 s in most attacks. The revealed λ is defined relative to what operators are told, so the inference holds, but the shown numbers are not predictions for that person. A participant whose own results differ from the briefing may start discounting it. Recording that drift is one reason to fly each attack twice.
 - **Choosing a policy is not the same as flying under it.** This protocol reveals λ in a deliberate, planned choice. Mid-fight switching is the harder, more realistic case; it needs a free control and is not built yet.
 
+## 15. Order-switching cost and the override hold time
+
+Under adaptive autonomy, an operator's order takes priority over the automation for a fixed *hold* time (20 s so far), and then the automation takes over again. This experiment asks two questions. What does it cost the wing to change orders? And how long should an operator's override hold?
+
+### Setup
+
+- **Switching cost.** After a drone's order changes, it spends τ seconds re-tasking. During that time it keeps flying under its old order and cannot fire. A change of target within the same order costs nothing, and switching back before the change takes effect cancels it. τ = 0 (the default) leaves the simulation exactly as before.
+- **Scenario.** The wing must switch: 8 drones and the pilot first fight 4 raiders, then a swarm of 32 locusts arrives 25 s in. The adaptive automation responds with attack, then screen, then attack again.
+- **Three simulated operators**, each reacting after about 1.5 s:
+  - **Panicky:** "cover me": orders Defend whenever the pilot is hit.
+  - **Erratic:** gives a random wing order about every 15 s.
+  - **Anticipatory:** orders the screen as soon as 4 locusts are within 2.6 km, earlier than the automation's 1.8 km, and orders Attack once the swarm is gone.
+- **Grid.** Each operator (and no operator) × τ ∈ {0, 2, 5} s × hold ∈ {2.5, 5, 10, 20, 40} s, with 120 paired seeds per cell (7,200 fights). J = pilot damage + 10 × drones lost, using the drone value from section 13.
+
+**A methods note.** Pairing seeds helped much less here than in earlier experiments. The correlation of J between paired fights was only 0.12 between τ = 0 and τ = 2 with no operator: a re-tasking pause early in the fight sends the whole engagement down a different path. That is why I tripled the seeds from 40 to 120.
+
+### 1. Re-tasking delays are expensive, because of when they happen
+
+With no operator, a 2 s re-tasking delay raised pilot losses from 13% to 31% (29 vs 8 discordant fights, p < 0.001) and damage from 90 to 126. A 5 s delay raised losses to 28% (p = 0.013) and cut wins from 27% to 7%. There are only about 3 order changes per fight. The damage comes from *when* the dead time falls: the drones stop firing and are still flying their attack orders just as the swarm closes in.
+
+### 2. Starting earlier makes up for the delay
+
+If the drones need τ seconds to re-task, the automation should start screening τ seconds earlier. That means triggering at 1.8 km plus the distance the swarm closes in τ seconds (lead × τ). I tested three lead speeds:
+
+| τ | Lead (trigger range) | Pilot lost | vs no lead | ΔJ vs no lead |
+|---|---|---|---|---|
+| 2 s | none (1.8 km) | 31% | — | — |
+| 2 s | 115 m/s (2.0 km) | 31% | 4/4 | −4.4 [−14.9, +6.2] |
+| 2 s | **230 m/s (2.3 km)** | **23%** | **0 lost / 9 saved, p = 0.004** | −10.2 [−23.3, +2.9] |
+| 2 s | 345 m/s (2.5 km) | 29% | 8/10 | +2.0 [−13.0, +17.0] |
+| 5 s | none (1.8 km) | 28% | — | — |
+| 5 s | 230 or 345 m/s (≥ 2.95 km) | 21% | 8/17, p = 0.11 | −13.7 [−31.9, +4.5] |
+
+The best lead was 230 m/s, the locusts' boost speed. A smaller lead was too late and a larger one too early. At τ = 5 s, any trigger beyond the 2.3 km spawn distance starts the screen as soon as the swarm appears. That brought the wing back to its no-delay performance (ΔJ vs τ = 0: −5.9 [−28.2, +16.5]).
+
+This is classic dead-time compensation: a system with a known delay should act earlier by that delay. It also explains the anticipatory operator. Screening at 2.6 km is about 3.5 s early, which **hurt** with no delay (+18 to +23 J; pilot lost 15 vs 2 fights, p = 0.002), was neutral at τ = 2 s and helped at τ = 5 s. An operator who acts early is only helping if there is a delay to make up for.
+
+### 3. How long an override should hold depends on who is giving it
+
+| Operator | Effect of hold time (per 10 s, τ = 0) | Best hold |
+|---|---|---|
+| Erratic | **+11.5 J [+6.9, +16.0]**; at 20–40 s the pilot is lost 32–33% vs 13% with no operator (p < 0.001) | shortest (2.5 s): the automation absorbs most of the noise (+7.4 J, not significant) |
+| Panicky | −0.4 [−4.9, +4.1] | flat trend, but 20 s is clearly better than 2.5–10 s (see the correction below) |
+| Anticipatory | +0.9 [−0.9, +2.7] | flat; this operator re-issues orders itself, so the hold hardly matters |
+
+Pooled over the panicky and anticipatory operators and all τ, **20 s was best**. Shorter holds lost the pilot more often (2.5 s: 64 vs 23 discordant fights; 5 s: 44 vs 16; 10 s: 42 vs 15; all p < 0.001). 40 s was slightly worse than 20 s (+2.9 J, not significant; +7.4 [+1.2, +13.7] at τ = 0). When the operator is erratic, the order is reversed.
+
+**A simple model explains the pattern.** Take an operator who re-issues an order h + t_r seconds after the last one: h is the hold, t_r the time until they re-issue it. Each cycle has two order changes costing c each. The wrong order is in force for a fraction h/(h + t_r) of the time, doing harm at rate v. The cost rate is (2c + v·h)/(h + t_r), and its slope in h has the sign of v·t_r − 2c.
+- **Long holds win when switching is costly compared with the harm of a wrong order** (2c > v·t_r).
+- **Short holds win when switching is cheap compared with that harm.**
+
+A re-tasking delay raises c, so it should push toward longer holds. The data agree in direction: the erratic operator's slope fell from +11.5 at τ = 0 to +3.6 and +7.5 at τ = 2 and 5. The model has no situation changes, so it misses the small penalty at 40 s, when a hold outlasts the swarm phase and stops the automation from switching back to attack.
+
+> **Correction (section 16).** I first explained the panicky operator's preference for 20 s as ping-pong: reverting "cover me", the operator ordering it again, and so on. The data do not support that. This operator gives only about 1.3 orders per fight and almost never re-issues one within 10 s of a reversion. The real cost of a short hold is an *aborted manoeuvre*. Getting from the screen 500 m out back to the escort takes the drones 2–3 s, so a 2.5 s hold reverts "cover me" about as they arrive: they pay for the trip both ways and never deliver the close escort. Time in Defend rose from 14 s at a 2.5 s hold to 39 s at 20 s. Held for 20 s, "cover me" was roughly neutral compared with no operator (+9.4 J, not significant); held for 2.5 s it was harmful (+22.1 J). The dwell-time model needs one more term: an order has to be held at least as long as it takes to carry out.
+
+### What it means
+
+- **For design:** if drones need time to re-task, the automation should trigger earlier by that time × the threat's closing speed. The trigger lead is in the code (`CONFIG.retask.leadSpeed`, off by default); re-tasking delays are off by default too.
+- **For the hold time:** no single value suits every operator. 20 s (the current default) is right for operators whose orders have a purpose; erratic overrides need short holds. That argues for a hold that adapts to how reliable the operator's overrides have been, which links directly to the trust-calibration experiment.
+- **Caveats:** the three operators are simple caricatures, the scenario has one swarm phase, and many cells were compared. The pre-planned questions (effect of τ, hold slope per operator, lead compensation) are the ones to rely on.
+
+## 16. Adaptive override hold: learning how long to hold an operator's order
+
+Section 15 found that no single hold time suits every operator. This experiment tests whether the wing can learn the right hold for the operator it has, during the fight.
+
+### The rule
+
+The rule follows section 15's dwell-time model. A long hold pays when the operator would order the same thing again soon after the automation reverts it, so it adapts on what happens after each reversion:
+
+- **Re-issued within 10 s** (the operator insists): the hold doubles, up to 20 s.
+- **Not re-issued within 10 s:** the hold halves, down to 2.5 s.
+
+I fixed these numbers before running anything and used the same operators, scenario and 120 seeds as section 15, so every comparison with a fixed hold is paired. Existing behaviour is unchanged when the rule is off (a re-run fixed-hold cell matched exactly). In the game it is off by default (`CONFIG.holdAdapt`).
+
+### Results
+
+Adaptive minus fixed hold (ΔJ, J = pilot damage + 10 × drones lost; pooled over operators and τ, n = 1080 paired fights):
+
+| Starting hold | vs fixed 2.5 s | vs fixed 20 s | Worst operator (regret vs its best fixed hold) | Final hold: panicky / erratic / anticipatory |
+|---|---|---|---|---|
+| 20 s (pre-registered) | +3.6 [−1.4, +8.6] | **+0.4 [−0.6, +1.3]** | erratic: +25 to +40 | 10–15 / 11–12 / 15–16 s |
+| 2.5 s (follow-up) | **+1.5 [−0.3, +3.3]** | −1.8 [−6.9, +3.4] | panicky: +13 to +28 (pilot lost 33 vs 5 fights at τ = 2, p < 0.001) | 2.5 / 3.4–3.8 / 3.2–3.7 s |
+
+- **Either way, the adaptive hold behaved like the fixed hold it started from.** Starting at 20 s it matched fixed 20 s almost fight for fight, and starting at 2.5 s it matched fixed 2.5 s. It never beat the best fixed hold.
+- **It learns too slowly.** A fight gives only 1–4 reversions to learn from. Starting at 20 s made this worse: with a long hold the erratic operator usually gives a new order before the old one expires, so it is rarely reverted and the rule gets little evidence (about 2 updates per fight).
+- **Starting short exposes the second problem.** Starting at 2.5 s, the rule quickly and correctly shortened the hold for the erratic operator (regret ≈ 0, −36.5 J vs fixed 20 s at τ = 0). But it judged the panicky operator to be noise too. That operator re-issued "cover me" within 10 s of a reversion only 0.01–0.07 times per fight, because it reacts to being hit, not to being overruled. Its orders are rare but purposeful, and they need time to take effect (the correction in section 15).
+
+### What it means
+
+Whether an operator re-issues orders is the wrong evidence. It separates operators who give orders often, but not one whose orders are rare and need time to carry out. Two things follow:
+
+- **Never hold an order for less than it takes to carry it out.** For a 500 m repositioning that is about 3 s for the drone's flight, plus the time the order needs to do any good. Holds shorter than that turn any override into wasted flight.
+- **Learning the operator needs evidence about the orders themselves, across fights.** One engagement is not enough. The better signal is whether each override actually helped. That can be measured offline by replaying a fight from the moment of the override with and without it (counterfactual branching, already in the testbed). The resulting per-operator profile can then carry over from one engagement to the next. This is the trust-calibration experiment, now the natural next step.
+
 ## Other observations
 
 - **Crewed–uncrewed asymmetry.** Drones (20 g, 3.5 m radius) are rarely lost to raiders (≤ 0.4 per engagement) and score about 90% of raider kills, while the human pilot is limited to 9 g and can black out.
@@ -464,9 +561,8 @@ Replays of runs that ended with the pilot destroyed never passed the determinism
 
 ## Next experiments
 
-1. **Run the revealed drone-value study** with 8–12 participants: compare stated and revealed λ (does what people say match what they choose?), check whether choices drift toward their own experience, and add mid-fight policy switching.
-2. **Timing-aware split rule:** test whether the threat-aware rule's drone savings come from its timing filters (splitting only for groups that are close and arriving together), and if so, price timing rather than group size.
-3. **Order-switching cost:** add a re-tasking delay and find the best override hold time (5–40 s).
+1. **Trust calibration:** log overrides under adaptive autonomy and use counterfactual replay branching to measure whether each override improved the outcome. Use that per-operator record, carried across engagements, to set the override hold (section 16), with a floor no shorter than the time an order takes to carry out.
+2. **Run the revealed drone-value study** with 8–12 participants: compare stated and revealed λ (does what people say match what they choose?), check whether choices drift toward their own experience, and add mid-fight policy switching.
+3. **Timing-aware split rule:** test whether the threat-aware rule's drone savings come from its timing filters (splitting only for groups that are close and arriving together), and if so, price timing rather than group size.
 4. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
 5. **Swarm-size scaling with flak:** drones 0–24 against locusts 8–48, looking for diminishing returns or phase transitions in win rate and wing polarization.
-6. **Trust calibration:** log overrides under adaptive autonomy and use counterfactual replay branching to test whether each override improved the outcome.
