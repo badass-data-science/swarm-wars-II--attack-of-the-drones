@@ -12,6 +12,11 @@ const FIXED = (q.get('set') || '').split(',').map((kv) => kv.split(':')).filter(
 
 // ?seedBase=N: trial seeds are N+1 … N+seeds (default 1000; use another base for out-of-sample runs).
 const SEED_BASE = q.has('seedBase') ? parseInt(q.get('seedBase'), 10) : 1000;
+// ?seedStride=K: seeds base + K, base + 2K, … (spread-out seeds instead of consecutive ones).
+// ?seedOrder=reverse: run the seeds in reverse order (results must not depend on run order).
+const SEED_STRIDE = q.has('seedStride') ? parseInt(q.get('seedStride'), 10) : 1;
+const seedOf = (s) => (SEED_BASE + s * SEED_STRIDE) >>> 0;
+const seedIdx = (n) => { const a = Array.from({ length: n }, (_, i) => i + 1); return q.get('seedOrder') === 'reverse' ? a.reverse() : a; };
 
 function design() {
   return {
@@ -37,8 +42,8 @@ async function runBranches(d) {
   const rows = [];
   const t0 = performance.now();
   const summary = (r) => ({ outcome: r.outcome, time: +r.time.toFixed(2), leaderDamage: +r.leaderDamage.toFixed(2), dronesLost: r.dronesLost, overrides: r.overrides });
-  for (let s = 1; s <= d.seeds; s++) {
-    const base = { ...d, drones: d.drones[0], order: d.orders[0], comms: d.comms[0], seed: SEED_BASE + s };
+  for (const s of seedIdx(d.seeds)) {
+    const base = { ...d, drones: d.drones[0], order: d.orders[0], comms: d.comms[0], seed: seedOf(s) };
     for (const [k, v] of FIXED) SWEEPABLE[k].apply(base, v);
     const play = async (opts) => { const tr = createTrial(opts); while (!tr.step(1200)) await new Promise((r) => setTimeout(r, 0)); return tr.result(); };
     const f = await play(base);
@@ -68,8 +73,8 @@ async function run() {
   const t0 = performance.now();
   let i = 0;
   for (const cell of cells) {
-    for (let s = 1; s <= d.seeds; s++) {
-      const opts = { ...d, ...cell, seed: SEED_BASE + s };
+    for (const s of seedIdx(d.seeds)) {
+      const opts = { ...d, ...cell, seed: seedOf(s) };
       for (const [k, v] of FIXED) SWEEPABLE[k].apply(opts, v);
       if (cell.sweep !== null) SWEEPABLE[d.sweepParam].apply(opts, cell.sweep);
       const trial = createTrial(opts);

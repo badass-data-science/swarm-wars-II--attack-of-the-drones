@@ -27,7 +27,8 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 | 17 | A short re-tasking delay (2–5 s per order change) more than doubled pilot losses, because the drones are re-tasking just as the swarm arrives. Starting the screen earlier by the distance the swarm closes during the delay recovered much of that loss | Pilot lost 13% → 31% (p < 0.001); with a 230 m/s lead 31% → 23% (p = 0.004), n = 120. Both replicated on independent seeds (section 17): 26% → 42% (p = 0.066), and 42% → 31% with the lead (p = 0.012) |
 | 18 | The best override hold time depends on the operator: 20 s suited operators whose orders have a purpose, while for erratic operators the shortest hold was best (+11.5 J per 10 s of hold) | Purposeful operators, 2.5 s vs 20 s hold: the pilot was lost in 64 fights only with the shorter hold and 23 only with 20 s (p < 0.001); erratic operator at a 40 s hold: pilot lost 33% vs 13% with no operator |
 | 19 | A hold that adapts to whether the operator insists on their orders did no better than the fixed hold it started from. A single fight gives too little evidence, and insisting is the wrong signal for operators whose useful orders are rare | Starting at 20 s: ΔJ +0.4 [−0.6, +1.3] vs fixed 20 s; starting at 2.5 s: +1.5 [−0.3, +3.3] vs fixed 2.5 s; n = 1080 paired fights each |
-| 20 | Replaying each override with and without it gives an accurate, additive measure of what that override was worth. But a trust policy chosen from 80 training engagements did no better than always ignoring the simulated operators, because the operators' value differed between independent sets of engagements more than within-set error bars allowed. Only the erratic operator was clearly harmful | Per-override estimates matched whole-policy runs within 3 J; three seed sets gave +21, −26 and −2 J for the same comparison (permutation p < 0.001) |
+| 20 | Replaying each override with and without it gives an accurate, additive measure of what that override was worth. But a trust policy chosen from 80 training engagements did no better than always ignoring the simulated operators, because the differences between policies were small next to the error from 80 engagements. Only the erratic operator was clearly harmful | Per-override estimates matched whole-policy runs within 3 J; three seed sets gave +21, −26 and −2 J for the same comparison (permutation p < 0.001) |
+| 21 | The seeds are fine. Spread between blocks of seeds is what chance predicts, and results do not depend on run order or on how large the seed numbers are. The earlier conflict between seed sets was sampling noise in a heavy-tailed outcome, made worse by attention to extreme comparisons. Revised estimate: the anticipatory operator is roughly neutral (it was reported as harmful) | 31 fresh blocks, 1,240 seeds: Q = 35.4 on 30 df (p ≈ 0.23); ΔJ −3.6 [−7.8, +0.6]; a pre-registered low-vs-high seed test came out in the opposite direction |
 
 ## How the experiments were run
 
@@ -584,13 +585,17 @@ The value of trusting an override is A = J(ignored) − J(held 20 s); A > 0 mean
 | Always hold 20 s (default) | 149.8 | 157.8 | 140.9 |
 | Best arm per operator, chosen with hindsight on the test seeds | 123.9 | 149.7 | 128.0 |
 
-The trust-calibrated policy was no better than ignoring the operators, and more training engagements did not help: the chance of picking the arm that was best on the test seeds stayed between 1% and 58% from 1 to 40 engagements, and for several operators it fell as training grew. The reason is not noise in the estimates. **The training and test engagements disagreed.** For the anticipatory operator at τ = 0, holding its overrides vs ignoring them was −26.0 J [−42.3, −9.7] on the training seeds but +20.8 [+6.6, +35.0] on the test seeds. Both intervals exclude zero, in opposite directions.
+The trust-calibrated policy was no better than ignoring the operators, and more training engagements did not help: the chance of picking the arm that was best on the test seeds stayed between 1% and 58% from 1 to 40 engagements, and for several operators it fell as training grew. **The training and test engagements disagreed**, by more than their error bars suggested (section 18 shows this was sampling noise, not a seed problem). For the anticipatory operator at τ = 0, holding its overrides vs ignoring them was −26.0 J [−42.3, −9.7] on the training seeds but +20.8 [+6.6, +35.0] on the test seeds. Both intervals exclude zero, in opposite directions.
 
 ### Seed sets disagree more than their error bars allow
 
 A third independent set (seeds 3001–3120) gave −2.4 J [−15.9, +11.1] for the same comparison. A permutation test says the first two sets differ far more than chance would explain (p < 0.001, and p < 0.004 after allowing for having picked the most different of 18 comparisons). Splitting all 320 seeds into blocks of 20 also shows more spread than chance (χ² = 33 on 15 degrees of freedom, p ≈ 0.004).
 
-I looked for a cause in the random number generator and found none. Over 20,000 consecutive seeds, the generator and the per-agent random streams show no structure (block χ²/df ≈ 1.0, correlations between neighbouring seeds within ±0.01). Re-running parts of the old grid with the current code reproduced it exactly, so it is not a code change. **The cause is unknown.** Until it is understood:
+I looked for a cause in the random number generator and found none. Over 20,000 consecutive seeds, the generator and the per-agent random streams show no structure (block χ²/df ≈ 1.0, correlations between neighbouring seeds within ±0.01). Re-running parts of the old grid with the current code reproduced it exactly, so it is not a code change.
+
+> **Resolved in section 18.** On 1,240 fresh seeds in 31 blocks, the spread between blocks is what chance predicts. The conflict above came from noisy outcomes, made worse by my looking at the most extreme comparisons. It was not a problem with the seeds. The practical advice below still holds.
+
+Until then the practical advice was:
 
 - **Effects smaller than about 20 J from a single seed set should be treated as provisional.** The anticipatory finding in section 15 was one of these and is corrected there.
 - **Important claims should be replicated on an independent seed set.** I re-checked the central claims of section 15 on seeds 2001–2080:
@@ -604,8 +609,39 @@ Pooled over 200 seeds, only the erratic operator was clearly harmful: holding it
 ### What it means
 
 - **Counterfactual branching is the right tool for trust calibration.** It measures each override's effect cleanly and additively, with no exploration problem (every option is evaluated for every override), and it reveals which kinds of order to trust. That is exactly what section 16 lacked.
-- **Calibrated trust needs a lot of varied experience.** Override effects are highly variable, and differ between sets of engagements more than within-set error bars suggest. Eighty engagements per operator were not enough to choose a policy that generalises. A practical rule should pool across many engagement sets and pull the estimates toward "neutral" unless the evidence is strong, as it is for the erratic operator.
+- **Calibrated trust needs a lot of varied experience.** Override effects are highly variable: a single engagement's J differs by about 74 points between two policies, so 80 engagements give an error of about ±16 J, comparable to the differences between policies. Eighty engagements per operator were not enough to choose a policy that generalises. A practical rule should pool across many engagement sets and pull the estimates toward "neutral" unless the evidence is strong, as it is for the erratic operator.
 - **For these operators the robust policy is simple:** ignore or shorten overrides from an operator whose orders are erratic, and otherwise keep the default hold. The automation alone was never significantly worse than trusting any of the three operators.
+
+## 18. Seed heterogeneity: are independent seed sets really independent?
+
+Section 17 found seed sets that disagreed far more than their error bars allowed, which would undermine every result in this report. This experiment asks why.
+
+### Possible explanations, and how I tested them
+
+1. **Trials affect each other:** a fight's result depends on what ran before it in the same browser page. *Test:* run the same 40 seeds in reverse order, and re-run earlier blocks in fresh pages.
+2. **Neighbouring seeds are related:** consecutive seed numbers give related scenarios, so a block of 40 consecutive seeds is not 40 independent fights. *Test (primary, fixed in advance):* compare 6 blocks of 40 consecutive seeds with 6 blocks of 40 widely spaced seeds (7,919 apart, a new `seedStride` option in the Swarm Lab). If neighbouring seeds were related, only the consecutive blocks would vary more than chance.
+3. **Chance, made worse by selection:** heavy-tailed outcomes, and attention drawn to the comparisons that looked extreme.
+
+Every test used the comparison that had disagreed: the anticipatory operator at a 20 s hold vs no operator, τ = 0, 40 seeds per block.
+
+### Results
+
+- **Trials do not affect each other.** Reversed order gave identical results for 40/40 seeds, and fresh-page re-runs of 1001–1040 and 2041–2080 matched exactly.
+- **Neighbouring seeds are not related.** Consecutive blocks: Q = 2.5 on 5 df (p = 0.78); spaced blocks: Q = 6.0 on 5 df (p = 0.31); all 12 together: Q = 8.5 on 11 df (p = 0.67). Permutation tests agree, and the no-operator results and pilot-loss rates are just as uniform across blocks.
+- **The fresh blocks also disagreed with the original estimate.** On these 480 seeds the anticipatory operator *helped* (ΔJ −9.6 [−16.2, −2.9]). That made seed size a suspect: blocks below 5,000 looked different from blocks above. The random draws that define a scenario (where raiders and locusts start) have the same distribution for low and high seeds, so there was no mechanism. A pre-registered confirmation on 12 never-used blocks (low seeds 200–4,640 vs high seeds 20,000–900,040) came out in the **opposite** direction (low −10.9, high +2.7, p = 0.059). Seed size does not matter either.
+- **Across all 31 blocks I didn't select (1,240 seeds), the spread is what chance predicts:** Q = 35.4 on 30 df (p ≈ 0.23).
+
+### So what happened?
+
+The conflict was sampling noise. The difference in J between two policies has a standard deviation of about 74 per fight, so a 40-seed block has a standard error of about 12 J and a 120-seed set about 7 J. Extreme values are therefore common, and I looked hardest at the comparisons that were extreme: the original "harmful" result was picked out of many cells because it was significant. Its 4.5-standard-error gap from the fresh estimate is still large, but no mechanism turned up and fresh data show no excess spread.
+
+**Revised estimate** (1,240 fresh seeds): the anticipatory operator at τ = 0 is roughly neutral on J, −3.6 [−7.8, +0.6]. It slightly improves pilot survival (lost in 52 fights only with the operator, 80 only without, p = 0.018). This replaces section 15's "harmful" and section 17's "unexplained".
+
+### What it means for running experiments
+
+- **Fights are noisy, so effects of about 10 J need a couple of hundred seeds.** Forty seeds per cell only resolve effects of about 25 J.
+- **Results picked out of a grid are inflated.** When an effect stands out among many cells, re-test it on a fresh seed set that was decided before looking. The confirmations in section 17 (dead-time compensation, 20 s over 5 s, the erratic operator) did this and held; the anticipatory effect did not.
+- **No change to the simulation is needed.** Consecutive seeds are fine to use. `seedStride` and `seedOrder` stay in the Swarm Lab as checks.
 
 ## Other observations
 
@@ -622,9 +658,8 @@ Pooled over 200 seeds, only the erratic operator was clearly harmful: holding it
 
 ## Next experiments
 
-1. **Seed-set heterogeneity:** find out why independent seed sets disagree more than their error bars allow (section 17). Candidates: seed-dependent scenario features that interact with the operators, heavy tails from pilot-loss events, or a subtle determinism issue. Then decide how many seed sets the Swarm Lab should use by default.
-2. **Trust calibration with pooling and shrinkage:** rebuild the per-operator trust record from several independent seed sets, pull it toward neutral unless the evidence is strong, and test it on a fresh set. Then try it with human operators, whose overrides can be scored the same way from study replays.
-3. **Run the revealed drone-value study** with 8–12 participants: compare stated and revealed λ (does what people say match what they choose?), check whether choices drift toward their own experience, and add mid-fight policy switching.
-4. **Timing-aware split rule:** test whether the threat-aware rule's drone savings come from its timing filters (splitting only for groups that are close and arriving together), and if so, price timing rather than group size.
-5. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
-6. **Swarm-size scaling with flak:** drones 0–24 against locusts 8–48, looking for diminishing returns or phase transitions in win rate and wing polarization.
+1. **Trust calibration with pooling and shrinkage:** rebuild the per-operator trust record from several hundred engagements, pull it toward neutral unless the evidence is strong, and test it on a fresh set. Then try it with human operators, whose overrides can be scored the same way from study replays.
+2. **Run the revealed drone-value study** with 8–12 participants: compare stated and revealed λ (does what people say match what they choose?), check whether choices drift toward their own experience, and add mid-fight policy switching.
+3. **Timing-aware split rule:** test whether the threat-aware rule's drone savings come from its timing filters (splitting only for groups that are close and arriving together), and if so, price timing rather than group size.
+4. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
+5. **Swarm-size scaling with flak:** drones 0–24 against locusts 8–48, looking for diminishing returns or phase transitions in win rate and wing polarization.
