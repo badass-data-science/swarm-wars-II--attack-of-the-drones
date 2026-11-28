@@ -22,6 +22,7 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 | 12 | The safety bubble has a sweet spot: 25–40 m. At 100 m the pilot is lost four times as often | Pilot lost 8% → 32%, p = 0.006 |
 | 13 | Splitting the screen only when each disk gets enough drones did not beat the trade-off; it just chose a side of it depending on wing size | Pooled pilot-survival benefit at best marginal (p = 0.035 uncorrected); no win difference |
 | 14 | Splitting by urgency (group size ÷ time to arrival) is better than splitting by size; skipping later waves or small groups saves drones but lets them through | Threat-aware vs single: −26 to −50 damage in 4/4 simultaneous scenarios; filters cost +31 and +17 damage |
+| 15 | With an explicit price per drone λ (in pilot damage points), urgency split is best below about 6.5 points, threat-aware from 6.5 to about 21, and a single screen above that. A rule that prices each group separately could not do better than choosing among those three | Pooled break-even points replicated on a second seed set (6.5 vs 6.4; 18.8 vs 23.5); the per-group rule did worse than threat-aware at λ = 20 and 40 (both CIs exclude zero) |
 
 ## How the experiments were run
 
@@ -319,6 +320,71 @@ Making that choice explicit, with a stated value per drone, is the natural next 
 
 The split stays off by default in the game; both rules are available in the Swarm Lab (`splitRule` 3 and 4). The single-screen, always-split and gate cells reproduced the previous experiment exactly, confirming the new code left the old rules unchanged.
 
+## 13. Value of drones: putting a price on a drone
+
+Sections 9–12 kept finding the same trade-off: splitting the screen protects the pilot but costs drones, and every rule for when not to split just picked a different point on it. This experiment makes the choice explicit. Each drone gets a value **λ**, measured in pilot damage points (the pilot's ship has 200: shield 100 plus hull 100), and the best screen is the one that minimizes
+
+**J(λ) = E[pilot damage] + λ × E[drones lost].**
+
+λ = 0 means drones are free; λ = 20 means losing one drone is as bad as the pilot taking 20 points of damage (10% of her protection). The scenarios are the seven from section 12 (2 raiders, 48 locusts, 40 paired seeds, collisions and the safety layer on).
+
+### Which policy is best at which price
+
+I compared the three policies on the trade-off frontier: the single screen, the threat-aware rule, and urgency split (split for every group, drones shared by urgency). To check that the result is not specific to the seeds, I ran everything twice, on seeds 1001–1040 and on an independent set, 2001–2040.
+
+Means over the seven scenarios (pilot damage / drones lost / pilot lost):
+
+| Policy | Seeds 1001–1040 | Seeds 2001–2040 |
+|---|---|---|
+| Single screen | 61.3 / 2.54 / 7.9% | 69.8 / 2.44 / 8.9% |
+| Threat-aware | 42.0 / 3.56 / 4.3% | 47.2 / 3.40 / 3.2% |
+| Urgency split | 35.5 / 4.55 / 2.5% | 40.9 / 4.39 / 2.1% |
+
+The break-even price between two policies is the extra damage one avoids divided by the extra drones it loses (95% bootstrap intervals over seeds):
+
+| Switch | Seeds 1001–1040 | Seeds 2001–2040 |
+|---|---|---|
+| Urgency split → threat-aware | λ* = 6.5 [0.6, 13.6] | λ* = 6.4 [−0.6, 14.1] |
+| Threat-aware → single screen | λ* = 18.8 [10.6, 29.9] | λ* = 23.5 [15.1, 33.9] |
+
+So the rule is:
+
+- **A drone worth less than about 6.5 points** (3% of the pilot's protection): split for every group and share by urgency.
+- **Between about 6.5 and 21 points:** use the threat-aware rule.
+- **More than about 21 points** (10%): keep one screen.
+
+The pooled break-even points replicated closely. The per-scenario ones did not: for example, with two attack directions the single screen was best at every price on the first seed set, while urgency split was best up to λ = 8.5 on the second. With 40 seeds, a single scenario does not pin down the ranking, so only the pooled rule should be relied on.
+
+The same comparison can be stated in terms of losing the pilot instead of damage. Switching from a single screen to splitting lowers the risk of losing the pilot by 4–7 percentage points for 1–2 more drones lost, which works out to roughly 17–55 drones per pilot life, depending on the policy pair and the seed set. Pilot losses are rare (2–9% of fights), so this figure is only an order of magnitude: tens of drones per pilot.
+
+### Pricing each group separately did not work
+
+The obvious next step is to apply the price to each attacking group: give a group its own disk only if the damage that disk prevents is worth more than λ times the drones it costs. I fitted that cost-benefit model in a separate experiment (seeds 2001–2040, 12 drones, three groups, the third of them a side group of 4, 8 or 12 locusts), then tested the resulting rule over λ = 0–80 in all seven scenarios.
+
+**Version 1 failed for a mechanical reason.** The size test was applied to each group's current size. A group of 16 that just qualified lost its disk as soon as its first locust died, so the split fell apart in mid-fight. The wing paid the drone cost of splitting without getting the protection. With 12 drones against three groups at λ = 10 it gave 61 damage / 5.0 drones lost, against 48 / 3.8 for the threat-aware rule. Pooled at λ = 10 it was worse than threat-aware by ΔJ +10.4 [+3.0, +17.9].
+
+**Version 2 adds commitment:** once a group has a disk, it keeps it while it lasts. That made the calibration much cleaner. Each row compares giving the side group its own disk with leaving it to the others:
+
+| Side group | Pilot damage avoided | Extra drones lost |
+|---|---|---|
+| 4 locusts | −4.8 [−15.6, +6.0] | +0.62 [−0.35, +1.60] |
+| 8 locusts | **+15.3 [+1.5, +29.1]** | +0.82 [−0.05, +1.70] |
+| 12 locusts | **+19.9 [+2.6, +37.3]** | +0.30 [−0.72, +1.32] |
+
+A disk costs about 0.6 drones whatever the size of the group, and it pays off only for groups larger than about 5. A group of 4 is better left to the neighbouring disks. The fitted rule is to cover a group of n locusts if −14.6 + 3.09·n ≥ λ × 0.58, i.e. if n ≥ 4.7 + 0.19·λ.
+
+**Even with commitment, it did not beat simply choosing among the three policies.** As λ rose from 0 to 40, drones lost fell only from 4.55 to 3.84 while pilot damage rose from 38 to 47, and then the rule switched abruptly to a single screen. At λ = 20 and λ = 40 it did worse than the threat-aware rule (ΔJ +13.8 [+4.9, +22.8] and +16.2 [+1.6, +30.7]).
+
+The reason is that drone losses don't depend much on *which* groups get a disk. Each disk costs about the same, and in these scenarios at most one or two groups are ever small enough to skip. The threat-aware rule saves drones some other way. My guess is that its timing filters (split only for groups due within 15 s and arriving together) are what matter, and a rule based on group size alone cannot express that. I have not tested this.
+
+### What is in the game
+
+The `value` split rule (`Squad.screenSplitRule = 'value'`, Swarm Lab `droneValue`) is the three-way selector: urgency split below λ = 6.5, threat-aware below λ = 21, and a single screen above. At each λ it reproduces the matching fixed policy exactly, trial for trial. The per-group rule stays available for comparison (`droneValueThreshold`, with `splitCommit` 0/1). The split screen is still off by default.
+
+### Asking the operators
+
+Study mode now asks one extra question after each trial, next to the NASA-TLX: *"To keep one of your drones from being destroyed, how much damage to your own ship would you accept?"* (0–100 points, out of the ship's 200). Nothing is recorded unless the participant moves the slider. The answer is saved as `droneValue` in the study bundle, and `analysis/analyze_study.py` reports it by condition. Comparing each participant's stated λ with the break-even points (6.5 and about 21) shows which screen policy they would actually prefer. Within-subject comparisons then test whether the level of automation changes how much people value their drones. Inferring λ from what operators actually do (revealed preference) is the natural follow-up.
+
 ## Other observations
 
 - **Crewed–uncrewed asymmetry.** Drones (20 g, 3.5 m radius) are rarely lost to raiders (≤ 0.4 per engagement) and score about 90% of raider kills, while the human pilot is limited to 9 g and can black out.
@@ -334,8 +400,9 @@ The split stays off by default in the game; both rules are available in the Swar
 
 ## Next experiments
 
-1. **Value-of-drones model:** make the protection-versus-drone-loss choice explicit with a value per drone λ, choose splits to minimize expected pilot damage + λ × drones lost, and ask human operators what λ they act on.
-2. **Order-switching cost:** add a re-tasking delay and find the best override hold time (5–40 s).
-3. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
-4. **Swarm-size scaling with flak:** drones 0–24 against locusts 8–48, looking for diminishing returns or phase transitions in win rate and wing polarization.
-5. **Trust calibration:** log overrides under adaptive autonomy and use counterfactual replay branching to test whether each override improved the outcome.
+1. **Revealed value of drones:** in study mode, let operators pick the screen policy (or set λ) during the swarm wave and infer the λ they act on from their choices; compare it with their stated λ and the break-even points in section 13.
+2. **Timing-aware split rule:** test whether the threat-aware rule's drone savings come from its timing filters (splitting only for groups that are close and arriving together), and if so, price timing rather than group size.
+3. **Order-switching cost:** add a re-tasking delay and find the best override hold time (5–40 s).
+4. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
+5. **Swarm-size scaling with flak:** drones 0–24 against locusts 8–48, looking for diminishing returns or phase transitions in win rate and wing polarization.
+6. **Trust calibration:** log overrides under adaptive autonomy and use counterfactual replay branching to test whether each override improved the outcome.

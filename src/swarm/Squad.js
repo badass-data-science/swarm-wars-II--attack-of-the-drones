@@ -83,6 +83,15 @@ export class Squad {
     // 'proportional' (drones ∝ group size, all groups) or 'threat' (see _threatSplit).
     this.screenSplitRule = 'proportional';
     this.splitThreat = { horizon: 15, overlap: 6, minShare: 0.2, minN: 4, minPerDisk: 3 };
+    // Value-of-drones rules. λ = pilot damage points one drone is worth (CONFIG.droneValue).
+    // 'value': choose the split policy that minimizes E[pilot damage] + λ·E[drones lost] (breakpoints measured
+    // in the Swarm Lab): λ < breaks[0] urgency split, λ < breaks[1] threat-aware, else single screen.
+    // 'valueThreshold' (ablation): a group of n locusts gets a disk iff a0 + a·n ≥ λ·(c0 + c1·n) (_valueThreshold).
+    this.droneValue = CONFIG.droneValue.lambda;
+    this.droneValueModel = { ...CONFIG.droneValue };
+    // Commitment: a group that already has a disk keeps it while it lasts, whatever its size now.
+    // null = rule default ('valueThreshold' commits, others do not); true/false forces it (Swarm Lab: splitCommit).
+    this.splitCommit = null;
     // Drone safety layer around the leader (see DroneController._safety); per-squad copy so the lab can vary it.
     this.safety = { ...CONFIG.safety };
     this.nearMisses = 0;             // drones entering safety.nearMiss of the leader (rising edges)
@@ -180,15 +189,17 @@ export class Squad {
    * n_k ≥ max(minN, minShare · N_locusts) and τ_k ≤ horizon. Split only across
    * significant clusters that arrive together (τ_k − τ_min ≤ overlap); later
    * waves and small decoy groups are left to the single screen's tracking.
+   * With T.commit, a cluster that already had a disk passes the filters.
    * Each disk gets minPerDisk drones, the rest ∝ urgency (largest remainder);
    * if the wing can't cover every disk, the least urgent cluster is dropped.
    * Fewer than two clusters left → single screen.
    */
-  _threatSplit(cl, drones, nLocusts) {
-    const T = this.splitThreat, N = drones.length;
+  _threatSplit(cl, drones, nLocusts, T = this.splitThreat) {
+    const N = drones.length;
     for (const c of cl) { c.tau = c.minD / Math.max(30, c.closing / c.n); c.wt = c.n / Math.max(1, c.tau); }
-    let use = cl.filter((c) => c.n >= Math.max(T.minN, T.minShare * nLocusts) && c.tau <= T.horizon);
-    if (use.length) { const t0 = Math.min(...use.map((c) => c.tau)); use = use.filter((c) => c.tau - t0 <= T.overlap); }
+    const kept = (c) => T.commit && c.covered; // committed: already has a disk, keeps it
+    let use = cl.filter((c) => kept(c) || (c.n >= Math.max(T.minN, T.minShare * nLocusts) && c.tau <= T.horizon));
+    if (use.length) { const t0 = Math.min(...use.map((c) => c.tau)); use = use.filter((c) => kept(c) || c.tau - t0 <= T.overlap); }
     while (use.length >= 2 && N < T.minPerDisk * use.length) use = use.filter((c) => c !== use.reduce((a, b) => (b.wt < a.wt ? b : a)));
     if (use.length < 2) { this.screenAxes = []; return; }
     const spare = N - T.minPerDisk * use.length, W = use.reduce((s, c) => s + c.wt, 0);
@@ -200,6 +211,26 @@ export class Squad {
     this.screenAxes = use.map((c) => c.u);
     let k = 0, j = 0;
     for (const d of drones) { while (j >= q[k]) { k++; j = 0; } this._screenGroup.set(d, { k, j }); j++; }
+  }
+
+  /**
+   * Value-of-drones rule. With linear marginal models for giving a group of n
+   * locusts its own disk (fitted in the Swarm Lab, RESEARCH_NOTES §4):
+   *   pilot damage avoided  ΔD(n) = a0 + a·n,   extra drones lost  ΔL(n) = c0 + c1·n,
+   * covering is worth it iff ΔD ≥ λ·ΔL, i.e. n ≥ n*(λ) = (λ·c0 − a0) / (a − λ·c1)
+   * (never if a ≤ λ·c1). Large λ keeps one screen. a0 < 0: a small group is
+   * better left to the neighbouring disks even when drones cost nothing.
+   */
+  /** Value-of-drones policy selector: 'urgency' | 'threat' | 'single' for the current λ. */
+  valuePolicy() {
+    const [b1, b2] = this.droneValueModel.breaks, lam = Math.max(0, this.droneValue);
+    return lam < b1 ? 'urgency' : lam < b2 ? 'threat' : 'single';
+  }
+
+  _valueThreshold() {
+    const { a0 = 0, a, c0, c1 } = this.droneValueModel, lam = Math.max(0, this.droneValue);
+    if (a <= lam * c1) return Infinity;
+    return Math.max(1, (lam * c0 - a0) / (a - lam * c1));
   }
 
   /** Count drones entering the near-miss radius of the leader (hysteresis 20%). */
@@ -295,10 +326,18 @@ export class Squad {
       let p = null, bd = 0.5;
       for (const a of prev) { const dd = a.dot(c.u); if (dd > bd) { bd = dd; p = a; } }
       if (p) c.u.copy(p).lerp(c.u, 0.5).normalize();
+      c.covered = !!p; // matches an axis that had a disk at the last update
       c.az = Math.atan2(c.u.x, -c.u.z); // stable ordering so drones keep their disk
     }
     cl.sort((a, c) => a.az - c.az);
-    if (this.screenSplitRule === 'threat') { this._threatSplit(cl, drones, items.length); return; }
+    if (this.screenSplitRule === 'threat') { this._threatSplit(cl, drones, items.length, { ...this.splitThreat, commit: this.splitCommit ?? false }); return; }
+    if (this.screenSplitRule === 'value') {
+      const policy = this.valuePolicy();
+      if (policy === 'single') { this.screenAxes = []; return; }
+      const T = policy === 'urgency' ? { ...this.splitThreat, minShare: 0, minN: 1, overlap: Infinity, horizon: Infinity } : this.splitThreat;
+      this._threatSplit(cl, drones, items.length, { ...T, commit: this.splitCommit ?? false }); return;
+    }
+    if (this.screenSplitRule === 'valueThreshold') { this._threatSplit(cl, drones, items.length, { ...this.splitThreat, minShare: 0, minN: this._valueThreshold(), overlap: Infinity, horizon: Infinity, commit: this.splitCommit ?? true }); return; }
     // Largest-remainder allocation proportional to cluster size, at least one drone each.
     const N = drones.length, tot = cl.reduce((s, c) => s + c.n, 0);
     const q = cl.map((c) => Math.max(1, Math.floor(N * c.n / tot)));

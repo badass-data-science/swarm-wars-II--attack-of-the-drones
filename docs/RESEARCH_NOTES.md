@@ -74,6 +74,17 @@ All results use paired seeds with common random numbers. Details are in §4.
     while the filters that skip later waves and small groups only trade
     protection for drones (staggered waves +31 and decoy groups +17 pilot
     damage vs always-split).
+12. **An explicit drone value λ selects among three policies; pricing each
+    group does not improve on that.** With J(λ) = E[pilot damage] +
+    λ·E[drones lost] (λ in pilot damage points per drone, out of 200), the
+    pooled break-even points were urgency split → threat-aware at λ* = 6.5
+    [0.6, 13.6] and threat-aware → single screen at 18.8 [10.6, 29.9],
+    replicated on independent seeds (6.4 and 23.5). Per-scenario rankings did
+    not replicate at n = 40. A per-group cost-benefit rule (cover a group iff
+    ΔD(n) ≥ λ·ΔL(n), calibrated out of sample) collapsed mid-fight without
+    commitment, and even with commitment it did worse than threat-aware at
+    λ = 20–40 (ΔJ +13.8, +16.2; CIs exclude 0). A disk costs ≈ 0.6 drones
+    regardless of group size.
 
 ## 1. Purpose
 
@@ -209,6 +220,25 @@ That is a known pursuit pathology, and it was diagnosed from trial traces.
   1 always split (∝ size), 2 gate 4, 3 threat-aware, 4 urgency allocation
   only (filters off). Scenario parameter `swarmMainShare` puts that share of
   the locusts in one main group and spreads the rest over the others.
+  *Value-of-drones rules* (`CONFIG.droneValue`, per-squad copy
+  `Squad.droneValueModel`; λ = `Squad.droneValue`, pilot damage points per
+  drone, out of 200). Objective J(λ) = E[D] + λ·E[L], with D the pilot damage
+  and L the drones lost.
+  `'value'` (selector, lab `droneValue`): urgency split (filters off) if
+  λ < 6.5, threat-aware if λ < 21, otherwise single screen (break-even
+  points measured in §4).
+  `'valueThreshold'` (ablation, lab `droneValueThreshold`): with linear
+  marginal models for one extra disk, ΔD(n) = a0 + a·n and ΔL(n) = c0 + c1·n,
+  cover a cluster of n locusts iff ΔD ≥ λ·ΔL, i.e.
+  n ≥ n*(λ) = (λ·c0 − a0)/(a − λ·c1) (never if a ≤ λ·c1). Fitted values are
+  a0 = −14.6, a = 3.09, c0 = 0.583 and c1 = 0 (c1 was within 2 SE of 0, so it
+  is fixed at 0), giving n* = 4.7 + 0.19·λ.
+  *Commitment* (`Squad.splitCommit`, lab `splitCommit`; default on for
+  `'valueThreshold'`, off otherwise): a cluster whose axis matches one that
+  had a disk at the previous update passes the filters regardless of size.
+  Scenario parameter `swarmSideShare` puts that share of the locusts in the
+  last group and spreads the rest evenly; lab `seedBase` shifts the seeds
+  for out-of-sample runs.
 - **Multi-axis scenario (Swarm Lab: `swarmAxes`, `swarmSpread`,
   `swarmStagger`).** Locust i joins group i mod K. Group k's centre is the
   single-swarm centre rotated about the leader's vertical by azimuth k·Δ
@@ -678,6 +708,83 @@ damage A8 +6.2 [−10.9, +23.2]; A12 −10.4 [−27.4, +6.7]; A18 −13.2
   gated-split experiment exactly (same seeds, same code paths), confirming the
   new code left the existing rules unchanged.
 
+**Value of drones (adaptive screen at 500 m, 2 raiders + 48 locusts,
+n = 40 paired, collisions and safety layer on; scenarios A8, A12, A18, E, B,
+C and D as in the threat-aware experiment).** Objective
+J(λ) = E[D] + λ·E[L]. Analysis: `analysis/value_of_drones.py` on per-trial
+rows from `LAB_TRIALS=file scripts/lab.sh …`.
+
+*Fixed policies, means over the 7 scenarios (D / L / pilot lost):*
+
+| Policy | Seeds 1001–1040 | Seeds 2001–2040 |
+|---|---|---|
+| Single screen (`splitRule` 0) | 61.3 / 2.54 / 7.9% | 69.8 / 2.44 / 8.9% |
+| Threat-aware (3) | 42.0 / 3.56 / 4.3% | 47.2 / 3.40 / 3.2% |
+| Urgency split (4) | 35.5 / 4.55 / 2.5% | 40.9 / 4.39 / 2.1% |
+
+*Pooled break-even λ* = ΔD/ΔL* (paired bootstrap over seeds within
+scenarios, 2000 draws): urgency → threat-aware 6.5 [0.6, 13.6] | 6.4
+[−0.6, 14.1]; threat-aware → single 18.8 [10.6, 29.9] | 23.5 [15.1, 33.9];
+urgency → single 12.8 [8.8, 17.7] | 14.8 [10.4, 19.4]. Per-scenario
+envelopes did not replicate (e.g. D: single best for all λ on set 1, urgency
+best up to 8.5 on set 2; B: urgency up to 37 vs threat-aware up to 52).
+Pilot-loss form J = P(lost) + μ·L: break-even 29–55 drones per pilot life
+(set 1) and 17–93 (set 2), which is an order-of-magnitude estimate only,
+because pilot losses are rare.
+
+*Calibration of the per-group rule* (seeds 2001–2040, 12 drones, 3 groups,
+side group m = `swarmSideShare`·48; cover all = `splitMinN` 1 vs skip side
+group = `splitMinN` m + 1; paired, damage avoided / extra drones lost by
+covering):
+
+| m | Without commitment | With commitment |
+|---|---|---|
+| 4 | −2.5 [−13.2, +8.1] / +0.60 [−0.33, +1.53] | −4.8 [−15.6, +6.0] / +0.62 [−0.35, +1.60] |
+| 8 | +4.0 [−7.0, +15.1] / +0.80 [−0.05, +1.65] | +15.3 [+1.5, +29.1] / +0.82 [−0.05, +1.70] |
+| 12 | +5.4 [−10.1, +20.9] / +0.45 [−0.50, +1.40] | +19.9 [+2.6, +37.3] / +0.30 [−0.72, +1.32] |
+
+Without commitment the fit was a = 0.388 (through the origin) and c0 = 0.617
+(c1 = 0), so n* = 1.59·λ. With commitment the fit was ΔD = −14.6 (± 10.7) +
+3.09 (± 1.24)·n and ΔL = 0.583 [0.05, 1.12]. The intercept model was chosen
+because the origin model has the wrong sign at m = 4.
+
+*Validation of the per-group rule (seeds 1001–1040), pooled D / L:*
+
+| λ | 0 | 5 | 10 | 20 | 40 | 80 |
+|---|---|---|---|---|---|---|
+| With commitment | 38.0 / 4.55 | 39.2 / 4.57 | 39.5 / 4.49 | 42.7 / 4.22 | 47.0 / 3.84 | 62.5 / 2.84 |
+
+Pooled ΔJ(λ) of the committed rule vs threat-aware: −4.1 [−10.4, +2.2]
+(λ = 0), +2.3 [−4.2, +8.7] (5), +6.7 [−0.3, +13.7] (10), +13.8 [+4.9, +22.8]
+(20), +16.2 [+1.6, +30.7] (40). Versus urgency split, the difference was not
+significant for λ ≤ 20. Without commitment (λ = 0, 2.5, 5, 10, 20, 40, i.e.
+`splitMinN` = max(1, 1.59 λ) with no commitment) the rule was dominated at
+intermediate λ: A12 at λ = 10 gave 60.9 / 5.03 (urgency 52.9 / 5.22,
+threat-aware 47.9 / 3.75), and pooled at λ = 10 it was worse than
+threat-aware by +10.4 [+3.0, +17.9]. At λ ≥ 20 (n* ≥ 32) it is the single
+screen.
+
+- **Interpretation.** Splitting costs drones mainly through the act of
+  splitting (≈ 0.6 drones per disk, independent of group size), not through
+  which groups are covered, and at most one or two groups per raid are small
+  enough to skip. A size threshold therefore moves along a short, poor
+  segment of the trade-off. The threat-aware rule reaches a better
+  drone-saving point, plausibly through its timing filters (horizon 15 s,
+  overlap 6 s); that is untested. Without commitment, a threshold on
+  *current* cluster size is harmful: shrinking clusters lose their disks, so
+  the wing pays the cost of splitting without the protection.
+- **Selector.** `screenSplitRule = 'value'` implements the pooled envelope.
+  With λ = 3, 10 and 30 in A12 it reproduced `splitRule` 4, 3 and 0 trial for
+  trial (52.9 / 5.2 / 45%, 47.9 / 3.8 / 62%, 83.5 / 2.2 / 60%).
+- **Stated λ in study mode.** After each trial, next to the TLX, participants
+  rate "how much damage to your own ship would you accept to keep one drone
+  from being destroyed" (0–100 points, out of 200; null unless the slider is
+  moved). It is stored as `trials[i].droneValue` and summarized by
+  `analyze_study.py`. Hypotheses: stated λ is above the 21-point
+  single-screen break-even for most participants (people protect their
+  drones more than the pilot's damage justifies), and it falls under higher
+  automation.
+
 ## 5. Limitations
 
 - Space flight has no aerodynamics, so turn performance is set by thruster
@@ -721,6 +828,10 @@ damage A8 +6.2 [−10.9, +23.2]; A12 −10.4 [−27.4, +6.7]; A18 −13.2
    cluster, and a point-defense firing rule. Original plan: sweep screen range (100–500 m) and disk
    density, and add a point-defense firing rule (lead with closing speed) to
    raise drone kill share while keeping survival.
+1c. ~~Value-of-drones model~~: **done** (§4). A λ selector among urgency
+   split, threat-aware and single screen; per-group pricing did not help.
+   Stated λ is collected in study mode. Remaining: revealed λ from operator
+   choices, and a timing-aware price.
 2. **Order-switching cost:** add a re-tasking delay and measure the optimal
    override hold time (5–40 s).
 3. **Human study pilot:** 8–12 participants on the built-in 2×2 protocol.

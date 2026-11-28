@@ -75,6 +75,12 @@ export const CONFIG = {
   //  • barrier: h = |r|² − R², require ḣ + α·h ≥ 0 (control barrier function, linear in v)
   //  • look-ahead: straight-line closest approach within `horizon` s closer than R → dodge sideways
   //  • hold fire when the leader is near the line of fire
+  // Value-of-drones split rules (Squad.screenSplitRule 'value' / 'valueThreshold'). λ: pilot damage points
+  // (shield + hull, 200 in all) one drone is worth. breaks: λ where the best split policy changes
+  // (urgency split → threat-aware → single screen), pooled break-even points from two seed sets.
+  // a0, a, c0, c1: marginal model of one extra disk for the threshold ablation (12 drones, seeds 2001–2040,
+  // with commitment). See RESEARCH_NOTES §4.
+  droneValue: { lambda: 10, breaks: [6.5, 21], a0: -14.6, a: 3.09, c0: 0.583, c1: 0 },
   safety: { enabled: true, radius: 40, alpha: 2, horizon: 2, holdFire: true, laserClear: 12, flakClear: 25, nearMiss: 25 },
 
   // Enemy kamikaze micro-drone (flocks via boids; see swarm/Flock.js).

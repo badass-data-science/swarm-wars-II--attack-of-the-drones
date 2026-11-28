@@ -10,6 +10,8 @@ SRV=$!
 trap 'kill $SRV' EXIT
 sleep 0.7
 DOM=$($CHROME --headless=new --no-sandbox --virtual-time-budget=600000 --dump-dom "http://127.0.0.1:$PORT/lab/index.html?auto&${1:-}" 2>/dev/null)
+# LAB_TRIALS=path: also save per-trial rows (seed, outcome, damage, drones lost, …) as JSON.
+if [ -n "${LAB_TRIALS:-}" ]; then echo "$DOM" | grep -o '<pre id="labtrials"[^>]*>[^<]*' | sed 's/<pre[^>]*>//' > "$LAB_TRIALS"; fi
 echo "$DOM" | grep -o '<pre id="labpaired"[^>]*>[^<]*' | sed 's/<pre[^>]*>//' | python3 -c "
 import json,sys
 raw=sys.stdin.read()

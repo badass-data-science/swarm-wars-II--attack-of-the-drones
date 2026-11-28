@@ -242,6 +242,36 @@ test('Threat-aware split: ignores decoys and later waves, splits for big simulta
   ok(setup([[800, 10], [-2400, 10]]).screenAxes.length === 0, 'second group ~13 s later → single screen (serve in turn)');
   { const sq = setup([[1200, 10], [-1300, 10]]); sq.screenSplitRule = 'proportional'; sq._updateScreenSplit(sq.world.hostilesOf('blue')); ok(sq.screenAxes.length === 2, 'proportional rule unchanged'); }
 });
+test('Value-of-drones selector: λ picks urgency split, threat-aware or single screen at the measured breakpoints', () => {
+  const { w, mk } = miniWorld();
+  const L = mk('blue', 'leader', 0);
+  const ds = Array.from({ length: 12 }, (_, i) => mk('blue', 'drone', 10 + i));
+  for (const [x, n] of [[1200, 16], [-1300, 3]]) for (let i = 0; i < n; i++) { const h = mk('red', 'locust', x + Math.sign(x) * i * 5); h.velocity.set(-Math.sign(x) * 120, 0, 0); }
+  const sq = new Squad(w, L); ds.forEach((d) => sq.add(d)); sq.screenSplit = true; sq.screenSplitRule = 'value'; sq.setOrder('screen');
+  sq.droneValueModel = { ...sq.droneValueModel, breaks: [6.5, 21] };
+  const at = (lam) => { sq.droneValue = lam; sq.screenAxes = []; sq._updateScreenSplit(w.hostilesOf('blue')); return [sq.valuePolicy(), sq.screenAxes.length]; };
+  const [p0, n0] = at(0); ok(p0 === 'urgency' && n0 === 2, 'λ = 0: urgency split covers the 3-locust decoy too');
+  const [p1, n1] = at(10); ok(p1 === 'threat' && n1 === 0, 'λ = 10: threat-aware ignores the decoy → single disk');
+  const [p2, n2] = at(30); ok(p2 === 'single' && n2 === 0, 'λ = 30: single screen');
+});
+test('Value-of-drones threshold rule (ablation): threshold n* = (λ·c0 − a0)/(a − λ·c1); λ = 0 covers every group, large λ keeps one screen', () => {
+  const setup = (groups, lam) => {
+    const { w, mk } = miniWorld();
+    const L = mk('blue', 'leader', 0);
+    const ds = Array.from({ length: 12 }, (_, i) => mk('blue', 'drone', 10 + i));
+    for (const [x, n] of groups) for (let i = 0; i < n; i++) { const h = mk('red', 'locust', x + Math.sign(x) * i * 5); h.velocity.set(-Math.sign(x) * 120, 0, 0); }
+    const sq = new Squad(w, L); ds.forEach((d) => sq.add(d)); sq.screenSplit = true; sq.screenSplitRule = 'valueThreshold';
+    sq.droneValueModel = { a0: 0, a: 1, c0: 1, c1: 0.1 }; sq.droneValue = lam; sq.setOrder('screen');
+    sq._updateScreenSplit(w.hostilesOf('blue'));
+    return sq;
+  };
+  { const sq = setup([], 5); near(sq._valueThreshold(), 10, 1e-9); sq.droneValue = 10; ok(sq._valueThreshold() === Infinity, 'a ≤ λ·c1 → never cover'); sq.droneValue = 0; ok(sq._valueThreshold() === 1, 'λ = 0 → cover all'); sq.droneValueModel = { a0: -4, a: 1, c0: 1, c1: 0 }; sq.droneValue = 2; near(sq._valueThreshold(), 6, 1e-9); }
+  ok(setup([[1200, 16], [-1300, 3]], 0).screenAxes.length === 2, 'λ = 0: even a 3-locust group gets a disk');
+  ok(setup([[1200, 16], [-1300, 3]], 5).screenAxes.length === 0, 'λ = 5 (n* = 10): 3-locust group not worth a disk → single screen');
+  ok(setup([[1200, 12], [-1300, 12]], 5).screenAxes.length === 2, 'λ = 5: two 12-locust groups → split');
+  ok(setup([[800, 12], [-2400, 12]], 5).screenAxes.length === 2, 'no timing filter: a later wave still gets a disk');
+  ok(setup([[1200, 12], [-1300, 12]], 50).screenAxes.length === 0, 'large λ → single screen');
+});
 test('control activity: reversal rate and RMS of a known stick signal', () => {
   // 1 Hz square-ish wave on pitch for 60 s → 2 reversals per second → 120 /min
   const c = []; for (let i = 0; i < 3600; i++) c.push([Math.sin(2 * Math.PI * i / 60) > 0 ? 0.8 : -0.8, 0, 0, 0.5, 0, 0, 0]);

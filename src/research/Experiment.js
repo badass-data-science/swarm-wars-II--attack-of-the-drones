@@ -51,6 +51,11 @@ export const SWEEPABLE = {
   swarmStagger: { label: 'swarm group arrival stagger (s)', apply: (o, v) => { o.swarmStagger = v; } },
   screenSplit: { label: 'split screen across threat axes (0/1)', apply: (o, v) => { o.screenSplit = !!v; } },
   splitRule: { label: 'split rule: 0 single, 1 always split, 2 gate 4/disk, 3 threat-aware, 4 urgency allocation only (no filters)', apply: (o, v) => { o.screenSplit = v >= 1; o.screenSplitMin = v === 2 ? 4 : 0; o.screenSplitRule = v >= 3 ? 'threat' : 'proportional'; if (v === 4) o.splitThreat = { minShare: 0, minN: 1, overlap: Infinity, horizon: Infinity }; } },
+  splitMinN: { label: 'urgency split, cover only groups of ≥ N locusts (size threshold)', apply: (o, v) => { o.screenSplit = true; o.screenSplitMin = 0; o.screenSplitRule = 'threat'; o.splitThreat = { minShare: 0, minN: v, overlap: Infinity, horizon: Infinity }; } },
+  droneValue: { label: 'value-of-drones split (policy selector): λ = pilot damage points per drone', apply: (o, v) => { o.screenSplit = true; o.screenSplitMin = 0; o.screenSplitRule = 'value'; o.droneValue = v; } },
+  droneValueThreshold: { label: 'value-of-drones per-group threshold rule (ablation): λ = pilot damage points per drone', apply: (o, v) => { o.screenSplit = true; o.screenSplitMin = 0; o.screenSplitRule = 'valueThreshold'; o.droneValue = v; } },
+  splitCommit: { label: 'split commitment: a group keeps its disk once given one (0/1)', apply: (o, v) => { o.splitCommit = !!v; } },
+  swarmSideShare: { label: 'share of locusts in the last (side) group, rest even (0 = even groups)', apply: (o, v) => { o.swarmSideShare = v; } },
   swarmMainShare: { label: 'share of locusts in the main group (0 = even groups)', apply: (o, v) => { o.swarmMainShare = v; } },
   splitGate: { label: 'split gate: −1 single screen, 0 always split, N split only if every disk gets ≥ N drones', apply: (o, v) => { o.screenSplit = v >= 0; o.screenSplitMin = Math.max(0, v); } },
   safety: { label: 'drone safety layer around leader (0/1)', apply: (o, v) => { o.safety = { ...(o.safety || {}), enabled: !!v }; } },
@@ -85,7 +90,7 @@ class SimOperator {
   }
 }
 
-export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', commsOver = null, droneGLimit = null, opLatency = 2.5, opAccept = 0.8, flak = CONFIG.drone.flak.enabled, raiderSkill = 0.6, leaderSkill = 0.6, screenRange = null, screenSpacing = null, screenHold = null, screenContractAfter = null, swarmAxes = 1, swarmSpread = 360, swarmStagger = 0, screenSplit = false, screenSplitMin = 0, screenSplitRule = 'proportional', splitThreat = null, swarmMainShare = 0, safety = null, shipCollisions = CONFIG.collisions.ships, maxTime = 180, withAsteroids = true, world: hostWorld = null, withMesh = false }) {
+export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', commsOver = null, droneGLimit = null, opLatency = 2.5, opAccept = 0.8, flak = CONFIG.drone.flak.enabled, raiderSkill = 0.6, leaderSkill = 0.6, screenRange = null, screenSpacing = null, screenHold = null, screenContractAfter = null, swarmAxes = 1, swarmSpread = 360, swarmStagger = 0, screenSplit = false, screenSplitMin = 0, screenSplitRule = 'proportional', splitThreat = null, droneValue = null, droneValueModel = null, splitCommit = null, swarmMainShare = 0, swarmSideShare = 0, safety = null, shipCollisions = CONFIG.collisions.ships, maxTime = 180, withAsteroids = true, world: hostWorld = null, withMesh = false }) {
   // Headless by default; the game passes its own world (withMesh) to spectate a trial in 3D.
   let world;
   if (hostWorld) {
@@ -120,6 +125,9 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
   squad.screenSplitMin = screenSplitMin;
   squad.screenSplitRule = screenSplitRule;
   if (splitThreat) Object.assign(squad.splitThreat, splitThreat);
+  if (droneValue !== null) squad.droneValue = droneValue;
+  if (droneValueModel) Object.assign(squad.droneValueModel, droneValueModel);
+  if (splitCommit !== null) squad.splitCommit = splitCommit;
   if (safety) Object.assign(squad.safety, safety);
   world.shipCollisions = shipCollisions;
   for (let i = 0; i < drones; i++) {
@@ -151,8 +159,10 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
     const rel0 = lc.clone().sub(leader.position), yAxis = new THREE.Vector3(0, 1, 0);
     for (let i = 0; i < locusts; i++) {
       // Even groups (i mod K), or a main group of swarmMainShare·N with the rest spread over the others.
+      // Or a side group (the last) of swarmSideShare·N with the rest spread evenly over the others.
       const nMain = swarmMainShare > 0 && K > 1 ? Math.round(swarmMainShare * locusts) : 0;
-      const k = nMain ? (i < nMain ? 0 : 1 + ((i - nMain) % (K - 1))) : i % K;
+      const nSide = !nMain && swarmSideShare > 0 && K > 1 ? Math.round(swarmSideShare * locusts) : 0;
+      const k = nMain ? (i < nMain ? 0 : 1 + ((i - nMain) % (K - 1))) : nSide ? (i < nSide ? K - 1 : (i - nSide) % (K - 1)) : i % K;
       const jitter = rng.unitVector(_v).multiplyScalar(rng.range(10, 120)).clone();
       const a = az0 + k * dAz;
       const rel = rel0.clone().applyAxisAngle(yAxis, a).add(jitter);

@@ -47,6 +47,7 @@ def load(paths):
             for k in TLX: r[f'tlx_{k}'] = (t.get('tlx') or {}).get(k)
             ctl = t['result'].get('control') or {}
             for k in ['activity', 'pitchRms', 'rollRms', 'pitchRevPerMin', 'rollRevPerMin']: r[f'ctl_{k}'] = ctl.get(k)
+            r['droneValue'] = t.get('droneValue')  # stated λ: pilot damage points one drone is worth (None = not answered)
             r['comment'] = t.get('comment', '')
             rows.append(r)
     return rows
@@ -65,7 +66,7 @@ def main():
     with open(os.path.join(a.outdir, 'trials.csv'), 'w', newline='') as f:
         w = csv.DictWriter(f, fieldnames=cols); w.writeheader(); w.writerows(rows)
 
-    outcomes = METRICS + [f'tlx_{k}' for k in TLX] + [f'ctl_{k}' for k in ['activity', 'pitchRms', 'rollRms', 'pitchRevPerMin', 'rollRevPerMin']]
+    outcomes = METRICS + ['droneValue'] + [f'tlx_{k}' for k in TLX] + [f'ctl_{k}' for k in ['activity', 'pitchRms', 'rollRms', 'pitchRevPerMin', 'rollRevPerMin']]
     # participant x condition means (each cell normally has one trial)
     pc = defaultdict(lambda: defaultdict(list))
     for r in rows:
@@ -81,7 +82,7 @@ def main():
 
     parts = sorted({r['participant'] for r in rows}); conds = sorted({r['condition'] for r in rows})
     print(f'{len(parts)} participants, {len(rows)} trials, conditions: {", ".join(conds)}\n')
-    show = ['survived', 'kills', 'damageTaken', 'commandsPerMin', 'ctl_pitchRevPerMin', 'tlx_raw']
+    show = ['survived', 'kills', 'damageTaken', 'commandsPerMin', 'ctl_pitchRevPerMin', 'tlx_raw', 'droneValue']
     print(f'{"condition":<10}' + ''.join(f'{m:>26}' for m in show))
     for c in conds:
         line = f'{c:<10}'

@@ -93,11 +93,12 @@ export function study(game, protocolName) {
     if (game.mode === 'dead') { game._deadTimer = 0; game.frame(performance.now()); }
     const t = st.trials[st.trials.length - 1];
     out.trials.push({ cond: t.condition.id, seed: t.seed, reason: t.result.reason, time: t.result.time, kills: t.result.kills, auto: t.result.autoDecisions, ticks: t.replay.controls.length });
-    st.recordTLX({ mental: 60, physical: 20, temporal: 50, performance: 30, effort: 55, frustration: 25 }, 'test');
+    st.recordTLX({ mental: 60, physical: 20, temporal: 50, performance: 30, effort: 55, frustration: 25 }, 'test', 15);
   }
   const b = st.bundle();
   out.bundleTrials = b.trials.length;
   out.allTLX = b.trials.every((t) => t.tlx && Math.abs(t.tlx.raw - 40) < 1e-9);
+  out.allDroneValue = b.trials.every((t) => t.droneValue === 15);
   out.bundleBytes = JSON.stringify(b).length;
   // Re-simulate trial 2 from the bundle and check determinism.
   const rec = JSON.parse(JSON.stringify(b.trials[1].replay));
