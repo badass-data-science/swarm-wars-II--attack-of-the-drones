@@ -5,6 +5,7 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 ## 2026-11-28
 
 ### Added
+- Swarm Lab options `seedStride` (use seeds spread far apart instead of consecutive ones) and `seedOrder=reverse` (run seeds in reverse order), and `analysis/seed_heterogeneity.py`, used to check that independent seed sets agree within chance (docs/FINDINGS.md section 18).
 - Trust calibration by counterfactual replay: the Swarm Lab can replay every operator override with the override ignored, held 5 s or held 20 s (`?branchOverrides=1`), to measure what each one was worth. `analysis/trust_calibration.py` builds a per-operator trust record and tests the resulting policy on new engagements (docs/FINDINGS.md section 17). `scripts/check.sh` now verifies that these replays reproduce the original run.
 - Adaptive override hold (`CONFIG.holdAdapt`, off by default; Swarm Lab parameter `adaptiveHold`): the time an operator's order overrides the adaptive wing shrinks or grows depending on whether the operator re-issues orders the automation reverted. Tested against fixed holds, it did not do better (docs/FINDINGS.md section 16), so it stays off. `analysis/adaptive_hold.py` compares the two.
 
@@ -26,6 +27,7 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 - Fictional backstory: the Secret Lab™, Our Heroine and the Locust Syndicate, set in the Clausewitz Belt, with a pointer to the *...for Supervillains* book series. The start screen shows a one-line teaser; the full story is under **Mission briefing** in the main menu and in the README.
 
 ### Changed
+- docs/FINDINGS.md sections 17 and 18: the disagreement between seed sets turned out to be sampling noise, not a problem with the seeds. The anticipatory operator's effect without a re-tasking delay is revised to roughly neutral.
 - docs/FINDINGS.md section 15: withdrew the claim that the anticipatory operator was harmful without a re-tasking delay; it did not replicate on independent seeds (section 17). The other main results of section 15 replicated.
 - docs/FINDINGS.md section 15: corrected why a panicky operator does better with a 20 s hold. Short holds cancel "cover me" before the drones finish carrying it out; repeated back-and-forth switching was not the cause.
 - "Restart" and "Relaunch" are now labelled "(new scenario)" to distinguish them from flying the same scenario again. Watching replays no longer shifts which seed the next fresh mission gets.

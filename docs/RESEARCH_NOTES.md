@@ -121,6 +121,14 @@ All results use paired seeds with common random numbers. Details are in §4.
     re-tasking dead time raises pilot losses, the 230 m/s lead compensates
     (p = 0.012), and 20 s beats 5 s on survival for purposeful operators.
     Not replicated: the anticipatory operator's harm at τ = 0.
+17. **The seed sets are fine; the earlier disagreement was sampling noise
+    plus selection.** Reversed run order and fresh-page re-runs reproduce
+    results exactly. Blocks of consecutive and of spread-out seeds are
+    equally homogeneous (Q = 2.5 / 5 and 6.0 / 5). A post-hoc low- vs
+    high-seed difference reversed sign in a pre-registered confirmation.
+    Across 31 never-selected blocks (1,240 seeds), Q = 35.4 on 30 df
+    (p ≈ 0.23). Revised anticipatory effect at τ = 0: ΔJ −3.6 [−7.8, +0.6],
+    pilot lost 52 / 80 discordant fights (p = 0.018).
 
 ## 1. Purpose
 
@@ -476,7 +484,14 @@ These are logged at 10 Hz in telemetry and plotted live (F3 twice).
   provisional, and important claims are re-checked on an independent set
   (`seedBase`). RNG checks over 20,000 consecutive seeds (block χ²/df ≈ 1.0,
   correlations between neighbouring seeds within ±0.01 for the world RNG and
-  every per-agent stream) found no defect; the cause is open.
+  every per-agent stream) found no defect. A dedicated test (§4, seed
+  heterogeneity) found no structure: neither run order, seed contiguity
+  nor seed magnitude matters, and spread across 31 fresh blocks matches
+  chance. The earlier disagreement is attributed to sampling noise (per-seed
+  SD of a paired ΔJ ≈ 74, so SE ≈ 12 J per 40 seeds) and selection of
+  extreme cells. Rule: confirm any effect picked out of a grid on a fresh
+  seed set decided in advance. Lab options `seedStride` (spread-out seeds)
+  and `seedOrder=reverse` remain available as checks.
 - **Paired inference** (Swarm Lab). McNemar's exact test is used for binary
   outcomes and paired t-intervals for continuous ones, both against a baseline
   cell. Wilson intervals are used for proportions.
@@ -1145,6 +1160,41 @@ exclude 0.
   (lead helps only when it offsets a delay) is at most a trend. The
   automation's dead-time compensation replicated.
 
+**Seed heterogeneity** (anticipatory operator, 20 s hold vs no operator,
+τ = 0, order-switching scenario; 40 seeds per block; ΔJ paired).
+`analysis/seed_heterogeneity.py`.
+
+- *History:* seeds 2001–2040 in reverse order: 40/40 identical to forward
+  runs (both conditions). Fresh-page re-runs of 1001–1040 and 2041–2080:
+  40/40 identical.
+- *Primary (pre-registered):* consecutive blocks at bases 5000–10000:
+  −19.2, −14.1, −7.5, −1.8, −9.7, +1.0; Q = 2.5 on 5 df (p = 0.78),
+  permutation p = 0.83. Spread-out blocks (stride 7919, bases
+  11000–16000): −14.3, +6.0, −19.5, −13.7, −24.4, +2.5; Q = 6.0 on 5 df
+  (p = 0.31), permutation p = 0.39. All 12: Q = 8.5 on 11 df (p = 0.67).
+  No-operator J: Q = 5.7 on 11 df; pilot-loss rates χ² = 6.7 on 11 df. Pooled
+  ΔJ over these 480 seeds −9.6 [−16.2, −2.9]; pilot lost 11 / 39 (p < 0.001).
+- *Earlier (selected) seed sets as 40-seed blocks:* +18.2, +18.0, +26.1
+  (1001–1120), −9.4, −42.6 (2001–2080), +1.1, −0.2, −8.1 (3001–3120);
+  Q = 20.9 on 7 df (p = 0.004).
+- *Exploratory low-seed blocks* (bases 0, 400, 1200, 1600, 2400, 3600,
+  4400): −15.2, −5.1, +3.2, +17.9, +14.4, +26.8, +10.6; pooled +7.5
+  [−1.0, +16.0]. Scenario-defining draws (raider and locust centre
+  coordinates) for seeds 1–5000 vs 5000 random seeds above: two-sample KS
+  D ≤ 0.018 (critical 0.027).
+- *Pre-registered confirmation, low vs high seeds:* low (bases 200, 800,
+  2800, 3200, 4000, 4600) −10.9 [−21.0, −0.8]; high (bases 20000, 50000,
+  100000, 200000, 500000, 900000) +2.7 [−7.3, +12.7]; difference −13.6,
+  z = −1.88 (p = 0.059), opposite in sign to the exploratory hint.
+- *All 31 never-selected blocks* (1,240 seeds): Q = 35.4 on 30 df
+  (p ≈ 0.23); ΔJ −3.6 [−7.8, +0.6]; pilot lost only with operator / only
+  without 52 / 80 (p = 0.018).
+- **Interpretation.** No determinism, ordering, contiguity or magnitude
+  effect. The earlier conflict between seed sets is consistent with
+  sampling noise in a heavy-tailed paired outcome (SD ≈ 74 J), amplified
+  by attention to extreme cells. Its size (4.5 SE between the original and
+  fresh estimates) is unusual but not explained by any mechanism found.
+
 ## 5. Limitations
 
 - Space flight has no aerodynamics, so turn performance is set by thruster
@@ -1205,6 +1255,9 @@ exclude 0.
    accurate but did not transfer between seed sets. Next: explain the
    heterogeneity between seed sets; pool across sets with shrinkage; human
    operators via study replays.
+2c. ~~Seed-set heterogeneity~~: **done** (§4). No structural cause: noise
+   plus selection. Confirm grid-selected effects on fresh, pre-decided
+   seed sets.
 3. **Human study pilot:** 8–12 participants on the built-in 2×2 protocol.
    Primary outcomes are survival and damage taken; secondary are commands/min
    and Raw TLX.
