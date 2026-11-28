@@ -17,6 +17,7 @@ import { williamsRow } from '../src/research/Study.js';
 import { World } from '../src/core/World.js';
 import { Ship } from '../src/entities/Ship.js';
 import { Squad } from '../src/swarm/Squad.js';
+import { DroneController } from '../src/swarm/DroneController.js';
 import { CommsNet } from '../src/swarm/Comms.js';
 import { controlActivity } from '../src/research/Replay.js';
 import { CONFIG } from '../src/config.js';
@@ -188,6 +189,38 @@ test('control labels match what is printed on the controller', () => {
   ok(L(stick, 'fire') === 'button 1', 'stick buttons numbered from 1');
   ok(bindingLabel(da, defaultBindings(da).buttons.fire, { long: true }).includes('bottom'), 'long form says where');
   ok(controlsRows(da, defaultBindings(da)).find((r) => r[0] === 'Wing orders')[1].includes('cross pad'), 'reference explains the D-pad');
+});
+test('ship–ship collision: inelastic, momentum conserved, speed-dependent damage', () => {
+  const { w, mk } = miniWorld();
+  const a = mk('blue', 'leader', 0), b = mk('blue', 'drone', 5); // overlapping (radii 3.5 + 3.5)
+  a.velocity.set(50, 0, 0); b.velocity.set(-50, 0, 0);
+  const p0 = a.velocity.x * a.flight.p.mass + b.velocity.x * b.flight.p.mass;
+  let hit = null; w.events.on('shipsCollided', (e) => { hit = e; });
+  const h0 = a.hull + a.shield;
+  w._collideShips();
+  near(a.velocity.x * a.flight.p.mass + b.velocity.x * b.flight.p.mass, p0, 1e-6, 'momentum');
+  ok(b.velocity.x - a.velocity.x >= -1e-9, 'no longer closing');
+  ok(hit && Math.abs(hit.speed - 100) < 1e-9, 'event with closing speed');
+  ok(h0 - Math.max(0, a.hull) - a.shield >= Math.min(h0, 51) - 1e-6, 'damage = (100 − 15)·0.6 = 51 (capped by what the ship has)');
+  ok(a.position.distanceTo(b.position) >= 7 - 1e-9, 'overlap removed');
+});
+test('drone safety layer: dodges a collision course, ignores a safe pass, holds fire across the leader', () => {
+  const { w, mk } = miniWorld();
+  const L = mk('blue', 'leader', 0); L.object.position.set(0, 0, 0);
+  const d = mk('blue', 'drone', 0); d.object.position.set(0, 0, 200); d.velocity.set(0, 0, -100); // straight at the leader
+  const dc = new DroneController({ world: w }); d.controller = dc;
+  const sq = new Squad(w, L); sq.add(d);
+  const neutral = () => ({ pitch: 0, yaw: 0, roll: 0, throttle: 0.5, boost: false, firePrimary: true, fireSecondary: false });
+  let c = dc._safety(d, neutral());
+  ok(dc.safetyActive && (Math.abs(c.pitch) + Math.abs(c.yaw)) > 0.1, 'head-on: dodge');
+  ok(!c.firePrimary && dc.holdFires === 1, 'leader dead ahead: hold fire');
+  d.object.position.set(300, 0, 200); // parallel track, 300 m abeam: no threat
+  c = dc._safety(d, neutral());
+  ok(!dc.safetyActive && c.firePrimary, 'safe pass: untouched');
+  d.object.position.set(0, 0, 60); d.velocity.set(0, 0, 100); // close but opening
+  dc._safety(d, neutral()); ok(!dc.safetyActive, 'receding outside the bubble: no barrier violation');
+  sq.safety.enabled = false; d.object.position.set(0, 0, 200); d.velocity.set(0, 0, -100);
+  dc._safety(d, neutral()); ok(!dc.safetyActive, 'disabled');
 });
 test('control activity: reversal rate and RMS of a known stick signal', () => {
   // 1 Hz square-ish wave on pitch for 60 s → 2 reversals per second → 120 /min

@@ -697,6 +697,8 @@ export class Game {
       accuracy: st.shots ? +(st.hits / st.shots).toFixed(3) : 0, hullEnd: p ? +Math.max(0, p.hull).toFixed(1) : 0,
       damageTaken: +this.telemetry.events.filter((e) => e.type === 'shipDamaged' && e.ship === p.id).reduce((a, e) => a + (e.amount || 0), 0).toFixed(1),
       glocs: this.telemetry.events.filter((e) => e.type === 'pilotGLOC' && e.ship === p.id).length,
+      wingNearMisses: sq ? sq.nearMisses : 0,
+      wingContacts: this.telemetry.events.filter((e) => e.type === 'shipsCollided' && (e.a === p.id || e.b === p.id) && sq && sq.drones.some((d) => d.id === (e.a === p.id ? e.b : e.a))).length,
       commands: sq ? sq.commandCount : 0, commandsPerMin: sq ? +(sq.commandCount / mins).toFixed(2) : 0,
       autoDecisions: sq ? sq.autoDecisions : 0, dronesLost: sq ? sq.drones.filter((d) => !d.alive).length : 0,
       proposals: sq ? { ...sq.proposalStats, meanLatency: sq.proposalStats.latencies.length ? +(sq.proposalStats.latencies.reduce((a, b) => a + b, 0) / sq.proposalStats.latencies.length).toFixed(2) : null } : null,

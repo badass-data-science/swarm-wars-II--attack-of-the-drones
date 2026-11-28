@@ -29,6 +29,9 @@ export function analyze(tel, playerId, stats, recording = null) {
   return {
     T, series, cmds, autos, segments, orderTime, proposals, resolved,
     glocs: events.filter((e) => e.type === 'pilotGLOC' && e.ship === playerId).length,
+    nearMisses: events.filter((e) => e.type === 'wingNearMiss').length,
+    safetyDodges: events.filter((e) => e.type === 'wingSafety').length,
+    collisions: events.filter((e) => e.type === 'shipsCollided' && (e.a === playerId || e.b === playerId)).length,
     peakG: Math.max(0, ...series.map((x) => x.g)),
     dmgTaken: events.filter((e) => e.type === 'shipDamaged' && e.ship === playerId).reduce((a, e) => a + (e.amount || 0), 0),
     hasWing: series.some((x) => x.drones > 0),
@@ -84,6 +87,7 @@ export function buildDebrief(a) {
       if (lat.length) rows.push(['Mean response time', `${(lat.reduce((x, y) => x + y, 0) / lat.length).toFixed(1)} s`]);
     }
     const tot = Object.values(a.orderTime).reduce((x, y) => x + y, 0) || 1;
+    rows.push(['Wing near misses (< 25 m)', `${a.nearMisses} · safety dodges ${a.safetyDodges} · collisions with you (any ship) ${a.collisions}`]);
     rows.push(['Time per order', Object.entries(a.orderTime).filter(([, v]) => v / tot > 0.005).map(([k, v]) => `${k} ${Math.round((100 * v) / tot)}%`).join(' · ')]);
   }
   const tbl = document.createElement('table');

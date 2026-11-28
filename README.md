@@ -167,6 +167,8 @@ and roughly 6 g sustained. You command them; they fly themselves.
 | ← / 3 **Form up** | Formation flight (press again: wedge → line → column → ring) |
 | → / 4 **Recall** | Tight escort, weapons hold |
 
+**Drones won't fly into you.** Ships can now collide (damage grows with closing speed), so every drone runs a safety layer on top of its orders: it keeps a 40 m bubble around you, looks 2 s ahead and dodges sideways if its path would cross that bubble, and holds fire when you're near its line of fire. Without it, drones hit the pilot in up to a third of fights; with it, never (see [docs/FINDINGS.md](docs/FINDINGS.md), section 10). The debrief shows near misses and safety dodges.
+
 **Wing autonomy** (main menu, when the wing is enabled). These levels span
 Sheridan's levels-of-automation scale:
 - **Manual:** drones execute only your orders.

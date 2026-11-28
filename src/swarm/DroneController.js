@@ -14,11 +14,19 @@ const _d = new THREE.Vector3();
 const _up = new THREE.Vector3();
 const _qi = new THREE.Quaternion();
 const _avoid = new THREE.Vector3();
+const _r = new THREE.Vector3();
+const _v = new THREE.Vector3();
+const _m = new THREE.Vector3();
+const _f = new THREE.Vector3();
+const _t = new THREE.Vector3();
 
 export class DroneController extends FighterAI {
   constructor({ world, skill = 0.8, rngKey = null }) {
     super({ world, skill, rngKey });
     this.mode = 'formation';
+    this.safetyActive = false; // safety layer overriding the mission this tick
+    this.safetyOverrides = 0;  // rising edges
+    this.holdFires = 0;        // ticks a shot was withheld because the leader was near the line of fire
   }
 
   selectTarget(ship) { return ship.squad ? ship.squad.targetFor(ship) : super.selectTarget(ship); }
@@ -28,6 +36,62 @@ export class DroneController extends FighterAI {
   }
 
   update(ship, dt) {
+    const c = this._mission(ship, dt);
+    return ship.squad ? this._safety(ship, c) : c;
+  }
+
+  /**
+   * Safety layer around the crewed leader, applied after the mission
+   * controller in every mode. With r, v the drone's position and velocity
+   * relative to the leader and R the keep-out radius:
+   *   barrier  h = |r|² − R²; the drone must satisfy ḣ + αh = 2 r·v + α(|r|² − R²) ≥ 0
+   *            (a control barrier function; the condition is linear in v)
+   *   look-ahead  straight-line closest approach t* = −r·v/|v|² (clamped to the
+   *            horizon); predicted miss m = r + v t*; threat if |m| < R while closing
+   * On a threat the drone dodges along m̂ (sideways is the cheapest escape for a
+   * 20 g airframe; braking head-on needs v²/2a), blended with r̂ inside the bubble.
+   * It also withholds fire when the leader is close to the line of fire.
+   */
+  _safety(ship, c) {
+    const sq = ship.squad, S = sq.safety, L = sq.leader;
+    if (!S || !S.enabled || !L || !L.alive) { this.safetyActive = false; return c; }
+    _r.copy(ship.position).sub(L.position);
+    _v.copy(ship.velocity).sub(L.velocity);
+    const R = S.radius, rr = _r.lengthSq(), rv = _r.dot(_v), vv = _v.lengthSq();
+    const h = rr - R * R;
+    const barrier = 2 * rv + S.alpha * h;
+    const tStar = vv > 1e-6 ? clamp(-rv / vv, 0, S.horizon) : 0;
+    _m.copy(_r).addScaledVector(_v, tStar);
+    const threat = barrier < 0 || (rv < 0 && _m.length() < R);
+    if (threat) {
+      if (_m.lengthSq() < 1) { // dead head-on: dodge toward the drone's own "up", made perpendicular to v
+        _m.set(0, 1, 0).applyQuaternion(ship.quaternion);
+        if (vv > 1e-6) _m.addScaledVector(_v, -_m.dot(_v) / vv);
+      }
+      _m.normalize();
+      if (h < 0) _m.add(_t.copy(_r).normalize()).normalize();
+      steerToward(ship, _t.copy(ship.position).addScaledVector(_m, 200), c, 3);
+      c.throttle = 1; c.boost = false;
+      if (!this.safetyActive) { this.safetyOverrides++; this.world.events.emit('wingSafety', { ship, distance: Math.sqrt(rr) }); }
+    }
+    this.safetyActive = threat;
+    if (S.holdFire) {
+      const clear = (dir, maxAlong, width) => {
+        _t.copy(L.position).sub(ship.position);
+        const along = _t.dot(dir);
+        return !(along > 0 && along < maxAlong && _t.addScaledVector(dir, -along).length() < width);
+      };
+      if (c.firePrimary && !clear(ship.forward(_f), 1000, S.laserClear)) { c.firePrimary = false; this.holdFires++; }
+      if (c.fireSecondary && this.target && this.target.alive) {
+        _f.copy(this.target.position).sub(ship.position);
+        const dT = _f.length();
+        if (dT > 1e-3 && !clear(_f.divideScalar(dT), dT + 20, S.flakClear)) { c.fireSecondary = false; this.holdFires++; }
+      }
+    }
+    return c;
+  }
+
+  _mission(ship, dt) {
     const sq = ship.squad;
     const assigned = sq ? sq.targetFor(ship) : null;
     if (assigned) {

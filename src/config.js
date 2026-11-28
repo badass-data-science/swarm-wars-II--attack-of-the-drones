@@ -65,6 +65,16 @@ export const CONFIG = {
   },
   wingSizes: [0, 4, 8, 12],
 
+  // Ship–ship contact (World._collideShips): damage = max(0, v_n − threshold) · damagePerMps,
+  // same law as asteroid hits. Locusts are excluded (they detonate by proximity).
+  collisions: { ships: true, threshold: 15, damagePerMps: 0.6 },
+
+  // Drone safety layer around the crewed leader (DroneController._safety), active in every mode.
+  //  • barrier: h = |r|² − R², require ḣ + α·h ≥ 0 (control barrier function, linear in v)
+  //  • look-ahead: straight-line closest approach within `horizon` s closer than R → dodge sideways
+  //  • hold fire when the leader is near the line of fire
+  safety: { enabled: true, radius: 40, alpha: 2, horizon: 2, holdFire: true, laserClear: 12, flakClear: 25, nearMiss: 25 },
+
   // Enemy kamikaze micro-drone (flocks via boids; see swarm/Flock.js).
   locust: {
     radius: 2.5,

@@ -45,6 +45,15 @@ All results use paired seeds with common random numbers. Details are in §4.
    disk the split lowered wins (30% → 10%); with 6 per disk the win cost
    vanished (65% → 75%). This is consistent with Lanchester-style
    concentration of fire.
+9. **A safety layer stops drones hitting the pilot, at no measurable cost.**
+   Once ship–ship collisions were made physical, drones hit the pilot in
+   22–35% of fights (up to 223 m/s), almost always while dogfighting. A
+   control-barrier safety layer (40 m keep-out radius plus a 2 s
+   straight-line look-ahead) removed every contact and nearly all near misses
+   in four scenarios with no detectable change in wins, survival or pilot
+   damage. Bubbles of 60–100 m cost protection (at 100 m pilot losses rose
+   from 8% to 32%), because defenders can no longer engage threats close to
+   the pilot.
 
 ## 1. Purpose
 
@@ -217,6 +226,35 @@ which may be stale.
 - Mean nearest-neighbour distance
 
 These are logged at 10 Hz in telemetry and plotted live (F3 twice).
+
+### 2.10 Ship–ship collisions and the drone safety layer — `src/core/World.js`, `src/swarm/DroneController.js`
+
+- **Collisions** (`CONFIG.collisions`, on by default; added 2026-11-28, so
+  results above that predate it had ships pass through each other). Ships are
+  spheres. Overlap is removed in proportion to the other ship's mass; the
+  normal relative velocity gets a perfectly inelastic impulse (momentum
+  conserved); each ship takes damage max(0, vₙ − 15 m/s) · 0.6, the same law
+  as asteroid hits. Locusts are excluded (they detonate by proximity).
+- **Safety layer** (`CONFIG.safety`, per-squad copy `Squad.safety`), applied
+  after the mission controller in every mode. With r and v the drone's
+  position and velocity relative to the leader and R = 40 m:
+  - *Barrier:* h = |r|² − R². The control barrier function condition
+    ḣ + αh = 2 r·v + α(|r|² − R²) ≥ 0 (α = 2 s⁻¹) is linear in v; violation
+    triggers an override.
+  - *Look-ahead:* t* = clamp(−r·v/|v|², 0, T) with T = 2 s; predicted miss
+    m = r + v t*. While closing, |m| < R triggers an override.
+  - *Override:* steer toward x + 200 m · m̂ (blended with r̂ inside the bubble)
+    at full throttle. Sideways is the cheap escape for a 20 g airframe: a
+    lateral dodge of R takes √(2R/a) ≈ 0.6 s, while stopping head-on from
+    223 m/s needs v²/2a ≈ 127 m.
+  - *Hold fire:* lasers are withheld when the leader is within 12 m of the
+    gun line (out to 1 km); flak when the leader is within 25 m of the line to
+    the target and nearer than it. (Friendly fire is off in the simulation, so
+    this matters for realism and trust rather than outcomes.)
+- **Metrics:** contacts (drone–leader collisions), near misses (drone enters
+  25 m of the leader, 20% hysteresis), safety overrides (rising edges) and
+  withheld-fire ticks, in Swarm Lab results, study results
+  (`wingNearMisses`, `wingContacts`) and the debrief.
 
 ## 3. Methodology
 
@@ -434,6 +472,47 @@ services groups one at a time.
   rose (−20 points at 2.7, −7 at 4, +10 at 6). A split rule gated on drones
   per cluster (for example split only when each disk gets ≥ 5) is the natural
   adaptive policy and the next test.
+
+**Drone–pilot collisions and the safety layer (n = 40 paired, ship
+collisions on).**
+
+| Scenario | Fights with a contact, off → on | Contacts / fight | Near misses / fight | Wins | Pilot damage |
+|---|---|---|---|---|---|
+| Attack, 8 drones vs 6 raiders | 35% → **0%** | 3.2 → 0 | 3.8 → 0 | 88% → 92% | 51 → 44 |
+| Defend, 8 vs 6 raiders | 22% → **0%** | 2.6 → 0 | 2.6 → 0 | 48% → 35% | 16 → 11 |
+| Defend, 12 vs 2 raiders + 32 locusts | 22% → **0%** | 2.3 → 0 | 3.4 → 0.1 | 72% → 78% | 101 → 111 |
+| Adaptive (screen), 12 vs 2 + 32 | 0% → 0% | 0 → 0 | 1.3 → 0.1 | 100% → 100% | 2 → 0 |
+
+- Fights with any contact: 14/0, 9/0 and 9/0 discordant pairs (McNemar
+  p < 0.001, 0.004, 0.004). Near misses fell in every scenario (each paired
+  CI excludes zero). No win, survival, time or pilot-damage difference was
+  significant (largest: defend vs raiders, wins 14/9, p = 0.41; kill share
+  86% → 72%).
+- Without the layer, contacts happened almost entirely in combat mode, where
+  drones use the dogfight AI that ignores the leader. The worst relative
+  speed at contact was 223 m/s. Formation keeping's soft 22 m repulsion
+  mostly worked; screening kept drones hundreds of metres out.
+
+**Keep-out radius sweep (Δ vs R = 40 m, n = 40 paired).**
+
+| R | Defend vs 6 raiders: Δpilot damage | Defend vs swarm: Δpilot damage | Defend vs swarm: pilot lost |
+|---|---|---|---|
+| 15 m | +1.2 [−13.3, +15.7] | +5.6 [−8.7, +19.9] | 5% |
+| 25 m | −7.9 [−18.8, +3.0] | +0.1 [−12.8, +13.1] | 2% |
+| 40 m | — | — | 8% |
+| 60 m | +20.0 [+2.1, +37.9] | +25.4 [+9.0, +41.8] | 15% |
+| 100 m | +36.0 [+16.7, +55.3] | +57.5 [+42.4, +72.7] | **32%** (11/1, p = 0.006) |
+
+- Every radius prevented all contacts; 15 m still allowed about 2.3 passes
+  within 25 m per fight. 25–40 m is the sweet spot. Larger bubbles keep
+  defenders away from the threats closest to the pilot: a safety-versus-
+  protection trade-off. 40 m stays the default as margin for a human pilot,
+  whose manoeuvres the straight-line look-ahead cannot predict.
+- Hold fire (on vs off, defend vs swarm): no measurable difference (wins 1/1,
+  Δdamage −1.8 [−4.8, +1.2]).
+- With collisions on and the layer on, the earlier headline results are
+  unchanged where checked (adaptive screen vs swarm: pilot damage 2 → 0,
+  100% wins).
 
 ## 5. Limitations
 

@@ -3,6 +3,7 @@
 import { Events } from './Events.js';
 import { Rng } from './rng.js';
 import { ProjectileSystem } from '../combat/Projectiles.js';
+import { CONFIG } from '../config.js';
 
 export class World {
   constructor(scene, seed = 1) {
@@ -14,6 +15,7 @@ export class World {
     this.time = 0;
     this.tick = 0;
     this.projectiles = new ProjectileSystem(this);
+    this.shipCollisions = CONFIG.collisions.ships; // ship–ship contact (locusts excluded: they detonate)
   }
 
   /**
@@ -49,6 +51,42 @@ export class World {
     for (const s of this.ships) s.step(dt);
     this.projectiles.step(dt);
     this._collideObstacles(dt);
+    if (this.shipCollisions) this._collideShips();
+  }
+
+  /**
+   * Ship–ship contact between spheres. Overlap is removed in proportion to the
+   * other ship's mass; the normal relative velocity gets a perfectly inelastic
+   * impulse (momentum conserved); each ship takes damage linear in the closing
+   * speed above a threshold, the same law as obstacle hits. Locusts are skipped
+   * (they detonate by proximity in Flock).
+   */
+  _collideShips() {
+    const S = this.ships, C = CONFIG.collisions;
+    for (let i = 0; i < S.length; i++) {
+      const a = S[i];
+      if (!a.alive || a.kind === 'locust') continue;
+      for (let j = i + 1; j < S.length; j++) {
+        const b = S[j];
+        if (!b.alive || b.kind === 'locust') continue;
+        const dx = a.position.x - b.position.x, dy = a.position.y - b.position.y, dz = a.position.z - b.position.z;
+        const minD = a.radius + b.radius, d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 >= minD * minD) continue;
+        const d = Math.sqrt(d2) || 1e-6, nx = dx / d, ny = dy / d, nz = dz / d;
+        const ma = a.flight.p.mass, mb = b.flight.p.mass, wa = mb / (ma + mb), wb = ma / (ma + mb);
+        const pen = minD - d;
+        a.position.x += nx * pen * wa; a.position.y += ny * pen * wa; a.position.z += nz * pen * wa;
+        b.position.x -= nx * pen * wb; b.position.y -= ny * pen * wb; b.position.z -= nz * pen * wb;
+        const vn = (a.velocity.x - b.velocity.x) * nx + (a.velocity.y - b.velocity.y) * ny + (a.velocity.z - b.velocity.z) * nz;
+        if (vn >= 0) continue; // already separating
+        // Inelastic: remove the normal relative velocity, split by mass.
+        a.velocity.x -= vn * nx * wa; a.velocity.y -= vn * ny * wa; a.velocity.z -= vn * nz * wa;
+        b.velocity.x += vn * nx * wb; b.velocity.y += vn * ny * wb; b.velocity.z += vn * nz * wb;
+        const speed = -vn, dmg = Math.max(0, speed - C.threshold) * C.damagePerMps;
+        this.events.emit('shipsCollided', { a, b, speed });
+        if (dmg > 0) { a.applyDamage(dmg, b, a.position); if (b.alive) b.applyDamage(dmg, a, b.position); }
+      }
+    }
   }
 
   _collideObstacles() {

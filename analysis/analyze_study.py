@@ -29,7 +29,7 @@ def ci(xs):
     return m, m - h, m + h, n
 
 METRICS = ['survived', 'time', 'kills', 'droneKills', 'damageTaken', 'hullEnd', 'accuracy', 'glocs',
-           'commands', 'commandsPerMin', 'autoDecisions', 'dronesLost']
+           'commands', 'commandsPerMin', 'autoDecisions', 'dronesLost', 'wingNearMisses', 'wingContacts']
 TLX = ['mental', 'physical', 'temporal', 'performance', 'effort', 'frustration', 'raw']
 
 def load(paths):

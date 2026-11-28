@@ -31,6 +31,9 @@ export class Telemetry {
     if (p && p.how) e.how = p.how;
     if (p && p.latency !== undefined && p.latency !== null) e.latency = +p.latency.toFixed(3);
     if (p && p.mode) e.mode = p.mode;
+    if (p && p.a && p.b) { e.a = p.a.id; e.b = p.b.id; }
+    if (p && typeof p.speed === 'number') e.speed = +p.speed.toFixed(1);
+    if (p && typeof p.distance === 'number') e.distance = +p.distance.toFixed(1);
     this.events.push(e);
   }
 

@@ -14,6 +14,7 @@
 //             that come within reach of the screen (head-on shots).
 import * as THREE from 'three';
 import { CommsNet } from './Comms.js';
+import { CONFIG } from '../config.js';
 
 const _u = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
@@ -78,6 +79,10 @@ export class Squad {
     // Split screen (optional): cluster incoming locusts by bearing (45° gate, ≤ 3 axes),
     // give each cluster a share of the wing proportional to its size, one disk per axis.
     this.screenSplit = false;
+    // Drone safety layer around the leader (see DroneController._safety); per-squad copy so the lab can vary it.
+    this.safety = { ...CONFIG.safety };
+    this.nearMisses = 0;             // drones entering safety.nearMiss of the leader (rising edges)
+    this._near = new Set();
     this.screenAxes = [];            // unit vectors, one per cluster (empty = single disk on threatAxis)
     this._screenGroup = new Map();   // drone → { k: axis index, j: index within that disk }  // m, sunflower-disk spacing constant (slot i at radius spacing·√(i+½))
     // Adaptive policy's response to a close swarm. 'screen' chosen on evidence:
@@ -161,6 +166,20 @@ export class Squad {
         const k = Math.floor(i / 2) + 1, side = i % 2 ? 1 : -1;
         return out.set(side * k * s, -3 * k, k * s * 0.9);
       }
+    }
+  }
+
+  /** Count drones entering the near-miss radius of the leader (hysteresis 20%). */
+  _trackNearMisses() {
+    const L = this.leader, R = this.safety.nearMiss;
+    if (!L || !L.alive) return;
+    for (const d of this.drones) {
+      if (!d.alive) { this._near.delete(d); continue; }
+      const dist = d.position.distanceTo(L.position);
+      if (dist < R && !this._near.has(d)) {
+        this._near.add(d); this.nearMisses++;
+        this.world.events.emit('wingNearMiss', { ship: d, distance: dist, speed: d.velocity.distanceTo(L.velocity) });
+      } else if (dist > R * 1.2) this._near.delete(d);
     }
   }
 
@@ -324,6 +343,7 @@ export class Squad {
     else if (this._screenSince === null) this._screenSince = this.world.time;
     this.overrideTimer = Math.max(0, this.overrideTimer - dt);
     this.net.step(dt, this.leader, this.drones, this.message);
+    this._trackNearMisses();
     this._assignTimer -= dt;
     if (this._assignTimer > 0) return;
     this._assignTimer = 0.5;

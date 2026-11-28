@@ -18,6 +18,8 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 | 8 | Deploying the screen long and then contracting it closer gave no robust benefit over staying at 500 m | Effects small, inconsistent in sign, no survival difference |
 | 9 | Swarms attacking from three directions raised pilot damage by 45–80 against a single screen | Δ +44.9 [+26.3, +63.4] and +79.7 [+44.8, +114.5], n = 40 |
 | 10 | Splitting the screen across attack directions protected the pilot but cost kills, and the cost depends on drones per disk | Damage reduction replicated in 4 of 4 scenarios; win cost is a trend |
+| 11 | Drones were flying into the pilot in up to a third of fights; a safety bubble with look-ahead stopped all of it at no measurable cost | Contacts 22–35% of fights → 0 (p ≤ 0.004); no significant change in wins or damage |
+| 12 | The safety bubble has a sweet spot: 25–40 m. At 100 m the pilot is lost four times as often | Pilot lost 8% → 32%, p = 0.006 |
 
 ## How the experiments were run
 
@@ -187,6 +189,43 @@ Split vs single screen, 3 directions:
 ### Interpretation
 
 Splitting turns a serial defense (one disk swinging between groups) into a parallel one. That always shortens the path from the threats to the pilot, but it divides the wing's fire. When each disk is too thin, it is overwhelmed: drones die and kills drop. This matches Lanchester's square law for aimed fire, where a force's effectiveness grows with the square of the number concentrated. The practical rule this suggests is to split only when each disk can get enough drones (around 5 or more here) and otherwise keep one screen. The split screen is off by default; it can be turned on in the Swarm Lab with `screenSplit`.
+
+## 10. Keeping the drones from hitting the pilot
+
+Until now ships could pass through each other, so a drone flying into the pilot did no harm and went unnoticed. I made ship-to-ship collisions physical (damage grows with the closing speed, the same rule as hitting an asteroid) and measured how often drones hit the pilot.
+
+**The problem.** Drones hit the pilot in 22–35% of fights in three of four scenarios, at relative speeds up to 223 m/s. Almost all of it happened while drones were dogfighting: they use the same combat AI as the raiders, which ignores the pilot, so a drone chasing something that is diving at the pilot follows it straight through the cockpit. Formation flying mostly kept clear, and the screen kept drones hundreds of metres away.
+
+**The fix: a safety layer that overrides every order.** It runs after whatever the drone was about to do:
+
+- **A keep-out bubble.** Each drone must keep 40 m from the pilot. The rule is a control barrier function: with r and v the drone's position and velocity relative to the pilot, it requires 2 r·v + α(|r|² − R²) ≥ 0. The condition is linear in the drone's velocity and lets a drone come as close as it likes as long as it isn't heading in.
+- **A 2-second look-ahead.** Each drone projects both ships forward in straight lines; if the predicted closest approach is inside the bubble, it dodges sideways. Sideways is the cheap escape for a 20 g drone: it can sidestep 40 m in about 0.6 s, while stopping head-on from 223 m/s would take about 127 m. The drones always do the dodging, because the pilot can only pull 9 g.
+- **Hold fire** when the pilot is near a drone's line of fire.
+
+**Results (40 paired seeds per scenario):**
+
+| Scenario | Fights with a drone hitting the pilot | Near misses (< 25 m) per fight | Wins | Pilot damage |
+|---|---|---|---|---|
+| Attack, 8 drones vs 6 raiders | 35% → **0%** | 3.8 → 0 | 88% → 92% | 51 → 44 |
+| Defend, 8 drones vs 6 raiders | 22% → **0%** | 2.6 → 0 | 48% → 35% | 16 → 11 |
+| Defend, 12 drones vs swarm | 22% → **0%** | 3.4 → 0.1 | 72% → 78% | 101 → 111 |
+| Adaptive screen, 12 drones vs swarm | 0% → 0% | 1.3 → 0.1 | 100% → 100% | 2 → 0 |
+
+The drop in contacts is highly significant in every scenario where they occurred (p ≤ 0.004). None of the changes in wins, survival or pilot damage was significant. The largest was fewer wins when defending against raiders (not significant, p = 0.41), so that is worth watching.
+
+**How big should the bubble be?** Every radius from 15 to 100 m prevented all collisions, but:
+
+| Bubble radius | 15 m | 25 m | 40 m | 60 m | 100 m |
+|---|---|---|---|---|---|
+| Near misses per fight (vs swarm) | 2.5 | 0.4 | 0.1 | 0 | 0 |
+| Δpilot damage vs 40 m (vs swarm) | +5.6 | +0.1 | — | **+25.4** | **+57.5** |
+| Pilot lost (vs swarm) | 5% | 2% | 8% | 15% | **32%** |
+
+A bubble that is too big keeps the drones from defending the space closest to the pilot, which is exactly where the last locusts arrive. 25–40 m gives safety without that cost, and 40 m is the default because a human pilot's turns are not straight lines. Holding fire made no measurable difference.
+
+**For the white paper:** this is a clean safety-versus-protection trade-off, and near misses are now logged in study mode (`wingNearMisses`, `wingContacts`) and in the debrief. Near misses probably erode a pilot's trust in the wing even when nothing is hit, which is a testable hypothesis with human participants.
+
+Note: the results in sections 1–9 were measured before ship collisions existed. Where re-checked (the adaptive screen against swarms), they are unchanged.
 
 ## Other observations
 

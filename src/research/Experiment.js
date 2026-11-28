@@ -49,6 +49,10 @@ export const SWEEPABLE = {
   swarmSpread: { label: 'swarm axes azimuth spread (deg)', apply: (o, v) => { o.swarmSpread = v; } },
   swarmStagger: { label: 'swarm group arrival stagger (s)', apply: (o, v) => { o.swarmStagger = v; } },
   screenSplit: { label: 'split screen across threat axes (0/1)', apply: (o, v) => { o.screenSplit = !!v; } },
+  safety: { label: 'drone safety layer around leader (0/1)', apply: (o, v) => { o.safety = { ...(o.safety || {}), enabled: !!v }; } },
+  safetyRadius: { label: 'safety keep-out radius (m)', apply: (o, v) => { o.safety = { ...(o.safety || {}), radius: v }; } },
+  holdFire: { label: 'hold fire when leader near line of fire (0/1)', apply: (o, v) => { o.safety = { ...(o.safety || {}), holdFire: !!v }; } },
+  shipCollisions: { label: 'ship–ship collisions (0/1)', apply: (o, v) => { o.shipCollisions = !!v; } },
 };
 
 /**
@@ -77,7 +81,7 @@ class SimOperator {
   }
 }
 
-export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', commsOver = null, droneGLimit = null, opLatency = 2.5, opAccept = 0.8, flak = CONFIG.drone.flak.enabled, raiderSkill = 0.6, leaderSkill = 0.6, screenRange = null, screenSpacing = null, screenHold = null, screenContractAfter = null, swarmAxes = 1, swarmSpread = 360, swarmStagger = 0, screenSplit = false, maxTime = 180, withAsteroids = true, world: hostWorld = null, withMesh = false }) {
+export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', commsOver = null, droneGLimit = null, opLatency = 2.5, opAccept = 0.8, flak = CONFIG.drone.flak.enabled, raiderSkill = 0.6, leaderSkill = 0.6, screenRange = null, screenSpacing = null, screenHold = null, screenContractAfter = null, swarmAxes = 1, swarmSpread = 360, swarmStagger = 0, screenSplit = false, safety = null, shipCollisions = CONFIG.collisions.ships, maxTime = 180, withAsteroids = true, world: hostWorld = null, withMesh = false }) {
   // Headless by default; the game passes its own world (withMesh) to spectate a trial in 3D.
   let world;
   if (hostWorld) {
@@ -109,6 +113,8 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
   if (screenHold !== null) squad.screenHold = screenHold;
   if (screenContractAfter !== null) squad.screenContractAfter = screenContractAfter;
   squad.screenSplit = screenSplit;
+  if (safety) Object.assign(squad.safety, safety);
+  world.shipCollisions = shipCollisions;
   for (let i = 0; i < drones; i++) {
     const d = createDrone(world, { name: `D${i + 1}`, withMesh, flak });
     if (droneGLimit) d.flight.p = { ...d.flight.p, gLimit: droneGLimit, rcsThrust: d.flight.p.mass * Math.min(150, droneGLimit * 9.81) };
@@ -153,12 +159,18 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
     outcome: 'timeout', time: 0, raidersKilled: 0, killsByLeader: 0, killsByDrones: 0, dronesLost: 0,
     leaderDamage: 0, droneDamage: 0, glocs: 0, maxLeaderStrain: 0,
     shots: { blue: 0, red: 0 }, hits: { blue: 0, red: 0 }, firstKillTime: null,
+    leaderDroneContacts: 0, maxContactSpeed: 0, leaderRammed: 0,
   };
   const ev = world.events;
   ev.on('laserFired', ({ ship }) => { m.shots[ship.team]++; });
   ev.on('boltHit', ({ bolt }) => { m.hits[bolt.team]++; });
   ev.on('shipDamaged', ({ ship, amount }) => { if (ship === leader) m.leaderDamage += amount; else if (ship.kind === 'drone') m.droneDamage += amount; });
   ev.on('pilotGLOC', ({ ship }) => { if (ship === leader) m.glocs++; });
+  ev.on('shipsCollided', ({ a, b, speed }) => {
+    const other = a === leader ? b : b === leader ? a : null;
+    if (!other) return;
+    if (other.kind === 'drone') { m.leaderDroneContacts++; m.maxContactSpeed = Math.max(m.maxContactSpeed, speed); } else m.leaderRammed++;
+  });
   ev.on('shipDestroyed', ({ ship, source }) => {
     if (ship.team === 'red') {
       m.raidersKilled++;
@@ -189,7 +201,8 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
     },
     result() {
       const ps = squad.proposalStats;
-      return { ...m, autoDecisions: squad.autoDecisions, proposals: ps.proposed, approved: ps.accepted, vetoed: ps.vetoed, autoExecuted: ps.autoExecuted, expired: ps.expired, msgsSent: squad.net.sent, msgsLost: squad.net.lost, leaderHullEnd: Math.max(0, leader.hull), accuracyBlue: m.shots.blue ? m.hits.blue / m.shots.blue : 0, accuracyRed: m.shots.red ? m.hits.red / m.shots.red : 0 };
+      const dc = squad.drones.map((d) => d.controller);
+      return { ...m, nearMisses: squad.nearMisses, safetyOverrides: dc.reduce((s, c) => s + (c.safetyOverrides || 0), 0), holdFires: dc.reduce((s, c) => s + (c.holdFires || 0), 0), autoDecisions: squad.autoDecisions, proposals: ps.proposed, approved: ps.accepted, vetoed: ps.vetoed, autoExecuted: ps.autoExecuted, expired: ps.expired, msgsSent: squad.net.sent, msgsLost: squad.net.lost, leaderHullEnd: Math.max(0, leader.hull), accuracyBlue: m.shots.blue ? m.hits.blue / m.shots.blue : 0, accuracyRed: m.shots.red ? m.hits.red / m.shots.red : 0 };
     },
   };
 }
@@ -222,6 +235,9 @@ export function summarize(trials) {
     accBlue: mean(trials.map((t) => t.accuracyBlue)), accRed: mean(trials.map((t) => t.accuracyRed)),
     autoDecisions: mean(trials.map((t) => t.autoDecisions || 0)),
     proposals: mean(trials.map((t) => t.proposals || 0)),
+    contacts: mean(trials.map((t) => t.leaderDroneContacts || 0)), contactTrials: trials.filter((t) => t.leaderDroneContacts > 0).length / n,
+    nearMisses: mean(trials.map((t) => t.nearMisses || 0)), safetyOverrides: mean(trials.map((t) => t.safetyOverrides || 0)),
+    holdFires: mean(trials.map((t) => t.holdFires || 0)), rammed: mean(trials.map((t) => t.leaderRammed || 0)),
   };
 }
 
@@ -257,5 +273,7 @@ export function pairedCompare(A, B) {
     aOnlySurv: sb, bOnlySurv: sc, pSurvival: mcnemarExact(sb, sc),
     dTime: pairedDiff(pairs.map(([x]) => x.time), pairs.map(([, y]) => y.time)),
     dLeaderDamage: pairedDiff(pairs.map(([x]) => x.leaderDamage), pairs.map(([, y]) => y.leaderDamage)),
+    dContacts: pairedDiff(pairs.map(([x]) => x.leaderDroneContacts || 0), pairs.map(([, y]) => y.leaderDroneContacts || 0)),
+    dNearMisses: pairedDiff(pairs.map(([x]) => x.nearMisses || 0), pairs.map(([, y]) => y.nearMisses || 0)),
   };
 }

@@ -110,6 +110,9 @@ go through `Squad.command()`: an order in the proposal's family approves it,
 and any other order vetoes it.
 
 ## Swarm / drones
+Every drone's controls pass through `DroneController._safety` (keep-out
+barrier around the leader, look-ahead dodge, hold fire) after its mission
+logic. New drone behaviours must not bypass it; tune it via `CONFIG.safety`.
 Drones are optional for gameplay (off by default). A drone is a `Ship` with
 `team: 'blue'`, no `pilot` (uncrewed, so a much higher `gLimit`) and a
 controller that takes squad orders. Squad commands (`squadAttack`,
