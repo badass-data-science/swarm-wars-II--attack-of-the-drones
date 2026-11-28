@@ -87,6 +87,10 @@ ui/Menus             DOM menus and the controls/calibration screen
 - **Input.** Never read `navigator.getGamepads()` outside `InputManager`.
   Add new actions to `input/bindings.js` (all three default profiles plus
   `KEYBOARD`).
+- **Control names in text.** Never hard-code "RT", "A", "D-pad" etc. in
+  player-facing text. Use `input/labels.js` (`actionLabel`, `bindingLabel`),
+  which names the bound control as printed on the connected device (the owner
+  uses a Logitech Dual Action, whose buttons are numbered 1–12).
 - **Control conventions** follow flight-sim and console fighter norms. See the
   README table. Do not invert defaults.
 - **Physics.** Keep it linear where possible. Document any new nonlinear term
