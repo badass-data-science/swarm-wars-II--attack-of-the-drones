@@ -25,8 +25,41 @@ function design() {
   };
 }
 
+/**
+ * ?branchOverrides=1: counterfactual trust calibration. For every seed, run the factual
+ * engagement, then re-run it once per override k and arm (?branchArms=suppress,5 by
+ * default), changing only that override: 'suppress' = it is never issued; a number = it
+ * holds that many seconds. Determinism makes each re-run an exact branch at the override.
+ * Rows (k = −1 for the factual run) go to the hidden labtrials element.
+ */
+async function runBranches(d) {
+  const arms = (q.get('branchArms') || 'suppress,5').split(',').map((a) => (a === 'suppress' ? a : parseFloat(a)));
+  const rows = [];
+  const t0 = performance.now();
+  const summary = (r) => ({ outcome: r.outcome, time: +r.time.toFixed(2), leaderDamage: +r.leaderDamage.toFixed(2), dronesLost: r.dronesLost, overrides: r.overrides });
+  for (let s = 1; s <= d.seeds; s++) {
+    const base = { ...d, drones: d.drones[0], order: d.orders[0], comms: d.comms[0], seed: SEED_BASE + s };
+    for (const [k, v] of FIXED) SWEEPABLE[k].apply(base, v);
+    const play = async (opts) => { const tr = createTrial(opts); while (!tr.step(1200)) await new Promise((r) => setTimeout(r, 0)); return tr.result(); };
+    const f = await play(base);
+    rows.push({ seed: base.seed, k: -1, arm: null, ...summary(f), log: f.overrideLog });
+    for (const ev of f.overrideLog) {
+      for (const arm of arms) {
+        const r = await play({ ...base, overrideArms: { [ev.k]: arm } });
+        rows.push({ seed: base.seed, k: ev.k, arm, ...summary(r), event: ev });
+      }
+    }
+    $('progress').textContent = `seed ${s}/${d.seeds}, ${rows.length} runs (${((performance.now() - t0) / 1000).toFixed(1)} s)`;
+  }
+  $('progress').textContent += '  — done';
+  const tr = document.createElement('pre');
+  tr.id = 'labtrials'; tr.style.display = 'none'; tr.textContent = JSON.stringify(rows);
+  document.body.append(tr);
+}
+
 async function run() {
   const d = design();
+  if (q.has('branchOverrides')) { await runBranches(d); return; }
   trials = [];
   const cells = [];
   const sweep = d.sweepParam && d.sweepValues.length ? d.sweepValues : [null];
