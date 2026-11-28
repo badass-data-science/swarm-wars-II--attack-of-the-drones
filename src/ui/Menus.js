@@ -6,6 +6,7 @@ import { COMMS_MODES } from '../swarm/Comms.js';
 import { AUTONOMY, AUTONOMY_LABEL } from '../swarm/Squad.js';
 import { DEFAULT_PROTOCOL, PROTOCOLS, TLX_SCALES } from '../research/Study.js';
 import { bindingLabel, rawButtonLabel, controlsRows, padStyle } from '../input/labels.js';
+import { TITLE, SUBTITLE, TEASER, STORY } from './story.js';
 const DA_EXAMPLE = { id: 'Logitech Dual Action (Vendor: 046d Product: c216)', mapping: 'standard' };
 const XBOX_EXAMPLE = { id: 'Xbox controller', mapping: 'standard' };
 
@@ -124,7 +125,8 @@ export class Menus {
     };
     window.addEventListener('keydown', go, true);
     window.addEventListener('pointerdown', go, true);
-    this._panel('STARFIGHTER', 'Cockpit combat prototype — swarm research testbed', [], el('div', { class: 'help', html: `
+    this._panel(TITLE.toUpperCase(), SUBTITLE, [], el('div', { class: 'help', html: `
+      <p><em>${TEASER}</em></p>
       <p style="font-size:18px;color:#7dffc4">Click or press any key to begin</p>
       <p>(Browsers only enable sound after a mouse click or key press — a gamepad button doesn't count.)</p>
       <p>Then press a button on your joystick so the browser exposes it.</p>` }));
@@ -136,7 +138,8 @@ export class Menus {
     const extra = el('div', {}, this._deviceLine(), help);
     const g = this.game;
     const ids = Object.keys(CONFIG.difficulty);
-    this._panel('STARFIGHTER', 'Cockpit combat prototype — swarm research testbed', [
+    this._panel(TITLE.toUpperCase(), `${SUBTITLE} — a Secret Lab™ swarm research testbed`, [
+      ['Mission briefing (the story so far)', () => this.showStory()],
       ['Flight School (start here)', () => g.startGame({ scenario: 'school' })],
       [`Combat — ${g.difficulty.label}`, () => g.startGame({ scenario: 'combat' })],
       [`Difficulty: ${g.difficulty.label}  (change)`, () => { g.setDifficulty(ids[(ids.indexOf(g.difficultyId) + 1) % ids.length]); const f = this.focus; this.showMain(); this._setFocus(f); }],
@@ -156,6 +159,13 @@ export class Menus {
       ['Load replay file…', () => g.loadReplayFile()],
       ['Research study mode…', () => this.showStudyStart()],
     ], extra);
+  }
+
+  /** Fictional backstory (src/ui/story.js). */
+  showStory() {
+    this.current = 'story';
+    const body = el('div', { class: 'help story' }, el('p', {}, el('em', {}, TEASER)), ...STORY.map((t) => el('p', {}, t)));
+    this._panel('MISSION BRIEFING', `${TITLE}: ${SUBTITLE}`, [['Back', () => this.showMain()]], body, true);
   }
 
   showPause() {

@@ -1,7 +1,8 @@
 # AGENTS.md: guide for AI agents and contributors
 
 ## What this is
-A browser-based cockpit starfighter game that doubles as a **human–swarm
+*Swarm Wars II: Attack of the Drones* (formerly "Starfighter") is a
+browser-based cockpit starfighter game that doubles as a **human–swarm
 interaction research testbed**. The owner is a systems scientist, so favor
 physically meaningful models, linear approximations, measurable quantities,
 SI units, reproducibility and telemetry over arcade hacks.
@@ -128,6 +129,11 @@ above 0 for AI means the G limiter is broken. Trace scripts can go in `.smoke/`
 - Don't put `//` comments in the middle of a line you generate with string
   replacement; it once swallowed an `else` branch.
 - `Waves.start()` reads `game.run.firstWave` (used by the LOA study protocol).
+- The game was renamed from "Starfighter". Storage keys (`starfighter.*` in
+  localStorage), the study bundle `kind: 'starfighter-study'` and download
+  file prefixes keep the old name on purpose, so saved bindings, settings and
+  existing data files keep working. The title and story live in
+  `src/ui/story.js` (README carries the same story; keep them in step).
 - Spectating reuses the game's `World`. Anything pooled in the World must be
   reset in `clear()` (see the bolt-pool cursor), or spectated trials diverge
   from the lab.

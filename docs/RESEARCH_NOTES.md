@@ -1,4 +1,4 @@
-# Research notes: Starfighter as a human–swarm interaction testbed
+# Research notes: Swarm Wars II as a human–swarm interaction testbed
 
 These are working notes toward a white paper. They document the models,
 methodology, validation evidence and preliminary results. Equations reflect the

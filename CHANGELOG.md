@@ -1,10 +1,14 @@
 # Changelog
 
-All notable changes to Starfighter, the cockpit combat game and human–swarm research testbed. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project has no numbered releases yet, so entries are grouped by date, newest first. Research results behind each change are in [docs/FINDINGS.md](docs/FINDINGS.md) and [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md).
+All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfighter"), the cockpit combat game and human–swarm research testbed. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project has no numbered releases yet, so entries are grouped by date, newest first. Research results behind each change are in [docs/FINDINGS.md](docs/FINDINGS.md) and [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md).
 
 ## 2026-11-28
 
+### Added
+- Fictional backstory: the Secret Lab™, Our Heroine and the Locust Syndicate. The start screen shows a one-line teaser; the full story is under **Mission briefing** in the main menu and in the README.
+
 ### Changed
+- Renamed the game from "Starfighter" to *Swarm Wars II: Attack of the Drones* (there was never a Swarm Wars I). Saved bindings, settings and data files keep working: internal storage keys and file prefixes still use the old name.
 - Gender-neutral language throughout the game, code comments and documentation: "manned" and "unmanned" are now "crewed" and "uncrewed" (for example "crewed raiders", "uncrewed drones", "crewed–uncrewed teaming"), and "wingman commands" is now "wing commands".
 - Controls are now named the way the connected controller labels them. With a Logitech Dual Action you see "button 8" and "D-pad ← (the cross-shaped pad, upper left)" instead of Xbox names such as "RT". This applies in Flight School, the HUD hints, the main-menu controls reference and the calibration screen, and it follows any remapping.
 - The calibration screen's live button readout shows the numbers printed on the controller instead of the browser's internal indices.

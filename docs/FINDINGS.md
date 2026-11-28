@@ -1,6 +1,6 @@
-# Findings: human–swarm supervision in the Starfighter testbed
+# Findings: human–swarm supervision in Swarm Wars II
 
-Preliminary simulation results from the Starfighter testbed, a cockpit starfighter game built to study how one human pilot supervises a wing of uncrewed drones. Models, equations and full methods are in [RESEARCH_NOTES.md](RESEARCH_NOTES.md); this page summarizes what the experiments have shown so far.
+Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a cockpit starfighter game built to study how one human pilot supervises a wing of uncrewed drones. Models, equations and full methods are in [RESEARCH_NOTES.md](RESEARCH_NOTES.md); this page summarizes what the experiments have shown so far.
 
 > **Caveat.** Every result here comes from the Swarm Lab, where a FighterAI leader (skill 0.6) stands in for the human pilot. The results describe the swarm and its policies under a competent but non-strategic leader. They do not predict human performance; that is what study mode is for.
 

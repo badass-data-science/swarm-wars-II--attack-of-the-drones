@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Analyze Starfighter study bundles (starfighter-study-*.json).
+"""Analyze Swarm Wars II study bundles (starfighter-study-*.json; the file prefix predates the rename).
 
 Standard library only. Produces:
   * trials.csv              one row per participant x trial (tidy/long format)

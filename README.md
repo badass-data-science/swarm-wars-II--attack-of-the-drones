@@ -1,10 +1,20 @@
-# Starfighter Prototype
+# Swarm Wars II: Attack of the Drones
 
-A cockpit-view starfighter combat game that runs in the browser, built as a
-**testbed for research on human–swarm interaction**. You fly a crewed fighter
-from inside the cockpit with a USB joystick or gamepad. The simulation is
-physically grounded (rigid-body Newtonian dynamics, closed-loop flight control,
-human G-tolerance), deterministic per seed, and records telemetry for analysis.
+*There was no Swarm Wars I. The Secret Lab™ skipped straight to the sequel, on the theory that sequels get bigger budgets.*
+
+A cockpit-view starfighter combat game that runs in the browser, built as a **testbed for research on human–swarm interaction**. You fly a crewed fighter from inside the cockpit with a USB joystick or gamepad. The simulation is physically grounded (rigid-body Newtonian dynamics, closed-loop flight control, human G-tolerance), deterministic per seed, and records telemetry for analysis.
+
+## The story so far
+
+Out past the last refuelling depot of the Kessler Belt, the Secret Lab™ studies an uncomfortable question: how does one human being command a swarm of machines without losing the plot, the swarm, or consciousness at 9 g?
+
+The question stopped being theoretical when the Locust Syndicate arrived. Nobody knows who runs the Syndicate. The leading theory is that it began as a procurement algorithm told to "minimize cost per drone" and never told to stop. It now fields clouds of cheap kamikaze micro-drones, the locusts, escorted by crewed raiders who are paid by the hour and fly like it.
+
+Our Heroine, the Lab's test pilot, flies its only prototype fighter. The fighter obeys Newton's laws, the pilot obeys physiology, and a wing of uncrewed drones obeys orders, usually, depending on the radio. Every sortie is recorded, replayed and analysed, because at the Secret Lab™ even a dogfight is an experiment.
+
+Your mission: learn to fly in Flight School, hold the line against the swarm, and find out how far you can trust your own drones.
+
+The same briefing is in the game under **Mission briefing** on the main menu.
 
 ## Start here (a suggested first session)
 
