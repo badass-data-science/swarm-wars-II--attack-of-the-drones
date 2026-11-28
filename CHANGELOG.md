@@ -5,6 +5,7 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 ## 2026-11-28
 
 ### Added
+- Gated split screen (`Squad.screenSplitMin`, Swarm Lab parameter `splitGate`): the wing splits its screen across attack directions only if every disk would get at least N drones. Tested and documented (docs/FINDINGS.md section 11); the split stays off by default.
 - Ship-to-ship collisions: ships now collide instead of passing through each other, with damage that grows with closing speed (same rule as asteroids). Locusts still detonate by proximity.
 - Drone safety layer: every drone keeps a 40 m bubble around the pilot (a control barrier function), looks 2 s ahead and dodges sideways if its path would enter the bubble, and holds fire when the pilot is near its line of fire. It applies in every order and mode. Drone collisions with the pilot fell from 22–35% of fights to none, with no measurable cost.
 - Near misses, safety dodges and collisions are shown in the debrief and recorded in telemetry, study results (`wingNearMisses`, `wingContacts`) and Swarm Lab results; new Swarm Lab parameters `safety`, `safetyRadius`, `holdFire` and `shipCollisions`.
@@ -18,6 +19,7 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 - The README controls table now leads with the Logitech Dual Action and explains where each numbered button and the D-pad are; Xbox names are in their own column.
 
 ### Fixed
+- Watching a Swarm Lab trial in 3D ignored most newer lab parameters (multi-axis attacks, split screen, safety settings and others), so the wrong scenario was shown. The spectate view now applies every lab parameter in the link.
 - The replay hint said T/Y switch the camera; the keys are R/T.
 
 ## 2026-11-27
