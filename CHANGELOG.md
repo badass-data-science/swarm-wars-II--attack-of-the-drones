@@ -5,6 +5,8 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 ## 2026-11-28
 
 ### Added
+- Threat-aware split rule for the screen (`Squad.screenSplitRule = 'threat'`): groups are weighed by urgency (size ÷ time to arrival), each disk gets at least 3 drones, and the split skips small groups and later waves. Swarm Lab parameters `splitRule` (0 single, 1 always split, 2 gate 4, 3 threat-aware, 4 urgency allocation only) and `swarmMainShare` (uneven group sizes). Results in docs/FINDINGS.md section 12; the split stays off by default.
+- Swarm Lab paired comparisons now include the difference in drones lost.
 - Seeds you can reuse: the mission debrief shows the run's seed, settings and simulation version; **Fly this scenario again (same seed)** in the pause and game-over menus; **Next mission seed** in the main menu.
 - Simulation version fingerprint (`sim-…-cfg-…`, a hash of the simulation code and settings) recorded in replays, telemetry, study bundles and Swarm Lab results. Loading a replay from a different version shows a warning, and the study analysis script warns about mixed versions.
 - Telemetry exports now include the run's seed and full settings, so a telemetry file alone is enough to set the scenario up again.

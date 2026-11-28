@@ -50,6 +50,8 @@ export const SWEEPABLE = {
   swarmSpread: { label: 'swarm axes azimuth spread (deg)', apply: (o, v) => { o.swarmSpread = v; } },
   swarmStagger: { label: 'swarm group arrival stagger (s)', apply: (o, v) => { o.swarmStagger = v; } },
   screenSplit: { label: 'split screen across threat axes (0/1)', apply: (o, v) => { o.screenSplit = !!v; } },
+  splitRule: { label: 'split rule: 0 single, 1 always split, 2 gate 4/disk, 3 threat-aware, 4 urgency allocation only (no filters)', apply: (o, v) => { o.screenSplit = v >= 1; o.screenSplitMin = v === 2 ? 4 : 0; o.screenSplitRule = v >= 3 ? 'threat' : 'proportional'; if (v === 4) o.splitThreat = { minShare: 0, minN: 1, overlap: Infinity, horizon: Infinity }; } },
+  swarmMainShare: { label: 'share of locusts in the main group (0 = even groups)', apply: (o, v) => { o.swarmMainShare = v; } },
   splitGate: { label: 'split gate: −1 single screen, 0 always split, N split only if every disk gets ≥ N drones', apply: (o, v) => { o.screenSplit = v >= 0; o.screenSplitMin = Math.max(0, v); } },
   safety: { label: 'drone safety layer around leader (0/1)', apply: (o, v) => { o.safety = { ...(o.safety || {}), enabled: !!v }; } },
   safetyRadius: { label: 'safety keep-out radius (m)', apply: (o, v) => { o.safety = { ...(o.safety || {}), radius: v }; } },
@@ -83,7 +85,7 @@ class SimOperator {
   }
 }
 
-export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', commsOver = null, droneGLimit = null, opLatency = 2.5, opAccept = 0.8, flak = CONFIG.drone.flak.enabled, raiderSkill = 0.6, leaderSkill = 0.6, screenRange = null, screenSpacing = null, screenHold = null, screenContractAfter = null, swarmAxes = 1, swarmSpread = 360, swarmStagger = 0, screenSplit = false, screenSplitMin = 0, safety = null, shipCollisions = CONFIG.collisions.ships, maxTime = 180, withAsteroids = true, world: hostWorld = null, withMesh = false }) {
+export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', commsOver = null, droneGLimit = null, opLatency = 2.5, opAccept = 0.8, flak = CONFIG.drone.flak.enabled, raiderSkill = 0.6, leaderSkill = 0.6, screenRange = null, screenSpacing = null, screenHold = null, screenContractAfter = null, swarmAxes = 1, swarmSpread = 360, swarmStagger = 0, screenSplit = false, screenSplitMin = 0, screenSplitRule = 'proportional', splitThreat = null, swarmMainShare = 0, safety = null, shipCollisions = CONFIG.collisions.ships, maxTime = 180, withAsteroids = true, world: hostWorld = null, withMesh = false }) {
   // Headless by default; the game passes its own world (withMesh) to spectate a trial in 3D.
   let world;
   if (hostWorld) {
@@ -116,6 +118,8 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
   if (screenContractAfter !== null) squad.screenContractAfter = screenContractAfter;
   squad.screenSplit = screenSplit;
   squad.screenSplitMin = screenSplitMin;
+  squad.screenSplitRule = screenSplitRule;
+  if (splitThreat) Object.assign(squad.splitThreat, splitThreat);
   if (safety) Object.assign(squad.safety, safety);
   world.shipCollisions = shipCollisions;
   for (let i = 0; i < drones; i++) {
@@ -146,7 +150,9 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
     const az0 = swarmSpread >= 360 ? 0 : -dAz * (K - 1) / 2;
     const rel0 = lc.clone().sub(leader.position), yAxis = new THREE.Vector3(0, 1, 0);
     for (let i = 0; i < locusts; i++) {
-      const k = i % K;
+      // Even groups (i mod K), or a main group of swarmMainShare·N with the rest spread over the others.
+      const nMain = swarmMainShare > 0 && K > 1 ? Math.round(swarmMainShare * locusts) : 0;
+      const k = nMain ? (i < nMain ? 0 : 1 + ((i - nMain) % (K - 1))) : i % K;
       const jitter = rng.unitVector(_v).multiplyScalar(rng.range(10, 120)).clone();
       const a = az0 + k * dAz;
       const rel = rel0.clone().applyAxisAngle(yAxis, a).add(jitter);
@@ -278,5 +284,7 @@ export function pairedCompare(A, B) {
     dLeaderDamage: pairedDiff(pairs.map(([x]) => x.leaderDamage), pairs.map(([, y]) => y.leaderDamage)),
     dContacts: pairedDiff(pairs.map(([x]) => x.leaderDroneContacts || 0), pairs.map(([, y]) => y.leaderDroneContacts || 0)),
     dNearMisses: pairedDiff(pairs.map(([x]) => x.nearMisses || 0), pairs.map(([, y]) => y.nearMisses || 0)),
+    dDronesLost: pairedDiff(pairs.map(([x]) => x.dronesLost), pairs.map(([, y]) => y.dronesLost)),
+    dWins: pairs.reduce((a, [x, y]) => a + (y.outcome === 'win') - (x.outcome === 'win'), 0),
   };
 }

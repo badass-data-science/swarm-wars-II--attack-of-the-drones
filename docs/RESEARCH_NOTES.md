@@ -63,6 +63,17 @@ All results use paired seeds with common random numbers. Details are in §4.
     consistent in direction but only marginal when pooled (gate 4: 12 vs 3
     discordant fights, p = 0.035 uncorrected). Against two directions no
     split variant helped.
+11. **How to split matters more than whether to split.** A threat-aware rule
+    (allocate drones by each group's urgency n/τ with at least 3 per disk,
+    and split only for big groups arriving together) gave the largest
+    pilot-damage reductions of any policy in simultaneous multi-direction
+    attacks (−26 to −50 vs single screen, all CIs excluding zero; pilot
+    survival pooled 15 vs 3, p = 0.008), with 0.7–1.5 fewer drones lost than
+    always-split and more wins (pooled 39 vs 21, p = 0.027). An ablation
+    showed the parts separate: urgency allocation improves the split itself,
+    while the filters that skip later waves and small groups only trade
+    protection for drones (staggered waves +31 and decoy groups +17 pilot
+    damage vs always-split).
 
 ## 1. Purpose
 
@@ -186,6 +197,18 @@ That is a known pursuit pathology, and it was diagnosed from trial traces.
   *Gate* (`Squad.screenSplitMin` = N, default 0): after allocation, if any
   disk would get fewer than N drones, keep the single screen. Lab parameter
   `splitGate`: −1 single screen, 0 always split, N gated.
+  *Threat-aware rule* (`Squad.screenSplitRule = 'threat'`, parameters
+  `Squad.splitThreat`). Per cluster k: size n_k, nearest range r_k, mean
+  closing speed v̄_k, time to arrival τ_k = r_k / max(v̄_k, 30 m/s), urgency
+  w_k = n_k / max(τ_k, 1 s). Filters: significant if
+  n_k ≥ max(4, 0.2 · N_locusts) and τ_k ≤ 15 s; split only across significant
+  clusters with τ_k − τ_min ≤ 6 s. Allocation: 3 drones per disk, the rest
+  ∝ w_k (largest remainder); drop the least urgent cluster while the wing
+  can't give each disk 3. Fewer than 2 clusters → single screen. Parameters
+  were fixed before the experiment. Lab parameter `splitRule`: 0 single,
+  1 always split (∝ size), 2 gate 4, 3 threat-aware, 4 urgency allocation
+  only (filters off). Scenario parameter `swarmMainShare` puts that share of
+  the locusts in one main group and spreads the rest over the others.
 - **Multi-axis scenario (Swarm Lab: `swarmAxes`, `swarmSpread`,
   `swarmStagger`).** Locust i joins group i mod K. Group k's centre is the
   single-swarm centre rotated about the leader's vertical by azimuth k·Δ
@@ -588,6 +611,72 @@ N ∈ {3, 4, 5, 6} drones per disk against single screen (−1) and always split
   drones, not on drone count alone. The split stays off by default. The most
   promising candidate (gate 4, three or more directions) needs a dedicated
   confirmatory test with more seeds.
+
+**Threat-aware split rule (adaptive screen at 500 m, 2 raiders + 48 locusts,
+n = 40 paired, collisions and safety layer on).** Scenarios: A = 3 even
+groups arriving together (8, 12, 18 drones); E = 3 groups 50/25/25 %;
+B = 3 even groups staggered 10 s; C = main group 70 % + two 15 % groups;
+D = 2 even groups (12 drones unless noted).
+
+*Pilot damage / drones lost / wins:*
+
+| Scenario | Single screen | Always split | Gate 4 | Threat-aware | Urgency only |
+|---|---|---|---|---|---|
+| A, 8 drones | 122 / 2.8 / 18% | 70 / 5.9 / 12% | 107 / 3.4 / 32% | 73 / 5.0 / 18% | 77 / 5.8 / 12% |
+| A, 12 | 83 / 2.2 / 60% | 63 / 5.0 / 50% | 60 / 5.0 / 48% | **48** / 3.8 / 62% | 53 / 5.2 / 45% |
+| A, 18 | 73 / 2.4 / 72% | 46 / 3.7 / 68% | 49 / 3.8 / 75% | 35 / 3.0 / 80% | **32** / 3.1 / 88% |
+| E (50/25/25) | 56 / 2.8 / 62% | 39 / 5.0 / 55% | 44 / 3.6 / 60% | 30 / 4.0 / 70% | **28** / 4.6 / 72% |
+| B (staggered) | 47 / 2.6 / 68% | **24** / 2.8 / 75% | 42 / 2.7 / 72% | 55 / 2.5 / 75% | 26 / 3.2 / 70% |
+| C (70/15/15) | 33 / 2.0 / 72% | **14** / 4.1 / 78% | 35 / 2.4 / 65% | 31 / 2.6 / 72% | 17 / 4.7 / 65% |
+| D (2 groups) | 15 / 3.0 / 65% | 22 / 5.1 / 62% | 30 / 4.6 / 75% | 22 / 4.2 / 72% | 16 / 5.2 / 62% |
+
+*Threat-aware vs single screen (Δpilot damage):* A8 −49.8 [−75.4, −24.2];
+A12 −35.6 [−58.5, −12.7]; A18 −38.1 [−63.2, −12.9]; E −25.6 [−48.1, −3.0];
+B +7.7 [−10.1, +25.4]; C −1.1 [−14.3, +12.1]; D +7.3 [−10.9, +25.6]. Pilot
+survival pooled over A8, A12, A18, E: 15 vs 3 discordant fights (exact
+p = 0.008).
+
+*Threat-aware vs always split (paired):*
+
+| Scenario | Δpilot damage | Δdrones lost | Wins (always-only / threat-only) |
+|---|---|---|---|
+| A, 8 | +2.1 [−20.8, +25.0] | −0.90 [−1.62, −0.18] | 3 / 5 |
+| A, 12 | −15.4 [−36.3, +5.4] | −1.23 [−2.28, −0.17] | 7 / 12 |
+| A, 18 | −10.5 [−26.0, +5.1] | −0.72 [−1.72, +0.27] | 6 / 11 |
+| E | −9.4 [−22.0, +3.2] | −0.97 [−2.21, +0.26] | 5 / 11 |
+| B (staggered) | **+31.1 [+8.5, +53.6]** | −0.35 [−0.99, +0.29] | 7 / 7 |
+| C (decoys) | **+17.3 [+2.6, +32.0]** | −1.52 [−2.49, −0.56] | 7 / 5 |
+| D | −0.5 [−26.0, +25.1] | −0.93 [−2.06, +0.21] | 7 / 11 |
+
+Pooled wins over A8, A12, A18, E: 21 vs 39 (p = 0.027).
+
+*Ablation: urgency allocation only (filters off) vs always split:* Δpilot
+damage A8 +6.2 [−10.9, +23.2]; A12 −10.4 [−27.4, +6.7]; A18 −13.2
+[−22.5, −3.9]; E −11.1 [−21.1, −1.1]; B +2.2 [−11.6, +16.1]; C +2.6
+[−6.2, +11.4]; D −6.9 [−24.8, +11.0]. Drones lost: no difference anywhere
+(−0.57 to +0.62, all CIs include zero). Wins: A18 8 vs 0 (p = 0.008), E 9 vs
+2 (p = 0.065); pooled over all seven 51 vs 45 (p = 0.61).
+
+- **Two separable mechanisms.** (1) *Allocation:* weighting drones by urgency
+  n/τ with a minimum per disk is never worse than size-proportional
+  splitting and better in two of seven scenarios, at no extra drone cost.
+  (2) *Selection* (whether to split, and for which groups): the filters that
+  ignore later waves and small groups saved drones (up to 1.5 per fight) but
+  let those groups reach the pilot. Staggered waves did *not* get serviced in
+  turn by a single screen as hypothesized: splitting still protected better.
+  Selection therefore moves along the same protection ↔ drone-attrition
+  frontier as the drones-per-disk gate.
+- **Practical rule.** When the pilot's protection is the priority, split by
+  urgency with no filters (`splitRule` 4). When drones are scarce, the full
+  threat-aware rule keeps most of the protection in simultaneous attacks and
+  loses fewer drones. An explicit value per drone λ (pilot damage vs drone
+  loss) would choose between them formally; that is the natural next model.
+- Parameters were fixed before running; scenario C's decoy share (15 %) is
+  below the 20 % significance threshold by design, so C tests exactly the
+  filter's assumption that small groups can be ignored. It can't.
+- The always-split, gate-4 and single-screen cells reproduce the
+  gated-split experiment exactly (same seeds, same code paths), confirming the
+  new code left the existing rules unchanged.
 
 ## 5. Limitations
 

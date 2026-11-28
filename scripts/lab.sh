@@ -17,7 +17,7 @@ if raw.strip():
   print('-- paired vs baseline (McNemar exact; Δ = cond − base, 95% t-CI)')
   for r in json.loads(raw):
     dt=r['dTime']; dd=r['dLeaderDamage']
-    print(f\"  {r['cell']:<34} pairs={r['n']} wins b/c={r['aOnlyWins']}/{r['bOnlyWins']} p={r['pMcNemar']:.3f} survival b/c={r['aOnlySurv']}/{r['bOnlySurv']} p={r['pSurvival']:.3f}  dTime={dt['mean']:+.1f}s [{dt['lo']:+.1f},{dt['hi']:+.1f}]  dDmg={dd['mean']:+.1f} [{dd['lo']:+.1f},{dd['hi']:+.1f}]\" + (f\"  dContacts={r['dContacts']['mean']:+.2f} [{r['dContacts']['lo']:+.2f},{r['dContacts']['hi']:+.2f}] dNear={r['dNearMisses']['mean']:+.1f} [{r['dNearMisses']['lo']:+.1f},{r['dNearMisses']['hi']:+.1f}]\" if 'dContacts' in r else ''))
+    print(f\"  {r['cell']:<34} pairs={r['n']} wins b/c={r['aOnlyWins']}/{r['bOnlyWins']} p={r['pMcNemar']:.3f} survival b/c={r['aOnlySurv']}/{r['bOnlySurv']} p={r['pSurvival']:.3f}  dTime={dt['mean']:+.1f}s [{dt['lo']:+.1f},{dt['hi']:+.1f}]  dDmg={dd['mean']:+.1f} [{dd['lo']:+.1f},{dd['hi']:+.1f}]\" + (f\"  dContacts={r['dContacts']['mean']:+.2f} [{r['dContacts']['lo']:+.2f},{r['dContacts']['hi']:+.2f}] dNear={r['dNearMisses']['mean']:+.1f} [{r['dNearMisses']['lo']:+.1f},{r['dNearMisses']['hi']:+.1f}]\" if 'dContacts' in r else '') + (f\"  dDronesLost={r['dDronesLost']['mean']:+.2f} [{r['dDronesLost']['lo']:+.2f},{r['dDronesLost']['hi']:+.2f}]\" if 'dDronesLost' in r else ''))
 " || true
 echo "$DOM" | grep -o '<pre id="labresult"[^>]*>[^<]*' | sed 's/<pre[^>]*>//' | python3 -c "
 import json,sys
