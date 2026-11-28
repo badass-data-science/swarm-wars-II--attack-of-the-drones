@@ -4,6 +4,8 @@
 
 A cockpit-view starfighter combat game that runs in the browser, built as a **testbed for research on human–swarm interaction**. You fly a crewed fighter from inside the cockpit with a USB joystick or gamepad. The simulation is physically grounded (rigid-body Newtonian dynamics, closed-loop flight control, human G-tolerance), deterministic per seed, and records telemetry for analysis.
 
+The graphics aren't fancy--this is for science!
+
 ## The story so far
 
 Out past the last refuelling depot of the Clausewitz Belt, the Secret Lab™ studies an uncomfortable question: how does one human being command a swarm of machines without losing the plot, the swarm, or consciousness at 9 g?
