@@ -63,6 +63,7 @@ export const SWEEPABLE = {
   holdFire: { label: 'hold fire when leader near line of fire (0/1)', apply: (o, v) => { o.safety = { ...(o.safety || {}), holdFire: !!v }; } },
   overrideHold: { label: 'override hold: s an operator order suppresses adaptive automation', apply: (o, v) => { o.overrideHold = v; } },
   retaskDelay: { label: 're-tasking delay τ per drone and order change (s)', apply: (o, v) => { o.retaskDelay = v; } },
+  adaptiveHold: { label: 'adaptive override hold from operator insistence (0/1)', apply: (o, v) => { o.adaptiveHold = !!v; } },
   retaskLead: { label: 'dead-time compensation: screen a swarm lead·τ m earlier (lead in m/s)', apply: (o, v) => { o.retaskLead = v; } },
   overrideOperator: { label: 'simulated override operator: 0 none, 1 panicky, 2 random, 3 anticipatory', apply: (o, v) => { o.overrideOperator = ['none', 'panic', 'random', 'anticipate'][v] || 'none'; } },
   swarmDelay: { label: 'swarm arrives this many s after the start (spawned relative to the leader then)', apply: (o, v) => { o.swarmDelay = v; } },
@@ -137,7 +138,7 @@ class SimOperator {
   }
 }
 
-export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', commsOver = null, droneGLimit = null, opLatency = 2.5, opAccept = 0.8, flak = CONFIG.drone.flak.enabled, raiderSkill = 0.6, leaderSkill = 0.6, screenRange = null, screenSpacing = null, screenHold = null, screenContractAfter = null, swarmAxes = 1, swarmSpread = 360, swarmStagger = 0, screenSplit = false, screenSplitMin = 0, screenSplitRule = 'proportional', splitThreat = null, droneValue = null, droneValueModel = null, splitCommit = null, swarmMainShare = 0, swarmSideShare = 0, overrideHold = null, retaskDelay = null, retaskLead = null, overrideOperator = 'none', swarmDelay = 0, safety = null, shipCollisions = CONFIG.collisions.ships, maxTime = 180, withAsteroids = true, world: hostWorld = null, withMesh = false }) {
+export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', commsOver = null, droneGLimit = null, opLatency = 2.5, opAccept = 0.8, flak = CONFIG.drone.flak.enabled, raiderSkill = 0.6, leaderSkill = 0.6, screenRange = null, screenSpacing = null, screenHold = null, screenContractAfter = null, swarmAxes = 1, swarmSpread = 360, swarmStagger = 0, screenSplit = false, screenSplitMin = 0, screenSplitRule = 'proportional', splitThreat = null, droneValue = null, droneValueModel = null, splitCommit = null, swarmMainShare = 0, swarmSideShare = 0, overrideHold = null, retaskDelay = null, retaskLead = null, adaptiveHold = null, overrideOperator = 'none', swarmDelay = 0, safety = null, shipCollisions = CONFIG.collisions.ships, maxTime = 180, withAsteroids = true, world: hostWorld = null, withMesh = false }) {
   // Headless by default; the game passes its own world (withMesh) to spectate a trial in 3D.
   let world;
   if (hostWorld) {
@@ -176,7 +177,8 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
   if (droneValue !== null) squad.droneValue = droneValue;
   if (droneValueModel) Object.assign(squad.droneValueModel, droneValueModel);
   if (splitCommit !== null) squad.splitCommit = splitCommit;
-  if (overrideHold !== null) squad.overrideHold = overrideHold;
+  if (overrideHold !== null) { squad.overrideHold = overrideHold; squad.holdNow = overrideHold; }
+  if (adaptiveHold !== null) squad.holdAdapt.enabled = adaptiveHold;
   if (retaskDelay !== null) squad.retaskDelay = retaskDelay;
   if (retaskLead !== null) squad.retaskLeadSpeed = retaskLead;
   if (safety) Object.assign(squad.safety, safety);
@@ -275,7 +277,7 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
     result() {
       const ps = squad.proposalStats;
       const dc = squad.drones.map((d) => d.controller);
-      return { ...m, simVersion: SIM_VERSION.id, overrides: overrider ? overrider.overrides : 0, commands: squad.commandCount, orderChanges: squad.orderChanges, retasks: squad.retasks, orderTime: { ...squad.orderTime }, nearMisses: squad.nearMisses, safetyOverrides: dc.reduce((s, c) => s + (c.safetyOverrides || 0), 0), holdFires: dc.reduce((s, c) => s + (c.holdFires || 0), 0), autoDecisions: squad.autoDecisions, proposals: ps.proposed, approved: ps.accepted, vetoed: ps.vetoed, autoExecuted: ps.autoExecuted, expired: ps.expired, msgsSent: squad.net.sent, msgsLost: squad.net.lost, leaderHullEnd: Math.max(0, leader.hull), accuracyBlue: m.shots.blue ? m.hits.blue / m.shots.blue : 0, accuracyRed: m.shots.red ? m.hits.red / m.shots.red : 0 };
+      return { ...m, simVersion: SIM_VERSION.id, overrides: overrider ? overrider.overrides : 0, commands: squad.commandCount, orderChanges: squad.orderChanges, retasks: squad.retasks, orderTime: { ...squad.orderTime }, holdEnd: squad.holdNow, holdInsist: squad.holdStats.insist, holdNoise: squad.holdStats.noise, nearMisses: squad.nearMisses, safetyOverrides: dc.reduce((s, c) => s + (c.safetyOverrides || 0), 0), holdFires: dc.reduce((s, c) => s + (c.holdFires || 0), 0), autoDecisions: squad.autoDecisions, proposals: ps.proposed, approved: ps.accepted, vetoed: ps.vetoed, autoExecuted: ps.autoExecuted, expired: ps.expired, msgsSent: squad.net.sent, msgsLost: squad.net.lost, leaderHullEnd: Math.max(0, leader.hull), accuracyBlue: m.shots.blue ? m.hits.blue / m.shots.blue : 0, accuracyRed: m.shots.red ? m.hits.red / m.shots.red : 0 };
     },
   };
 }

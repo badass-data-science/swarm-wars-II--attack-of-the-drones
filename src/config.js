@@ -85,6 +85,10 @@ export const CONFIG = {
   // delay = re-tasking dead time τ per drone and order change (0 = no switching cost);
   // leadSpeed = dead-time compensation, screen a swarm leadSpeed·τ m earlier (0 = off). RESEARCH_NOTES §4.
   retask: { overrideHold: 20, delay: 0, leadSpeed: 0 },
+  // Adaptive override hold (off by default): after the automation reverts an operator order, a re-issue
+  // of that order within `window` s multiplies the hold by `factor` (max `max`); no re-issue divides it
+  // (min `min`). Starts at overrideHold. Parameters fixed before testing (RESEARCH_NOTES §4).
+  holdAdapt: { enabled: false, min: 2.5, max: 20, factor: 2, window: 10 },
   safety: { enabled: true, radius: 40, alpha: 2, horizon: 2, holdFire: true, laserClear: 12, flakClear: 25, nearMiss: 25 },
 
   // Enemy kamikaze micro-drone (flocks via boids; see swarm/Flock.js).
