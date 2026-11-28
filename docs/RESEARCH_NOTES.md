@@ -101,6 +101,15 @@ All results use paired seeds with common random numbers. Details are in §4.
     help. Override hold: for an erratic operator J rose 11.5 [6.9, 16.0] per
     10 s of hold; for purposeful operators 20 s beat shorter holds (pilot lost
     64 vs 23 discordant fights at 2.5 s, p < 0.001).
+15. **An insistence-based adaptive hold matched, but never beat, the fixed
+    hold it started from.** The rule halved or doubled the hold depending on
+    whether the operator re-issued a reverted order within 10 s. Starting at
+    20 s: ΔJ +0.4 [−0.6, +1.3] vs fixed 20 s; starting at 2.5 s: +1.5
+    [−0.3, +3.3] vs fixed 2.5 s (n = 1080). There were 1–4 updates per fight,
+    and the panicky operator, whose orders are rare and need time to take
+    effect, was misread as noise. The cost of a too-short hold is an aborted
+    manoeuvre (reverting an order before the drones have carried it out),
+    not repeated switching.
 
 ## 1. Purpose
 
@@ -390,12 +399,24 @@ These are logged at 10 Hz in telemetry and plotted live (F3 twice).
   within 2.6 km; orders Attack once none is within 3.0 km (hysteresis).
 - **Late swarm** (lab `swarmDelay`): all locusts spawn at t = delay, at their
   usual offset from the leader's position at that moment.
+- **Adaptive hold** (`Squad.holdAdapt`, `CONFIG.holdAdapt`, default off;
+  lab `adaptiveHold`; parameters fixed before testing). The current hold
+  h (`holdNow`, initialised to `overrideHold`) is applied to every operator
+  command. A *reversion* is the automation replacing the operator's
+  standing order. If the operator issues the reverted order again within
+  W = 10 s, h ← min(20, 2h) (insist); if not, h ← max(2.5, h/2) (noise).
+  Other orders in between are not evidence, so a two-press Defend → Screen
+  is handled correctly. Counters: `holdInsist`, `holdNoise`, final `holdEnd`.
 - **Dwell-time model.** For an operator who re-issues an order t_r after
   the automation reverts it, the cost rate is (2c + v·h)/(h + t_r), with h
   the hold, c the cost of one order change and v the harm rate of the wrong
   order. ∂/∂h has the sign of v·t_r − 2c, so the optimum is at a boundary: a
   long hold if switching is costly relative to the harm (2c > v·t_r),
-  otherwise short. A larger τ raises c.
+  otherwise short. A larger τ raises c. *Missing term (§4, adaptive
+  hold):* an order must be held at least as long as it takes to execute
+  (T_exec ≈ 2–3 s for a 500 m repositioning at up to 255 m/s, plus the time
+  it needs to have an effect). Shorter holds make every override an aborted
+  manoeuvre.
 
 ## 3. Methodology
 
@@ -978,6 +999,47 @@ The 230 and 345 m/s rows are identical at τ = 5 s: both triggers exceed the
   checked against how quickly real drone autonomy can re-task before τ is
   made a default.
 
+**Adaptive override hold** (same scenario, operators and seeds as the
+order-switching grid; paired against its fixed-hold cells; J = D + 10·L).
+`analysis/adaptive_hold.py FIXED_DIR ADAPTIVE_DIR [λ] [start]`. A fixed-hold
+cell rerun with the new code reproduced the previous results trial for
+trial.
+
+*Start at 20 s (pre-registered).* ΔJ vs fixed 20 s by operator and τ
+(0 / 2 / 5): panicky +0.7 / +2.1 / +0.0; erratic +0.0 / +0.0 / +0.5;
+anticipatory 0 / 0 / 0, every CI within ±5. Pilot lost vs fixed 20 s: 2/0
+discordant fights in all. Final hold (mean): panicky 10–15, erratic 11–12,
+anticipatory 15–16 s. Updates per fight (insist / noise): panicky
+0.04–0.11 / 0.6–1.2; erratic 0.4–0.5 / 1.7–2.1; anticipatory 0.07–0.14 /
+0.4–0.5. Regret vs the best fixed hold for erratic: +40.0 [+21.3, +58.8] /
++8.8 [−9.2, +26.8] / +25.3 [+7.2, +43.4]. Pooled vs fixed: 2.5 s +3.6
+[−1.4, +8.6]; 5 s +4.1 [−0.6, +8.8]; 10 s +0.7 [−3.5, +5.0]; 20 s +0.4
+[−0.6, +1.3]; 40 s −3.5 [−6.9, −0.2].
+
+*Start at 2.5 s (follow-up, chosen after the first result).* Final hold:
+panicky 2.5–2.6 s (insist 0.01–0.07 per fight), erratic 3.4–3.8 s,
+anticipatory 3.2–3.7 s. Erratic: regret +3.5 / −1.7 / +0.1 (ΔJ vs fixed
+20 s −36.5 [−54.3, −18.7] at τ = 0). Panicky: ΔJ vs fixed 20 s +12.7
+[−1.3, +26.7] / +27.8 [+8.2, +47.3] / +0.9; pilot lost 16/5 (p = 0.027) and
+33/5 (p < 0.001) at τ = 0 and 2. Pooled vs fixed: 2.5 s +1.5 [−0.3, +3.3];
+20 s −1.8 [−6.9, +3.4]; 40 s −5.7 [−10.9, −0.4].
+
+*Mechanism behind the panicky operator's preference for long holds*
+(fixed-hold grid, τ = 0). Time in Defend 13.7 / 22.5 / 25.8 / 39.4 /
+51.7 s at holds of 2.5 / 5 / 10 / 20 / 40 s. Overrides 1.1–1.4 per fight;
+order changes 5.7 → 3.9. Pilot damage 115.9 / 109.1 / 117.2 / 92.9 / 104.9;
+drones lost 3.0 → 4.1. This corrects the ping-pong interpretation given for
+the order-switching grid above: re-issues within 10 s are rare, and the
+difference is whether "cover me" is held long enough to be carried out.
+
+- **Interpretation.** Within one engagement there are too few reversions to
+  learn from, and re-issuing an order identifies only operators who give
+  orders often. Operators whose orders are rare but purposeful are misread.
+  A useful estimate of override reliability needs evidence about each
+  override's *effect* (counterfactual replay branching) and has to persist
+  across engagements. The hold should never be shorter than the time it
+  takes to carry the order out.
+
 ## 5. Limitations
 
 - Space flight has no aerodynamics, so turn performance is set by thruster
@@ -1029,9 +1091,11 @@ The 230 and 345 m/s rows are identical at τ = 5 s: both triggers exceed the
    run it with participants; add a design point between λ = 12.75 and 20.75;
    add mid-fight policy switching.
 2. ~~Order-switching cost~~: **done** (§4). Re-tasking dead time, dead-time
-   compensation and override hold × operator type. Next: an adaptive hold
-   based on how reliable the operator's overrides have been, and checking τ
-   against how fast real autonomy can re-task.
+   compensation and override hold × operator type.
+2a. ~~Adaptive override hold~~: **done, negative** (§4). An
+   insistence-based hold did not beat fixed holds. Next: per-operator
+   reliability from counterfactual branching, carried across engagements
+   (see trust calibration).
 3. **Human study pilot:** 8–12 participants on the built-in 2×2 protocol.
    Primary outcomes are survival and damage taken; secondary are commands/min
    and Raw TLX.

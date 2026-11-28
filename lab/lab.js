@@ -57,7 +57,7 @@ async function run() {
   // Compact per-trial rows (for analyses that need paired per-seed data, e.g. scripts/lab.sh with LAB_TRIALS=file).
   const tr = document.createElement('pre');
   tr.id = 'labtrials'; tr.style.display = 'none';
-  tr.textContent = JSON.stringify(trials.map((t) => ({ drones: t.cellDrones, order: t.order, comms: t.comms, sweep: t.sweep, seed: t.seed, outcome: t.outcome, time: +t.time.toFixed(2), leaderDamage: +t.leaderDamage.toFixed(2), dronesLost: t.dronesLost, raidersKilled: t.raidersKilled, killsByDrones: t.killsByDrones, overrides: t.overrides, orderChanges: t.orderChanges, retasks: t.retasks, autoDecisions: t.autoDecisions, orderTime: t.orderTime })));
+  tr.textContent = JSON.stringify(trials.map((t) => ({ drones: t.cellDrones, order: t.order, comms: t.comms, sweep: t.sweep, seed: t.seed, outcome: t.outcome, time: +t.time.toFixed(2), leaderDamage: +t.leaderDamage.toFixed(2), dronesLost: t.dronesLost, raidersKilled: t.raidersKilled, killsByDrones: t.killsByDrones, overrides: t.overrides, orderChanges: t.orderChanges, retasks: t.retasks, autoDecisions: t.autoDecisions, orderTime: t.orderTime, holdEnd: t.holdEnd, holdInsist: t.holdInsist, holdNoise: t.holdNoise })));
   document.body.append(tr);
 }
 

@@ -60,6 +60,12 @@ export class Squad {
     this.autonomy = 'manual';
     this.overrideHold = CONFIG.retask.overrideHold; // s an operator order suppresses the automation
     this.overrideTimer = 0;
+    // Adaptive hold (see _holdEvidence): current hold, the operator's standing order, a pending reversion.
+    this.holdAdapt = { ...CONFIG.holdAdapt };
+    this.holdNow = this.overrideHold;
+    this._opOrder = null;
+    this._reverted = null;   // { order, t } after the automation replaced the operator's order
+    this.holdStats = { insist: 0, noise: 0, min: Infinity, max: -Infinity };
     // Order-switching cost: re-tasking dead time per drone and order change (see taskOf).
     this.retaskDelay = CONFIG.retask.delay;
     this.retasks = 0;         // drone re-tasking events
@@ -138,7 +144,7 @@ export class Squad {
   /** @returns {string} human-readable acknowledgement */
   command(cmd, pilotTarget) {
     this.commandCount++;
-    this.overrideTimer = this.overrideHold;
+    this.overrideTimer = this.holdAdapt.enabled ? this.holdNow : this.overrideHold;
     let ack;
     // A pending proposal: pressing its order family approves it; anything else vetoes it.
     const pr = this.proposal;
@@ -166,6 +172,7 @@ export class Squad {
       if (this.order === 'formUp') this.formation = FORMATIONS[(FORMATIONS.indexOf(this.formation) + 1) % FORMATIONS.length];
       this.order = 'formUp'; ack = `FORMING ${this.formation.toUpperCase()}`;
     } else if (cmd === 'squadRecall') { this.order = 'recall'; ack = 'REGROUPING — WEAPONS HOLD'; }
+    if (this.holdAdapt.enabled) this._holdCommand();
     this._publish();
     this.world.events.emit('squadCommand', { command: this.order, formation: this.formation, target: this.focus });
     return ack;
@@ -447,6 +454,8 @@ export class Squad {
     const rec = this._recommend();
     if (!rec) return;
     if (this.autonomy === 'adaptive') {
+      if (this.holdAdapt.enabled && this._opOrder && this.order === this._opOrder && rec.order !== this.order) this._reverted = { order: this.order, t: this.world.time };
+      if (rec.order !== this.order) this._opOrder = null;
       this._apply(rec.order, rec.focus); this.autoDecisions++; this._publish();
       this.world.events.emit('squadAuto', { command: rec.order, formation: this.formation, target: rec.focus });
     } else {
@@ -456,7 +465,34 @@ export class Squad {
     }
   }
 
+  /**
+   * Adaptive override hold. Evidence comes from what the operator does after the
+   * automation reverts their order. Re-issuing the same order within `window` s
+   * means they insist: reverting only causes ping-pong (two order changes per
+   * cycle), so the hold is multiplied by `factor`. Not re-issuing it means the
+   * override no longer mattered, so the hold is divided by `factor`. This
+   * follows the dwell-time model (RESEARCH_NOTES §2.12): a long hold pays when
+   * the operator would re-issue soon after a reversion.
+   */
+  _holdCommand() {
+    const A = this.holdAdapt, r = this._reverted;
+    // Insist = the reverted order is re-issued within the window; other orders in between are
+    // not evidence (a two-press order such as Defend → Screen passes through Defend).
+    if (r && this.world.time - r.t <= A.window && this.order === r.order) this._holdEvidence(true);
+    this._opOrder = this.order;
+    this.overrideTimer = this.holdNow;
+  }
+
+  _holdEvidence(insist) {
+    const A = this.holdAdapt;
+    this.holdNow = insist ? Math.min(A.max, this.holdNow * A.factor) : Math.max(A.min, this.holdNow / A.factor);
+    this.holdStats[insist ? 'insist' : 'noise']++;
+    this.holdStats.min = Math.min(this.holdStats.min, this.holdNow); this.holdStats.max = Math.max(this.holdStats.max, this.holdNow);
+    this._reverted = null;
+  }
+
   step(dt) {
+    if (this._reverted && this.world.time - this._reverted.t > this.holdAdapt.window) this._holdEvidence(false);
     this.orderTime[this.order] += dt;
     if (this.order !== 'screen') this._screenSince = null;
     else if (this._screenSince === null) this._screenSince = this.world.time;

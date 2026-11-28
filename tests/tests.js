@@ -285,6 +285,21 @@ test('Re-tasking delay: a drone keeps its old task for τ s (no fire); same-orde
   brief('screen'); tick(5); brief('attack'); tick(5.5); ok(sq.orderOf(d) === 'attack' && !sq.isRetasking(d) && sq.retasks === 2, 'switching back before it took effect: no cost');
   sq.retaskDelay = 0; brief('defend'); ok(sq.orderOf(d) === 'defend', 'τ = 0: belief used directly');
 });
+test('Adaptive override hold: re-issuing a reverted order doubles the hold, letting it go halves it; bounded; off = fixed', () => {
+  const { w, mk } = miniWorld();
+  const L = mk('blue', 'leader', 0); mk('blue', 'drone', 50);
+  const sq = new Squad(w, L); sq.add(w.ships[1]); sq.autonomy = 'adaptive'; sq.holdAdapt.enabled = true; sq.holdNow = 10;
+  const revert = (t, to) => { w.time = t; sq._opOrder = sq.order; sq.overrideTimer = 0; sq._recommend = () => ({ order: to, focus: null }); sq._automate(); };
+  sq.setOrder('attack'); sq.command('squadDefend'); ok(sq.order === 'defend' && sq.overrideTimer === 10, 'operator order holds for holdNow');
+  revert(10, 'screen'); ok(sq.order === 'screen' && sq._reverted && sq._reverted.order === 'defend', 'automation reverted the operator order');
+  w.time = 14; sq.command('squadDefend'); ok(sq.holdNow === 20 && sq.overrideTimer === 20 && sq.holdStats.insist === 1, 'insist → hold × 2, applied to this command');
+  revert(40, 'screen'); w.time = 51; sq.step(0); ok(sq.holdNow === 10 && sq.holdStats.noise === 1, 'not re-issued within 10 s → hold ÷ 2');
+  for (let k = 0; k < 4; k++) { sq.command('squadAttack'); revert(100 + 20 * k, 'screen'); w.time = 111 + 20 * k; sq.step(0); }
+  ok(sq.holdNow === 2.5, `bounded below at 2.5 (got ${sq.holdNow})`);
+  sq.command('squadAttack'); revert(300, 'screen'); w.time = 302; sq.command('squadDefend'); sq.command('squadDefend'); w.time = 305; sq.command('squadAttack');
+  ok(sq.holdNow === 5, 'a two-press order in between is not evidence; the re-issue counts');
+  const sq2 = new Squad(w, L); sq2.overrideHold = 20; sq2.command('squadAttack'); ok(sq2.overrideTimer === 20 && !sq2._reverted, 'disabled: fixed hold');
+});
 test('control activity: reversal rate and RMS of a known stick signal', () => {
   // 1 Hz square-ish wave on pitch for 60 s → 2 reversals per second → 120 /min
   const c = []; for (let i = 0; i < 3600; i++) c.push([Math.sin(2 * Math.PI * i / 60) > 0 ? 0.8 : -0.8, 0, 0, 0.5, 0, 0, 0]);
