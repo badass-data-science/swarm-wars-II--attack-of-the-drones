@@ -41,7 +41,46 @@ export const LOA_PROTOCOL = {
   firstWave: 3, // start at the swarm wave so automation choices matter immediately
 };
 
-export const PROTOCOLS = { [DEFAULT_PROTOCOL.name]: DEFAULT_PROTOCOL, [LOA_PROTOCOL.name]: LOA_PROTOCOL };
+/** Screen policies an operator can choose before a trial (revealed value-of-drones protocol). */
+export const SCREEN_POLICIES = [
+  { id: 'urgency', label: 'Cover every group', hint: 'A separate drone screen for every attacking group.' },
+  { id: 'threat', label: 'Cover the big groups arriving together', hint: 'Separate screens only for large groups that arrive at about the same time; the rest are left to the nearest screen.' },
+  { id: 'single', label: 'One screen', hint: 'The whole wing forms one screen that swings toward the nearest threat.' },
+];
+
+/**
+ * Revealed value of drones. Before each trial the operator picks a screen
+ * policy, shown with the expected pilot damage and drones lost for that
+ * attack (Swarm Lab means, docs/FINDINGS.md section 14). The choices across
+ * attack types reveal the λ the operator acts on (analysis/revealed_lambda.py).
+ * Conditions are attack types chosen so that their break-even λ values cover
+ * the range; each trial is one swarm engagement and ends when it is cleared.
+ */
+export const REVEALED_PROTOCOL = {
+  name: 'revealed-drone-value',
+  description: 'Within-subjects, 6 swarm attacks of different shapes, each flown twice (12 trials). Before each one you choose how the adaptive wing screens you, seeing what each choice is expected to cost. 2 raiders + a locust swarm, ideal comms, up to 150 s per trial.',
+  blocks: 2, // 12 choices: the parameter-recovery experiment (docs/FINDINGS.md section 14) found 6 too few for noisy choosers
+  trialSeconds: 150,
+  wing: 12,
+  difficulty: 'normal',
+  choosePolicy: true,
+  showExpected: true,
+  endAfterWave: true,
+  firstWave: 3,
+  // Attack types (Swarm Lab scenarios D, C, E8, A24, E, A12); expected = [pilot damage, drones lost], 80 seeds.
+  // Source of truth: analysis/revealed_design.json.
+  conditions: [
+    {"id": "D", "autonomy": "adaptive", "comms": "ideal", "wing": 12, "swarm": {"axes": 2, "locusts": 48}, "intel": "48 locusts in two groups of 24, from opposite directions, arriving together.", "expected": {"urgency": [12, 4.7], "threat": [23, 3.7], "single": [18, 2.8]}},
+    {"id": "C", "autonomy": "adaptive", "comms": "ideal", "wing": 12, "swarm": {"axes": 3, "locusts": 48, "mainShare": 0.7}, "intel": "48 locusts: a main group of 34 and two groups of 7, from three directions, arriving together.", "expected": {"urgency": [19, 4.9], "threat": [41, 2.6], "single": [33, 2.4]}},
+    {"id": "E8", "autonomy": "adaptive", "comms": "ideal", "wing": 8, "swarm": {"axes": 3, "locusts": 48, "mainShare": 0.5}, "intel": "48 locusts: groups of 24, 12 and 12 from three directions, arriving together. Your wing has only 8 drones.", "expected": {"urgency": [63, 5.8], "threat": [75, 4.7], "single": [90, 3.5]}},
+    {"id": "A24", "autonomy": "adaptive", "comms": "ideal", "wing": 12, "swarm": {"axes": 3, "locusts": 24}, "intel": "24 locusts in three groups of 8, from three directions, arriving together.", "expected": {"urgency": [19, 1.6], "threat": [18, 1.8], "single": [40, 1.1]}},
+    {"id": "E", "autonomy": "adaptive", "comms": "ideal", "wing": 12, "swarm": {"axes": 3, "locusts": 48, "mainShare": 0.5}, "intel": "48 locusts: groups of 24, 12 and 12 from three directions, arriving together.", "expected": {"urgency": [32, 4.9], "threat": [30, 4.0], "single": [61, 2.5]}},
+    {"id": "A12", "autonomy": "adaptive", "comms": "ideal", "wing": 12, "swarm": {"axes": 3, "locusts": 48}, "intel": "48 locusts in three groups of 16, from three directions, arriving together.", "expected": {"urgency": [57, 5.1], "threat": [56, 3.5], "single": [98, 2.2]}},
+  ],
+  seedBase: 7000,
+};
+
+export const PROTOCOLS = { [DEFAULT_PROTOCOL.name]: DEFAULT_PROTOCOL, [LOA_PROTOCOL.name]: LOA_PROTOCOL, [REVEALED_PROTOCOL.name]: REVEALED_PROTOCOL };
 
 export const TLX_SCALES = [
   { id: 'mental', label: 'Mental demand', hint: 'How mentally demanding was the task?' },
@@ -65,7 +104,11 @@ export class Study {
     this.protocol = protocol;
     this.participant = String(participant);
     const pnum = parseInt(this.participant.replace(/\D/g, ''), 10) || 0;
-    this.order = williamsRow(protocol.conditions.length, pnum % protocol.conditions.length);
+    this.pnum = pnum;
+    this.choice = null;
+    // Williams row; with protocol.blocks = 2 the conditions run again in reverse order (balances carry-over).
+    const row = williamsRow(protocol.conditions.length, pnum % protocol.conditions.length);
+    this.order = (protocol.blocks || 1) > 1 ? [...row, ...[...row].reverse()] : row;
     this.trials = [];
     this.index = 0;
     this.startedAt = new Date().toISOString();
@@ -76,12 +119,27 @@ export class Study {
 
   runOverrides() {
     const c = this.current, P = this.protocol;
-    return { seed: P.seedBase + this.index, wing: P.wing, difficulty: P.difficulty, autonomy: c.autonomy, comms: c.comms, timeLimit: P.trialSeconds, studyCondition: c.id, firstWave: P.firstWave || 1 };
+    return {
+      seed: P.seedBase + this.index, wing: c.wing || P.wing, difficulty: P.difficulty, autonomy: c.autonomy, comms: c.comms, timeLimit: P.trialSeconds, studyCondition: c.id, firstWave: P.firstWave || 1,
+      ...(c.swarm ? { swarm: c.swarm } : {}), ...(P.endAfterWave ? { endAfterWave: true } : {}), ...(P.choosePolicy && this.choice ? { screenPolicy: this.choice } : {}),
+    };
+  }
+
+  /** Order the screen policies are listed in for this participant (reversed for odd participant numbers). */
+  get policyOrder() { const ids = SCREEN_POLICIES.map((p) => p.id); return this.pnum % 2 ? ids.reverse() : ids; }
+
+  /** Operator's screen-policy choice for the next trial (revealed value-of-drones protocol). */
+  choosePolicy(id) {
+    if (!SCREEN_POLICIES.some((p) => p.id === id)) throw new Error(`unknown screen policy ${id}`);
+    this.choice = id;
   }
 
   /** Called by the Game when a trial ends; returns nothing (UI continues). */
   recordTrial(result, recording) {
-    this.trials.push({ index: this.index, condition: this.current, seed: this.protocol.seedBase + this.index, result, replay: recording, tlx: null, comment: '' });
+    const P = this.protocol;
+    this.trials.push({ index: this.index, condition: this.current, seed: P.seedBase + this.index, result, replay: recording, tlx: null, comment: '',
+      ...(P.choosePolicy ? { policy: this.choice, policyOrder: this.policyOrder, shown: P.showExpected ? this.current.expected : null } : {}) });
+    this.choice = null;
     this._save();
   }
 

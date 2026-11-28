@@ -185,7 +185,7 @@ export class Game {
       simVersion: SIM_VERSION.id,
     };
     if (!replay && !(opts.overrides && opts.overrides.seed !== undefined)) this._seedCursor = (this._seedCursor + 1) >>> 0;
-    this._runEnded = false;
+    this._runEnded = false; this._endHashPending = false;
     this.run = run;
     opts = { ...opts, scenario: run.scenario };
     w.rng.seed(run.seed);
@@ -329,7 +329,7 @@ export class Game {
     this.replay = null;
     this.camMode = 'cockpit';
     this.mode = 'playing';
-    this._runEnded = false;
+    this._runEnded = false; this._endHashPending = false;
     this.menus.hide();
     this._last = performance.now();
     this.hud.message(`BRANCHED AT t = ${w.time.toFixed(1)} s — YOU HAVE CONTROL`, '#ffc04d', 3, true);
@@ -406,8 +406,22 @@ export class Game {
     this.menus.showMain();
   }
 
+  /**
+   * Mark the recording's end at the current tick. The state hash is taken at the end
+   * of this tick's simStep (see _finishEnd), where replay verification checks it;
+   * hashing here, inside an event or scenario update, would miss the rest of the tick.
+   */
+  _markEnd() {
+    if (this.recording && this.recording.endTick === null) { this.recording.endTick = this.world.tick; this._endHashPending = true; }
+  }
+
+  _finishEnd() {
+    if (this._endHashPending && this.recording) this.recording.endHash = stateHash(this.world);
+    this._endHashPending = false;
+  }
+
   gameOver() {
-    if (this.recording && this.recording.endTick === null) { this.recording.endTick = this.world.tick; this.recording.endHash = stateHash(this.world); }
+    this._markEnd();
     if (this.replay) return; // replays keep running to the recorded end
     this.mode = 'dead';
     this._deadTimer = 2.5;
@@ -417,7 +431,11 @@ export class Game {
   /** Deploy (or top up to) `n` drones in formation around the player. */
   deployWing(n) {
     const w = this.world, p = this.player;
-    if (!this.squad) { this.squad = new Squad(w, p, { comms: this.run.comms }); this.squad.size = n; this.squad.autonomy = this.run.autonomy; }
+    if (!this.squad) {
+      this.squad = new Squad(w, p, { comms: this.run.comms }); this.squad.size = n; this.squad.autonomy = this.run.autonomy;
+      // Operator-chosen screen policy (revealed value-of-drones protocol): split screen via the 'value' rule.
+      if (this.run.screenPolicy) { const sq = this.squad; sq.screenSplit = true; sq.screenSplitRule = 'value'; sq.screenPolicy = this.run.screenPolicy; }
+    }
     const sq = this.squad;
     let made = 0;
     while (sq.alive.length < n) {
@@ -694,6 +712,7 @@ export class Game {
     for (const s of [...w.ships]) if (!s.alive && s !== this.player) w.removeShip(s);
     this.telemetry.sample();
     if (this.run && this.run.timeLimit && w.time >= this.run.timeLimit && this.mode === 'playing') this.endRun('time');
+    this._finishEnd();
   }
 
   /** Is `ship` outside the current scenario's play area? (Combat: 5 km around the origin; Flight School: its training area.) */
@@ -712,7 +731,7 @@ export class Game {
   flyAgain() {
     const r = this.run;
     if (!r || r.spectate) return;
-    const keep = ['seed', 'difficulty', 'wing', 'autonomy', 'comms', 'timeLimit', 'firstWave'];
+    const keep = ['seed', 'difficulty', 'wing', 'autonomy', 'comms', 'timeLimit', 'firstWave', 'swarm', 'endAfterWave', 'screenPolicy'];
     const overrides = Object.fromEntries(keep.filter((k) => r[k] !== undefined).map((k) => [k, r[k]]));
     this.startGame({ scenario: r.scenario || 'combat', overrides });
   }
@@ -732,6 +751,7 @@ export class Game {
       autoDecisions: sq ? sq.autoDecisions : 0, dronesLost: sq ? sq.drones.filter((d) => !d.alive).length : 0,
       proposals: sq ? { ...sq.proposalStats, meanLatency: sq.proposalStats.latencies.length ? +(sq.proposalStats.latencies.reduce((a, b) => a + b, 0) / sq.proposalStats.latencies.length).toFixed(2) : null } : null,
       orderTime: sq ? { ...sq.orderTime } : null, wave: this.waves.wave,
+      screenPolicy: this.run.screenPolicy || null,
       control: this.recording ? controlActivity(this.recording.controls) : null,
     };
   }
@@ -740,7 +760,7 @@ export class Game {
   endRun(reason) {
     if (this._runEnded || this.replay) return;
     this._runEnded = true;
-    if (this.recording && this.recording.endTick === null) { this.recording.endTick = this.world.tick; this.recording.endHash = stateHash(this.world); }
+    this._markEnd();
     if (this.study) {
       this.study.recordTrial(this.runResult(reason), this.recording);
       this.mode = 'studyBreak';

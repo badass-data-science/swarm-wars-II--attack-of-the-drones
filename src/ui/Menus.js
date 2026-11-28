@@ -4,7 +4,7 @@ import { CONFIG } from '../config.js';
 import { analyze, buildDebrief } from './Debrief.js';
 import { COMMS_MODES } from '../swarm/Comms.js';
 import { AUTONOMY, AUTONOMY_LABEL } from '../swarm/Squad.js';
-import { DEFAULT_PROTOCOL, PROTOCOLS, TLX_SCALES, DRONE_VALUE_ITEM } from '../research/Study.js';
+import { DEFAULT_PROTOCOL, PROTOCOLS, TLX_SCALES, DRONE_VALUE_ITEM, SCREEN_POLICIES } from '../research/Study.js';
 import { bindingLabel, rawButtonLabel, controlsRows, padStyle } from '../input/labels.js';
 import { TITLE, SUBTITLE, TEASER, STORY, BOOKS } from './story.js';
 import { SIM_VERSION } from '../research/version.js';
@@ -223,7 +223,7 @@ export class Menus {
     const desc = el('p', {}, DEFAULT_PROTOCOL.description);
     sel.addEventListener('change', () => { desc.textContent = PROTOCOLS[sel.value].description; });
     const info = el('div', { class: 'help', html: `
-      <p>Each participant flies 4 trials in a counterbalanced order (balanced Latin square keyed to the participant number),
+      <p>Each participant flies the protocol's trials in a counterbalanced order (balanced Latin square keyed to the participant number),
       then rates workload on the NASA-TLX. Scenarios use fixed seeds, so every participant faces the same engagements.
       All data, including a full deterministic replay of each trial, is kept in this browser and exported as one JSON file at the end.</p>
       <p>Recommended: complete Flight School first.</p>` });
@@ -246,10 +246,26 @@ export class Menus {
       consent: 'Your wing is in CONSENT mode: it requests orders; press the matching D-pad direction to approve. Requests expire after 10 seconds.',
       manual: 'Your wing is MANUAL: it does only what you order (D-pad / keys 1–4).',
     }[c.autonomy];
+    if (st.protocol.choosePolicy) { this._policyBrief(st, autoText); return; }
     this._panel(`TRIAL ${st.index + 1} OF ${st.order.length}`, `Participant ${st.participant}`, [
       ['Start trial', () => g.startStudyTrial()],
       ['Abort study (keeps data)', () => { st.download(); g.toMainMenu(); }],
     ], el('div', { class: 'help', html: `<p>${autoText}</p><p>Survive and destroy as many enemies as you can in ${st.protocol.trialSeconds} seconds. Radio conditions may vary between trials.</p>` }));
+  }
+
+  /** Revealed value-of-drones protocol: intel on the attack, then the operator picks a screen policy (that starts the trial). */
+  _policyBrief(st, autoText) {
+    const g = this.game, c = st.current, show = st.protocol.showExpected && c.expected;
+    const pol = Object.fromEntries(SCREEN_POLICIES.map((p) => [p.id, p]));
+    const rows = st.policyOrder.map((id) => `<tr><td><b>${pol[id].label}</b><div class="sub">${pol[id].hint}</div></td>${show ? `<td>${c.expected[id][0]}</td><td>${c.expected[id][1]}</td>` : ''}</tr>`).join('');
+    const html = `<p><b>Intel:</b> ${c.intel}</p><p>${autoText}</p>
+      <p>Choose how the wing screens you against the swarm.${show ? ' Expected results for this attack (averages from many simulated engagements):' : ''}</p>
+      <table><tr><th>Screen</th>${show ? '<th>damage to you (of 200)</th><th>drones lost</th>' : ''}</tr>${rows}</table>
+      <p>The trial ends when the attack is cleared, after at most ${st.protocol.trialSeconds} seconds.</p>`;
+    this._panel(`TRIAL ${st.index + 1} OF ${st.order.length}`, `Participant ${st.participant}`, [
+      ...st.policyOrder.map((id) => [pol[id].label, () => { st.choosePolicy(id); g.startStudyTrial(); }]),
+      ['Abort study (keeps data)', () => { st.download(); g.toMainMenu(); }],
+    ], el('div', { class: 'help', html }));
   }
 
   showTLX() {

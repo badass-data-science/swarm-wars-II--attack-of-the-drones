@@ -21,7 +21,7 @@ SI units, reproducibility and telemetry over arcade hacks.
   cannot write to `/tmp`, so the output stays inside the repo (git-ignored).
 - `scripts/devtest.sh <name>`: scripted gameplay tests in the real game
   (`tests/devtests.js`): `school`, `study`, `studyLOA`, `branch`,
-  `spectateEquiv`, `seedRepeat` and `schoolBounds`. The `school` "autopilot student" flies every Flight School
+  `spectateEquiv`, `seedRepeat`, `schoolBounds` and `studyRevealed`. The `school` "autopilot student" flies every Flight School
   lesson through the real input layer. If you add or change a lesson, teach
   the student how to pass it.
 - `scripts/lab.sh "<query>"`: headless Swarm Lab experiment with paired
@@ -49,7 +49,7 @@ hud/Hud              2D canvas HUD overlay
 fx/, world/, audio/  cosmetic effects, environment/models, WebAudio synth
 research/Telemetry   10 Hz snapshots + events → JSON
 research/Replay      recordings (controls + actions per tick), state hash for determinism
-research/Study       human-subjects protocols (PROTOCOLS: 2x2 autonomy×comms, 4-level LOA): Williams Latin square, NASA-TLX, per-trial replays → JSON bundle
+research/Study       human-subjects protocols (PROTOCOLS: 2x2 autonomy×comms, 4-level LOA, revealed drone value): Williams Latin square, NASA-TLX, per-trial replays → JSON bundle
 research/Experiment  headless trials + SimOperator (consent/veto) + SWEEPABLE params + stats (Wilson CI); UI in lab/, CLI scripts/lab.sh
 swarm/Squad          player's drone wing: intent vs per-drone belief, autonomy, formations, assignment
 swarm/Comms          C2 radio: range, latency, loss, mesh relay, heartbeat (deterministic)
@@ -132,6 +132,13 @@ above 0 for AI means the G limiter is broken. Trace scripts can go in `.smoke/`
 - Don't put `//` comments in the middle of a line you generate with string
   replacement; it once swallowed an `else` branch.
 - `Waves.start()` reads `game.run.firstWave` (used by the LOA study protocol).
+  `game.run.swarm` ({axes, stagger, mainShare, locusts}) shapes swarm waves,
+  `run.endAfterWave` ends a run when that wave is cleared and
+  `run.screenPolicy` fixes the wing's split policy (revealed drone-value protocol).
+- **Ending a run mid-tick.** Call `Game._markEnd()` (`gameOver` and `endRun` do).
+  The replay end hash is taken at the end of that tick's `simStep`, where
+  replay verification checks it. Hashing inside an event handler made every
+  replay of a run that ended in the pilot's death fail verification.
 - The game was renamed from "Starfighter". Storage keys (`starfighter.*` in
   localStorage), the study bundle `kind: 'starfighter-study'` and download
   file prefixes keep the old name on purpose, so saved bindings, settings and
