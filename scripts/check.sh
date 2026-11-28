@@ -18,4 +18,7 @@ step "Flight School ring course stays inside the training area"; scripts/devtest
 step "seed + fly again reproduce the same fight"; scripts/devtest.sh seedRepeat | grep -q '"ok": true' && echo ok || { scripts/devtest.sh seedRepeat; fail=1; }
 step "version fingerprint covers every simulation module"; missing=$(for f in src/core/*.js src/flight/*.js src/entities/*.js src/ai/*.js src/combat/*.js src/swarm/*.js; do grep -q "'$f'" src/research/version.js || echo "$f"; done); [ -z "$missing" ] && echo ok || { echo "FAIL: add to SIM_FILES in src/research/version.js: $missing"; fail=1; }
 step "swarm lab runs";        scripts/lab.sh "drones=4&orders=defend,screen&seeds=2&raiders=1&locusts=4&maxTime=30" | grep -q "drones= 4 screen" && echo ok || { echo FAIL; fail=1; }
+step "override branches reproduce the factual run (trust calibration)"; LAB_TRIALS=.smoke/branchcheck.json scripts/lab.sh "drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=2&branchOverrides=1&branchArms=20&set=swarmDelay:25,overrideOperator:1,overrideHold:20" > /dev/null; python3 -c "
+import json; r = json.load(open('.smoke/branchcheck.json')); f = {x['seed']: x for x in r if x['k'] == -1}; b = [x for x in r if x['k'] >= 0]
+assert b and all((x['leaderDamage'], x['dronesLost'], x['time'], x['outcome']) == (f[x['seed']]['leaderDamage'], f[x['seed']]['dronesLost'], f[x['seed']]['time'], f[x['seed']]['outcome']) for x in b)" && echo ok || { echo FAIL; fail=1; }
 [ $fail = 0 ] && echo "ALL CHECKS PASSED" || { echo "CHECKS FAILED"; exit 1; }

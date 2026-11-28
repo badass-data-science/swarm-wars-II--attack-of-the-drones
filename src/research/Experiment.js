@@ -82,15 +82,32 @@ export const SWEEPABLE = {
  *                screening (hysteresis, so it cannot alternate at the boundary).
  */
 class OverrideOperator {
-  constructor(world, squad, leader, { type, latency = 1.5, rate = 1 / 15, early = 2600 } = {}) {
+  constructor(world, squad, leader, { type, latency = 1.5, rate = 1 / 15, early = 2600, arms = null } = {}) {
     Object.assign(this, { world, squad, leader, type, latency, rate, early });
     this.rng = world.stream('overrideOperator'); this.pending = null; this.hit = false; this.overrides = 0;
+    // Counterfactual arms for trust calibration: { k: 'suppress' | hold s } for the episode starting at attempt k.
+    this.arms = arms || {}; this.attempts = 0; this.suppressed = 0; this.log = []; this.episode = null;
     this.nextRandom = this._exp();
     world.events.on('shipDamaged', ({ ship }) => { if (ship === leader) this.hit = true; });
   }
   _exp() { return -Math.log(Math.max(1e-12, this.rng.next())) / this.rate; }
   _lat() { const u1 = Math.max(1e-12, this.rng.next()), u2 = this.rng.next(); return this.latency * Math.exp(0.5 * Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2)); }
-  _press(cmds) { for (const c of cmds) this.squad.command(c, null); this.overrides++; }
+  _press(cmds) {
+    const k = this.attempts++, sq = this.squad, L = this.leader.position, t = this.world.time, key = cmds.join('+');
+    // An arm applies to the whole override *episode*: override k and any repeat of the same
+    // order within the 20 s it would have held. Otherwise a persistent operator would simply
+    // re-issue a suppressed order a moment later, and 'suppress' would only measure a delay.
+    let arm;
+    if (this.episode && this.episode.key === key && t < this.episode.until) arm = this.episode.arm;
+    else { arm = this.arms[k]; this.episode = arm !== undefined ? { key, until: t + 20, arm } : null; }
+    const near = this.world.hostilesOf('blue').filter((h) => h.kind === 'locust' && h.position.distanceTo(L) < 2500).length;
+    this.log.push({ k, t: +this.world.time.toFixed(2), cmds, orderBefore: sq.order, locustsNear: near, hullBefore: +this.leader.hull.toFixed(1), arm: arm ?? null });
+    if (arm === 'suppress') { this.suppressed++; return; }
+    for (const c of cmds) sq.command(c, null);
+    this.log[this.log.length - 1].orderAfter = sq.order;
+    if (typeof arm === 'number') sq.overrideTimer = arm;
+    this.overrides++;
+  }
   step() {
     const t = this.world.time, sq = this.squad;
     if (!this.leader.alive) return;
@@ -138,7 +155,7 @@ class SimOperator {
   }
 }
 
-export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', commsOver = null, droneGLimit = null, opLatency = 2.5, opAccept = 0.8, flak = CONFIG.drone.flak.enabled, raiderSkill = 0.6, leaderSkill = 0.6, screenRange = null, screenSpacing = null, screenHold = null, screenContractAfter = null, swarmAxes = 1, swarmSpread = 360, swarmStagger = 0, screenSplit = false, screenSplitMin = 0, screenSplitRule = 'proportional', splitThreat = null, droneValue = null, droneValueModel = null, splitCommit = null, swarmMainShare = 0, swarmSideShare = 0, overrideHold = null, retaskDelay = null, retaskLead = null, adaptiveHold = null, overrideOperator = 'none', swarmDelay = 0, safety = null, shipCollisions = CONFIG.collisions.ships, maxTime = 180, withAsteroids = true, world: hostWorld = null, withMesh = false }) {
+export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', commsOver = null, droneGLimit = null, opLatency = 2.5, opAccept = 0.8, flak = CONFIG.drone.flak.enabled, raiderSkill = 0.6, leaderSkill = 0.6, screenRange = null, screenSpacing = null, screenHold = null, screenContractAfter = null, swarmAxes = 1, swarmSpread = 360, swarmStagger = 0, screenSplit = false, screenSplitMin = 0, screenSplitRule = 'proportional', splitThreat = null, droneValue = null, droneValueModel = null, splitCommit = null, swarmMainShare = 0, swarmSideShare = 0, overrideHold = null, retaskDelay = null, retaskLead = null, adaptiveHold = null, overrideOperator = 'none', overrideArms = null, swarmDelay = 0, safety = null, shipCollisions = CONFIG.collisions.ships, maxTime = 180, withAsteroids = true, world: hostWorld = null, withMesh = false }) {
   // Headless by default; the game passes its own world (withMesh) to spectate a trial in 3D.
   let world;
   if (hostWorld) {
@@ -164,7 +181,7 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
   else if (order === 'consent' || order === 'veto') { squad.autonomy = order; squad.order = 'defend'; }
   else squad.order = order;
   const operator = (order === 'consent' || order === 'veto') ? new SimOperator(world, squad, { latency: opLatency, accept: opAccept }) : null;
-  const overrider = overrideOperator && overrideOperator !== 'none' ? new OverrideOperator(world, squad, leader, { type: overrideOperator }) : null;
+  const overrider = overrideOperator && overrideOperator !== 'none' ? new OverrideOperator(world, squad, leader, { type: overrideOperator, arms: overrideArms }) : null;
   squad.formation = formation;
   if (screenRange !== null) squad.screenRange = screenRange;
   if (screenSpacing !== null) squad.screenSpacing = screenSpacing;
@@ -277,7 +294,7 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
     result() {
       const ps = squad.proposalStats;
       const dc = squad.drones.map((d) => d.controller);
-      return { ...m, simVersion: SIM_VERSION.id, overrides: overrider ? overrider.overrides : 0, commands: squad.commandCount, orderChanges: squad.orderChanges, retasks: squad.retasks, orderTime: { ...squad.orderTime }, holdEnd: squad.holdNow, holdInsist: squad.holdStats.insist, holdNoise: squad.holdStats.noise, nearMisses: squad.nearMisses, safetyOverrides: dc.reduce((s, c) => s + (c.safetyOverrides || 0), 0), holdFires: dc.reduce((s, c) => s + (c.holdFires || 0), 0), autoDecisions: squad.autoDecisions, proposals: ps.proposed, approved: ps.accepted, vetoed: ps.vetoed, autoExecuted: ps.autoExecuted, expired: ps.expired, msgsSent: squad.net.sent, msgsLost: squad.net.lost, leaderHullEnd: Math.max(0, leader.hull), accuracyBlue: m.shots.blue ? m.hits.blue / m.shots.blue : 0, accuracyRed: m.shots.red ? m.hits.red / m.shots.red : 0 };
+      return { ...m, simVersion: SIM_VERSION.id, overrides: overrider ? overrider.overrides : 0, overrideLog: overrider ? overrider.log : [], commands: squad.commandCount, orderChanges: squad.orderChanges, retasks: squad.retasks, orderTime: { ...squad.orderTime }, holdEnd: squad.holdNow, holdInsist: squad.holdStats.insist, holdNoise: squad.holdStats.noise, nearMisses: squad.nearMisses, safetyOverrides: dc.reduce((s, c) => s + (c.safetyOverrides || 0), 0), holdFires: dc.reduce((s, c) => s + (c.holdFires || 0), 0), autoDecisions: squad.autoDecisions, proposals: ps.proposed, approved: ps.accepted, vetoed: ps.vetoed, autoExecuted: ps.autoExecuted, expired: ps.expired, msgsSent: squad.net.sent, msgsLost: squad.net.lost, leaderHullEnd: Math.max(0, leader.hull), accuracyBlue: m.shots.blue ? m.hits.blue / m.shots.blue : 0, accuracyRed: m.shots.red ? m.hits.red / m.shots.red : 0 };
     },
   };
 }
