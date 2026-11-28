@@ -110,6 +110,17 @@ All results use paired seeds with common random numbers. Details are in §4.
     effect, was misread as noise. The cost of a too-short hold is an aborted
     manoeuvre (reverting an order before the drones have carried it out),
     not repeated switching.
+16. **Counterfactual trust records are accurate but did not transfer
+    between seed sets.** Episode-level branches of every override (ignore /
+    5 s / 20 s; 2,584 overrides) added up to the whole-policy effect within
+    0–3 J for operators who override about once per engagement. A policy chosen
+    from 80 training engagements did not beat always ignoring the operators
+    on the test seeds. Independent seed sets disagreed beyond their CIs:
+    anticipatory, 20 s hold vs ignore, τ = 0: +20.8, −26.0, −2.4 J
+    (permutation p < 0.001). No RNG defect was found. Replicated on new seeds:
+    re-tasking dead time raises pilot losses, the 230 m/s lead compensates
+    (p = 0.012), and 20 s beats 5 s on survival for purposeful operators.
+    Not replicated: the anticipatory operator's harm at τ = 0.
 
 ## 1. Purpose
 
@@ -418,6 +429,26 @@ These are logged at 10 Hz in telemetry and plotted live (F3 twice).
   it needs to have an effect). Shorter holds make every override an aborted
   manoeuvre.
 
+### 2.13 Counterfactual override branching (trust calibration) — `src/research/Experiment.js`, `lab/lab.js`
+
+- **Arms.** `OverrideOperator` takes `arms = {k: 'suppress' | h}`. The arm
+  applies to the override *episode* starting at attempt k: that attempt and
+  any repeat of the same order within 20 s (the default hold). Otherwise a
+  persistent operator re-issues a suppressed order about one reaction time
+  later and "suppress" measures only a delay. Every attempt is logged (time,
+  order before and after, locusts within 2.5 km, hull).
+- **Branch runs** (lab `?branchOverrides=1&branchArms=suppress,5`): for each
+  seed, the factual run (k = −1, 20 s hold), then one re-run per override and
+  arm. Determinism makes each re-run an exact branch at that override
+  (`scripts/check.sh` verifies that the 20 s arm reproduces the factual run).
+- **Trust value.** A_e = J(episode ignored) − J(held 20 s); A_e > 0 means the
+  override helped. Additive engagement-level estimate for arm a:
+  Ĵ(a) = J_factual + Σ_e [J(e at a) − J_factual].
+- **Policy.** Per operator and τ, choose argmin_a Ĵ(a) over {ignore, 5 s, 20 s}
+  from the training seeds. Score it on the test seeds with the section 15
+  grid; ignore = the no-operator cell, because the operator has its own RNG
+  stream. `analysis/trust_calibration.py`.
+
 ## 3. Methodology
 
 - **Determinism.** The simulation is a pure function of (seed, settings,
@@ -439,6 +470,13 @@ These are logged at 10 Hz in telemetry and plotted live (F3 twice).
   learned:* a single shared stream made comms conditions appear to differ
   (90% vs 50% wins). With CRN those differences vanished. Any new stochastic
   component must get its own stream.
+- **Replication across seed sets** (added after the trust-calibration
+  experiment, §4). Independent seed sets can disagree by more than their
+  within-set CIs suggest. Effects under about 20 J from one seed set are
+  provisional, and important claims are re-checked on an independent set
+  (`seedBase`). RNG checks over 20,000 consecutive seeds (block χ²/df ≈ 1.0,
+  correlations between neighbouring seeds within ±0.01 for the world RNG and
+  every per-agent stream) found no defect; the cause is open.
 - **Paired inference** (Swarm Lab). McNemar's exact test is used for binary
   outcomes and paired t-intervals for continuous ones, both against a baseline
   cell. Wilson intervals are used for proportions.
@@ -1040,6 +1078,73 @@ difference is whether "cover me" is held long enough to be carried out.
   across engagements. The hold should never be shorter than the time it
   takes to carry the order out.
 
+**Trust calibration by counterfactual branching** (order-switching scenario;
+training seeds 2001–2080 with every override branched; test on the section 15
+grid, seeds 1001–1120; J = D + 10·L).
+
+*Per-override trust values* (A = J(ignored) − J(held 20 s), mean [95% CI];
+helped / hurt / no effect):
+
+| τ | Panicky | Erratic | Anticipatory |
+|---|---|---|---|
+| 0 | +10.6 [−5.6, +26.8]; 46/35/19% (n = 104) | −2.1 [−6.7, +2.5]; 22/26/51% (n = 672) | +27.8 [+11.4, +44.2]; 43/27/30% (n = 83) |
+| 2 | −1.1 [−18.8, +16.5]; 37/38/24% (n = 115) | −0.5 [−5.1, +4.0]; 21/22/57% (n = 664) | +5.5 [−7.2, +18.2]; 30/30/41% (n = 81) |
+| 5 | −3.9 [−24.1, +16.3]; 18/33/48% (n = 60) | +2.9 [−1.8, +7.6]; 22/20/57% (n = 725) | +4.3 [−13.9, +22.5]; 30/36/34% (n = 80) |
+
+*Additivity* (estimated vs direct policy run on the training seeds, J):
+panicky τ = 0, ignore 147.2 / 147.1, 5 s 127.3 / 128.8; anticipatory τ = 0,
+ignore 149.9 / 147.1, 5 s 128.6 / 128.4; anticipatory τ = 5, ignore
+133.1 / 133.0. Erratic deviates: τ = 5 ignore 170.7 / 133.0; τ = 2 5 s
+165.0 / 157.2.
+
+*Policy on test seeds* (mean J over the three operators; τ = 0 / 2 / 5):
+trust-calibrated 141.0 / 161.1 / 134.6; always ignore 123.9 / 154.0 / 131.8;
+always 20 s 149.8 / 157.8 / 140.9; always 5 s 141.4 / 161.2 / 134.6; best arm
+per operator chosen in hindsight on the test seeds 123.9 / 149.7 / 128.0.
+Learning curve (300 resamples of n training engagements, n = 1–40): the
+probability of picking the arm best on the test seeds was 1–58% and did not
+rise with n.
+
+*First attempt (attempt-level suppression, superseded).* Suppressing only
+the single press let persistent operators re-issue it about 1.5 s later.
+That gave anticipatory A = +23.9 at τ = 0 per override, while ignoring the
+operator altogether was better at the policy level. Episode-level arms fixed
+this (per-override estimates now match direct policy runs).
+
+*Seed-set heterogeneity.* Anticipatory, 20 s hold vs ignore, τ = 0: seeds
+1001–1120 +20.8 [+6.6, +35.0]; 2001–2080 −26.0 [−42.3, −9.7]; 3001–3120
+−2.4 [−15.9, +11.1]. Permutation test between the first two, p < 2·10⁻⁴
+(5,000 shuffles; < 0.004 Bonferroni over 18 cells). Blocks of 20 over all
+320 seeds: Q = 33.3 on 15 df (p ≈ 0.004); pooled +0.4 ± 8.7. Also differing
+between seed sets: panicky 5 s (−18.3 vs +17.7, p = 0.009) and erratic 5 s at
+τ = 2 (−13.8 vs +22.8, p = 0.028). No-operator baseline at τ = 0: pilot lost
+26% (2001–2080) vs 13% (1001–1120).
+
+*Replication on seeds 2001–2080* (n = 80): pilot lost, τ = 0 → 2 s, 26% →
+42% (28/15, p = 0.066); τ = 0 → 5 s, 26% → 38% (24/15, p = 0.20); at
+τ = 2 s, lead 230 m/s vs none, 42% → 31% (1/10, p = 0.012), ΔJ −10.1
+[−25.4, +5.1]. Purposeful operators, hold 5 vs 20 s over all τ: pilot lost
+30/15 (p = 0.036), ΔJ −2.7 [−7.8, +2.5] (test set: 44/16, +3.1). Erratic,
+20 s vs ignore: +19.5 / +3.4 / +11.6 (τ = 0 / 2 / 5; test set +47.5 / +22.3
+/ +38.0).
+
+*Pooled over 200 seeds* (both sets; 20 s vs ignore / 5 s vs ignore):
+panicky τ = 0 +0.2 / +3.3, τ = 2 −9.3 / −8.6, τ = 5 +1.6 / −0.8; erratic
+τ = 0 +36.3 [+21.3, +51.3] / +10.1, τ = 2 +14.7 / +8.1, τ = 5 +27.4 [+11.6,
++43.3] / +13.7; anticipatory τ = 0 +2.1 [−9.0, +13.2] / +5.6, τ = 2
+−1.8 / −1.4, τ = 5 −7.6 [−19.4, +4.1] / −8.3. Only the erratic operator's CIs
+exclude 0.
+
+- **Interpretation.** Counterfactual branching gives a clean,
+  full-information, additive trust signal per override. Whether that signal
+  generalises across engagements is limited by heterogeneity between seed
+  sets that is larger than paired within-set CIs suggest, so a calibrated
+  policy needs evidence pooled across many varied engagements and shrinkage
+  toward neutral. Corrections: the anticipatory operator's harm at τ = 0
+  (order-switching grid) is withdrawn as not replicated. Its interpretation
+  (lead helps only when it offsets a delay) is at most a trend. The
+  automation's dead-time compensation replicated.
+
 ## 5. Limitations
 
 - Space flight has no aerodynamics, so turn performance is set by thruster
@@ -1096,6 +1201,10 @@ difference is whether "cover me" is held long enough to be carried out.
    insistence-based hold did not beat fixed holds. Next: per-operator
    reliability from counterfactual branching, carried across engagements
    (see trust calibration).
+2b. ~~Trust calibration~~: **done** (§4). The counterfactual trust record is
+   accurate but did not transfer between seed sets. Next: explain the
+   heterogeneity between seed sets; pool across sets with shrinkage; human
+   operators via study replays.
 3. **Human study pilot:** 8–12 participants on the built-in 2×2 protocol.
    Primary outcomes are survival and damage taken; secondary are commands/min
    and Raw TLX.

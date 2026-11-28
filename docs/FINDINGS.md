@@ -24,9 +24,10 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 | 14 | Splitting by urgency (group size ÷ time to arrival) is better than splitting by size; skipping later waves or small groups saves drones but lets them through | Threat-aware vs single: −26 to −50 damage in 4/4 simultaneous scenarios; filters cost +31 and +17 damage |
 | 15 | With an explicit price per drone λ (in pilot damage points), urgency split is best below about 6.5 points, threat-aware from 6.5 to about 21, and a single screen above that. A rule that prices each group separately could not do better than choosing among those three | Pooled break-even points replicated on a second seed set (6.5 vs 6.4; 18.8 vs 23.5); the per-group rule did worse than threat-aware at λ = 20 and 40 (both CIs exclude zero) |
 | 16 | A study protocol can now infer the drone value λ an operator acts on from their choices. In simulation, 12 choices recover a consistent operator's λ to within one policy band; very noisy choosers need many more. λ above about 42 can only be bounded from below | Parameter recovery with 16,800 simulated operators; no human data yet |
-| 17 | A short re-tasking delay (2–5 s per order change) more than doubled pilot losses, because the drones are re-tasking just as the swarm arrives. Starting the screen earlier by the distance the swarm closes during the delay recovered much of that loss | Pilot lost 13% → 31% (p < 0.001); with a 230 m/s lead 31% → 23% (p = 0.004), n = 120 |
+| 17 | A short re-tasking delay (2–5 s per order change) more than doubled pilot losses, because the drones are re-tasking just as the swarm arrives. Starting the screen earlier by the distance the swarm closes during the delay recovered much of that loss | Pilot lost 13% → 31% (p < 0.001); with a 230 m/s lead 31% → 23% (p = 0.004), n = 120. Both replicated on independent seeds (section 17): 26% → 42% (p = 0.066), and 42% → 31% with the lead (p = 0.012) |
 | 18 | The best override hold time depends on the operator: 20 s suited operators whose orders have a purpose, while for erratic operators the shortest hold was best (+11.5 J per 10 s of hold) | Purposeful operators, 2.5 s vs 20 s hold: the pilot was lost in 64 fights only with the shorter hold and 23 only with 20 s (p < 0.001); erratic operator at a 40 s hold: pilot lost 33% vs 13% with no operator |
 | 19 | A hold that adapts to whether the operator insists on their orders did no better than the fixed hold it started from. A single fight gives too little evidence, and insisting is the wrong signal for operators whose useful orders are rare | Starting at 20 s: ΔJ +0.4 [−0.6, +1.3] vs fixed 20 s; starting at 2.5 s: +1.5 [−0.3, +3.3] vs fixed 2.5 s; n = 1080 paired fights each |
+| 20 | Replaying each override with and without it gives an accurate, additive measure of what that override was worth. But a trust policy chosen from 80 training engagements did no better than always ignoring the simulated operators, because the operators' value differed between independent sets of engagements more than within-set error bars allowed. Only the erratic operator was clearly harmful | Per-override estimates matched whole-policy runs within 3 J; three seed sets gave +21, −26 and −2 J for the same comparison (permutation p < 0.001) |
 
 ## How the experiments were run
 
@@ -489,6 +490,8 @@ The best lead was 230 m/s, the locusts' boost speed. A smaller lead was too late
 
 This is classic dead-time compensation: a system with a known delay should act earlier by that delay. It also explains the anticipatory operator. Screening at 2.6 km is about 3.5 s early, which **hurt** with no delay (+18 to +23 J; pilot lost 15 vs 2 fights, p = 0.002), was neutral at τ = 2 s and helped at τ = 5 s. An operator who acts early is only helping if there is a delay to make up for.
 
+> **Correction (section 17).** The anticipatory operator's harm at τ = 0 did not replicate. On two further independent seed sets the same comparison gave −26.0 and −2.4 J. Pooled over 200 seeds, holding its overrides for 20 s vs ignoring them was +2.1 [−9.0, +13.2] at τ = 0 and −7.6 [−19.4, +4.1] at τ = 5. The pattern "early action helps only with a delay" is therefore at most a trend for this operator. The automation's own lead (230 m/s) did replicate: pilot lost 42% → 31% at τ = 2 s on seeds 2001–2080 (10 vs 1 discordant fights, p = 0.012).
+
 ### 3. How long an override should hold depends on who is giving it
 
 | Operator | Effect of hold time (per 10 s, τ = 0) | Best hold |
@@ -546,6 +549,64 @@ Whether an operator re-issues orders is the wrong evidence. It separates operato
 - **Never hold an order for less than it takes to carry it out.** For a 500 m repositioning that is about 3 s for the drone's flight, plus the time the order needs to do any good. Holds shorter than that turn any override into wasted flight.
 - **Learning the operator needs evidence about the orders themselves, across fights.** One engagement is not enough. The better signal is whether each override actually helped. That can be measured offline by replaying a fight from the moment of the override with and without it (counterfactual branching, already in the testbed). The resulting per-operator profile can then carry over from one engagement to the next. This is the trust-calibration experiment, now the natural next step.
 
+## 17. Trust calibration: measuring what each override is worth
+
+Sections 15 and 16 showed that the right override hold depends on the operator, and that a wing cannot learn the operator within one fight from how they react to reversions. This experiment measures directly whether each override helped, and asks whether that record can be used to set how much the wing trusts the operator.
+
+### Method: replay every override three ways
+
+Every engagement is deterministic, so any override can be replayed from the same moment with only that override changed:
+- **ignored**;
+- **held 5 s** (about the time an order takes to carry out);
+- **held 20 s**, which is what actually happened.
+
+The value of trusting an override is A = J(ignored) − J(held 20 s); A > 0 means the override helped. I did this for every override by the three simulated operators of section 15 at τ = 0, 2 and 5 s, on 80 training engagements (seeds 2001–2080): 2,584 overrides and about 5,900 runs. Each operator's trust record then picks the best policy (ignore, 5 s or 20 s), and the choice is scored on the section 15 seeds (1001–1120).
+
+**A methods lesson on the way.** My first version suppressed only the single key press. A persistent operator just presses again a moment later, so "ignored" measured a 1.5 s delay. The anticipatory operator then looked very valuable override by override (+24 J each) while ignoring it altogether was better. The ignore and 5 s arms now cover the override and any repeat of the same order within the 20 s it would have held.
+
+### The per-override record works, and adds up
+
+| Operator (τ = 0) | Overrides per engagement | Mean value of trusting one (A) | Helped / hurt / no effect |
+|---|---|---|---|
+| Panicky | 1.3 | +10.6 [−5.6, +26.8] | 46% / 35% / 19% |
+| Erratic | 8.4 | −2.1 [−6.7, +2.5] | 22% / 26% / 51% |
+| Anticipatory | 1.0 | **+27.8 [+11.4, +44.2]** | 43% / 27% / 30% |
+
+- **Per-override values add up.** Summing the per-override effects predicts what a whole policy does when applied to every override, within 0–3 J for the operators who override about once per engagement. Examples: ignoring the anticipatory operator was estimated at 149.9 against 147.1 measured directly; holding it 5 s, 128.6 against 128.4. For the erratic operator, who overrides about 9 times per engagement, the overrides interact and the sum is off by up to 37 J.
+- **The record has detail.** Half of the erratic operator's overrides changed nothing, and its worst orders were Form Up and Screen at τ = 0. The anticipatory operator's value came entirely from its Screen orders with a swarm close.
+
+### But the trust policy did not transfer
+
+| Mean test J over the three operators | τ = 0 | τ = 2 s | τ = 5 s |
+|---|---|---|---|
+| Trust-calibrated (chosen from 80 training engagements) | 141.0 | 161.1 | 134.6 |
+| Always ignore the operator | **123.9** | 154.0 | 131.8 |
+| Always hold 20 s (default) | 149.8 | 157.8 | 140.9 |
+| Best arm per operator, chosen with hindsight on the test seeds | 123.9 | 149.7 | 128.0 |
+
+The trust-calibrated policy was no better than ignoring the operators, and more training engagements did not help: the chance of picking the arm that was best on the test seeds stayed between 1% and 58% from 1 to 40 engagements, and for several operators it fell as training grew. The reason is not noise in the estimates. **The training and test engagements disagreed.** For the anticipatory operator at τ = 0, holding its overrides vs ignoring them was −26.0 J [−42.3, −9.7] on the training seeds but +20.8 [+6.6, +35.0] on the test seeds. Both intervals exclude zero, in opposite directions.
+
+### Seed sets disagree more than their error bars allow
+
+A third independent set (seeds 3001–3120) gave −2.4 J [−15.9, +11.1] for the same comparison. A permutation test says the first two sets differ far more than chance would explain (p < 0.001, and p < 0.004 after allowing for having picked the most different of 18 comparisons). Splitting all 320 seeds into blocks of 20 also shows more spread than chance (χ² = 33 on 15 degrees of freedom, p ≈ 0.004).
+
+I looked for a cause in the random number generator and found none. Over 20,000 consecutive seeds, the generator and the per-agent random streams show no structure (block χ²/df ≈ 1.0, correlations between neighbouring seeds within ±0.01). Re-running parts of the old grid with the current code reproduced it exactly, so it is not a code change. **The cause is unknown.** Until it is understood:
+
+- **Effects smaller than about 20 J from a single seed set should be treated as provisional.** The anticipatory finding in section 15 was one of these and is corrected there.
+- **Important claims should be replicated on an independent seed set.** I re-checked the central claims of section 15 on seeds 2001–2080:
+  - **The re-tasking delay raises pilot losses:** 26% → 42% (p = 0.066); same direction.
+  - **The 230 m/s lead compensates:** 42% → 31% (p = 0.012); replicated.
+  - **Purposeful operators survive better with 20 s than 5 s:** 30 vs 15 discordant fights (p = 0.036); replicated.
+  - **The erratic operator is harmful when trusted:** same direction on both sets, smaller on the second.
+
+Pooled over 200 seeds, only the erratic operator was clearly harmful: holding its overrides 20 s cost +36.3 J [+21.3, +51.3] at τ = 0 and +27.4 [+11.6, +43.3] at τ = 5. The panicky and anticipatory operators were close to neutral everywhere (all intervals include 0). There are weak signs that trusting the panicky operator helps at τ = 2 (−9.3) and the anticipatory one at τ = 5 (−7.6).
+
+### What it means
+
+- **Counterfactual branching is the right tool for trust calibration.** It measures each override's effect cleanly and additively, with no exploration problem (every option is evaluated for every override), and it reveals which kinds of order to trust. That is exactly what section 16 lacked.
+- **Calibrated trust needs a lot of varied experience.** Override effects are highly variable, and differ between sets of engagements more than within-set error bars suggest. Eighty engagements per operator were not enough to choose a policy that generalises. A practical rule should pool across many engagement sets and pull the estimates toward "neutral" unless the evidence is strong, as it is for the erratic operator.
+- **For these operators the robust policy is simple:** ignore or shorten overrides from an operator whose orders are erratic, and otherwise keep the default hold. The automation alone was never significantly worse than trusting any of the three operators.
+
 ## Other observations
 
 - **Crewed–uncrewed asymmetry.** Drones (20 g, 3.5 m radius) are rarely lost to raiders (≤ 0.4 per engagement) and score about 90% of raider kills, while the human pilot is limited to 9 g and can black out.
@@ -561,8 +622,9 @@ Whether an operator re-issues orders is the wrong evidence. It separates operato
 
 ## Next experiments
 
-1. **Trust calibration:** log overrides under adaptive autonomy and use counterfactual replay branching to measure whether each override improved the outcome. Use that per-operator record, carried across engagements, to set the override hold (section 16), with a floor no shorter than the time an order takes to carry out.
-2. **Run the revealed drone-value study** with 8–12 participants: compare stated and revealed λ (does what people say match what they choose?), check whether choices drift toward their own experience, and add mid-fight policy switching.
-3. **Timing-aware split rule:** test whether the threat-aware rule's drone savings come from its timing filters (splitting only for groups that are close and arriving together), and if so, price timing rather than group size.
-4. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
-5. **Swarm-size scaling with flak:** drones 0–24 against locusts 8–48, looking for diminishing returns or phase transitions in win rate and wing polarization.
+1. **Seed-set heterogeneity:** find out why independent seed sets disagree more than their error bars allow (section 17). Candidates: seed-dependent scenario features that interact with the operators, heavy tails from pilot-loss events, or a subtle determinism issue. Then decide how many seed sets the Swarm Lab should use by default.
+2. **Trust calibration with pooling and shrinkage:** rebuild the per-operator trust record from several independent seed sets, pull it toward neutral unless the evidence is strong, and test it on a fresh set. Then try it with human operators, whose overrides can be scored the same way from study replays.
+3. **Run the revealed drone-value study** with 8–12 participants: compare stated and revealed λ (does what people say match what they choose?), check whether choices drift toward their own experience, and add mid-fight policy switching.
+4. **Timing-aware split rule:** test whether the threat-aware rule's drone savings come from its timing filters (splitting only for groups that are close and arriving together), and if so, price timing rather than group size.
+5. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
+6. **Swarm-size scaling with flak:** drones 0–24 against locusts 8–48, looking for diminishing returns or phase transitions in win rate and wing polarization.

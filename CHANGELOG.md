@@ -5,6 +5,7 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 ## 2026-11-28
 
 ### Added
+- Trust calibration by counterfactual replay: the Swarm Lab can replay every operator override with the override ignored, held 5 s or held 20 s (`?branchOverrides=1`), to measure what each one was worth. `analysis/trust_calibration.py` builds a per-operator trust record and tests the resulting policy on new engagements (docs/FINDINGS.md section 17). `scripts/check.sh` now verifies that these replays reproduce the original run.
 - Adaptive override hold (`CONFIG.holdAdapt`, off by default; Swarm Lab parameter `adaptiveHold`): the time an operator's order overrides the adaptive wing shrinks or grows depending on whether the operator re-issues orders the automation reverted. Tested against fixed holds, it did not do better (docs/FINDINGS.md section 16), so it stays off. `analysis/adaptive_hold.py` compares the two.
 
 - Order-switching experiment: drones can take time to re-task after an order change (`CONFIG.retask.delay`), the adaptive wing can start screening earlier to compensate (`CONFIG.retask.leadSpeed`), and the override hold time is now a setting (`CONFIG.retask.overrideHold`, still 20 s). All are off or unchanged by default. Swarm Lab parameters `retaskDelay`, `retaskLead`, `overrideHold`, `overrideOperator` (simulated panicky, erratic or anticipatory operators who override the adaptive wing) and `swarmDelay` (a swarm that arrives later in the fight). `analysis/order_switching.py` analyses the results (docs/FINDINGS.md section 15).
@@ -25,6 +26,7 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 - Fictional backstory: the Secret Lab™, Our Heroine and the Locust Syndicate, set in the Clausewitz Belt, with a pointer to the *...for Supervillains* book series. The start screen shows a one-line teaser; the full story is under **Mission briefing** in the main menu and in the README.
 
 ### Changed
+- docs/FINDINGS.md section 15: withdrew the claim that the anticipatory operator was harmful without a re-tasking delay; it did not replicate on independent seeds (section 17). The other main results of section 15 replicated.
 - docs/FINDINGS.md section 15: corrected why a panicky operator does better with a 20 s hold. Short holds cancel "cover me" before the drones finish carrying it out; repeated back-and-forth switching was not the cause.
 - "Restart" and "Relaunch" are now labelled "(new scenario)" to distinguish them from flying the same scenario again. Watching replays no longer shifts which seed the next fresh mission gets.
 - Renamed the game from "Starfighter" to *Swarm Wars II: Attack of the Drones* (there was never a Swarm Wars I). Saved bindings, settings and data files keep working: internal storage keys and file prefixes still use the old name.
