@@ -1,4 +1,4 @@
-# How Our Heroine Built a Laboratory for Commanding Robot Swarms at 9 g
+# How Our Heroine Built a Research Lab for Commanding Robot Swarms at 9 g
 
 *A human–swarm interaction research testbed that is secretly disguised as a browser-based starfighter game. Mostly secretly. It says so on the box.*
 
@@ -155,7 +155,28 @@ The code lives in a GitHub repository which is, naturally, secret. (For now.)
 ## AI Use Statement
 
 Claude Code drafted this article and captured its screenshots from the running game, and our Heroine fiercely edited it to ensure human-worthy quality.
-
 ## Tags
 
-human–swarm interaction, drone swarms, human–machine teaming, levels of automation, supervisory control, crewed–uncrewed teaming, loyal wingman, command and control, G-LOC, human factors, NASA-TLX, trust in automation, counterfactual analysis, simulation, experimental design, reproducibility, game development, WebGL, data science, defense technology
+- human–swarm interaction
+- drone swarms
+- human–machine teaming
+- levels of automation
+- supervisory control
+- crewed–uncrewed teaming
+- loyal wingman
+- command and control
+- G-LOC
+- human factors
+- NASA-TLX
+- trust in automation
+- counterfactual analysis
+- simulation
+- experimental design
+- reproducibility
+- game development
+- WebGL
+- data science
+- defense technology
+- humor
+- comic-book villain
+
