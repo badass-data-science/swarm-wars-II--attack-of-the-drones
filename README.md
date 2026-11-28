@@ -49,6 +49,8 @@ scripts/serve.sh          # serves on http://127.0.0.1:8000
 Open <http://127.0.0.1:8000> in Chrome or Firefox. **Press any button on your
 controller** once the page has focus: browsers hide gamepads until then.
 
+`scripts/serve.sh` tells the browser not to cache, so a reload always shows the latest version. If a tab still looks out of date (for example, no "Swarm Wars II" title), stop any old server, start `scripts/serve.sh` again and press Ctrl+Shift+R. The main menu shows the simulation version at the bottom, so you can tell which version a tab is running.
+
 New to flight games? Choose **Flight School (start here)**. It is a guided,
 no-threat tutorial: throttle → pitch → roll → rudder → gates → flight assist →
 guns → missiles → commanding the drone wing → G-force. Then try **Combat** on **Trainee** difficulty.

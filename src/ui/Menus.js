@@ -7,6 +7,7 @@ import { AUTONOMY, AUTONOMY_LABEL } from '../swarm/Squad.js';
 import { DEFAULT_PROTOCOL, PROTOCOLS, TLX_SCALES } from '../research/Study.js';
 import { bindingLabel, rawButtonLabel, controlsRows, padStyle } from '../input/labels.js';
 import { TITLE, SUBTITLE, TEASER, STORY, BOOKS } from './story.js';
+import { SIM_VERSION } from '../research/version.js';
 const DA_EXAMPLE = { id: 'Logitech Dual Action (Vendor: 046d Product: c216)', mapping: 'standard' };
 const XBOX_EXAMPLE = { id: 'Xbox controller', mapping: 'standard' };
 
@@ -135,7 +136,7 @@ export class Menus {
   showMain() {
     this.current = 'main';
     const help = this._controlsReference();
-    const extra = el('div', {}, this._deviceLine(), help);
+    const extra = el('div', {}, this._deviceLine(), help, el('p', { class: 'sub', style: 'font-size:11px;margin-top:10px' }, `Simulation version ${SIM_VERSION.id}`));
     const g = this.game;
     const ids = Object.keys(CONFIG.difficulty);
     this._panel(TITLE.toUpperCase(), `${SUBTITLE} — a Secret Lab™ swarm research testbed`, [
