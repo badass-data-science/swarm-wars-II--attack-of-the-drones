@@ -223,6 +223,59 @@ export function schoolBounds(game) {
 
 export function studyLOA(game) { return study(game, 'loa-4level'); }
 
+/**
+ * Revealed value-of-drones protocol, end to end. A scripted operator with a known
+ * λ = 10 picks, before each trial, the policy with the lowest shown
+ * J = damage + λ·drones lost; the trials are flown (hands off) to the end of the
+ * swarm engagement. Checks the bundle, the design file, that the chosen split
+ * actually forms, and replay determinism of a stored trial.
+ */
+export async function studyRevealed(game) {
+  const LAMBDA = 10;
+  const design = await (await fetch('analysis/revealed_design.json')).json();
+  const P = PROTOCOLS['revealed-drone-value'];
+  const strip = (c) => JSON.stringify({ id: c.id, wing: c.wing, swarm: c.swarm, intel: c.intel, expected: c.expected, autonomy: c.autonomy, comms: c.comms });
+  const out = { designMatches: design.conditions.length === P.conditions.length && design.conditions.every((c, i) => strip(c) === strip(P.conditions[i])), trials: [] };
+  game.startStudy('3', P);
+  const st = game.study;
+  st.download = () => {};
+  let guard = 0;
+  while (!st.done && guard++ < 14) {
+    const e = st.current.expected;
+    const pick = Object.keys(e).reduce((a, b) => (e[b][0] + LAMBDA * e[b][1] < e[a][0] + LAMBDA * e[a][1] ? b : a));
+    st.choosePolicy(pick);
+    game.startStudyTrial();
+    let n = 0, maxAxes = 0, maxLocusts = 0;
+    while (game.mode === 'playing' && n++ < 200 * 60) {
+      game.simStep(1 / 60);
+      if (game.squad) maxAxes = Math.max(maxAxes, game.squad.screenAxes.length);
+      maxLocusts = Math.max(maxLocusts, game.world.ships.filter((s) => s.kind === 'locust').length);
+    }
+    if (game.mode === 'dead') { game._deadTimer = 0; game.frame(performance.now()); }
+    const t = st.trials[st.trials.length - 1];
+    out.trials.push({ cond: t.condition.id, policy: t.policy, squadPolicy: t.result.screenPolicy, reason: t.result.reason, time: t.result.time, damage: t.result.damageTaken, dronesLost: t.result.dronesLost, maxAxes, maxLocusts });
+    st.recordTLX({ mental: 50, physical: 20, temporal: 50, performance: 40, effort: 50, frustration: 30 }, '', LAMBDA);
+  }
+  const b = st.bundle();
+  out.policyOrder = b.trials[0].policyOrder;
+  out.allRecorded = b.trials.length === 2 * P.conditions.length && b.trials.every((t) => t.policy && t.shown && t.result.screenPolicy === t.policy && t.droneValue === LAMBDA);
+  // Splits form when chosen: a split policy against 3 groups must give ≥ 2 disks at some point.
+  out.splitsForm = out.trials.filter((t) => t.policy !== 'single' && t.cond !== 'D').every((t) => t.maxAxes >= 2) && out.trials.filter((t) => t.policy === 'single').every((t) => t.maxAxes === 0);
+  out.swarmSizes = out.trials.every((t) => t.maxLocusts === P.conditions.find((c) => c.id === t.cond).swarm.locusts);
+  out.bundle = b; // for analysis/revealed_lambda.py
+  // Every stored trial must replay bit-identically, whether it ended with the pilot destroyed or the attack cleared.
+  game.study = null;
+  out.replays = b.trials.map((t) => {
+    game.startGame({ replay: JSON.parse(JSON.stringify(t.replay)) });
+    let g2 = 0;
+    while (game.mode === 'replay' && g2++ < 100000) game._replayFrame(1);
+    return { reason: t.result.reason, verified: game.replayVerified };
+  });
+  out.replayVerified = out.replays.every((r) => r.verified === true);
+  out.ok = out.designMatches && out.allRecorded && out.splitsForm && out.swarmSizes && out.replayVerified;
+  return out;
+}
+
 /** A spectated trial must reproduce the headless lab trial exactly. */
 export async function spectateEquiv(game) {
   const { createTrial } = await import('../src/research/Experiment.js');
@@ -242,3 +295,4 @@ export async function spectateEquiv(game) {
   }
   return { cases: out, allEqual: out.every((x) => x.equal) };
 }
+

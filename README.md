@@ -245,12 +245,22 @@ protocol for human–swarm interaction experiments:
     at the swarm wave.
 
   Both use 8 drones, Normal difficulty and 150 s timed trials.
+  - `revealed-drone-value`: six swarm attacks of different shapes (two or
+    three directions, even or uneven groups, 8 or 12 drones), each flown
+    twice. Before each trial you choose how the adaptive wing screens you
+    (*cover every group*, *cover the big groups arriving together* or *one
+    screen*), shown with the expected damage to you and drones lost for that
+    attack. Each trial is one engagement and ends when it is cleared.
+    `python3 analysis/revealed_lambda.py bundles bundles/*.json` infers from
+    the choices how many damage points each participant treats a drone as
+    worth, and compares that with the value they state.
 - **Counterbalancing:** a balanced Latin square (Williams design) keyed to the
   participant number, so each condition appears once per position and each
   ordered pair of conditions occurs once (first-order carryover balance).
-- **Same scenarios for everyone:** trial *k* uses seed 5000 + *k*.
+- **Same scenarios for everyone:** trial *k* uses a fixed seed (protocol base + *k*).
 - **Workload:** the NASA-TLX (six 0–100 scales, Raw TLX computed) after each
-  trial, plus a free-text comment.
+  trial, plus a free-text comment and an optional *value of a drone* rating
+  (how much damage to your own ship you would accept to save one drone).
 - **Data:** one JSON bundle per participant (`starfighter-study-…-P<id>.json`)
   with per-trial metrics (survival, kills, drone kills, damage, accuracy,
   G-LOCs, operator commands/min, autonomous decisions, time per order), TLX

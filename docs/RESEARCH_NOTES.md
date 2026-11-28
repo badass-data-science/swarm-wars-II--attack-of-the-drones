@@ -85,6 +85,13 @@ All results use paired seeds with common random numbers. Details are in §4.
     commitment, and even with commitment it did worse than threat-aware at
     λ = 20–40 (ΔJ +13.8, +16.2; CIs exclude 0). A disk costs ≈ 0.6 drones
     regardless of group size.
+13. **Revealed λ is identifiable from about 12 planned choices.** In the
+    `revealed-drone-value` protocol, operators choose a screen policy before
+    each of 6 attack types (×2), shown with lab-expected consequences. A logit
+    random-utility estimator recovered simulated operators' λ in the correct
+    policy band 82–100% of the time at 12 choices when β = 0.3 (100% when
+    fully consistent), with 95% profile CIs covering 87–98%. Above
+    λ ≈ 42 the design only bounds λ from below. No human data yet.
 
 ## 1. Purpose
 
@@ -320,6 +327,34 @@ These are logged at 10 Hz in telemetry and plotted live (F3 twice).
   25 m of the leader, 20% hysteresis), safety overrides (rising edges) and
   withheld-fire ticks, in Swarm Lab results, study results
   (`wingNearMisses`, `wingContacts`) and the debrief.
+
+### 2.11 Revealed value of drones — `src/research/Study.js`, `analysis/revealed_lambda.py`
+
+- **Protocol** `revealed-drone-value` (`REVEALED_PROTOCOL`; design source of
+  truth `analysis/revealed_design.json`, checked against the protocol by
+  `devtest studyRevealed`). Six attack types c (lab scenarios D, C, E8, A24,
+  E, A12: 2 raiders, 24 or 48 locusts, 2–3 directions, 8 or 12 drones),
+  Williams row then reversed (12 trials, seeds 7001–7012), adaptive autonomy,
+  ideal comms. Before each trial the operator chooses k ∈ {urgency, threat,
+  single} (`Squad.screenPolicy`, run override `screenPolicy`). The choice is
+  shown with (D_kc, L_kc), the lab means over 80 seeds. Choice order on screen
+  is reversed for odd participant numbers. The trial ends when the swarm wave
+  is cleared (`run.endAfterWave`) or after 150 s. Stated λ (§4, value of
+  drones) is asked after each trial.
+- **Game swarm waves** (`run.swarm` = {axes, stagger, mainShare, locusts}):
+  the swarm centre is rotated about the player's vertical by k·360°/K for
+  group k, which launches k·stagger s late; group membership is as in the
+  lab. RNG draws are unchanged, so runs without `run.swarm` are bit-identical
+  to before.
+- **Choice model.** Multinomial logit,
+  P(k | c; λ, β) = exp(−β J_kc) / Σ_j exp(−β J_jc) with J_kc = D_kc + λ L_kc.
+  The estimate is maximum likelihood on a grid (λ ∈ [0, 100] in steps of 0.25;
+  β ∈ {0.005·1.25^i, i < 40} ∪ {10³}). The CI is the profile-likelihood
+  interval {λ : 2(ℓ̂ − max_β ℓ(λ, β)) ≤ 3.84}, and the point estimate is the
+  midpoint of the argmax plateau (deterministic choices give a flat
+  likelihood over the consistent interval). Band: urgency < 6.5 ≤ threat
+  < 21 ≤ single. Stated vs revealed: whether stated λ lies inside, above or
+  below the revealed CI, with an exact sign test across participants.
 
 ## 3. Methodology
 
@@ -785,6 +820,52 @@ screen.
   drones more than the pilot's damage justifies), and it falls under higher
   automation.
 
+**Revealed value of drones: design and parameter recovery.**
+
+*Design screen* (Swarm Lab, 2 raiders, 40 seeds 1001–1040; break-even λ
+between non-dominated policies). D36 3.25 / 7.25; D8 none (single for all λ);
+DS none (threat); A24 10 / 17.5; A36 1.25 / 21; E8 8; C18 3; B8 80; C8 none;
+E18 5 / 26.75. A24 and E8 were added to the design and rerun on seeds
+2001–2040. Pooled over 80 seeds their break-evens moved: A24 to 5 / 42.25 and
+E8 to 11 / 12.75. Single-scenario break-evens are therefore noisy at
+n = 40. Final design break-evens (shown values): 3.25 (D), 5 and 42.25 (A24),
+5.75 (C), 11 and 12.75 (E8), 20.75 (E), 32.5 (A12). The remaining gap is
+12.75–20.75.
+
+*Parameter recovery* (`revealed_lambda.py simulate`; 200 logit operators per
+cell, seeded; true λ ∈ {2, 4.5, 8, 10, 15, 30, 60}). Ranges over λ ≤ 30:
+
+| β | choices | band correct | CI coverage | median CI width | CI unbounded above |
+|---|---|---|---|---|---|
+| ∞ | 6 / 12 / 24 | 100% / 100% / 100% | 100% | 6.8 / 5.2 / 5.0 | 0% |
+| 0.3 | 6 / 12 / 24 | 79–99% / 82–100% / 88–100% | 78–95% / 91–94% / 87–94% | 9.0 / 7.8 / 6.0 | 8% / 1% / 0% |
+| 0.1 | 6 / 12 / 24 | 48–90% / 62–94% / 66–98% | 88–92% / 90–97% / 93–98% | 78 / 17 / 12 | 37% / 19% / 6% |
+| 0.03 | 6 / 12 / 24 | 29–62% / 36–71% / 45–78% | 87–98% | 100 / 88 / 74 | 67% / 53% / 35% |
+
+At λ = 60 the CI was unbounded above in 87–100% of simulations: the design
+cannot separate values above its highest break-even (42.25). The lowest band
+accuracy is for λ = 4.5–8, next to the 6.5 band boundary. A preliminary run
+with true λ = 5, exactly at A24's break-even (a tie), gave 0% coverage with
+24 deterministic choices. That was an artifact of the tie, so the grid
+point was moved to 4.5.
+
+*End to end* (`devtest studyRevealed`, run in `scripts/check.sh`). A
+scripted λ = 10 operator chose argmin_k J_kc in all 12 trials, flying hands
+off. Choices U T U T S S S S T U T U gave λ̂ = 8.2 [5.8, 11.0]; the
+choice-consistent interval is [5.75, 11]. All 12 stored replays verified,
+for trials that ended both with the attack cleared and with the pilot
+destroyed. The hands-off pilot was destroyed within 15–20 s in most attacks,
+so in-game outcomes for a human pilot will differ from the lab values shown.
+The revealed λ is relative to the shown information.
+
+*Fix found by this test.* Recordings of runs that ended in the pilot's death
+or by clearing the wave hashed the end state inside the event or scenario
+update, part-way through the tick, while replays verify at the end of the
+tick. Every such replay reported divergence even though per-second state
+hashes matched. The end hash is now taken at the end of the ending tick's
+`simStep` (`Game._markEnd` / `_finishEnd`). Runs ending on the time limit
+were already hashed there and are unaffected.
+
 ## 5. Limitations
 
 - Space flight has no aerodynamics, so turn performance is set by thruster
@@ -832,6 +913,9 @@ screen.
    split, threat-aware and single screen; per-group pricing did not help.
    Stated λ is collected in study mode. Remaining: revealed λ from operator
    choices, and a timing-aware price.
+1d. ~~Revealed value of drones~~: **instrument done** (§2.11, §4). Next:
+   run it with participants; add a design point between λ = 12.75 and 20.75;
+   add mid-fight policy switching.
 2. **Order-switching cost:** add a re-tasking delay and measure the optimal
    override hold time (5–40 s).
 3. **Human study pilot:** 8–12 participants on the built-in 2×2 protocol.

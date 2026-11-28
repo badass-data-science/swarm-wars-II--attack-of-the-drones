@@ -1,0 +1,158 @@
+{
+ "note": "Revealed value-of-drones design. expected = [mean pilot damage, mean drones lost] per policy, Swarm Lab, 2 raiders, 80 paired seeds (1001-1040 and 2001-2040), adaptive screen at 500 m, collisions and safety on (docs/FINDINGS.md section 14). Mirrored in src/research/Study.js REVEALED_PROTOCOL; tests/devtests.js studyRevealed checks they match.",
+ "conditions": [
+  {
+   "id": "D",
+   "autonomy": "adaptive",
+   "comms": "ideal",
+   "wing": 12,
+   "swarm": {
+    "axes": 2,
+    "locusts": 48
+   },
+   "intel": "48 locusts in two groups of 24, from opposite directions, arriving together.",
+   "expected": {
+    "urgency": [
+     12,
+     4.7
+    ],
+    "threat": [
+     23,
+     3.7
+    ],
+    "single": [
+     18,
+     2.8
+    ]
+   }
+  },
+  {
+   "id": "C",
+   "autonomy": "adaptive",
+   "comms": "ideal",
+   "wing": 12,
+   "swarm": {
+    "axes": 3,
+    "locusts": 48,
+    "mainShare": 0.7
+   },
+   "intel": "48 locusts: a main group of 34 and two groups of 7, from three directions, arriving together.",
+   "expected": {
+    "urgency": [
+     19,
+     4.9
+    ],
+    "threat": [
+     41,
+     2.6
+    ],
+    "single": [
+     33,
+     2.4
+    ]
+   }
+  },
+  {
+   "id": "E8",
+   "autonomy": "adaptive",
+   "comms": "ideal",
+   "wing": 8,
+   "swarm": {
+    "axes": 3,
+    "locusts": 48,
+    "mainShare": 0.5
+   },
+   "intel": "48 locusts: groups of 24, 12 and 12 from three directions, arriving together. Your wing has only 8 drones.",
+   "expected": {
+    "urgency": [
+     63,
+     5.8
+    ],
+    "threat": [
+     75,
+     4.7
+    ],
+    "single": [
+     90,
+     3.5
+    ]
+   }
+  },
+  {
+   "id": "A24",
+   "autonomy": "adaptive",
+   "comms": "ideal",
+   "wing": 12,
+   "swarm": {
+    "axes": 3,
+    "locusts": 24
+   },
+   "intel": "24 locusts in three groups of 8, from three directions, arriving together.",
+   "expected": {
+    "urgency": [
+     19,
+     1.6
+    ],
+    "threat": [
+     18,
+     1.8
+    ],
+    "single": [
+     40,
+     1.1
+    ]
+   }
+  },
+  {
+   "id": "E",
+   "autonomy": "adaptive",
+   "comms": "ideal",
+   "wing": 12,
+   "swarm": {
+    "axes": 3,
+    "locusts": 48,
+    "mainShare": 0.5
+   },
+   "intel": "48 locusts: groups of 24, 12 and 12 from three directions, arriving together.",
+   "expected": {
+    "urgency": [
+     32,
+     4.9
+    ],
+    "threat": [
+     30,
+     4.0
+    ],
+    "single": [
+     61,
+     2.5
+    ]
+   }
+  },
+  {
+   "id": "A12",
+   "autonomy": "adaptive",
+   "comms": "ideal",
+   "wing": 12,
+   "swarm": {
+    "axes": 3,
+    "locusts": 48
+   },
+   "intel": "48 locusts in three groups of 16, from three directions, arriving together.",
+   "expected": {
+    "urgency": [
+     57,
+     5.1
+    ],
+    "threat": [
+     56,
+     3.5
+    ],
+    "single": [
+     98,
+     2.2
+    ]
+   }
+  }
+ ]
+}

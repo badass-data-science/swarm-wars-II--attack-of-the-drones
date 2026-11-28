@@ -89,6 +89,8 @@ export class Squad {
     // 'valueThreshold' (ablation): a group of n locusts gets a disk iff a0 + a·n ≥ λ·(c0 + c1·n) (_valueThreshold).
     this.droneValue = CONFIG.droneValue.lambda;
     this.droneValueModel = { ...CONFIG.droneValue };
+    // Operator's chosen split policy ('urgency' | 'threat' | 'single'); overrides λ in the 'value' rule (study mode).
+    this.screenPolicy = null;
     // Commitment: a group that already has a disk keeps it while it lasts, whatever its size now.
     // null = rule default ('valueThreshold' commits, others do not); true/false forces it (Swarm Lab: splitCommit).
     this.splitCommit = null;
@@ -223,6 +225,7 @@ export class Squad {
    */
   /** Value-of-drones policy selector: 'urgency' | 'threat' | 'single' for the current λ. */
   valuePolicy() {
+    if (this.screenPolicy) return this.screenPolicy;
     const [b1, b2] = this.droneValueModel.breaks, lam = Math.max(0, this.droneValue);
     return lam < b1 ? 'urgency' : lam < b2 ? 'threat' : 'single';
   }

@@ -23,6 +23,7 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 | 13 | Splitting the screen only when each disk gets enough drones did not beat the trade-off; it just chose a side of it depending on wing size | Pooled pilot-survival benefit at best marginal (p = 0.035 uncorrected); no win difference |
 | 14 | Splitting by urgency (group size ÷ time to arrival) is better than splitting by size; skipping later waves or small groups saves drones but lets them through | Threat-aware vs single: −26 to −50 damage in 4/4 simultaneous scenarios; filters cost +31 and +17 damage |
 | 15 | With an explicit price per drone λ (in pilot damage points), urgency split is best below about 6.5 points, threat-aware from 6.5 to about 21, and a single screen above that. A rule that prices each group separately could not do better than choosing among those three | Pooled break-even points replicated on a second seed set (6.5 vs 6.4; 18.8 vs 23.5); the per-group rule did worse than threat-aware at λ = 20 and 40 (both CIs exclude zero) |
+| 16 | A study protocol can now infer the drone value λ an operator acts on from their choices. In simulation, 12 choices recover a consistent operator's λ to within one policy band; very noisy choosers need many more. λ above about 42 can only be bounded from below | Parameter recovery with 16,800 simulated operators; no human data yet |
 
 ## How the experiments were run
 
@@ -385,6 +386,69 @@ The `value` split rule (`Squad.screenSplitRule = 'value'`, Swarm Lab `droneValue
 
 Study mode now asks one extra question after each trial, next to the NASA-TLX: *"To keep one of your drones from being destroyed, how much damage to your own ship would you accept?"* (0–100 points, out of the ship's 200). Nothing is recorded unless the participant moves the slider. The answer is saved as `droneValue` in the study bundle, and `analysis/analyze_study.py` reports it by condition. Comparing each participant's stated λ with the break-even points (6.5 and about 21) shows which screen policy they would actually prefer. Within-subject comparisons then test whether the level of automation changes how much people value their drones. Inferring λ from what operators actually do (revealed preference) is the natural follow-up.
 
+## 14. Revealed value of drones: inferring λ from what operators choose
+
+Section 13 asked participants to *state* how much a drone is worth. People often say one thing and do another, so this experiment builds the other half: a protocol that infers the value an operator *acts* on from the choices they make, an estimator for it, and a simulation study of how well the estimator works. No human data has been collected yet; everything here was tested with simulated operators.
+
+### The protocol
+
+`revealed-drone-value` (study mode) shows the operator an intel briefing before each trial (for example, *"48 locusts: groups of 24, 12 and 12 from three directions, arriving together"*). They then choose how the adaptive wing screens them:
+
+| Choice | Policy |
+|---|---|
+| Cover every group | urgency split |
+| Cover the big groups arriving together | threat-aware |
+| One screen | single screen |
+
+Each option is shown with its expected damage to the pilot and drones lost for that attack, from the Swarm Lab (80 seeds). The trial is one engagement and ends when the attack is cleared.
+
+A choice reveals a range of λ. For example, choosing *one screen* when it costs 15 more damage but saves 2.5 drones means the operator values a drone at more than 6 points. Several attacks with different break-even points narrow the range down.
+
+**The six attacks were chosen to cover the range of λ.** Section 13's seven scenarios left a gap: no attack had its break-even between 5.6 and 21, which is exactly where the threat-aware rule sits. I screened ten more attack shapes in the lab (40 seeds each), kept the two that filled the gap, and ran them on 40 more seeds. Break-evens of single attacks are noisy: one candidate's moved from 10 / 17.5 to 5.25 / 42 with the extra seeds. The final design, using the numbers operators are shown:
+
+| Attack | Shown damage / drones lost (urgency · threat-aware · single) | Best choice by λ |
+|---|---|---|
+| D: 2 groups of 24, 12 drones | 12/4.7 · 23/3.7 · 18/2.8 | urgency < 3.25 < single |
+| C: 34 + 7 + 7, 12 drones | 19/4.9 · 41/2.6 · 33/2.4 | urgency < 5.75 < single |
+| E8: 24 + 12 + 12, **8 drones** | 63/5.8 · 75/4.7 · 90/3.5 | urgency < 11 < threat < 12.75 < single |
+| A24: 3 groups of 8, 12 drones | 19/1.6 · 18/1.8 · 40/1.1 | threat < 5 < urgency < 42.25 < single |
+| E: 24 + 12 + 12, 12 drones | 32/4.9 · 30/4.0 · 61/2.5 | threat < 20.75 < single |
+| A12: 3 groups of 16, 12 drones | 57/5.1 · 56/3.5 · 98/2.2 | threat < 32.5 < single |
+
+Each attack is flown twice (12 trials; the second block runs in reverse order), and the order of the three choices on screen is reversed for half the participants. The stated value question from section 13 is still asked after each trial, so each participant gives both a stated and a revealed λ.
+
+**Making it work in the game.** Until now the game's swarm waves always came from one direction, so the screen choice did not matter in normal play. Swarm waves can now come from several directions, be uneven or arrive staggered, using the same geometry as the lab. The choice is stored with the run, so replays reproduce it.
+
+### The estimator
+
+The estimator is a standard random-utility (logit) choice model. An operator with drone value λ and consistency β picks option k with probability proportional to exp(−β · (damage_k + λ · drones_k)). λ and β are fitted by maximum likelihood, and the 95% interval for λ is the profile-likelihood interval. β measures how consistent someone is. At β = 0.3, an option 10 points better is chosen 20 times as often; at β = 0.1, 2.7 times; at β = 0.03, barely more often than chance.
+
+### How well it recovers λ
+
+I simulated 200 operators for each combination of true λ (2–60), consistency β and number of choices, and estimated each one's λ from their choices alone. "Band correct" means the estimate falls in the right policy band from section 13 (below 6.5, 6.5–21, above 21), which is the decision that matters. The ranges cover true λ from 2 to 30:
+
+| Consistency | 6 choices | 12 choices (protocol) | 24 choices |
+|---|---|---|---|
+| Fully consistent | band 100%, CI ≈ 7 wide | band 100%, CI ≈ 5 | band 100%, CI ≈ 5 |
+| β = 0.3 | band 79–99%, CI ≈ 9 | band 82–100%, CI ≈ 8 | band 88–100%, CI ≈ 6 |
+| β = 0.1 | band 48–90%; 37% of CIs unbounded | band 62–94%, CI ≈ 17 | band 66–98%, CI ≈ 12 |
+| β = 0.03 (near random) | band 29–62% | band 36–71% | band 45–78% |
+
+- **Twelve choices are enough for reasonably consistent operators.** Six are enough for a perfectly consistent one, but with any noise the second block of six helps a lot (for β = 0.1, unbounded CIs fall from 37% to 19%). That is why the protocol flies each attack twice.
+- **The 95% intervals are honest.** They covered the true λ 87–98% of the time with 12 or more choices. With 6 choices and moderate noise, coverage fell to 78%.
+- **Near the 6.5 boundary, the band is hard to call.** Operators with true λ between 4.5 and 8 were classified least reliably, because they sit near the boundary between urgency split and threat-aware.
+- **λ above about 42 cannot be measured, only bounded from below.** Above that, every attack's best choice is *one screen*, so an operator with λ = 60 looks the same as one with λ = 45. Measuring higher values would need attacks where splitting is much more valuable.
+- **End to end with the real game:** a scripted operator with λ = 10 played all 12 trials through the study screens. The estimator returned 8.2 [5.8, 11.0], against the exact range [5.75, 11] implied by its choices. Every one of the 12 stored replays reproduced exactly.
+
+### A bug this found
+
+Replays of runs that ended with the pilot destroyed never passed the determinism check. The final state was recorded in the middle of the last simulation step, but checked at its end. Earlier tests never had the pilot die, so it went unnoticed. The recorded runs themselves were always deterministic; only the end-of-replay check was wrong. It is fixed, and the new study test now replays trials ending both ways.
+
+### Caveats
+
+- **The expected values shown come from the lab's AI pilot.** In the game a human flies, and outcomes will differ. A hands-off test pilot was destroyed within 15–20 s in most attacks. The revealed λ is defined relative to what operators are told, so the inference holds, but the shown numbers are not predictions for that person. A participant whose own results differ from the briefing may start discounting it. Recording that drift is one reason to fly each attack twice.
+- **Choosing a policy is not the same as flying under it.** This protocol reveals λ in a deliberate, planned choice. Mid-fight switching is the harder, more realistic case; it needs a free control and is not built yet.
+
 ## Other observations
 
 - **Crewed–uncrewed asymmetry.** Drones (20 g, 3.5 m radius) are rarely lost to raiders (≤ 0.4 per engagement) and score about 90% of raider kills, while the human pilot is limited to 9 g and can black out.
@@ -400,7 +464,7 @@ Study mode now asks one extra question after each trial, next to the NASA-TLX: *
 
 ## Next experiments
 
-1. **Revealed value of drones:** in study mode, let operators pick the screen policy (or set λ) during the swarm wave and infer the λ they act on from their choices; compare it with their stated λ and the break-even points in section 13.
+1. **Run the revealed drone-value study** with 8–12 participants: compare stated and revealed λ (does what people say match what they choose?), check whether choices drift toward their own experience, and add mid-fight policy switching.
 2. **Timing-aware split rule:** test whether the threat-aware rule's drone savings come from its timing filters (splitting only for groups that are close and arriving together), and if so, price timing rather than group size.
 3. **Order-switching cost:** add a re-tasking delay and find the best override hold time (5–40 s).
 4. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
