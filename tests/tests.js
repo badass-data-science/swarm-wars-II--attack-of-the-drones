@@ -171,6 +171,10 @@ test('Split screen: two opposite threat clusters get one disk each, drones split
   ok(sq.screenAxes.length === 2, `axes ${sq.screenAxes.length}`);
   const xs = ds.map((d) => sq.slotFor(d, new THREE.Vector3()).x);
   ok(xs.filter((x) => Math.abs(x - sq.screenRange) < 1).length === 3 && xs.filter((x) => Math.abs(x + sq.screenRange) < 1).length === 3, `slots ${xs.map((x) => x.toFixed(0))}`);
+  sq.screenSplitMin = 4; sq._updateScreenSplit(w.hostilesOf('blue'));
+  ok(sq.screenAxes.length === 0 && !sq._screenGroup.size, 'gate: 3 per disk < 4 → single disk');
+  sq.screenSplitMin = 3; sq._updateScreenSplit(w.hostilesOf('blue'));
+  ok(sq.screenAxes.length === 2, 'gate: 3 per disk ≥ 3 → split');
   sq.screenSplit = false; sq._updateScreenSplit(w.hostilesOf('blue'));
   ok(sq.screenAxes.length === 0 && !sq._screenGroup.size, 'off → single disk');
 });

@@ -54,6 +54,15 @@ All results use paired seeds with common random numbers. Details are in §4.
    damage. Bubbles of 60–100 m cost protection (at 100 m pilot losses rose
    from 8% to 32%), because defenders can no longer engage threats close to
    the pilot.
+10. **A drones-per-disk gate on splitting does not escape the
+    protection-versus-attrition trade-off.** Gating the split at N = 3–6
+    drones per disk behaved like always-split where the gate allowed a split
+    and like the single screen where it did not. It chooses a side of the
+    trade-off by wing size rather than beating it. Against three directions,
+    splitting roughly doubled drone losses; the pilot-survival benefit was
+    consistent in direction but only marginal when pooled (gate 4: 12 vs 3
+    discordant fights, p = 0.035 uncorrected). Against two directions no
+    split variant helped.
 
 ## 1. Purpose
 
@@ -174,6 +183,9 @@ That is a known pursuit pathology, and it was diagnosed from trial traces.
   Drones are allocated in proportion to cluster size (largest remainder, at
   least 1 each), and each cluster gets its own sunflower disk at R along its
   axis. With fewer than 2 clusters it reduces to the single screen.
+  *Gate* (`Squad.screenSplitMin` = N, default 0): after allocation, if any
+  disk would get fewer than N drones, keep the single screen. Lab parameter
+  `splitGate`: −1 single screen, 0 always split, N gated.
 - **Multi-axis scenario (Swarm Lab: `swarmAxes`, `swarmSpread`,
   `swarmStagger`).** Locust i joins group i mod K. Group k's centre is the
   single-swarm centre rotated about the leader's vertical by azimuth k·Δ
@@ -513,6 +525,60 @@ collisions on).**
 - With collisions on and the layer on, the earlier headline results are
   unchanged where checked (adaptive screen vs swarm: pilot damage 2 → 0,
   100% wins).
+
+**Gated split rule (adaptive screen at 500 m, 2 raiders + 48 locusts,
+n = 40 paired; ship collisions and the safety layer on).** Gates
+N ∈ {3, 4, 5, 6} drones per disk against single screen (−1) and always split
+(0), at 2 and 3 attack directions and 8, 12 and 18 drones.
+
+*3 directions* (pilot damage / drones lost / wins / pilot lost):
+
+| Policy | 8 drones | 12 drones | 18 drones |
+|---|---|---|---|
+| Single screen | 122 / 2.8 / 18% / 18% | 83 / 2.2 / 60% / 12% | 73 / 2.4 / 72% / 10% |
+| Always split | **70** / 5.9 / 12% / 10% | 63 / 5.0 / 50% / 5% | 46 / 3.7 / 68% / 2% |
+| Gate 3 | 108 / 3.7 / 28% / 10% | 62 / 5.1 / 48% / 5% | 50 / 3.6 / 75% / 2% |
+| Gate 4 | 107 / 3.4 / 32% / 10% | 60 / 5.0 / 48% / 5% | 49 / 3.8 / 75% / 2% |
+| Gate 5 | = single | 77 / 3.0 / 45% / 10% | 52 / 4.3 / 60% / 2% |
+| Gate 6 | = single | 89 / 2.9 / 50% / 8% | 47 / 4.1 / 68% / 2% |
+
+Δpilot damage vs single screen (95% CI):
+
+| Policy | 8 drones | 12 drones | 18 drones |
+|---|---|---|---|
+| Always split | −51.9 [−77.2, −26.6] | −20.2 [−45.3, +4.9] | −27.6 [−57.6, +2.4] |
+| Gate 3 | −14.3 [−30.0, +1.5] | −21.4 [−43.2, +0.4] | −23.3 [−53.3, +6.8] |
+| Gate 4 | −15.3 [−32.0, +1.4] | −23.2 [−46.2, −0.1] | −24.3 [−54.2, +5.5] |
+| Gate 5 | 0 (identical) | −6.4 [−23.8, +11.0] | −21.3 [−50.8, +8.2] |
+| Gate 6 | 0 (identical) | +5.8 [−9.1, +20.7] | −26.2 [−55.5, +3.0] |
+
+- **The gate selects; it doesn't blend.** With 8 drones, gates 5–6 never
+  allow a split (identical to single). Gates 3–4 allow only two-way splits
+  (4 + 4), recovering a third of always-split's damage reduction
+  (−15 vs −52) at about half its extra drone losses (3.4–3.7 vs 5.9 lost).
+  With 18 drones every gate allows the three-way split (6 per disk), so all
+  behave like always-split.
+- **Pilot survival** improved in the same direction everywhere a split was
+  allowed (single 10–18% lost vs 2–10%), but no single cell was significant.
+  Pooled over the three wing sizes: always split 14 vs 5 discordant fights
+  (exact p = 0.064); gate 4: 12 vs 3 (p = 0.035, not corrected for five gate
+  values). Wins: no difference (pooled gate 4: 23 vs 21).
+- **Split fights last longer** at 12 drones (+27 to +40 s, every CI excluding
+  zero), consistent with diluted fire.
+- **2 directions:** no split variant changed damage, wins or survival
+  significantly at any wing size (largest: gate 4 with 8 drones, Δ −18.6
+  [−40.5, +3.3], wins 25% → 12%, 7/2, p = 0.18). The single screen copes with
+  two groups by swinging between them.
+- **Compared with the ungated split results above** (measured before ship
+  collisions and the safety layer), the protective effect of splitting
+  against three directions is smaller now: significant only with 8 drones.
+- **Interpretation.** Splitting buys pilot protection with drone attrition
+  and slower fights; a drones-per-disk threshold only decides, by wing size,
+  whether to buy it. A better rule would condition on the threat (how many
+  directions, how close, how big each group is) or on the value placed on
+  drones, not on drone count alone. The split stays off by default. The most
+  promising candidate (gate 4, three or more directions) needs a dedicated
+  confirmatory test with more seeds.
 
 ## 5. Limitations
 

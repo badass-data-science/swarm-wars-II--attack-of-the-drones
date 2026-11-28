@@ -49,6 +49,7 @@ export const SWEEPABLE = {
   swarmSpread: { label: 'swarm axes azimuth spread (deg)', apply: (o, v) => { o.swarmSpread = v; } },
   swarmStagger: { label: 'swarm group arrival stagger (s)', apply: (o, v) => { o.swarmStagger = v; } },
   screenSplit: { label: 'split screen across threat axes (0/1)', apply: (o, v) => { o.screenSplit = !!v; } },
+  splitGate: { label: 'split gate: −1 single screen, 0 always split, N split only if every disk gets ≥ N drones', apply: (o, v) => { o.screenSplit = v >= 0; o.screenSplitMin = Math.max(0, v); } },
   safety: { label: 'drone safety layer around leader (0/1)', apply: (o, v) => { o.safety = { ...(o.safety || {}), enabled: !!v }; } },
   safetyRadius: { label: 'safety keep-out radius (m)', apply: (o, v) => { o.safety = { ...(o.safety || {}), radius: v }; } },
   holdFire: { label: 'hold fire when leader near line of fire (0/1)', apply: (o, v) => { o.safety = { ...(o.safety || {}), holdFire: !!v }; } },
@@ -81,7 +82,7 @@ class SimOperator {
   }
 }
 
-export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', commsOver = null, droneGLimit = null, opLatency = 2.5, opAccept = 0.8, flak = CONFIG.drone.flak.enabled, raiderSkill = 0.6, leaderSkill = 0.6, screenRange = null, screenSpacing = null, screenHold = null, screenContractAfter = null, swarmAxes = 1, swarmSpread = 360, swarmStagger = 0, screenSplit = false, safety = null, shipCollisions = CONFIG.collisions.ships, maxTime = 180, withAsteroids = true, world: hostWorld = null, withMesh = false }) {
+export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', commsOver = null, droneGLimit = null, opLatency = 2.5, opAccept = 0.8, flak = CONFIG.drone.flak.enabled, raiderSkill = 0.6, leaderSkill = 0.6, screenRange = null, screenSpacing = null, screenHold = null, screenContractAfter = null, swarmAxes = 1, swarmSpread = 360, swarmStagger = 0, screenSplit = false, screenSplitMin = 0, safety = null, shipCollisions = CONFIG.collisions.ships, maxTime = 180, withAsteroids = true, world: hostWorld = null, withMesh = false }) {
   // Headless by default; the game passes its own world (withMesh) to spectate a trial in 3D.
   let world;
   if (hostWorld) {
@@ -113,6 +114,7 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
   if (screenHold !== null) squad.screenHold = screenHold;
   if (screenContractAfter !== null) squad.screenContractAfter = screenContractAfter;
   squad.screenSplit = screenSplit;
+  squad.screenSplitMin = screenSplitMin;
   if (safety) Object.assign(squad.safety, safety);
   world.shipCollisions = shipCollisions;
   for (let i = 0; i < drones; i++) {

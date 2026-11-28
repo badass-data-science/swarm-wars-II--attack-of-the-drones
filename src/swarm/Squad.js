@@ -79,6 +79,7 @@ export class Squad {
     // Split screen (optional): cluster incoming locusts by bearing (45° gate, ≤ 3 axes),
     // give each cluster a share of the wing proportional to its size, one disk per axis.
     this.screenSplit = false;
+    this.screenSplitMin = 0;         // gated split: split only if every disk would get ≥ this many drones (0 = always)
     // Drone safety layer around the leader (see DroneController._safety); per-squad copy so the lab can vary it.
     this.safety = { ...CONFIG.safety };
     this.nearMisses = 0;             // drones entering safety.nearMiss of the leader (rising edges)
@@ -271,6 +272,7 @@ export class Squad {
     const order = cl.map((c, k) => k).sort((a, c) => (N * cl[c].n / tot - Math.floor(N * cl[c].n / tot)) - (N * cl[a].n / tot - Math.floor(N * cl[a].n / tot)));
     for (let t = 0; extra > 0; t++) { q[order[t % order.length]]++; extra--; }
     for (let t = 0; extra < 0; t++) { const k = q.indexOf(Math.max(...q)); q[k]--; extra++; }
+    if (Math.min(...q) < this.screenSplitMin) { this.screenAxes = []; return; } // gate: too thin to split, keep one screen
     this.screenAxes = cl.map((c) => c.u);
     let k = 0, j = 0;
     for (const d of drones) { while (j >= q[k]) { k++; j = 0; } this._screenGroup.set(d, { k, j }); j++; }

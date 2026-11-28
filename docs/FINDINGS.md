@@ -20,6 +20,7 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 | 10 | Splitting the screen across attack directions protected the pilot but cost kills, and the cost depends on drones per disk | Damage reduction replicated in 4 of 4 scenarios; win cost is a trend |
 | 11 | Drones were flying into the pilot in up to a third of fights; a safety bubble with look-ahead stopped all of it at no measurable cost | Contacts 22–35% of fights → 0 (p ≤ 0.004); no significant change in wins or damage |
 | 12 | The safety bubble has a sweet spot: 25–40 m. At 100 m the pilot is lost four times as often | Pilot lost 8% → 32%, p = 0.006 |
+| 13 | Splitting the screen only when each disk gets enough drones did not beat the trade-off; it just chose a side of it depending on wing size | Pooled pilot-survival benefit at best marginal (p = 0.035 uncorrected); no win difference |
 
 ## How the experiments were run
 
@@ -227,6 +228,40 @@ A bubble that is too big keeps the drones from defending the space closest to th
 
 Note: the results in sections 1–9 were measured before ship collisions existed. Where re-checked (the adaptive screen against swarms), they are unchanged.
 
+## 11. Gated split: split only when each disk gets enough drones
+
+Section 9 suggested a rule: split the screen across attack directions only when each disk would get enough drones (around 5 or more), and otherwise keep one screen. I added that gate (split only if every disk would get at least N drones) and tested N = 3, 4, 5 and 6 against a single screen and an always-split screen. The scenarios were 2 or 3 attack directions, wings of 8, 12 and 18 drones against 48 locusts, and 40 paired seeds, all with ship collisions and the safety layer on.
+
+### Three attack directions
+
+Each cell shows pilot damage / drones lost / wins / pilot lost:
+
+| Policy | 8 drones | 12 drones | 18 drones |
+|---|---|---|---|
+| Single screen | 122 / 2.8 / 18% / 18% | 83 / 2.2 / 60% / 12% | 73 / 2.4 / 72% / 10% |
+| Always split | **70** / 5.9 / 12% / 10% | 63 / 5.0 / 50% / 5% | 46 / 3.7 / 68% / 2% |
+| Split if ≥ 3 per disk | 108 / 3.7 / 28% / 10% | 62 / 5.1 / 48% / 5% | 50 / 3.6 / 75% / 2% |
+| Split if ≥ 4 per disk | 107 / 3.4 / 32% / 10% | 60 / 5.0 / 48% / 5% | 49 / 3.8 / 75% / 2% |
+| Split if ≥ 5 per disk | same as single | 77 / 3.0 / 45% / 10% | 52 / 4.3 / 60% / 2% |
+| Split if ≥ 6 per disk | same as single | 89 / 2.9 / 50% / 8% | 47 / 4.1 / 68% / 2% |
+
+- **The gate chooses a side; it doesn't find a middle.** Where the gate allows a split, the result looks like always-split; where it blocks it, it looks like a single screen. With 8 drones, gates of 5 or 6 never allow a split. Gates of 3 or 4 allow only a two-way split (4 + 4), which keeps about a third of the always-split protection at about half its extra drone losses. With 18 drones every gate allows the full three-way split, so they all behave like always-split.
+- **Only one damage reduction was clearly significant:** always split with 8 drones, −51.9 [−77.2, −26.6]. The others (−14 to −28) mostly had intervals that just include zero.
+- **Pilot survival leans toward splitting, but only marginally.** The pilot was lost in 10–18% of fights with a single screen and 2–10% with a split. No single cell was significant. Pooled over the three wing sizes, the gate of 4 gave 12 fights saved versus 3 lost (p = 0.035), but that is the best of five gate values and not corrected for it. Wins did not change.
+- **The cost is drones and time.** Always-split roughly doubled drone losses (for example 2.2 → 5.0 with 12 drones), and with 12 drones every split variant made fights 27–40 s longer.
+
+### Two attack directions
+
+No split variant made a significant difference at any wing size. The single screen handles two groups by swinging between them.
+
+### Compared with section 9
+
+Section 9 was measured before ship collisions and the safety layer existed. With them on, splitting protects the pilot less than it did then: significantly only with 8 drones.
+
+### Interpretation
+
+Splitting buys pilot protection with drone losses and longer fights. A threshold on drones per disk doesn't change that price; it only decides, by wing size, whether to pay it. A better rule would look at the threat itself (how many directions, how close, how large each group is) or at how much the drones are worth, not just at how many there are. The split screen stays off by default. The most promising version (a gate of 4, against three or more directions) deserves a dedicated confirmation run with more seeds before anyone relies on it.
+
 ## Other observations
 
 - **Crewed–uncrewed asymmetry.** Drones (20 g, 3.5 m radius) are rarely lost to raiders (≤ 0.4 per engagement) and score about 90% of raider kills, while the human pilot is limited to 9 g and can black out.
@@ -242,7 +277,7 @@ Note: the results in sections 1–9 were measured before ship collisions existed
 
 ## Next experiments
 
-1. **Gated split rule:** let the adaptive policy split the screen only when every disk would get at least N drones, and find the best N against 2–3 directions and different wing sizes.
+1. **Threat-aware split rule:** split based on the threat (number of directions, time to arrival, group sizes) and an explicit value per drone, and confirm the gate-of-4 survival signal with a larger pre-registered run (n ≥ 100).
 2. **Order-switching cost:** add a re-tasking delay and find the best override hold time (5–40 s).
 3. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
 4. **Swarm-size scaling with flak:** drones 0–24 against locusts 8–48, looking for diminishing returns or phase transitions in win rate and wing polarization.

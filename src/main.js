@@ -1,5 +1,6 @@
 // Entry point. Exposes window.__game for debugging and automated smoke tests.
 import { Game } from './game/Game.js';
+import { SWEEPABLE } from './research/Experiment.js';
 
 const params = new URLSearchParams(location.search);
 const errors = [];
@@ -28,6 +29,8 @@ try {
     if (params.has('screenHold')) sp.screenHold = num('screenHold', 220);
     if (params.has('screenContractAfter')) sp.screenContractAfter = num('screenContractAfter', 8);
     if (params.has('opAccept')) sp.opAccept = num('opAccept', 0.8);
+    // Any Swarm Lab parameter in the URL (e.g. from a ▶ watch link) applies too, as in the lab.
+    for (const [k, def] of Object.entries(SWEEPABLE)) if (params.has(k) && Number.isFinite(parseFloat(params.get(k)))) def.apply(sp, parseFloat(params.get(k)));
     game.startSpectate(sp);
   }
   if (params.has('difficulty')) game.setDifficulty(params.get('difficulty'));
