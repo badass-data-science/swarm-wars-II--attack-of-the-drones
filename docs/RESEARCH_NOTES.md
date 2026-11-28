@@ -8,7 +8,7 @@ code as of this commit; file references point to the implementation.
 
 All results use paired seeds with common random numbers. Details are in §4.
 
-1. **Speed vs protection.** Against a few manned raiders, focus fire (Attack)
+1. **Speed vs protection.** Against a few crewed raiders, focus fire (Attack)
    ends fights about 68 s sooner than zone defense, but the human takes about
    14 more damage. Both CIs exclude zero.
 2. **Interposition saves the human.** Against kamikaze swarms, a screen on the
@@ -49,14 +49,14 @@ All results use paired seeds with common random numbers. Details are in §4.
 ## 1. Purpose
 
 The testbed studies how a single human, under realistic physiological and
-attentional constraints, supervises a swarm of unmanned agents in a dynamic,
+attentional constraints, supervises a swarm of uncrewed agents in a dynamic,
 adversarial environment. It operationalizes:
 
 - **Levels of automation** (manual vs adaptive order selection).
 - **Command-and-control (C2) degradation** (range, latency, loss, relay).
-- **Manned vs unmanned performance asymmetry** (human G tolerance vs drone
+- **Crewed vs uncrewed performance asymmetry** (human G tolerance vs drone
   G limits).
-- **Threat structure** (few capable manned raiders vs many simple kamikaze
+- **Threat structure** (few capable crewed raiders vs many simple kamikaze
   agents).
 - **Operator workload**, measured objectively (commands/min) and subjectively
   (NASA-TLX).
@@ -87,7 +87,7 @@ Linear approximations for speed:
 - **Assist OFF.** F_b = (0, 0, −throttle·a_main·m). No damping, so velocity
   is conserved without thrust (unit-tested).
 
-| Parameter | Manned fighter | Raider (manned) | Drone (unmanned) | Locust (unmanned) |
+| Parameter | Crewed fighter | Raider (crewed) | Drone (uncrewed) | Locust (uncrewed) |
 |---|---|---|---|---|
 | mass | 12 t | 9 t | 1.5 t | 0.4 t |
 | v_max (boost ×) | 140 m/s (×1.8) | 125 (×1.6) | 170 (×1.5) | 165 (×1.4) |
@@ -112,7 +112,7 @@ time-to-G-LOC at a constant 8 g equals 2 g / (2 g / 6 s) = 3.0 s.
 Turn performance follows **r = v²/a**: at the same G, slower is tighter. This is
 the classic *corner speed* tradeoff, and Flight School teaches it.
 
-### 2.3 Manned AI: G-aware stick limiting — `src/ai/FighterAI.js`
+### 2.3 AI pilots of crewed ships: G-aware stick limiting — `src/ai/FighterAI.js`
 The centripetal demand is a ≈ ω·v, so the AI caps the pitch command at
 ω_max = a_budget / v with a_budget = (L_tol − 0.6 − 4S)·g₀ (positive) or
 (L⁻_tol − 0.5 − 2S⁻)·g₀ (negative). Hard turns also cut the throttle toward
@@ -274,7 +274,7 @@ contested 88% [64–97]. The CIs overlap. Range sweeps from 300 m to ∞ were
 flat (75–81%). The hypothesis that latency damps the adaptive policy's order
 switching is untested.
 
-**Manned–unmanned asymmetry.** Drones are rarely lost to raiders
+**Crewed–uncrewed asymmetry.** Drones are rarely lost to raiders
 (≤ 0.4 per engagement). Raider accuracy against 20 g, 3.5 m-radius drones is
 low, while drones carry most of the kills (≈ 90% of raider kills).
 

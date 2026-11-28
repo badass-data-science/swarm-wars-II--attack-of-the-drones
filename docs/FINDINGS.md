@@ -1,6 +1,6 @@
 # Findings: human–swarm supervision in the Starfighter testbed
 
-Preliminary simulation results from the Starfighter testbed, a cockpit starfighter game built to study how one human pilot supervises a wing of unmanned drones. Models, equations and full methods are in [RESEARCH_NOTES.md](RESEARCH_NOTES.md); this page summarizes what the experiments have shown so far.
+Preliminary simulation results from the Starfighter testbed, a cockpit starfighter game built to study how one human pilot supervises a wing of uncrewed drones. Models, equations and full methods are in [RESEARCH_NOTES.md](RESEARCH_NOTES.md); this page summarizes what the experiments have shown so far.
 
 > **Caveat.** Every result here comes from the Swarm Lab, where a FighterAI leader (skill 0.6) stands in for the human pilot. The results describe the swarm and its policies under a competent but non-strategic leader. They do not predict human performance; that is what study mode is for.
 
@@ -28,7 +28,7 @@ Preliminary simulation results from the Starfighter testbed, a cockpit starfight
 
 ## 1. Speed versus protection
 
-Scenario: 8 drones against 6 manned raiders, n = 16 paired seeds.
+Scenario: 8 drones against 6 crewed raiders, n = 16 paired seeds.
 
 | | Defend | Attack | Adaptive |
 |---|---|---|---|
@@ -190,7 +190,7 @@ Splitting turns a serial defense (one disk swinging between groups) into a paral
 
 ## Other observations
 
-- **Manned–unmanned asymmetry.** Drones (20 g, 3.5 m radius) are rarely lost to raiders (≤ 0.4 per engagement) and score about 90% of raider kills, while the human pilot is limited to 9 g and can black out.
+- **Crewed–uncrewed asymmetry.** Drones (20 g, 3.5 m radius) are rarely lost to raiders (≤ 0.4 per engagement) and score about 90% of raider kills, while the human pilot is limited to 9 g and can black out.
 - **AI pilots respect human G limits.** A G-aware stick limiter cut AI-pilot blackouts from about 32 per 180 s to about 0.
 
 ## Limitations

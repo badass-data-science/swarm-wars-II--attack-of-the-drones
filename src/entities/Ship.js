@@ -33,7 +33,7 @@ export class Ship {
     this.weapons = [];
     this.alive = true;
     this.lastAttacker = null;
-    // Manned ships carry a Pilot (G-tolerance). Unmanned (future drones): null.
+    // Crewed ships carry a Pilot (G-tolerance). Uncrewed drones: null.
     this.pilot = pilot ? new Pilot(pilot) : null;
   }
 

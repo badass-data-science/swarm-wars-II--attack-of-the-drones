@@ -1,4 +1,4 @@
-// Brain of an unmanned wing drone. Combat behaviour is inherited from
+// Brain of an uncrewed wing drone. Combat behaviour is inherited from
 // FighterAI; formation keeping is a PD-style position/speed controller on the
 // assigned slot, plus boids-like separation from neighbours.
 import * as THREE from 'three';

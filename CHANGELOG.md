@@ -5,6 +5,7 @@ All notable changes to Starfighter, the cockpit combat game and human–swarm re
 ## 2026-11-28
 
 ### Changed
+- Gender-neutral language throughout the game, code comments and documentation: "manned" and "unmanned" are now "crewed" and "uncrewed" (for example "crewed raiders", "uncrewed drones", "crewed–uncrewed teaming"), and "wingman commands" is now "wing commands".
 - Controls are now named the way the connected controller labels them. With a Logitech Dual Action you see "button 8" and "D-pad ← (the cross-shaped pad, upper left)" instead of Xbox names such as "RT". This applies in Flight School, the HUD hints, the main-menu controls reference and the calibration screen, and it follows any remapping.
 - The calibration screen's live button readout shows the numbers printed on the controller instead of the browser's internal indices.
 - The README controls table now leads with the Logitech Dual Action and explains where each numbered button and the D-pad are; Xbox names are in their own column.
@@ -22,7 +23,7 @@ All notable changes to Starfighter, the cockpit combat game and human–swarm re
 - Human pilot G tolerance: strain builds above tolerance, causing greyout, G-LOC (4 s blackout) and redout. The player is limited to 9 g.
 - Joystick and gamepad input with per-device bindings: generic flight stick or HOTAS, Ace Combat-style twin-stick for standard gamepads, and the raw Logitech Dual Action layout (Firefox). Keyboard and mouse also work.
 - Flight School: 10 short lessons with measurable goals and no one shooting at you, covering throttle, pitch, roll, rudder, rings, flight assist, guns, missiles, commanding drones and G-force.
-- Combat waves on three difficulty levels (Trainee, Normal, Ace) against manned raiders, with homing missiles that use proportional navigation.
+- Combat waves on three difficulty levels (Trainee, Normal, Ace) against crewed raiders, with homing missiles that use proportional navigation.
 - Locust swarms: kamikaze enemies that flock as boids and home with proportional navigation, arriving every third wave.
 - Afterburner engages when throttle-up is held at 100%.
 - Cockpit voice warnings and drone radio acknowledgements (Web Speech API), with a settings toggle.
@@ -32,7 +33,7 @@ All notable changes to Starfighter, the cockpit combat game and human–swarm re
 - Adaptive quality: bloom turns off, then resolution drops, after sustained frame rates below 40 fps.
 
 **Drone wing (optional, off by default)**
-- Player-commanded wing of 4, 8 or 12 unmanned 20 g drones with orders attack, defend, screen, form up and recall, and four formations.
+- Player-commanded wing of 4, 8 or 12 uncrewed 20 g drones with orders attack, defend, screen, form up and recall, and four formations.
 - Screen order: drones form a disk on the threat axis between the pilot and the threat.
 - Levels of automation: manual, consent, veto and adaptive.
 - Radio (C2) model: versioned orders, per-drone beliefs, range, latency, loss, mesh relay and heartbeat.

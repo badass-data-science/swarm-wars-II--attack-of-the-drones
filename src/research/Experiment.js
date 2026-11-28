@@ -1,5 +1,5 @@
 // Headless experiment runner ("Swarm Lab"). Runs complete engagements with no
-// rendering: an AI proxy flies the manned leader, a drone squad follows a fixed
+// rendering: an AI proxy flies the crewed leader, a drone squad follows a fixed
 // order, and raiders attack. Returns per-trial metrics for statistics.
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';

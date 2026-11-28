@@ -13,7 +13,7 @@ const _avoid = new THREE.Vector3();
 const _fwd = new THREE.Vector3();
 
 /**
- * G-aware stick limiting for manned AI. Centripetal acceleration a ≈ ω·v, so
+ * G-aware stick limiting for AI pilots of crewed ships. Centripetal acceleration a ≈ ω·v, so
  * the commanded pitch rate is capped at ω_max = a_budget / v. The budget is
  * below the pilot's tolerance and shrinks as strain accumulates; negative G
  * (nose-down) gets its own, smaller budget. Hard turns also pull the throttle

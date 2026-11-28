@@ -25,7 +25,7 @@ export function createRaider(world, { position, lookAt, skill, wave = 1, index =
   return ship;
 }
 
-/** Unmanned wing drone (caller adds it to a Squad and positions it). */
+/** Uncrewed wing drone (caller adds it to a Squad and positions it). */
 export function createDrone(world, { name, withMesh = true, flak = CONFIG.drone.flak.enabled }) {
   const d = new Ship({ world, team: 'blue', kind: 'drone', name, stats: CONFIG.drone, mesh: withMesh ? createDroneModel() : null, controller: new DroneController({ world, rngKey: `drone:${name}` }) });
   d.weapons.push(new LaserCannons(CONFIG.drone.lasers));

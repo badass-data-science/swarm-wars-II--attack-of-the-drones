@@ -312,7 +312,7 @@ export class FlightSchool {
             `Order RECALL: ${K(gp, 'squadRecall', 'key 4', false)} (weapons hold, tight escort).`,
           ];
           const k = this.data.step || 0;
-          return ['Your 4 unmanned drones pull 20 g (you: 9 g). You give orders; they fly themselves.',
+          return ['Your 4 uncrewed drones pull 20 g (you: 9 g). You give orders; they fly themselves.',
             ...steps.map((t, i) => `${i < k ? '✓' : i === k ? '▶' : '·'} ${t}`)];
         },
         setup() {

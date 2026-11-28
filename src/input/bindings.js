@@ -82,7 +82,7 @@ function joystickDefaults() {
  * Twin-stick fighter layout (Ace Combat-style, the convention console flight
  * players expect). Left stick pitch/roll, bumpers rudder, triggers throttle,
  * right stick head look, face buttons weapons/targeting, L3 afterburner,
- * R3 flight assist, Back tactical map, D-pad wingman (squad) commands.
+ * R3 flight assist, Back tactical map, D-pad wing (squad) commands.
  * Standard indices: 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 Back,
  * 9 Start, 10 L3, 11 R3, 12-15 D-pad up/down/left/right.
  */

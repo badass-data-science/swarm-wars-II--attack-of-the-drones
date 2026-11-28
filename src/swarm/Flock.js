@@ -1,5 +1,5 @@
 // Enemy "Locust" swarm: Reynolds boids (separation, alignment, cohesion) plus
-// pursuit-with-lead and obstacle avoidance. Unmanned kamikaze micro-drones.
+// pursuit-with-lead and obstacle avoidance. Uncrewed kamikaze micro-drones.
 //
 // Desired velocity for each agent i:
 //   v_des = w_p·pursuit + w_s·Σ sep + w_a·(v̄_nbr − v_i) + w_c·(x̄_nbr − x_i)
@@ -40,7 +40,7 @@ export class LocustController {
     let best = null, bd = Infinity;
     for (const s of this.world.ships) {
       if (!s.alive || s.team === ship.team) continue;
-      // Prefer manned ships (the "high-value" target): distance penalty for drones.
+      // Prefer crewed ships (the "high-value" target): distance penalty for drones.
       const d = s.position.distanceTo(ship.position) * (s.kind === 'drone' ? 1.6 : 1);
       if (d < bd) { bd = d; best = s; }
     }

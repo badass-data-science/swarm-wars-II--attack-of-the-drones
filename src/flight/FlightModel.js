@@ -20,7 +20,7 @@
 //     with v_cmd = nose · throttle · vMax. Each body axis is clamped to its
 //     thruster's limit, so hard turns slide when lateral RCS saturates.
 //   * G-limiter: the total commanded acceleration is scaled so |F|/m ≤ gLimit·g0
-//     (fly-by-wire style). Manned craft ~9 g; unmanned drones can be far higher.
+//     (fly-by-wire style). Crewed craft ~9 g; uncrewed drones can be far higher.
 //   * Assist OFF: throttle maps directly to main-engine force; no damping, so
 //     the ship coasts (Newton's 1st law) and can fly sideways.
 //

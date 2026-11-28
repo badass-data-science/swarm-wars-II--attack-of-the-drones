@@ -1,7 +1,7 @@
 # Starfighter Prototype
 
 A cockpit-view starfighter combat game that runs in the browser, built as a
-**testbed for research on human–swarm interaction**. You fly a manned fighter
+**testbed for research on human–swarm interaction**. You fly a crewed fighter
 from inside the cockpit with a USB joystick or gamepad. The simulation is
 physically grounded (rigid-body Newtonian dynamics, closed-loop flight control,
 human G-tolerance), deterministic per seed, and records telemetry for analysis.
@@ -144,7 +144,7 @@ voice installed; without it the game simply stays quiet.
 ## Drone wing (optional)
 
 Off by default. Turn it on in the main menu with **Drone wing: 4 / 8 / 12**.
-Drones are unmanned: no pilot model and a **20 g limit**, compared with your 9 g
+Drones are uncrewed: no pilot model and a **20 g limit**, compared with your 9 g
 and roughly 6 g sustained. You command them; they fly themselves.
 
 | Order (D-pad / keys) | Behavior |
@@ -192,10 +192,10 @@ School lesson 9 teaches the commands.
 
 ## Enemies
 
-- **Raiders.** Manned fighters with the same G limits as you, a dogfight AI
+- **Raiders.** Crewed fighters with the same G limits as you, a dogfight AI
   (attack / break off / evade), lead-computing gunnery, and a G-aware stick
   limiter (since a = ω·v, the pitch rate is capped at a_budget / v).
-- **Locust swarms** (every 3rd wave). Unmanned kamikaze micro-drones flocking
+- **Locust swarms** (every 3rd wave). Uncrewed kamikaze micro-drones flocking
   with Reynolds boids rules (separation / alignment / cohesion). They use lead
   pursuit at range and **proportional navigation** in the terminal phase, with
   a proximity fuse. Afterburner outruns them, but only while fuel lasts.
@@ -265,7 +265,7 @@ verifies that the spectated trial reproduces the headless one exactly. You can
 also open it directly:
 `index.html?spectate&drones=12&order=screen&raiders=2&locusts=32&seed=1001`.
 
-Each trial is a full simulation of the game: an AI proxy flies the manned
+Each trial is a full simulation of the game: an AI proxy flies the crewed
 leader, the drone wing holds a fixed order, and raiders and/or locusts attack.
 Seeds are paired across conditions. The lab reports win and loss rates with
 Wilson 95% CIs, time-to-win, drones lost, leader damage, drone kill share and
@@ -301,7 +301,7 @@ outcomes). Against 6 raiders, versus Defend:
 Takeaways:
 - **Robust: speed vs protection tradeoff.** Focus fire (Attack, or Auto
   choosing it) ends fights about a minute sooner, but drones that leave you
-  to hunt let more fire reach the manned ship. Defend keeps the leader almost
+  to hunt let more fire reach the crewed ship. Defend keeps the leader almost
   untouched (3 damage) but is slow.
 - **Not significant:** order effects against swarms.
 - **Open question:** degraded comms *did not hurt* and trended better. One
@@ -325,7 +325,7 @@ Screen vs Defend, paired: survival 13 vs 0 discordant pairs, **McNemar p < 0.001
 leader damage −157 [−193, −121]. Screening turns the drones into a
 sacrificial shield. It protects the human very effectively but rarely
 destroys the swarm. Survival and kills trade off, which is a key
-manned–unmanned teaming question. Against raiders only, the new adaptive policy
+crewed–uncrewed teaming question. Against raiders only, the new adaptive policy
 is identical to the old one (Δ = 0 exactly, thanks to CRN).
 
 ## URL options

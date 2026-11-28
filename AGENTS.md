@@ -110,7 +110,7 @@ and any other order vetoes it.
 
 ## Swarm / drones
 Drones are optional for gameplay (off by default). A drone is a `Ship` with
-`team: 'blue'`, no `pilot` (unmanned, so a much higher `gLimit`) and a
+`team: 'blue'`, no `pilot` (uncrewed, so a much higher `gLimit`) and a
 controller that takes squad orders. Squad commands (`squadAttack`,
 `squadDefend`, `squadFormUp`, `squadRecall`) are bound to the D-pad and keys
 1–4 and routed through `Game.onSquadCommand`.

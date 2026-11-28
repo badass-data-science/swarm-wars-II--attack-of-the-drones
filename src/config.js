@@ -9,7 +9,7 @@ export const CONFIG = {
     radius: 5,
     shield: 100, hull: 100,
     shieldRegen: 10, shieldRegenDelay: 3,
-    // ~12 t manned fighter. Main engine 4 g (7 g boosted), retro 3 g,
+    // ~12 t crewed fighter. Main engine 4 g (7 g boosted), retro 3 g,
     // lateral RCS 7 g; flight computer G-limit 9 g (human pilot).
     flight: makeFlightParams({
       mass: 12000, inertia: [60000, 80000, 30000],
@@ -43,7 +43,7 @@ export const CONFIG = {
     },
   },
 
-  // Unmanned wing drone: light, agile, no pilot → 20 g limit.
+  // Uncrewed wing drone: light, agile, no pilot → 20 g limit.
   drone: {
     radius: 3.5,
     shield: 15, hull: 25,
