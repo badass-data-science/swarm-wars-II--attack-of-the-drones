@@ -25,6 +25,8 @@ try {
     if (params.has('opLatency')) sp.opLatency = num('opLatency', 2.5);
     if (params.has('screenRange')) sp.screenRange = num('screenRange', 500);
     if (params.has('screenSpacing')) sp.screenSpacing = num('screenSpacing', 34);
+    if (params.has('screenHold')) sp.screenHold = num('screenHold', 220);
+    if (params.has('screenContractAfter')) sp.screenContractAfter = num('screenContractAfter', 8);
     if (params.has('opAccept')) sp.opAccept = num('opAccept', 0.8);
     game.startSpectate(sp);
   }

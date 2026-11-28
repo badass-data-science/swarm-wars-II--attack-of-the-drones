@@ -4,6 +4,8 @@ const $ = (id) => document.getElementById(id);
 const q = new URLSearchParams(location.search);
 for (const k of ['drones', 'orders', 'comms', 'seeds', 'raiders', 'locusts', 'rskill', 'lskill', 'maxTime', 'sweepParam', 'sweepValues']) if (q.has(k)) $(k).value = q.get(k);
 let trials = [];
+// ?set=key:value,...: hold SWEEPABLE parameters fixed for every cell (applied before the sweep).
+const FIXED = (q.get('set') || '').split(',').map((kv) => kv.split(':')).filter(([k, v]) => SWEEPABLE[k] && Number.isFinite(parseFloat(v))).map(([k, v]) => [k, parseFloat(v)]);
 
 function design() {
   return {
@@ -29,6 +31,7 @@ async function run() {
   for (const cell of cells) {
     for (let s = 1; s <= d.seeds; s++) {
       const opts = { ...d, ...cell, seed: 1000 + s };
+      for (const [k, v] of FIXED) SWEEPABLE[k].apply(opts, v);
       if (cell.sweep !== null) SWEEPABLE[d.sweepParam].apply(opts, cell.sweep);
       const trial = createTrial(opts);
       while (!trial.step(1200)) await new Promise((r) => setTimeout(r, 0));
@@ -50,6 +53,7 @@ async function run() {
 /** Link that opens the game spectating this condition's first seed. */
 function watchURL(c, d) {
   const q = new URLSearchParams({ spectate: '', seed: '1001', drones: c.drones, order: c.order, comms: c.comms, raiders: d.raiders, locusts: d.locusts, rskill: d.raiderSkill, lskill: d.leaderSkill, maxTime: d.maxTime });
+  for (const [k, v] of FIXED) q.set(k, v);
   if (c.sweep !== null && d.sweepParam) q.set(d.sweepParam, c.sweep);
   return `../index.html?${q.toString()}`;
 }

@@ -14,7 +14,8 @@ Preliminary simulation results from the Starfighter testbed, a cockpit starfight
 | 4 | More automation gave more protection; veto held up better than consent when the operator was slow | Dose-response significant; veto vs consent not yet significant |
 | 5 | Radio degradation (latency, loss, range) had no detectable effect in these scenarios | Flat across sweeps |
 | 6 | A shared random-number stream produced a spurious "comms effect"; per-agent streams removed it | Methodological |
-| 7 | Placing a reactively deployed screen 500 m out instead of 220 m cut pilot damage from 114 to 2, because the defense starts deeper | Δ −113 [−133, −93], n = 40 |
+| 7 | Placing a reactively deployed screen 500 m out instead of 220 m cut pilot damage from 114 to 2, because the defense starts deeper | Δ −113 [−133, −93], n = 40; replicated in a harder scenario (pilot lost 75% → 5%, p < 0.001) |
+| 8 | Deploying the screen long and then contracting it closer gave no robust benefit over staying at 500 m | Effects small, inconsistent in sign, no survival difference |
 
 ## How the experiments were run
 
@@ -118,7 +119,35 @@ Scenario: 12 drones against 2 raiders and 32 locusts, flak on. Two parameters we
 - **A pre-deployed screen prefers to be close.** Lab trials that start in Screen spawn the drones already on their slots. That screen does best at 220 m, consistent with angular coverage: the 12-drone disk (radius about 118 m) covers ±28° at 220 m but only ±13° at 500 m.
 - **Disk spacing did not matter.** Spacing from 15 to 75 m gave no detectable change (Screen pilot damage 0–12; adaptive 80–121, wins 85–95%).
 
-Because a screen is always ordered reactively in play, the game's default screen range is now 500 m. Note that the earlier results in sections 2–4 used 220 m. The obvious next test is a two-stage policy: deploy long to start the defense early, then contract toward 220 m for wider coverage.
+Because a screen is always ordered reactively in play, the game's default screen range is now 500 m. Note that the earlier results in sections 2–4 used 220 m.
+
+## 8. Two-stage screen: deploy long, then contract
+
+The idea was to get the best of both: deploy to 500 m so the defense starts early, then contract to a closer hold range (400, 300 or 220 m) for wider angular coverage. The contraction starts T seconds after the screen order and takes 3 s. Each two-stage setting was compared, paired over 40 seeds, against a screen that simply stays at 500 m.
+
+**Baseline scenario (12 drones, 2 raiders, 32 locusts): no room to improve.** Staying at 500 m already gives pilot damage 2, no losses and 100% wins. With T = 15 s the fights were identical, because the swarm is destroyed before the contraction starts. Contracting at T = 3 s, before the swarm arrives, was slightly worse (damage 9 at a 220 m hold; not significant).
+
+**Harder scenario (8 drones, 2 raiders, 48 locusts).** This scenario first replicated the main range result strongly:
+
+| Single-stage screen | 220 m | 500 m |
+|---|---|---|
+| Pilot lost | 75% | **5%** |
+| Pilot damage | 200 | 41 |
+| Wins | 10% | 38% |
+
+Survival discordance 29/1 (McNemar p < 0.001); wins 12/1 (p = 0.003).
+
+Two-stage results, as Δpilot damage against staying at 500 m (95% intervals):
+
+| Hold range | 400 m | 300 m | 220 m |
+|---|---|---|---|
+| Contract after 6 s | −2.4 [−15.5, +10.7] | −5.2 [−13.9, +3.4] | −9.4 [−18.8, −0.1] |
+| Contract after 10 s | −2.9 [−12.2, +6.5] | −2.4 [−14.5, +9.7] | **+17.6 [+1.7, +33.4]** |
+
+- **No survival differences** in any cell (at most one discordant pair).
+- **The one apparent benefit is not trustworthy.** Contracting to 220 m after 6 s reduced damage by 9.4, but only just excludes zero, came with fewer wins (22% vs 38%), would not survive correction for six comparisons, and reversed to a significant *increase* in damage when contracting after 10 s.
+
+**Interpretation.** The coverage advantage that motivated contracting did not show up. The likely reasons are that the swarm attacks along a single axis, which the threat-axis tracking already keeps the disk pointed at, and that contracting also pulls the drones' engagement boundary back toward the pilot, giving up the depth that made 500 m work. The screen therefore stays single-stage at 500 m by default; the two-stage schedule remains available as an option (`screenHold`, `screenContractAfter`) for future tests against attacks from several directions or in staggered waves, where coverage may matter.
 
 ## Other observations
 
@@ -135,7 +164,7 @@ Because a screen is always ordered reactively in play, the game's default screen
 
 ## Next experiments
 
-1. **Two-stage screen:** deploy long (500 m), then contract to a closer, wider-coverage hold; compare against fixed ranges.
+1. **Multi-axis attacks:** swarms arriving from several directions or in staggered waves, where screen coverage, two-stage screens or splitting the wing may matter.
 2. **Order-switching cost:** add a re-tasking delay and find the best override hold time (5–40 s).
 3. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
 4. **Swarm-size scaling with flak:** drones 0–24 against locusts 8–48, looking for diminishing returns or phase transitions in win rate and wing polarization.

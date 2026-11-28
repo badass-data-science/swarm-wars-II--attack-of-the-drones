@@ -149,6 +149,17 @@ test('Screen: slots lie on a disk perpendicular to the threat axis at screenRang
   for (let i = 0; i < 30; i++) sq._updateThreatAxis(w.hostilesOf('blue')); // axis is smoothed (50%/update)
   for (const d of ds) { const p = sq.slotFor(d, new THREE.Vector3()); near(p.x, sq.screenRange, 1, 'on the plane x = screenRange'); }
 });
+test('Two-stage screen: range ramps from screenRange to screenHold on schedule', () => {
+  const { w, mk } = miniWorld();
+  const L = mk('blue', 'leader', 0); const sq = new Squad(w, L); sq.add(mk('blue', 'drone', 10));
+  sq.screenRange = 500; sq.screenHold = 200; sq.screenContractAfter = 8; sq.screenContractTime = 3;
+  near(sq.screenRangeNow(), 500, 1e-9, 'not screening: deploy range');
+  sq.setOrder('screen'); w.time = 1; sq.step(0);
+  w.time = 1 + 8; near(sq.screenRangeNow(), 500, 1e-9, 'before contraction');
+  w.time = 1 + 9.5; near(sq.screenRangeNow(), 350, 1e-9, 'half-way through ramp');
+  w.time = 1 + 20; near(sq.screenRangeNow(), 200, 1e-9, 'held');
+  sq.screenHold = null; near(sq.screenRangeNow(), 500, 1e-9, 'single stage');
+});
 test('control activity: reversal rate and RMS of a known stick signal', () => {
   // 1 Hz square-ish wave on pitch for 60 s → 2 reversals per second → 120 /min
   const c = []; for (let i = 0; i < 3600; i++) c.push([Math.sin(2 * Math.PI * i / 60) > 0 ? 0.8 : -0.8, 0, 0, 0.5, 0, 0, 0]);

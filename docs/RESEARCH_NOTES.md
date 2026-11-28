@@ -34,7 +34,8 @@ All results use paired seeds with common random numbers. Details are in §4.
 7. **Screen placement is a dynamics problem.** For a reactively deployed
    screen, moving the slot from 220 to 500 m cut pilot damage from 114 to 2
    (Δ −113 [−133, −93], n = 40) because the defense starts deeper. A
-   pre-deployed screen prefers 220 m (wider angular coverage).
+   pre-deployed screen prefers 220 m (wider angular coverage). A two-stage
+   deploy-long-then-contract schedule gave no robust benefit.
 
 ## 1. Purpose
 
@@ -333,8 +334,40 @@ Sweepable as `screenRange` and `screenSpacing` in the Swarm Lab.
 - **Disk spacing s = 15–75 m had no detectable effect** (Screen damage 0–12;
   adaptive 80–121, wins 85–95%) at R = 220 m.
 - **Design implication:** optimal interposition geometry depends on the
-  deployment dynamics, not geometry alone. A two-stage policy (deploy long,
-  then contract to a wider-coverage hold) is the natural next test.
+  deployment dynamics, not geometry alone.
+
+**Two-stage screen: not supported.** Optional schedule (`Squad.screenHold`,
+`screenContractAfter`, `screenContractTime` = 3 s): deploy at R = 500 m, then
+after T s ramp linearly to a hold range R_h. Adaptive policy, n = 40 paired
+against single-stage 500 m. Lab `set=` holds parameters fixed across cells.
+
+- **Baseline scenario (12 drones, 32 locusts): ceiling.** Single-stage 500 m
+  already gives pilot damage 2, 0% loss, 100% wins. For T ≥ 6 s every
+  two-stage cell was identical in damage (Δ = 0.0); at T = 15 s the trials were
+  identical outright, because the swarm is destroyed before the contraction
+  starts. Contracting at T = 3 s, before contact, was slightly worse (damage 9
+  at R_h = 220 m; Δ +7.7 [−2.2, +17.5]).
+- **Harder scenario (8 drones, 2 raiders + 48 locusts).** The single-stage
+  range effect replicates strongly: 500 m vs 220 m gives pilot lost 5% vs 75%
+  (survival discordance 29/1, McNemar p < 0.001), damage 41 vs 200, and wins
+  38% vs 10% (12/1, p = 0.003). Two-stage results, Δpilot damage vs 500 m:
+
+  | Hold R_h | 400 m | 300 m | 220 m |
+  |---|---|---|---|
+  | T = 6 s | −2.4 [−15.5, +10.7] | −5.2 [−13.9, +3.4] | −9.4 [−18.8, −0.1] |
+  | T = 10 s | −2.9 [−12.2, +6.5] | −2.4 [−14.5, +9.7] | **+17.6 [+1.7, +33.4]** |
+
+  No survival differences (all discordances ≤ 1). The one marginal benefit
+  (T = 6 s, R_h = 220 m) came with fewer wins (22% vs 38%, 3/9, p = 0.146),
+  would not survive correction for six comparisons, and reversed sign at
+  T = 10 s.
+- **Interpretation.** The coverage argument for contracting did not
+  materialize. Likely reasons: the swarm attacks along one axis that the
+  threat-axis tracking keeps the disk aimed at, and contracting also pulls the
+  engagement boundary (slot + 420 m) back toward the pilot, giving up the depth
+  that made 500 m work. Single stage at 500 m stays the default (screenHold =
+  null). Coverage may matter against multi-axis or staggered attacks, which
+  the current scenarios do not produce.
 
 ## 5. Limitations
 
@@ -373,8 +406,9 @@ Sweepable as `screenRange` and `screenSpacing` in the Swarm Lab.
    head-on shots at 2.5 m targets closing at about 400 m/s. A proximity-fused
    flak weapon for drones is the logical next test.
 1b. ~~Screen geometry optimization~~: **done** (§4); default R raised from
-   220 to 500 m. Remaining: a two-stage deploy-long-then-contract policy and a
-   point-defense firing rule. Original plan: sweep screen range (100–500 m) and disk
+   220 to 500 m. Two-stage deploy-then-contract: done, not
+   supported (§4). Remaining: multi-axis attacks and a point-defense firing
+   rule. Original plan: sweep screen range (100–500 m) and disk
    density, and add a point-defense firing rule (lead with closing speed) to
    raise drone kill share while keeping survival.
 2. **Order-switching cost:** add a re-tasking delay and measure the optimal

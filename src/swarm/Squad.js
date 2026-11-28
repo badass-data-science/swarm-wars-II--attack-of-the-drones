@@ -68,6 +68,12 @@ export class Squad {
     this.proposalStats = { proposed: 0, accepted: 0, vetoed: 0, autoExecuted: 0, expired: 0, latencies: [] };
     this.orderTime = { attack: 0, defend: 0, formUp: 0, recall: 0, screen: 0 };
     this.screenRange = 500;   // m, disk centre distance from the leader along the threat axis (sweep-optimized; see RESEARCH_NOTES §4)
+    // Two-stage screen (optional): deploy at screenRange, then after screenContractAfter s
+    // ramp linearly over screenContractTime s to screenHold (null = single stage).
+    this.screenHold = null;          // m
+    this.screenContractAfter = 8;    // s since the screen order
+    this.screenContractTime = 3;     // s
+    this._screenSince = null;
     this.screenSpacing = 34;  // m, sunflower-disk spacing constant (slot i at radius spacing·√(i+½))
     // Adaptive policy's response to a close swarm. 'screen' chosen on evidence:
     // vs 32 locusts it cut leader losses 85% → 45% at no cost vs raiders (docs/RESEARCH_NOTES.md §4).
@@ -153,6 +159,13 @@ export class Squad {
     }
   }
 
+  /** Current screen range (m): screenRange, or the two-stage schedule when screenHold is set. */
+  screenRangeNow() {
+    if (this.screenHold === null || this._screenSince === null) return this.screenRange;
+    const f = Math.min(1, Math.max(0, (this.world.time - this._screenSince - this.screenContractAfter) / this.screenContractTime));
+    return this.screenRange + (this.screenHold - this.screenRange) * f;
+  }
+
   /** World-space slot for a drone, using the formation that drone believes in. */
   slotFor(drone, out) {
     const alive = this.alive;
@@ -164,7 +177,7 @@ export class Squad {
       _a.set(0, 1, 0).cross(u); if (_a.lengthSq() < 1e-6) _a.set(1, 0, 0).cross(u);
       _a.normalize(); _b.crossVectors(u, _a);
       const r = this.screenSpacing * Math.sqrt(Math.max(0, i) + 0.5), th = Math.max(0, i) * GOLDEN;
-      return out.copy(this.leader.position).addScaledVector(u, this.screenRange).addScaledVector(_a, r * Math.cos(th)).addScaledVector(_b, r * Math.sin(th));
+      return out.copy(this.leader.position).addScaledVector(u, this.screenRangeNow()).addScaledVector(_a, r * Math.cos(th)).addScaledVector(_b, r * Math.sin(th));
     }
     this.slotOffset(Math.max(0, i), alive.length, out, b.formation, b.order);
     return out.applyQuaternion(this.leader.quaternion).add(this.leader.position);
@@ -255,6 +268,8 @@ export class Squad {
 
   step(dt) {
     this.orderTime[this.order] += dt;
+    if (this.order !== 'screen') this._screenSince = null;
+    else if (this._screenSince === null) this._screenSince = this.world.time;
     this.overrideTimer = Math.max(0, this.overrideTimer - dt);
     this.net.step(dt, this.leader, this.drones, this.message);
     this._assignTimer -= dt;
