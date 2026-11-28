@@ -8,7 +8,7 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 - Ship-to-ship collisions: ships now collide instead of passing through each other, with damage that grows with closing speed (same rule as asteroids). Locusts still detonate by proximity.
 - Drone safety layer: every drone keeps a 40 m bubble around the pilot (a control barrier function), looks 2 s ahead and dodges sideways if its path would enter the bubble, and holds fire when the pilot is near its line of fire. It applies in every order and mode. Drone collisions with the pilot fell from 22–35% of fights to none, with no measurable cost.
 - Near misses, safety dodges and collisions are shown in the debrief and recorded in telemetry, study results (`wingNearMisses`, `wingContacts`) and Swarm Lab results; new Swarm Lab parameters `safety`, `safetyRadius`, `holdFire` and `shipCollisions`.
-- Fictional backstory: the Secret Lab™, Our Heroine and the Locust Syndicate. The start screen shows a one-line teaser; the full story is under **Mission briefing** in the main menu and in the README.
+- Fictional backstory: the Secret Lab™, Our Heroine and the Locust Syndicate, set in the Clausewitz Belt, with a pointer to the *...for Supervillains* book series. The start screen shows a one-line teaser; the full story is under **Mission briefing** in the main menu and in the README.
 
 ### Changed
 - Renamed the game from "Starfighter" to *Swarm Wars II: Attack of the Drones* (there was never a Swarm Wars I). Saved bindings, settings and data files keep working: internal storage keys and file prefixes still use the old name.

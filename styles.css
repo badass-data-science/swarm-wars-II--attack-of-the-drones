@@ -49,3 +49,4 @@ input[type=range] { accent-color: #7dffc4; width: 110px; }
 textarea { font: inherit; margin-top: 10px; }
 .help.story { max-width: 640px; font-size: 15px; line-height: 1.55; }
 .help.story p { margin: 0 0 12px; }
+.help a { color: var(--amber); }

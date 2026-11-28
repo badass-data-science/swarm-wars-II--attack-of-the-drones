@@ -6,7 +6,7 @@ import { COMMS_MODES } from '../swarm/Comms.js';
 import { AUTONOMY, AUTONOMY_LABEL } from '../swarm/Squad.js';
 import { DEFAULT_PROTOCOL, PROTOCOLS, TLX_SCALES } from '../research/Study.js';
 import { bindingLabel, rawButtonLabel, controlsRows, padStyle } from '../input/labels.js';
-import { TITLE, SUBTITLE, TEASER, STORY } from './story.js';
+import { TITLE, SUBTITLE, TEASER, STORY, BOOKS } from './story.js';
 const DA_EXAMPLE = { id: 'Logitech Dual Action (Vendor: 046d Product: c216)', mapping: 'standard' };
 const XBOX_EXAMPLE = { id: 'Xbox controller', mapping: 'standard' };
 
@@ -164,7 +164,8 @@ export class Menus {
   /** Fictional backstory (src/ui/story.js). */
   showStory() {
     this.current = 'story';
-    const body = el('div', { class: 'help story' }, el('p', {}, el('em', {}, TEASER)), ...STORY.map((t) => el('p', {}, t)));
+    const body = el('div', { class: 'help story' }, el('p', {}, el('em', {}, TEASER)), ...STORY.map((t) => el('p', {}, t)),
+      el('p', {}, BOOKS.before, el('a', { href: BOOKS.url, target: '_blank', rel: 'noopener' }, el('em', {}, BOOKS.title)), BOOKS.after));
     this._panel('MISSION BRIEFING', `${TITLE}: ${SUBTITLE}`, [['Back', () => this.showMain()]], body, true);
   }
 
