@@ -100,7 +100,7 @@ export class DroneController extends FighterAI {
       const c = super.update(ship, dt);
       // Point defense: request flak against small fast targets in reach.
       c.fireSecondary = assigned.kind === 'locust' && ship.position.distanceToSquared(assigned.position) < 650 * 650;
-      if (sq.orderOf(ship) === 'recall') c.firePrimary = c.fireSecondary = false;
+      if (sq.orderOf(ship) === 'recall' || sq.isRetasking(ship)) c.firePrimary = c.fireSecondary = false;
       return c;
     }
     this.mode = 'formation';

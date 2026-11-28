@@ -58,8 +58,15 @@ export class Squad {
     this.assignments = new Map(); // drone -> target
     this.commandCount = 0;
     this.autonomy = 'manual';
-    this.overrideHold = 20;
+    this.overrideHold = CONFIG.retask.overrideHold; // s an operator order suppresses the automation
     this.overrideTimer = 0;
+    // Order-switching cost: re-tasking dead time per drone and order change (see taskOf).
+    this.retaskDelay = CONFIG.retask.delay;
+    this.retasks = 0;         // drone re-tasking events
+    this.swarmTrigger = 1800; // m: the adaptive policy screens against ≥ 4 locusts within this range
+    this.retaskLeadSpeed = CONFIG.retask.leadSpeed; // m/s; 0 = no dead-time compensation
+    this.orderChanges = 0;    // published changes of the wing's order
+    this._lastPublished = this.order;
     this.autoDecisions = 0;
     this.pilotTarget = null;
     // Consent / veto proposals and trust metrics.
@@ -119,6 +126,7 @@ export class Squad {
 
   /** Publish the current intent over the C2 network. */
   _publish() {
+    if (this.order !== this._lastPublished) { this.orderChanges++; this._lastPublished = this.order; }
     this.version++;
     this._assignTimer = 0;
     this.net.broadcast(this.leader, this.drones, this.message);
@@ -261,7 +269,7 @@ export class Squad {
   slotFor(drone, out) {
     const alive = this.alive;
     let i = alive.indexOf(drone);
-    const b = drone.belief || this.message;
+    const b = this.taskOf(drone);
     if (b.order === 'screen') {
       // Sunflower disk perpendicular to the threat axis (or this drone's split-screen axis), centred screenRange out.
       const g = this._screenGroup.get(drone);
@@ -279,11 +287,41 @@ export class Squad {
   targetFor(drone) { return this.assignments.get(drone) || null; }
   /** Direction a station-keeping drone should face (leader heading, or threat axis when screening). */
   facingFor(drone, out) {
-    if ((drone.belief || this.message).order !== 'screen') return this.leader.forward(out);
+    if (this.taskOf(drone).order !== 'screen') return this.leader.forward(out);
     const g = this._screenGroup.get(drone);
     return out.copy(g ? this.screenAxes[g.k] : this.threatAxis);
   }
-  orderOf(drone) { return (drone.belief || this.message).order; }
+  orderOf(drone) { return this.taskOf(drone).order; }
+
+  /**
+   * The order a drone is actually executing. With a re-tasking delay τ (retaskDelay > 0),
+   * a drone whose believed order changes keeps executing its previous task for τ s and
+   * cannot fire meanwhile (isRetasking); a further change restarts the clock. A new focus
+   * within the same order costs nothing. τ = 0: the belief itself (no switching cost).
+   */
+  taskOf(drone) {
+    if (!(this.retaskDelay > 0)) return drone.belief || this.message;
+    return (drone.task && drone.task.belief) || drone.belief || this.message;
+  }
+  isRetasking(drone) { return this.retaskDelay > 0 && !!drone.task && drone.task.until > this.world.time; }
+
+  _updateTasks() {
+    const t = this.world.time;
+    for (const d of this.drones) {
+      if (!d.alive) continue;
+      const b = d.belief || this.message;
+      if (!d.task) { d.task = { belief: b, until: -Infinity, pending: null }; continue; }
+      const T = d.task;
+      const target = T.pending || T.belief;
+      if (b !== target && b.version !== target.version) {
+        if (b.order === T.belief.order && !T.pending) T.belief = b;          // same task, new details: no cost
+        else if (b.order === T.belief.order) { T.belief = b; T.pending = null; T.until = -Infinity; } // switched back before it took effect
+        else if (T.pending && b.order === T.pending.order) T.pending = b;                             // same new task, new details: clock runs on
+        else { T.pending = b; T.until = t + this.retaskDelay; this.retasks++; }
+      }
+      if (T.pending && t >= T.until) { T.belief = T.pending; T.pending = null; }
+    }
+  }
   /** Drones whose belief matches the current intent. */
   get synced() { return this.alive.filter((d) => d.belief && d.belief.version === this.version).length; }
 
@@ -378,7 +416,10 @@ export class Squad {
   _recommend() {
     const L = this.leader.position;
     const hostiles = this.world.hostilesOf(this.leader.team);
-    const swarm = hostiles.filter((h) => h.kind === 'locust' && h.position.distanceTo(L) < 1800).length;
+    // Dead-time compensation (optional): with re-tasking delay τ, start screening a swarm
+    // leadSpeed·τ earlier, i.e. the distance it closes while the drones re-task.
+    const trigger = this.swarmTrigger + this.retaskLeadSpeed * Math.max(0, this.retaskDelay);
+    const swarm = hostiles.filter((h) => h.kind === 'locust' && h.position.distanceTo(L) < trigger).length;
     const raiders = hostiles.filter((h) => h.kind !== 'locust');
     let order, focus = null;
     if (!hostiles.length) order = 'formUp';
@@ -421,6 +462,7 @@ export class Squad {
     else if (this._screenSince === null) this._screenSince = this.world.time;
     this.overrideTimer = Math.max(0, this.overrideTimer - dt);
     this.net.step(dt, this.leader, this.drones, this.message);
+    if (this.retaskDelay > 0) this._updateTasks();
     this._trackNearMisses();
     this._assignTimer -= dt;
     if (this._assignTimer > 0) return;
@@ -437,7 +479,7 @@ export class Squad {
     const nearestToLeader = () => hostiles.reduce((a, b) => (a.position.distanceToSquared(L) < b.position.distanceToSquared(L) ? a : b));
     let threats = null, defenders = 0;
     for (const d of drones) {
-      const b = d.belief;
+      const b = this.taskOf(d);
       if (b.order === 'attack') {
         const f = b.focus && b.focus.alive ? b.focus : (this.focus && this.focus.alive && b.version === this.version ? this.focus : nearestToLeader());
         this.assignments.set(d, f);
