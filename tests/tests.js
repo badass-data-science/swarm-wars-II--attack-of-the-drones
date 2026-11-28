@@ -272,6 +272,19 @@ test('Value-of-drones threshold rule (ablation): threshold n* = (λ·c0 − a0)/
   ok(setup([[800, 12], [-2400, 12]], 5).screenAxes.length === 2, 'no timing filter: a later wave still gets a disk');
   ok(setup([[1200, 12], [-1300, 12]], 50).screenAxes.length === 0, 'large λ → single screen');
 });
+test('Re-tasking delay: a drone keeps its old task for τ s (no fire); same-order changes and switching back cost nothing', () => {
+  const { w, mk } = miniWorld();
+  const L = mk('blue', 'leader', 0), d = mk('blue', 'drone', 50);
+  const sq = new Squad(w, L); sq.add(d); sq.retaskDelay = 3;
+  const brief = (order) => { sq.order = order; sq.version++; d.belief = sq.message; };
+  const tick = (t) => { w.time = t; sq._updateTasks(); };
+  brief('defend'); tick(0); ok(sq.orderOf(d) === 'defend' && !sq.isRetasking(d), 'initial task');
+  brief('attack'); tick(1); ok(sq.orderOf(d) === 'defend' && sq.isRetasking(d), 'still on old task while re-tasking');
+  sq.focus = L; sq.version++; d.belief = sq.message; tick(2); ok(sq.orderOf(d) === 'defend' && sq.retasks === 1, 'new details of the pending order: clock not restarted');
+  tick(4.01); ok(sq.orderOf(d) === 'attack' && !sq.isRetasking(d), 'new task after τ');
+  brief('screen'); tick(5); brief('attack'); tick(5.5); ok(sq.orderOf(d) === 'attack' && !sq.isRetasking(d) && sq.retasks === 2, 'switching back before it took effect: no cost');
+  sq.retaskDelay = 0; brief('defend'); ok(sq.orderOf(d) === 'defend', 'τ = 0: belief used directly');
+});
 test('control activity: reversal rate and RMS of a known stick signal', () => {
   // 1 Hz square-ish wave on pitch for 60 s → 2 reversals per second → 120 /min
   const c = []; for (let i = 0; i < 3600; i++) c.push([Math.sin(2 * Math.PI * i / 60) > 0 ? 0.8 : -0.8, 0, 0, 0.5, 0, 0, 0]);

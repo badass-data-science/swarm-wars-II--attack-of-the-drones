@@ -92,6 +92,15 @@ All results use paired seeds with common random numbers. Details are in §4.
     policy band 82–100% of the time at 12 choices when β = 0.3 (100% when
     fully consistent), with 95% profile CIs covering 87–98%. Above
     λ ≈ 42 the design only bounds λ from below. No human data yet.
+14. **Order switching: the dead time hurts, a lead compensates, and the best
+    hold depends on the operator.** A per-drone re-tasking dead time of
+    τ = 2 s (5 s) raised pilot losses from 13% to 31% (28%) with about three
+    order changes per fight (p < 0.001 and p = 0.013, n = 120). Triggering the
+    screen lead·τ earlier, with lead = 230 m/s (the locusts' boost speed),
+    cut losses at τ = 2 s to 23% (0/9, p = 0.004); 115 and 345 m/s did not
+    help. Override hold: for an erratic operator J rose 11.5 [6.9, 16.0] per
+    10 s of hold; for purposeful operators 20 s beat shorter holds (pilot lost
+    64 vs 23 discordant fights at 2.5 s, p < 0.001).
 
 ## 1. Purpose
 
@@ -355,6 +364,38 @@ These are logged at 10 Hz in telemetry and plotted live (F3 twice).
   likelihood over the consistent interval). Band: urgency < 6.5 ≤ threat
   < 21 ≤ single. Stated vs revealed: whether stated λ lies inside, above or
   below the revealed CI, with an exact sign test across participants.
+
+### 2.12 Order switching: re-tasking dead time, override hold, simulated override operators — `src/swarm/Squad.js`, `src/research/Experiment.js`
+
+- **Re-tasking dead time** (`Squad.retaskDelay` = τ, `CONFIG.retask.delay`,
+  default 0). Each drone executes `Squad.taskOf(d)` rather than its belief.
+  When its believed order changes to a different order, the drone keeps its
+  previous task for τ s and cannot fire (`isRetasking`). A further change
+  restarts the clock; a new focus or formation within the same order is
+  adopted at no cost; switching back to the current task cancels the pending
+  change. With τ = 0 the belief is used directly (bit-identical to before).
+  Counters: `retasks` (drone re-tasking events) and `orderChanges`
+  (published changes of the wing's order).
+- **Override hold** (`Squad.overrideHold`, `CONFIG.retask.overrideHold` =
+  20 s): after any operator command, the adaptive automation is suppressed
+  for the hold time.
+- **Dead-time compensation** (`Squad.retaskLeadSpeed`,
+  `CONFIG.retask.leadSpeed`, default 0): the adaptive policy screens against
+  ≥ 4 locusts within R = 1800 m + v_lead·τ instead of 1800 m.
+- **Simulated override operators** (`OverrideOperator`, lab
+  `overrideOperator`; own RNG stream; lognormal reaction latency with median
+  1.5 s, σ = 0.5). *Panicky:* when the leader is hit and the order is not
+  Defend, orders Defend. *Erratic:* a uniformly random wing command at
+  Poisson rate 1/15 s⁻¹. *Anticipatory:* orders Screen when ≥ 4 locusts are
+  within 2.6 km; orders Attack once none is within 3.0 km (hysteresis).
+- **Late swarm** (lab `swarmDelay`): all locusts spawn at t = delay, at their
+  usual offset from the leader's position at that moment.
+- **Dwell-time model.** For an operator who re-issues an order t_r after
+  the automation reverts it, the cost rate is (2c + v·h)/(h + t_r), with h
+  the hold, c the cost of one order change and v the harm rate of the wrong
+  order. ∂/∂h has the sign of v·t_r − 2c, so the optimum is at a boundary: a
+  long hold if switching is costly relative to the harm (2c > v·t_r),
+  otherwise short. A larger τ raises c.
 
 ## 3. Methodology
 
@@ -866,6 +907,77 @@ hashes matched. The end hash is now taken at the end of the ending tick's
 `simStep` (`Game._markEnd` / `_finishEnd`). Runs ending on the time limit
 were already hashed there and are unaffected.
 
+**Order-switching cost × override hold** (8 drones, 4 raiders, 32 locusts
+arriving at t = 25 s, adaptive screen, flak, collisions and safety on;
+seeds 1001–1120, n = 120 paired per cell; J = D + 10·L).
+`analysis/order_switching.py`.
+
+*No operator* (the hold has no effect; D / L / pilot lost / wins):
+τ = 0: 90.3 / 3.37 / 13% / 27%; τ = 2: 126.1 / 2.79 / 31% / 28%;
+τ = 5: 104.0 / 2.78 / 28% / 7%. Pilot lost vs τ = 0: 29/8 (p = 0.0008) and
+33/15 (p = 0.013). ΔJ: +30.1 [+8.7, +51.4] and +7.8 [−13.9, +29.6]. About 3
+order changes and 17–19 drone re-tasking events per fight. Pairing
+correlation of J between τ = 0 and τ = 2: r = 0.12; between holds 2.5 and
+40 s with the same operator: 0.30 (erratic), 0.38 (panicky), 0.86
+(anticipatory).
+
+*ΔJ vs no operator at the same τ, by hold (2.5 / 5 / 10 / 20 / 40 s):*
+
+| Operator | τ = 0 | τ = 2 | τ = 5 |
+|---|---|---|---|
+| Panicky | +22.1* / +17.7* / +27.6* / +9.4 / +22.3* | +13.5 / −3.3 / −10.4 / −13.0 / −5.4 | −0.1 / −1.1 / +4.5 / −0.8 / −2.8 |
+| Erratic | +7.4 / +12.8 / +32.9* / +47.5* / +51.6* | +13.5 / +22.8* / +21.9* / +22.3* / +31.4* | +13.2 / +19.8 / +23.4* / +38.0* / +42.3* |
+| Anticipatory | +18.0* / +21.8* / +18.7* / +20.8* / +22.7* | +5.7 / +2.2 / +1.7 / +2.0 / +1.3 | −6.5 / −10.3 / −7.5 / −9.9 / −12.0 |
+
+\* 95% CI excludes 0. Per-seed OLS slope of J in hold time (per 10 s):
+panicky −0.4 [−4.9, +4.1] / −3.0 [−7.1, +1.2] / −0.9 [−3.4, +1.6];
+erratic +11.5 [+6.9, +16.0] / +3.6 [−0.8, +8.0] / +7.5 [+3.1, +12.0];
+anticipatory +0.9 [−0.9, +2.7] / −0.7 [−2.0, +0.6] / −1.1 [−2.5, +0.3]
+(τ = 0 / 2 / 5). Order changes fell with longer holds: erratic 17.5 → 8.5,
+panicky 5.7 → 3.9, anticipatory 9.2 → 3.9 (2.5 → 40 s, τ = 0). Erratic,
+pilot lost at holds of 20 and 40 s vs no operator: 32/9 and 33/9
+(p < 0.001).
+
+*Hold vs 20 s, pooled.* Panicky + anticipatory, all τ (n = 720): 2.5 s
++7.4 [+2.3, +12.4], pilot lost 64/23; 5 s +3.1 [−1.3, +7.5], 44/16; 10 s
++4.4 [+0.2, +8.6], 42/15 (all p < 0.001); 40 s +2.9 [−0.5, +6.4], 16/8
+(p = 0.15). All three operators at τ = 0 (n = 360): 2.5 s −10.0 [−18.5,
+−1.6]; 5 s −8.4 [−16.7, −0.1]; 40 s +6.3 [+0.7, +12.0]. The pooled optimum
+therefore depends on the mix of operators.
+
+*Dead-time compensation (no operator).*
+
+| τ | Lead (m/s) | Trigger (km) | D / L / pilot lost | ΔJ vs no lead | Pilot lost vs no lead | ΔJ vs τ = 0 |
+|---|---|---|---|---|---|---|
+| 2 | 0 | 1.80 | 126.1 / 2.79 / 31% | — | — | +30.1 [+8.7, +51.4] |
+| 2 | 115 | 2.03 | 123.2 / 2.64 / 31% | −4.4 [−14.9, +6.2] | 4/4 | +25.7 [+3.4, +48.0] |
+| 2 | 230 | 2.26 | 112.9 / 3.09 / 23% | −10.2 [−23.3, +2.9] | 0/9 (p = 0.004) | +19.8 [−1.3, +41.0] |
+| 2 | 345 | 2.49 | 124.4 / 3.16 / 29% | +2.0 [−13.0, +17.0] | 8/10 | +32.0 [+10.0, +54.1] |
+| 5 | 0 | 1.80 | 104.0 / 2.78 / 28% | — | — | +7.8 [−13.9, +29.6] |
+| 5 | 115 | 2.38 | 94.9 / 2.79 / 22% | −9.0 [−27.4, +9.4] | 9/17 (p = 0.17) | −1.1 [−23.7, +21.4] |
+| 5 | 230, 345 | ≥ 2.95 | 90.4 / 2.77 / 21% | −13.7 [−31.9, +4.5] | 8/17 (p = 0.11) | −5.9 [−28.2, +16.5] |
+
+The 230 and 345 m/s rows are identical at τ = 5 s: both triggers exceed the
+≈ 2.3 km spawn distance, so the screen starts when the swarm appears.
+
+- **Interpretation.** The switching cost is concentrated at the
+  attack → screen transition, which is time-critical, so its effect is
+  out of proportion to the number of switches. Dead-time compensation
+  (lead ≈ the threat's closing speed, as in a Smith predictor or plain
+  feed-forward) recovers part of it. The anticipatory operator is a
+  2.6 km trigger, about 3.5 s of lead at 230 m/s. It was harmful at τ = 0,
+  neutral at 2 s and helpful at 5 s, consistent with lead being useful only
+  when it offsets a delay. The best hold time depends on the operator, as the
+  dwell-time model predicts: short for erratic overrides (wrong orders do
+  more harm than switches cost) and about 20 s for purposeful ones. A
+  larger τ moves the erratic operator's slope toward longer holds. 40 s
+  was slightly worse than 20 s, which the model (no situation changes) does
+  not capture.
+- **Defaults unchanged:** τ = 0, hold 20 s, lead 0. The pilot-loss
+  increase from τ is large relative to the number of switches. It should be
+  checked against how quickly real drone autonomy can re-task before τ is
+  made a default.
+
 ## 5. Limitations
 
 - Space flight has no aerodynamics, so turn performance is set by thruster
@@ -916,8 +1028,10 @@ were already hashed there and are unaffected.
 1d. ~~Revealed value of drones~~: **instrument done** (§2.11, §4). Next:
    run it with participants; add a design point between λ = 12.75 and 20.75;
    add mid-fight policy switching.
-2. **Order-switching cost:** add a re-tasking delay and measure the optimal
-   override hold time (5–40 s).
+2. ~~Order-switching cost~~: **done** (§4). Re-tasking dead time, dead-time
+   compensation and override hold × operator type. Next: an adaptive hold
+   based on how reliable the operator's overrides have been, and checking τ
+   against how fast real autonomy can re-task.
 3. **Human study pilot:** 8–12 participants on the built-in 2×2 protocol.
    Primary outcomes are survival and damage taken; secondary are commands/min
    and Raw TLX.
