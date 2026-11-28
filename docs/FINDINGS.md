@@ -16,10 +16,12 @@ Preliminary simulation results from the Starfighter testbed, a cockpit starfight
 | 6 | A shared random-number stream produced a spurious "comms effect"; per-agent streams removed it | Methodological |
 | 7 | Placing a reactively deployed screen 500 m out instead of 220 m cut pilot damage from 114 to 2, because the defense starts deeper | Δ −113 [−133, −93], n = 40; replicated in a harder scenario (pilot lost 75% → 5%, p < 0.001) |
 | 8 | Deploying the screen long and then contracting it closer gave no robust benefit over staying at 500 m | Effects small, inconsistent in sign, no survival difference |
+| 9 | Swarms attacking from three directions raised pilot damage by 45–80 against a single screen | Δ +44.9 [+26.3, +63.4] and +79.7 [+44.8, +114.5], n = 40 |
+| 10 | Splitting the screen across attack directions protected the pilot but cost kills, and the cost depends on drones per disk | Damage reduction replicated in 4 of 4 scenarios; win cost is a trend |
 
 ## How the experiments were run
 
-- **Paired seeds.** Each cell uses the same set of seeds (n = 16 or 20), so each seed is a matched replicate across conditions.
+- **Paired seeds.** Each cell uses the same set of seeds (n = 16, 20 or 40), so each seed is a matched replicate across conditions.
 - **Common random numbers.** Every agent and subsystem draws from its own keyed random stream, so changing one setting does not reshuffle the randomness of everything else.
 - **Statistics.** McNemar's exact test for binary outcomes (win, pilot survival), paired t-intervals for continuous outcomes (time, damage), Wilson intervals for proportions. Comparisons are against a baseline cell.
 - **Determinism.** Every engagement replays bit-identically, verified by a state hash, and any lab trial can be watched in 3D with results identical to the headless run.
@@ -149,6 +151,43 @@ Two-stage results, as Δpilot damage against staying at 500 m (95% intervals):
 
 **Interpretation.** The coverage advantage that motivated contracting did not show up. The likely reasons are that the swarm attacks along a single axis, which the threat-axis tracking already keeps the disk pointed at, and that contracting also pulls the drones' engagement boundary back toward the pilot, giving up the depth that made 500 m work. The screen therefore stays single-stage at 500 m by default; the two-stage schedule remains available as an option (`screenHold`, `screenContractAfter`) for future tests against attacks from several directions or in staggered waves, where coverage may matter.
 
+## 9. Attacks from several directions
+
+So far every swarm came from one direction. In this experiment the locusts are divided into 2 or 3 groups, evenly spaced around the pilot (for example 3 groups at 120° apart), arriving together or in staggered waves. All runs use the adaptive policy with a 500 m screen, 2 raiders and 40 paired seeds.
+
+### A single screen suffers
+
+| Scenario | 2 directions vs 1 | 3 directions vs 1 |
+|---|---|---|
+| 12 drones, 36 locusts: Δpilot damage | +13.9 [+0.7, +27.2] | +44.9 [+26.3, +63.4] |
+| 12 drones, 36 locusts: wins | 100% → 85% (p = 0.031) | 100% → 85% (p = 0.031) |
+| 8 drones, 48 locusts: Δpilot damage | +12.2 [−18.5, +42.8] | +79.7 [+44.8, +114.5] |
+| 8 drones, 48 locusts: pilot lost | 5% → 12% | 5% → 15% |
+
+The single screen points along the weighted mean bearing of the threats, which swings toward whichever group is nearest. In effect it defends against the groups one at a time, and the others get through in the meantime.
+
+### Splitting the screen
+
+I added an optional split screen. It groups incoming locusts by bearing (up to 3 groups), gives each group a share of the drones in proportion to its size, and places a separate disk on each group's axis. With one group it behaves exactly like the normal screen.
+
+Split vs single screen, 3 directions:
+
+| Wing vs swarm | Drones per disk | Δpilot damage | Wins (single → split) | Pilot lost | Drone share of kills | Drones lost |
+|---|---|---|---|---|---|---|
+| 8 vs 48 | 2.7 | −37.4 [−68.5, −6.2] | 30% → 10% (p = 0.077) | 15% → 8% | 52% → 33% | 2.4 → 5.6 |
+| 12 vs 36 | 4 | −22.5 [−42.4, −2.6] | 85% → 85% | 0% → 0% | 74% → 61% | 1.0 → 2.2 |
+| 12 vs 48 | 4 | −31.1 [−56.8, −5.3] | 57% → 50% | 10% → 5% | 67% → 46% | 1.3 → 4.1 |
+| 18 vs 48 | 6 | −42.5 [−70.8, −14.1] | 65% → 75% | 15% → 2% (p = 0.125) | 73% → 64% | 1.1 → 2.5 |
+
+- **The pilot is better protected in every 3-direction scenario.** The damage reduction excluded zero in all four.
+- **The cost is kills and drones, and it shrinks as each disk gets more drones.** The change in wins went from −20 points with 2.7 drones per disk, to about −7 with 4, to +10 with 6. The individual win and survival differences are not significant, so this is a trend, not yet a result.
+- **With 2 directions and a thin wing, splitting backfired.** With 8 drones against 48 locusts, each disk had 4 drones facing 24 locusts; pilot damage rose (+25.2, not significant) and wins fell from 30% to 12% (p = 0.065).
+- **Staggered waves reduce the benefit.** With the three groups arriving 10 or 20 s apart, the single screen can deal with them in turn, and the split's advantage shrank to about −11 (not significant).
+
+### Interpretation
+
+Splitting turns a serial defense (one disk swinging between groups) into a parallel one. That always shortens the path from the threats to the pilot, but it divides the wing's fire. When each disk is too thin, it is overwhelmed: drones die and kills drop. This matches Lanchester's square law for aimed fire, where a force's effectiveness grows with the square of the number concentrated. The practical rule this suggests is to split only when each disk can get enough drones (around 5 or more here) and otherwise keep one screen. The split screen is off by default; it can be turned on in the Swarm Lab with `screenSplit`.
+
 ## Other observations
 
 - **Manned–unmanned asymmetry.** Drones (20 g, 3.5 m radius) are rarely lost to raiders (≤ 0.4 per engagement) and score about 90% of raider kills, while the human pilot is limited to 9 g and can black out.
@@ -164,7 +203,7 @@ Two-stage results, as Δpilot damage against staying at 500 m (95% intervals):
 
 ## Next experiments
 
-1. **Multi-axis attacks:** swarms arriving from several directions or in staggered waves, where screen coverage, two-stage screens or splitting the wing may matter.
+1. **Gated split rule:** let the adaptive policy split the screen only when every disk would get at least N drones, and find the best N against 2–3 directions and different wing sizes.
 2. **Order-switching cost:** add a re-tasking delay and find the best override hold time (5–40 s).
 3. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
 4. **Swarm-size scaling with flak:** drones 0–24 against locusts 8–48, looking for diminishing returns or phase transitions in win rate and wing polarization.

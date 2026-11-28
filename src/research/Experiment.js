@@ -45,6 +45,10 @@ export const SWEEPABLE = {
   screenSpacing: { label: 'screen disk spacing (m)', apply: (o, v) => { o.screenSpacing = v; } },
   screenHold: { label: 'two-stage screen: hold range (m)', apply: (o, v) => { o.screenHold = v; } },
   screenContractAfter: { label: 'two-stage screen: contract after (s)', apply: (o, v) => { o.screenContractAfter = v; } },
+  swarmAxes: { label: 'swarm attack axes (groups)', apply: (o, v) => { o.swarmAxes = v; } },
+  swarmSpread: { label: 'swarm axes azimuth spread (deg)', apply: (o, v) => { o.swarmSpread = v; } },
+  swarmStagger: { label: 'swarm group arrival stagger (s)', apply: (o, v) => { o.swarmStagger = v; } },
+  screenSplit: { label: 'split screen across threat axes (0/1)', apply: (o, v) => { o.screenSplit = !!v; } },
 };
 
 /**
@@ -73,7 +77,7 @@ class SimOperator {
   }
 }
 
-export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', commsOver = null, droneGLimit = null, opLatency = 2.5, opAccept = 0.8, flak = CONFIG.drone.flak.enabled, raiderSkill = 0.6, leaderSkill = 0.6, screenRange = null, screenSpacing = null, screenHold = null, screenContractAfter = null, maxTime = 180, withAsteroids = true, world: hostWorld = null, withMesh = false }) {
+export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', commsOver = null, droneGLimit = null, opLatency = 2.5, opAccept = 0.8, flak = CONFIG.drone.flak.enabled, raiderSkill = 0.6, leaderSkill = 0.6, screenRange = null, screenSpacing = null, screenHold = null, screenContractAfter = null, swarmAxes = 1, swarmSpread = 360, swarmStagger = 0, screenSplit = false, maxTime = 180, withAsteroids = true, world: hostWorld = null, withMesh = false }) {
   // Headless by default; the game passes its own world (withMesh) to spectate a trial in 3D.
   let world;
   if (hostWorld) {
@@ -104,6 +108,7 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
   if (screenSpacing !== null) squad.screenSpacing = screenSpacing;
   if (screenHold !== null) squad.screenHold = screenHold;
   if (screenContractAfter !== null) squad.screenContractAfter = screenContractAfter;
+  squad.screenSplit = screenSplit;
   for (let i = 0; i < drones; i++) {
     const d = createDrone(world, { name: `D${i + 1}`, withMesh, flak });
     if (droneGLimit) d.flight.p = { ...d.flight.p, gLimit: droneGLimit, rcsThrust: d.flight.p.mass * Math.min(150, droneGLimit * 9.81) };
@@ -119,10 +124,28 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
     world.addShip(createRaider(world, { position: pos, lookAt: leader.position, skill: raiderSkill, index: i, withMesh }));
   }
 
+  // Locust swarm. Multi-axis attacks: locust i joins group i % swarmAxes; group k's
+  // centre is the single-swarm centre rotated about the leader by azimuth k·Δ
+  // (Δ = spread/K for a full circle, else spread/(K−1)), and it launches k·stagger s
+  // late, at the same offset from the leader. RNG draws are identical for any K.
+  const pendingLocusts = [];
   if (locusts) {
     const flock = new Flock(world);
     const lc = new THREE.Vector3(rng.range(-800, 800), rng.range(-300, 300), -1500);
-    for (let i = 0; i < locusts; i++) world.addShip(createLocust(world, flock, { position: rng.unitVector(_v).multiplyScalar(rng.range(10, 120)).add(lc).clone(), lookAt: leader.position, index: i, withMesh }));
+    const K = Math.max(1, Math.round(swarmAxes));
+    const dAz = K === 1 ? 0 : (swarmSpread >= 360 ? 2 * Math.PI / K : (swarmSpread * Math.PI / 180) / (K - 1));
+    const az0 = swarmSpread >= 360 ? 0 : -dAz * (K - 1) / 2;
+    const rel0 = lc.clone().sub(leader.position), yAxis = new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i < locusts; i++) {
+      const k = i % K;
+      const jitter = rng.unitVector(_v).multiplyScalar(rng.range(10, 120)).clone();
+      const a = az0 + k * dAz;
+      const rel = rel0.clone().applyAxisAngle(yAxis, a).add(jitter);
+      // Unrotated groups use the original expression exactly (bit-identical to single-swarm trials).
+      const spawn = () => world.addShip(createLocust(world, flock, { position: a === 0 ? lc.clone().add(jitter) : rel.clone().add(leader.position), lookAt: leader.position, index: i, withMesh }));
+      if (k === 0 || swarmStagger <= 0) spawn(); else pendingLocusts.push({ at: k * swarmStagger, spawn });
+    }
+    pendingLocusts.sort((x, y) => x.at - y.at);
   }
 
   const m = {
@@ -152,12 +175,13 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
     step(n) {
       for (let i = 0; i < n && !done; i++) {
         world.step(h);
+        while (pendingLocusts.length && world.time >= pendingLocusts[0].at) pendingLocusts.shift().spawn();
         if (operator) operator.step();
         squad.step(h);
         for (const s of [...world.ships]) if (!s.alive && s !== leader) world.removeShip(s);
         if (leader.pilot) m.maxLeaderStrain = Math.max(m.maxLeaderStrain, leader.pilot.strain);
         if (!leader.alive) { m.outcome = 'loss'; done = true; }
-        else if (!world.hostilesOf('blue').length) { m.outcome = 'win'; done = true; }
+        else if (!world.hostilesOf('blue').length && !pendingLocusts.length) { m.outcome = 'win'; done = true; }
         else if (world.time >= maxTime) done = true;
       }
       m.time = world.time;

@@ -36,6 +36,15 @@ All results use paired seeds with common random numbers. Details are in §4.
    (Δ −113 [−133, −93], n = 40) because the defense starts deeper. A
    pre-deployed screen prefers 220 m (wider angular coverage). A two-stage
    deploy-long-then-contract schedule gave no robust benefit.
+8. **Multi-axis attacks: splitting the screen trades kills for protection,
+   and the trade depends on drones per disk.** Swarms arriving from three
+   directions raised pilot damage by 45–80 against a single screen. A split
+   screen (one disk per threat cluster) cut that damage in all four 3-axis
+   tests (Δ −22 to −43, each CI excluding zero), but each disk got a
+   proportional share of the wing, so kills fell. With about 2.7 drones per
+   disk the split lowered wins (30% → 10%); with 6 per disk the win cost
+   vanished (65% → 75%). This is consistent with Lanchester-style
+   concentration of fire.
 
 ## 1. Purpose
 
@@ -148,6 +157,20 @@ That is a known pursuit pathology, and it was diagnosed from trial traces.
   (220 m before the §4 geometry sweep): r_i = s√(i + ½) with s = 34 m, θ_i = i·137.5°. Drones face û and engage the nearest
   hostile within 420 m of their slot, with a penalty for already-assigned
   targets.
+- **Split screen (optional, `Squad.screenSplit`, default off).** Every 0.5 s,
+  locust bearings within 2.5 km are clustered greedily (heaviest first, by
+  w = 1/d): a bearing joins the nearest cluster if the angle is < 45°, else it
+  starts a new one (at most 3). Axes are smoothed against the previous update
+  (lerp 0.5 when cos > 0.5) and ordered by azimuth so drones keep their disk.
+  Drones are allocated in proportion to cluster size (largest remainder, at
+  least 1 each), and each cluster gets its own sunflower disk at R along its
+  axis. With fewer than 2 clusters it reduces to the single screen.
+- **Multi-axis scenario (Swarm Lab: `swarmAxes`, `swarmSpread`,
+  `swarmStagger`).** Locust i joins group i mod K. Group k's centre is the
+  single-swarm centre rotated about the leader's vertical by azimuth k·Δ
+  (Δ = 360°/K for a full circle) and launches k·stagger s late at the same
+  offset from the leader. RNG draws are independent of K, and K = 1 is
+  bit-identical to the single-swarm scenario.
 - **Combat:** reuses the dogfight AI (attack, break off, evade) with the
   squad-assigned target.
 
@@ -369,6 +392,49 @@ against single-stage 500 m. Lab `set=` holds parameters fixed across cells.
   null). Coverage may matter against multi-axis or staggered attacks, which
   the current scenarios do not produce.
 
+**Multi-axis attacks (adaptive screen at R = 500 m, 2 raiders, n = 40
+paired; axes evenly spaced through 360°).**
+
+*Cost of multi-axis attack (single screen):*
+
+| Scenario | 2 axes vs 1 | 3 axes vs 1 |
+|---|---|---|
+| 12 drones, 36 locusts: Δpilot damage | +13.9 [+0.7, +27.2] | +44.9 [+26.3, +63.4] |
+| 12 drones, 36 locusts: wins | 100% → 85% (6/0, p = 0.031) | 100% → 85% (6/0, p = 0.031) |
+| 8 drones, 48 locusts: Δpilot damage | +12.2 [−18.5, +42.8] | +79.7 [+44.8, +114.5] |
+| 8 drones, 48 locusts: pilot lost | 5% → 12% | 5% → 15% (6/2, p = 0.29) |
+
+The single screen copes with symmetric threats by tracking the
+1/d-weighted mean bearing, which swings toward the nearest group, so it
+services groups one at a time.
+
+*Split screen vs single screen, 3 axes:*
+
+| Wing vs swarm | Drones per disk | Δpilot damage | Wins single → split | Pilot lost | Drone kill share | Drones lost |
+|---|---|---|---|---|---|---|
+| 12 vs 36 | 4 | −22.5 [−42.4, −2.6] | 85% → 85% | 0% → 0% | 74% → 61% | 1.0 → 2.2 |
+| 8 vs 48 | 2.7 | −37.4 [−68.5, −6.2] | 30% → 10% (12/4, p = 0.077) | 15% → 8% | 52% → 33% | 2.4 → 5.6 |
+| 12 vs 48 | 4 | −31.1 [−56.8, −5.3] | 57% → 50% | 10% → 5% | 67% → 46% | 1.3 → 4.1 |
+| 18 vs 48 | 6 | −42.5 [−70.8, −14.1] | 65% → 75% | 15% → 2% (6/1, p = 0.125) | 73% → 64% | 1.1 → 2.5 |
+
+- **Other conditions.** 2 axes, 12 vs 36: Δ −10.3 [−23.9, +3.2]. 2 axes,
+  8 vs 48: split was worse (Δ +25.2 [−10.3, +60.7]; wins 30% → 12%, 9/2,
+  p = 0.065), since each disk then faces 24 locusts with 4 drones. Staggered
+  3-axis waves (12 vs 36): stagger 10 s, Δ −11.6 [−28.3, +5.2]; stagger
+  20 s, Δ −10.3 [−23.3, +2.6]. Staggering lets the single screen service
+  waves in turn, which shrinks the split's advantage.
+- **No survival comparison reached significance**; the pilot-damage benefit
+  at 3 axes replicated in all four scenarios.
+- **Interpretation.** Splitting converts a serial defense (one disk swinging
+  between groups) into a parallel one. It always shortens the path from
+  threats to the pilot, but it divides fire. With few drones per disk each
+  sub-screen is overmatched, so drones die and kills drop. This is consistent
+  with Lanchester's square law for aimed fire, where effectiveness grows with
+  the square of the concentrated force. The win cost fell as drones per disk
+  rose (−20 points at 2.7, −7 at 4, +10 at 6). A split rule gated on drones
+  per cluster (for example split only when each disk gets ≥ 5) is the natural
+  adaptive policy and the next test.
+
 ## 5. Limitations
 
 - Space flight has no aerodynamics, so turn performance is set by thruster
@@ -407,8 +473,9 @@ against single-stage 500 m. Lab `set=` holds parameters fixed across cells.
    flak weapon for drones is the logical next test.
 1b. ~~Screen geometry optimization~~: **done** (§4); default R raised from
    220 to 500 m. Two-stage deploy-then-contract: done, not
-   supported (§4). Remaining: multi-axis attacks and a point-defense firing
-   rule. Original plan: sweep screen range (100–500 m) and disk
+   supported (§4). Multi-axis attacks: done (§4); split screen
+   implemented (optional). Remaining: a split rule gated on drones per
+   cluster, and a point-defense firing rule. Original plan: sweep screen range (100–500 m) and disk
    density, and add a point-defense firing rule (lead with closing speed) to
    raise drone kill share while keeping survival.
 2. **Order-switching cost:** add a re-tasking delay and measure the optimal

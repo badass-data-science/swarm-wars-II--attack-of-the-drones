@@ -24,7 +24,8 @@ SI units, reproducibility and telemetry over arcade hacks.
   lesson through the real input layer. If you add or change a lesson, teach
   the student how to pass it.
 - `scripts/lab.sh "<query>"`: headless Swarm Lab experiment with paired
-  statistics. `lab/index.html` is the UI; its ▶ links spectate a trial in 3D
+  statistics. `sweepParam`/`sweepValues` sweep any `SWEEPABLE` key (the menu
+  is built from it), and `set=key:value,…` holds others fixed in every cell. `lab/index.html` is the UI; its ▶ links spectate a trial in 3D
   (`index.html?spectate&…`).
 - Headless WebGL (SwiftShader) is slow. Use `&presim=N` to fast-forward.
 

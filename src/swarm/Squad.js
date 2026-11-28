@@ -74,7 +74,12 @@ export class Squad {
     this.screenContractAfter = 8;    // s since the screen order
     this.screenContractTime = 3;     // s
     this._screenSince = null;
-    this.screenSpacing = 34;  // m, sunflower-disk spacing constant (slot i at radius spacing·√(i+½))
+    this.screenSpacing = 34;
+    // Split screen (optional): cluster incoming locusts by bearing (45° gate, ≤ 3 axes),
+    // give each cluster a share of the wing proportional to its size, one disk per axis.
+    this.screenSplit = false;
+    this.screenAxes = [];            // unit vectors, one per cluster (empty = single disk on threatAxis)
+    this._screenGroup = new Map();   // drone → { k: axis index, j: index within that disk }  // m, sunflower-disk spacing constant (slot i at radius spacing·√(i+½))
     // Adaptive policy's response to a close swarm. 'screen' chosen on evidence:
     // vs 32 locusts it cut leader losses 85% → 45% at no cost vs raiders (docs/RESEARCH_NOTES.md §4).
     this.swarmResponse = 'screen';
@@ -169,11 +174,13 @@ export class Squad {
   /** World-space slot for a drone, using the formation that drone believes in. */
   slotFor(drone, out) {
     const alive = this.alive;
-    const i = alive.indexOf(drone);
+    let i = alive.indexOf(drone);
     const b = drone.belief || this.message;
     if (b.order === 'screen') {
-      // Sunflower disk perpendicular to the threat axis, centred screenRange out.
-      const u = this.threatAxis;
+      // Sunflower disk perpendicular to the threat axis (or this drone's split-screen axis), centred screenRange out.
+      const g = this._screenGroup.get(drone);
+      const u = g ? this.screenAxes[g.k] : this.threatAxis;
+      if (g) i = g.j;
       _a.set(0, 1, 0).cross(u); if (_a.lengthSq() < 1e-6) _a.set(1, 0, 0).cross(u);
       _a.normalize(); _b.crossVectors(u, _a);
       const r = this.screenSpacing * Math.sqrt(Math.max(0, i) + 0.5), th = Math.max(0, i) * GOLDEN;
@@ -186,7 +193,9 @@ export class Squad {
   targetFor(drone) { return this.assignments.get(drone) || null; }
   /** Direction a station-keeping drone should face (leader heading, or threat axis when screening). */
   facingFor(drone, out) {
-    return (drone.belief || this.message).order === 'screen' ? out.copy(this.threatAxis) : this.leader.forward(out);
+    if ((drone.belief || this.message).order !== 'screen') return this.leader.forward(out);
+    const g = this._screenGroup.get(drone);
+    return out.copy(g ? this.screenAxes[g.k] : this.threatAxis);
   }
   orderOf(drone) { return (drone.belief || this.message).order; }
   /** Drones whose belief matches the current intent. */
@@ -203,6 +212,49 @@ export class Squad {
     }
     if (w > 0 && _u.lengthSq() > 1e-8) this.threatAxis.lerp(_u.normalize(), 0.5).normalize();
     else this.leader.forward(this.threatAxis);
+  }
+
+  /** Split screen: cluster locust bearings, smooth axes against the previous ones, allocate drones. */
+  _updateScreenSplit(hostiles) {
+    this._screenGroup.clear();
+    if (!this.screenSplit || this.order !== 'screen') { this.screenAxes = []; return; }
+    const L = this.leader.position;
+    const items = [];
+    for (const h of hostiles) {
+      if (h.kind !== 'locust') continue;
+      const d = h.position.distanceTo(L);
+      if (d > 2500 || d < 1) continue;
+      items.push({ u: h.position.clone().sub(L).divideScalar(d), w: 1 / d });
+    }
+    items.sort((a, c) => c.w - a.w);
+    const cl = [];
+    for (const it of items) {
+      let best = null, bc = -2;
+      for (const c of cl) { const cd = c.u.dot(it.u) / c.u.length(); if (cd > bc) { bc = cd; best = c; } }
+      if (best && (bc > Math.SQRT1_2 || cl.length >= 3)) { best.u.addScaledVector(it.u, it.w); best.n++; }
+      else cl.push({ u: it.u.clone().multiplyScalar(it.w), n: 1 });
+    }
+    const drones = this.alive;
+    if (cl.length < 2 || drones.length < 2) { this.screenAxes = []; return; }
+    const prev = this.screenAxes;
+    for (const c of cl) {
+      c.u.normalize();
+      let p = null, bd = 0.5;
+      for (const a of prev) { const dd = a.dot(c.u); if (dd > bd) { bd = dd; p = a; } }
+      if (p) c.u.copy(p).lerp(c.u, 0.5).normalize();
+      c.az = Math.atan2(c.u.x, -c.u.z); // stable ordering so drones keep their disk
+    }
+    cl.sort((a, c) => a.az - c.az);
+    // Largest-remainder allocation proportional to cluster size, at least one drone each.
+    const N = drones.length, tot = cl.reduce((s, c) => s + c.n, 0);
+    const q = cl.map((c) => Math.max(1, Math.floor(N * c.n / tot)));
+    let extra = N - q.reduce((s, x) => s + x, 0);
+    const order = cl.map((c, k) => k).sort((a, c) => (N * cl[c].n / tot - Math.floor(N * cl[c].n / tot)) - (N * cl[a].n / tot - Math.floor(N * cl[a].n / tot)));
+    for (let t = 0; extra > 0; t++) { q[order[t % order.length]]++; extra--; }
+    for (let t = 0; extra < 0; t++) { const k = q.indexOf(Math.max(...q)); q[k]--; extra++; }
+    this.screenAxes = cl.map((c) => c.u);
+    let k = 0, j = 0;
+    for (const d of drones) { while (j >= q[k]) { k++; j = 0; } this._screenGroup.set(d, { k, j }); j++; }
   }
 
   /** Explicit veto of a pending proposal (counts as an operator command). */
@@ -280,6 +332,7 @@ export class Squad {
     if (!this.leader.alive) return;
     const hostiles = this.world.hostilesOf(this.leader.team);
     this._updateThreatAxis(hostiles);
+    this._updateScreenSplit(hostiles);
     const drones = this.alive;
     if (!hostiles.length || !drones.length) return;
     const L = this.leader.position;

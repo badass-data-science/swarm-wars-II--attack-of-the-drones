@@ -160,6 +160,18 @@ test('Two-stage screen: range ramps from screenRange to screenHold on schedule',
   w.time = 1 + 20; near(sq.screenRangeNow(), 200, 1e-9, 'held');
   sq.screenHold = null; near(sq.screenRangeNow(), 500, 1e-9, 'single stage');
 });
+test('Split screen: two opposite threat clusters get one disk each, drones split by cluster size', () => {
+  const { w, mk } = miniWorld();
+  const L = mk('blue', 'leader', 0); const ds = [0, 1, 2, 3, 4, 5].map((i) => mk('blue', 'drone', 10 + i));
+  mk('red', 'locust', 2000); mk('red', 'locust', 2010); mk('red', 'locust', -2000); mk('red', 'locust', -2010);
+  const sq = new Squad(w, L); ds.forEach((d) => sq.add(d)); sq.screenSplit = true; sq.setOrder('screen');
+  sq._updateScreenSplit(w.hostilesOf('blue'));
+  ok(sq.screenAxes.length === 2, `axes ${sq.screenAxes.length}`);
+  const xs = ds.map((d) => sq.slotFor(d, new THREE.Vector3()).x);
+  ok(xs.filter((x) => Math.abs(x - sq.screenRange) < 1).length === 3 && xs.filter((x) => Math.abs(x + sq.screenRange) < 1).length === 3, `slots ${xs.map((x) => x.toFixed(0))}`);
+  sq.screenSplit = false; sq._updateScreenSplit(w.hostilesOf('blue'));
+  ok(sq.screenAxes.length === 0 && !sq._screenGroup.size, 'off → single disk');
+});
 test('control activity: reversal rate and RMS of a known stick signal', () => {
   // 1 Hz square-ish wave on pitch for 60 s → 2 reversals per second → 120 /min
   const c = []; for (let i = 0; i < 3600; i++) c.push([Math.sin(2 * Math.PI * i / 60) > 0 ? 0.8 : -0.8, 0, 0, 0.5, 0, 0, 0]);

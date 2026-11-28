@@ -2,6 +2,9 @@ import { createTrial, summarize, SWEEPABLE, pairedCompare } from '../src/researc
 
 const $ = (id) => document.getElementById(id);
 const q = new URLSearchParams(location.search);
+// Offer every SWEEPABLE parameter in the sweep menu (so new parameters can't be silently dropped).
+for (const [k, v] of Object.entries(SWEEPABLE)) if (![...$('sweepParam').options].some((o) => o.value === k)) $('sweepParam').append(new Option(v.label, k));
+if (q.has('sweepParam') && q.get('sweepParam') && !SWEEPABLE[q.get('sweepParam')]) throw new Error(`unknown sweepParam ${q.get('sweepParam')}`);
 for (const k of ['drones', 'orders', 'comms', 'seeds', 'raiders', 'locusts', 'rskill', 'lskill', 'maxTime', 'sweepParam', 'sweepValues']) if (q.has(k)) $(k).value = q.get(k);
 let trials = [];
 // ?set=key:value,...: hold SWEEPABLE parameters fixed for every cell (applied before the sweep).
