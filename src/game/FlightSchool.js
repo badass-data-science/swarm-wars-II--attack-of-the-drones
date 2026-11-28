@@ -6,6 +6,7 @@ import { CONFIG } from '../config.js';
 import { Ship, emptyControls } from '../entities/Ship.js';
 import { steerToward } from '../ai/steering.js';
 import { createTargetModel } from '../world/models.js';
+import { actionLabel, axisLabel, padStyle } from '../input/labels.js';
 
 // Clear airspace far from the asteroid field.
 const START = new THREE.Vector3(0, 2600, 3200);
@@ -134,13 +135,28 @@ export class FlightSchool {
 
   _lessons() {
     const pad = (gp, padText, kbText) => (gp ? padText : kbText);
+    // Name of the control bound to an action, as printed on the connected controller.
+    const input = this.game.input;
+    const K = (gp, id, kbText, long = true) => (gp && actionLabel(input, id, { long })) || kbText;
+    const isPad = (gp) => ['dualAction', 'xbox'].includes(padStyle(gp));
+    const throttleText = (gp) => {
+      const up = actionLabel(input, 'throttleUp', { long: true }), dn = actionLabel(input, 'throttleDown', { long: true });
+      if (up && dn) return `Hold ${up} to raise throttle and ${dn} to lower it.`;
+      return 'Move the throttle slider (or lever) on your stick.';
+    };
+    const rudderText = (gp) => {
+      const l = actionLabel(input, 'yawLeft', { long: true }), r = actionLabel(input, 'yawRight', { long: true });
+      if (l && r) return `${l[0].toUpperCase() + l.slice(1)} = rudder left, ${r} = rudder right.`;
+      const a = axisLabel(input, 'yaw');
+      return `Twist the stick for rudder${a ? ` (${a})` : ''}.`;
+    };
     const rate = (p) => p.flight.angularVelocity;
     return [
       {
         title: 'Throttle',
         text: (gp) => [
           'The throttle sets the speed the flight computer holds (not thrust directly).',
-          pad(gp, 'Hold RT to raise throttle, LT to lower it (flight stick: slider).', 'Hold W to raise throttle, S to lower it. X cuts it to zero.'),
+          pad(gp, throttleText(gp), 'Hold W to raise throttle, S to lower it. X cuts it to zero.'),
           'Goal: throttle above 80%, then back below 20%. Watch the SPD tape on the left.',
         ],
         check(p) {
@@ -154,7 +170,7 @@ export class FlightSchool {
         title: 'Pitch',
         text: (gp) => [
           'Pitch moves the nose up and down. Like real aircraft: pull BACK for nose UP.',
-          pad(gp, 'Left stick back = nose up, forward = nose down.', 'Mouse up/down (click the view first), or ↓ = nose up, ↑ = nose down.'),
+          pad(gp, isPad(gp) ? 'Left stick back = nose up, forward = nose down.' : 'Stick back = nose up, forward = nose down.', 'Mouse up/down (click the view first), or ↓ = nose up, ↑ = nose down.'),
           'Goal: pitch up through a total of 90°, then down 45°.',
         ],
         check(p, dt) {
@@ -168,7 +184,7 @@ export class FlightSchool {
         title: 'Roll',
         text: (gp) => [
           'Roll rotates you around the nose. Fighters roll first, then pull, to turn.',
-          pad(gp, 'Left stick left/right.', 'A/D are rudder; roll with ←/→ or Q/E.'),
+          pad(gp, isPad(gp) ? 'Left stick left/right.' : 'Stick left/right.', 'A/D are rudder; roll with ←/→ or Q/E.'),
           'Goal: one full roll (360°) in either direction.',
         ],
         check(p, dt) {
@@ -180,7 +196,7 @@ export class FlightSchool {
         title: 'Rudder (yaw)',
         text: (gp) => [
           'Rudder swings the nose left/right without banking. Slow, but precise for aiming.',
-          pad(gp, 'LB = rudder left, RB = rudder right (flight stick: twist).', 'A = rudder left, D = rudder right (or mouse left/right).'),
+          pad(gp, rudderText(gp), 'A = rudder left, D = rudder right (or mouse left/right).'),
           'Goal: yaw 30° left and 30° right.',
         ],
         check(p, dt) {
@@ -240,7 +256,7 @@ export class FlightSchool {
         title: 'Flight assist',
         text: (gp) => [
           'The flight computer normally makes you travel where the nose points.',
-          `Turn it OFF (${pad(gp, 'R3 = click the right stick', 'V key')}) and turn hard: momentum carries you sideways (Newton's 1st law).`,
+          `Turn it OFF with ${K(gp, 'toggleAssist', 'the V key')}, then turn hard: momentum carries you sideways (Newton's 1st law).`,
           'The circle-with-wings symbol shows where you are actually going (velocity vector).',
           'Goal: with assist OFF, get 30° between nose and velocity. Then turn assist back ON.',
         ],
@@ -257,8 +273,8 @@ export class FlightSchool {
       {
         title: 'Guns',
         text: (gp) => [
-          `Fire lasers with ${pad(gp, 'A (Dual Action: 2)', 'Space or left mouse')}. Lasers converge 450 m ahead of the reticle.`,
-          `Target the nearest drone with ${pad(gp, 'X (Dual Action: 1)', 'R')}. Moving targets: aim at the small LEAD circle.`,
+          `Fire lasers with ${K(gp, 'fire', 'Space or left mouse')}. Lasers converge 450 m ahead of the reticle.`,
+          `Target the nearest drone with ${K(gp, 'targetNearest', 'R')}. Moving targets: aim at the small LEAD circle.`,
           'Goal: destroy the 3 orange target drones. They are harmless.',
         ],
         setup() {
@@ -271,7 +287,7 @@ export class FlightSchool {
         text: (gp) => [
           'Missiles home on a LOCKED target. Select it, keep it inside the reticle area',
           'until the diamond closes and turns red ("LOCK" + steady tone),',
-          `then fire with ${pad(gp, 'B (Dual Action: 3)', 'F or right mouse')}. Goal: destroy the circling drone.`,
+          `then fire with ${K(gp, 'missile', 'F or right mouse')}. Goal: destroy the circling drone.`,
         ],
         setup() {
           const center = this._ahead(900, 0, 0);
@@ -289,11 +305,11 @@ export class FlightSchool {
         title: 'Commanding your drone wing',
         text(gp) {
           const steps = [
-            `Open the tactical map: ${pad(gp, 'Back (Dual Action: 9)', 'M')}. Leave it open or closed as you like.`,
-            `Order FORM UP: ${pad(gp, 'D-pad ←', 'key 3')}. Drones take slots behind you.`,
+            `Open the tactical map: ${K(gp, 'toggleMap', 'M')}. Leave it open or closed as you like.`,
+            `Order FORM UP: ${K(gp, 'squadFormUp', 'key 3')}. Drones take slots behind you.`,
             `Press FORM UP again to cycle the formation (wedge → line → column → ring).`,
-            `Select the orange drone (${pad(gp, 'X / button 1', 'R')}), then order ATTACK: ${pad(gp, 'D-pad ↑', 'key 1')}.`,
-            `Order RECALL: ${pad(gp, 'D-pad →', 'key 4')} (weapons hold, tight escort).`,
+            `Select the orange drone with ${K(gp, 'targetNearest', 'R', false)}, then order ATTACK: ${K(gp, 'squadAttack', 'key 1', false)}.`,
+            `Order RECALL: ${K(gp, 'squadRecall', 'key 4', false)} (weapons hold, tight escort).`,
           ];
           const k = this.data.step || 0;
           return ['Your 4 unmanned drones pull 20 g (you: 9 g). You give orders; they fly themselves.',

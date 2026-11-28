@@ -25,6 +25,7 @@ import { orderParameters } from '../swarm/metrics.js';
 import { AudioEngine } from '../audio/AudioEngine.js';
 import { Voice } from '../audio/Voice.js';
 import { InputManager } from '../input/InputManager.js';
+import { actionLabel } from '../input/labels.js';
 import { Telemetry } from '../research/Telemetry.js';
 import { Menus } from '../ui/Menus.js';
 import { Waves } from './Waves.js';
@@ -220,7 +221,8 @@ export class Game {
     if (run.wing > 0) this.deployWing(run.wing);
     if (replay) {
       this.hud.message('REPLAY', '#79c9ff', 2, true);
-      this.hud.message('T/Y: camera · W/S or RT/LT: speed · Esc/Start: menu', 'rgba(121,201,255,0.7)', 4);
+      const h = this.controlHints();
+      this.hud.message(`${h.camera}: camera · ${h.speed}: speed · ${h.menu}: menu`, 'rgba(121,201,255,0.7)', 4);
       this.camMode = 'chase';
     } else {
       this.hud.message(school ? 'FLIGHT SCHOOL' : `LAUNCH — ${diff.label.toUpperCase()}`, '#7dffc4', 2, true);
@@ -909,6 +911,20 @@ export class Game {
     }
   }
 
+  /** Short on-screen hints naming the controls as printed on the connected controller. */
+  controlHints() {
+    const L = (id) => actionLabel(this.input, id);
+    const both = (a, b, kb) => { const x = L(a), y = L(b); return x && y ? `${kb} or ${x}/${y}` : kb; };
+    const sq = ['squadAttack', 'squadDefend', 'squadFormUp', 'squadRecall'].map(L);
+    const dpad = sq.every((x) => x && x.startsWith('D-pad'));
+    return {
+      camera: both('targetNearest', 'targetNext', 'R/T'), speed: both('throttleUp', 'throttleDown', 'W/S'),
+      menu: L('pause') ? `Esc/${L('pause')}` : 'Esc', map: L('toggleMap') ? `M/${L('toggleMap')}` : 'M',
+      squad: dpad ? 'D-pad ↑atk ↓def(×2 screen) ←form →recall · keys 1-4'
+        : sq.every(Boolean) ? `${sq.join(' / ')}: atk / def(×2 screen) / form / recall` : 'keys 1 atk · 2 def (×2 screen) · 3 form · 4 recall',
+    };
+  }
+
   _hudState(dt) {
     const p = this.player, w = this.world, cam = this.camera;
     const s = { mode: this.mode, time: w.time, contacts: [], fps: this._fps.value };
@@ -921,6 +937,7 @@ export class Game {
       s.replayInfo = { speed: this.replaySpeed, cam: this.camMode, t: w.time, T: end / CONFIG.simHz, seed: rec.header.seed, verified: this.replayVerified };
     }
     s.inputLabel = this.input.gamepad ? `${this.input.profile}` : 'keyboard / mouse';
+    s.hints = this.controlHints();
     if (!p) return { ...s, cockpit: null };
     cam.updateMatrixWorld();
     const f = p.flight;

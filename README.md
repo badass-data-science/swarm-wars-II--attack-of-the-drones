@@ -17,7 +17,8 @@ human G-tolerance), deterministic per seed, and records telemetry for analysis.
 3. **Flight School (start here).** Ten short lessons, about 10–15 minutes,
    with no one shooting at you.
 4. **Combat on Trainee.** Then set **Drone wing: 4** and try ordering the wing
-   with the D-pad (↑ attack, ↓ defend, ↓ again screen, ← form up, → recall).
+   with the D-pad, the cross-shaped pad on the upper left of the controller
+   (↑ attack, ↓ defend, ↓ again screen, ← form up, → recall).
    Press **Back** for the tactical map.
 5. Press **F3** for the control-loop scope, and F3 again for the swarm
    order-parameter charts.
@@ -49,38 +50,31 @@ The layouts follow the conventions of flight sims and console fighter games
 rebindable under **Controls & calibration**, which also shows live axis and
 button readouts.
 
-| Action | Gamepad (Logitech Dual Action / Xbox) | Flight stick / HOTAS | Keyboard + mouse |
-|---|---|---|---|
-| Pitch / roll | Left stick (pull back = nose up) | Stick | Mouse, or arrows (↑ = nose down) |
-| Rudder (yaw) | LB / RB | Twist | A / D, mouse X |
-| Throttle | RT up / LT down (held) | Slider (absolute) | W / S, X = cut |
-| Guns | A | Trigger | Space / left mouse |
-| Missile (needs lock) | B | Thumb button | F / right mouse |
-| Target nearest / cycle | X / Y | Buttons 3 / 4 | R / T |
-| Afterburner | Hold RT at full throttle, or L3 | Button 5 | Hold W at full, or Shift |
-| Head look | Right stick (springs back) | Hat | — |
-| Flight assist on/off | R3 (click right stick) | Button 6 | V |
-| Tactical map | Back | Button 12 | M |
-| Control-loop scope | — | — | F3 |
-| Squad commands (drones) | D-pad | Buttons 7–10 | 1–4 |
-| Pause | Start | Button 10 | Esc / P |
+**Finding the controls on a Logitech Dual Action.** Every button has a number printed on it:
 
-**On the Logitech Dual Action** the face buttons are numbered rather than
-lettered:
+- **Buttons 1–4** are the four round buttons on the right: 1 left, 2 bottom, 3 right, 4 top.
+- **Buttons 5 and 6** are the upper shoulder buttons (left and right) on the top edge; **7 and 8** are the lower shoulder buttons just below them.
+- **Buttons 9 and 10** are the two small buttons in the middle.
+- **Buttons 11 and 12** are the sticks themselves: press the left or right stick straight down until it clicks.
+- **The D-pad** is the cross-shaped four-way pad on the upper left, above the left stick. Press it up, down, left or right.
 
-| Table above | Dual Action button | Position |
-|---|---|---|
-| A | 2 | bottom |
-| B | 3 | right |
-| X | 1 | left |
-| Y | 4 | top |
-| LB / RB | 5 / 6 | upper shoulders |
-| LT / RT | 7 / 8 | lower shoulders |
-| Back | 9 | |
-| Start | 10 | |
-| L3 / R3 | 11 / 12 | click the left or right stick |
+| Action | Logitech Dual Action | Xbox-style gamepad | Flight stick / HOTAS | Keyboard + mouse |
+|---|---|---|---|---|
+| Pitch / roll | Left stick (pull back = nose up) | Left stick | Stick | Mouse, or arrows (↑ = nose down) |
+| Rudder (yaw) | Buttons 5 / 6 (upper shoulders) | LB / RB | Twist | A / D, mouse X |
+| Throttle | Hold button 8 to raise, button 7 to lower (right / left lower shoulder) | RT / LT | Slider (absolute) | W / S, X = cut |
+| Guns | Button 2 (bottom) | A | Trigger | Space / left mouse |
+| Missile (needs lock) | Button 3 (right) | B | Thumb button | F / right mouse |
+| Target nearest / cycle | Button 1 (left) / button 4 (top) | X / Y | Buttons 3 / 4 | R / T |
+| Afterburner | Hold button 8 at full throttle, or press button 11 (click left stick) | Hold RT at full, or L3 | Button 5 | Hold W at full, or Shift |
+| Head look | Right stick (springs back) | Right stick | Hat | — |
+| Flight assist on/off | Button 12 (click right stick) | R3 | Button 6 | V |
+| Tactical map | Button 9 (middle, left) | Back | Button 12 | M |
+| Control-loop scope | — | — | — | F3 |
+| Squad commands (drones) | D-pad (cross pad, upper left) | D-pad | Buttons 7–10 | 1–4 |
+| Pause | Button 10 (middle, right) | Start | Button 10 | Esc / P |
 
-The game handles both Chrome's mapping and Firefox's raw layout.
+In the game itself, Flight School, the HUD hints, the controls reference and the calibration screen all name controls the way the connected controller labels them, so with the Dual Action plugged in you'll see "button 8", not "RT". This also follows any remapping you make. The game handles both Chrome's mapping and Firefox's raw layout.
 
 Other keys: **N** skips a Flight School lesson, **C** recenters the mouse stick,
 and **F9** exports telemetry. Click the view to capture the mouse for mouse flight.

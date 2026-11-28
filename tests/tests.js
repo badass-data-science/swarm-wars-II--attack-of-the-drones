@@ -6,6 +6,7 @@ import { Rng } from '../src/core/rng.js';
 import { interceptTime, leadPoint } from '../src/combat/ballistics.js';
 import { applyDeadzone, shapeAxis, shapeThrottle, readButtonBinding } from '../src/input/axisMath.js';
 import { defaultBindings } from '../src/input/bindings.js';
+import { bindingLabel, controlsRows } from '../src/input/labels.js';
 import { FlightModel, makeFlightParams } from '../src/flight/FlightModel.js';
 import { Pilot } from '../src/flight/Pilot.js';
 import { fmtDistance } from '../src/core/units.js';
@@ -171,6 +172,22 @@ test('Split screen: two opposite threat clusters get one disk each, drones split
   ok(xs.filter((x) => Math.abs(x - sq.screenRange) < 1).length === 3 && xs.filter((x) => Math.abs(x + sq.screenRange) < 1).length === 3, `slots ${xs.map((x) => x.toFixed(0))}`);
   sq.screenSplit = false; sq._updateScreenSplit(w.hostilesOf('blue'));
   ok(sq.screenAxes.length === 0 && !sq._screenGroup.size, 'off → single disk');
+});
+test('control labels match what is printed on the controller', () => {
+  const da = { id: 'Logitech Dual Action (Vendor: 046d Product: c216)', mapping: 'standard' };
+  const daRaw = { id: '046d-c216-Logitech Dual Action', mapping: '' };
+  const xb = { id: 'Xbox 360 Controller', mapping: 'standard' };
+  const stick = { id: 'Thrustmaster T.16000M', mapping: '' };
+  const L = (gp, id) => bindingLabel(gp, defaultBindings(gp).buttons[id]);
+  for (const gp of [da, daRaw]) {
+    ok(L(gp, 'fire') === 'button 2' && L(gp, 'missile') === 'button 3' && L(gp, 'targetNearest') === 'button 1' && L(gp, 'targetNext') === 'button 4', `${gp.mapping || 'raw'} face`);
+    ok(L(gp, 'yawLeft') === 'button 5' && L(gp, 'throttleUp') === 'button 8' && L(gp, 'toggleMap') === 'button 9' && L(gp, 'toggleAssist') === 'button 12', `${gp.mapping || 'raw'} shoulders`);
+    ok(L(gp, 'squadAttack') === 'D-pad ↑' && L(gp, 'squadFormUp') === 'D-pad ←' && L(gp, 'squadRecall') === 'D-pad →', `${gp.mapping || 'raw'} D-pad`);
+  }
+  ok(L(xb, 'fire') === 'A' && L(xb, 'yawLeft') === 'LB' && L(xb, 'throttleUp') === 'RT' && L(xb, 'squadDefend') === 'D-pad ↓', 'xbox');
+  ok(L(stick, 'fire') === 'button 1', 'stick buttons numbered from 1');
+  ok(bindingLabel(da, defaultBindings(da).buttons.fire, { long: true }).includes('bottom'), 'long form says where');
+  ok(controlsRows(da, defaultBindings(da)).find((r) => r[0] === 'Wing orders')[1].includes('cross pad'), 'reference explains the D-pad');
 });
 test('control activity: reversal rate and RMS of a known stick signal', () => {
   // 1 Hz square-ish wave on pitch for 60 s → 2 reversals per second → 120 /min

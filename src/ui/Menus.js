@@ -1,10 +1,13 @@
 // DOM overlay menus: main, pause, game over, and the controls/calibration screen.
-import { AXIS_ACTIONS, BUTTON_ACTIONS, KEYBOARD } from '../input/bindings.js';
+import { AXIS_ACTIONS, BUTTON_ACTIONS, KEYBOARD, defaultBindings } from '../input/bindings.js';
 import { CONFIG } from '../config.js';
 import { analyze, buildDebrief } from './Debrief.js';
 import { COMMS_MODES } from '../swarm/Comms.js';
 import { AUTONOMY, AUTONOMY_LABEL } from '../swarm/Squad.js';
 import { DEFAULT_PROTOCOL, PROTOCOLS, TLX_SCALES } from '../research/Study.js';
+import { bindingLabel, rawButtonLabel, controlsRows, padStyle } from '../input/labels.js';
+const DA_EXAMPLE = { id: 'Logitech Dual Action (Vendor: 046d Product: c216)', mapping: 'standard' };
+const XBOX_EXAMPLE = { id: 'Xbox controller', mapping: 'standard' };
 
 const el = (tag, attrs = {}, ...children) => {
   const e = document.createElement(tag);
@@ -18,8 +21,14 @@ const el = (tag, attrs = {}, ...children) => {
   return e;
 };
 
-const describeAxis = (b) => (b ? `Axis ${b.index}${b.invert ? ' (inv)' : ''}` : '—');
-const describeButton = (b) => (!b ? '—' : b.kind === 'button' ? `Button ${b.index}` : `Axis ${b.index} ${b.dir > 0 ? '+' : '−'}`);
+// Bindings are named as printed on the connected controller (src/input/labels.js).
+const describeAxis = (gp, b) => (b ? `${bindingLabel(gp, b, { axis: true })}${b.invert ? ' (inverted)' : ''}` : '—');
+const describeButton = (gp, b) => (b ? bindingLabel(gp, b, { long: true }) : '—');
+const KEY_HELP = {
+  'Pitch / roll': 'Mouse, or arrows (↑ = nose down)', 'Rudder (yaw)': 'A / D, mouse X', Throttle: 'W / S, X = cut',
+  'Guns / missile': 'Space or left mouse / F or right mouse', 'Target nearest / cycle': 'R / T', Afterburner: 'Hold W at 100%, or Shift',
+  'Head look': '—', 'Flight assist on/off': 'V', 'Wing orders': 'keys 1–4 (attack, defend, form up, recall)', 'Tactical map': 'M (F3: control-loop scope)', 'Pause / menu': 'Esc / P',
+};
 
 export class Menus {
   constructor(root, game) {
@@ -79,6 +88,18 @@ export class Menus {
     }
   }
 
+  /** Controls reference for the detected controller (or Dual Action + Xbox examples when none is connected). */
+  _controlsReference() {
+    const gp = this.game.input.gamepad;
+    const cols = gp ? [[`Your controller (${padStyle(gp) === 'dualAction' ? 'Logitech Dual Action' : this.game.input.profile})`, controlsRows(gp, this.game.input.bindings || defaultBindings(gp))]]
+      : [['Logitech Dual Action', controlsRows(DA_EXAMPLE, defaultBindings(DA_EXAMPLE))], ['Xbox-style gamepad', controlsRows(XBOX_EXAMPLE, defaultBindings(XBOX_EXAMPLE))]];
+    const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const rows = cols[0][1].map(([action], r) => `<tr><td>${esc(action)}</td>${cols.map((c) => `<td>${esc(c[1][r][1])}</td>`).join('')}<td>${esc(KEY_HELP[action] || '—')}</td></tr>`).join('');
+    return el('details', { class: 'help', html: `<summary>Controls reference</summary>
+      ${gp ? '' : '<p>No controller detected yet: press a button on it and reopen this menu to see its own labels.</p>'}
+      <table><tr><th></th>${cols.map((c) => `<th>${esc(c[0])}</th>`).join('')}<th>Keyboard + mouse</th></tr>${rows}</table>` });
+  }
+
   _deviceLine() {
     const p = el('p', { class: 'device' });
     this._live = () => {
@@ -111,20 +132,7 @@ export class Menus {
 
   showMain() {
     this.current = 'main';
-    const help = el('details', { class: 'help', html: `<summary>Controls reference</summary>
-      <table>
-      <tr><th></th><th>Gamepad (Xbox letters; Dual Action: A=2 B=3 X=1 Y=4, LB/RB=5/6, LT/RT=7/8, Back=9, Start=10, L3/R3=11/12)</th><th>Flight stick</th><th>Keyboard + mouse</th></tr>
-      <tr><td>Pitch / roll</td><td>Left stick</td><td>Stick</td><td>Mouse, or arrows (↑ nose down)</td></tr>
-      <tr><td>Rudder (yaw)</td><td>LB / RB</td><td>Twist</td><td>A / D, mouse X</td></tr>
-      <tr><td>Throttle</td><td>RT up / LT down</td><td>Slider</td><td>W / S, X cut</td></tr>
-      <tr><td>Guns / missile</td><td>A / B</td><td>Trigger / thumb</td><td>Space or LMB / F or RMB</td></tr>
-      <tr><td>Target</td><td>X nearest, Y cycle</td><td>Btn 3 / 4</td><td>R nearest, T cycle</td></tr>
-      <tr><td>Afterburner</td><td>Hold RT at 100%, or L3</td><td>Btn 5</td><td>Hold W at 100%, or Shift</td></tr>
-      <tr><td>Head look</td><td>Right stick</td><td>Hat</td><td>—</td></tr>
-      <tr><td>Flight assist</td><td>R3 (click right stick)</td><td>Btn 6</td><td>V</td></tr>
-      <tr><td>Wing orders</td><td>D-pad ↑atk ↓def ←form →recall</td><td>Btn 7–10</td><td>1–4</td></tr>
-      <tr><td>Tactical map / scope</td><td>Back / —</td><td>Btn 12 / —</td><td>M / F3</td></tr>
-      </table>` });
+    const help = this._controlsReference();
     const extra = el('div', {}, this._deviceLine(), help);
     const g = this.game;
     const ids = Object.keys(CONFIG.difficulty);
@@ -307,7 +315,7 @@ export class Menus {
       table.append(el('tr', {}, el('th', {}, 'Action'), el('th', {}, 'Controller'), el('th', {}, ''), el('th', {}, 'Keyboard')));
       for (const a of AXIS_ACTIONS) {
         const bind = b ? b.axes[a.id] : null;
-        const row = el('tr', {}, el('td', {}, a.label), el('td', {}, describeAxis(bind)));
+        const row = el('tr', {}, el('td', {}, a.label), el('td', {}, describeAxis(inp.gamepad, bind)));
         const tools = el('td', {});
         if (b) {
           tools.append(el('button', { class: 'small', onclick: () => capture('axes', a.id) }, 'Bind'));
@@ -326,7 +334,7 @@ export class Menus {
       }
       for (const a of BUTTON_ACTIONS) {
         const bind = b ? b.buttons[a.id] : null;
-        const row = el('tr', { class: a.future ? 'future' : '' }, el('td', {}, a.label + (a.future ? ' (reserved)' : '')), el('td', {}, describeButton(bind)));
+        const row = el('tr', { class: a.future ? 'future' : '' }, el('td', {}, a.label + (a.future ? ' (reserved)' : '')), el('td', {}, describeButton(inp.gamepad, bind)));
         const tools = el('td', {});
         if (b) {
           tools.append(el('button', { class: 'small', onclick: () => capture('buttons', a.id) }, 'Bind'));
@@ -385,7 +393,7 @@ export class Menus {
       if (!gp) { liveAxes.textContent = '—'; liveButtons.textContent = ''; }
       else {
         liveAxes.innerHTML = gp.axes.map((v, i) => `<div class="axis"><span>A${i}</span><div class="track"><div class="fill" style="left:${50 + Math.min(0, v) * 50}%;width:${Math.abs(v) * 50}%"></div></div><span>${v.toFixed(2)}</span></div>`).join('');
-        liveButtons.innerHTML = gp.buttons.map((b, i) => `<span class="btn ${b.pressed ? 'on' : ''}">${i}</span>`).join('');
+        liveButtons.innerHTML = gp.buttons.map((b, i) => `<span class="btn ${b.pressed ? 'on' : ''}" title="browser index ${i}">${rawButtonLabel(gp, i).replace(/^button /, '')}</span>`).join('');
       }
       const a = inp.axes;
       liveOut.textContent = `→ pitch ${a.pitch.toFixed(2)}  roll ${a.roll.toFixed(2)}  yaw ${a.yaw.toFixed(2)}  throttle ${a.throttle === null ? '—' : a.throttle.toFixed(2)}  look ${a.lookX.toFixed(2)},${a.lookY.toFixed(2)}   active: ${BUTTON_ACTIONS.filter((x) => inp.down[x.id]).map((x) => x.id).join(' ') || 'none'}`;

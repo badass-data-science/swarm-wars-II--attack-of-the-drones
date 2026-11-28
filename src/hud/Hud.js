@@ -41,6 +41,7 @@ export class Hud {
 
   draw(dt, s) {
     const ctx = this.ctx, w = this.w, h = this.h;
+    this._hints = s.hints;
     ctx.clearRect(0, 0, w, h);
     const cx = w / 2, cy = h / 2;
     const scale = Math.min(w, h) / 900;
@@ -284,7 +285,8 @@ export class Hud {
     const ver = r.verified === true ? '  ✓ deterministic' : r.verified === false ? '  ✗ diverged' : '';
     ctx.fillText(`● ${r.label || 'REPLAY'}  ×${r.speed}   ${r.t.toFixed(1)} / ${r.T.toFixed(1)} s   camera: ${r.cam}   seed ${r.seed}${ver}`, x, y - 6);
     ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(121,201,255,0.6)';
-    ctx.fillText('T/Y camera · W/S RT/LT speed · M map · Esc menu', x + w, y - 6);
+    const h = this._hints || {};
+    ctx.fillText(`${h.camera || 'R/T'} camera · ${h.speed || 'W/S'} speed · ${h.map || 'M'} map · ${h.menu || 'Esc'} menu`, x + w, y - 6);
   }
 
   /** Drone wing status (bottom-left of the forward view). */
@@ -321,7 +323,7 @@ export class Hud {
       ctx.fillStyle = q.synced < q.alive ? C.amber : C.dim;
       ctx.fillText(`C2 ${q.comms.toUpperCase()}  sync ${q.synced}/${q.alive}${q.inflight ? `  ${q.inflight} in flight` : ''}`, x, y + 72 * k);
     }
-    ctx.fillText('D-pad/1-4: ↑atk ↓def(×2 screen) ←form →recall', x, y + 54 * k);
+    ctx.fillText((this._hints && this._hints.squad) || 'keys 1 atk · 2 def (×2 screen) · 3 form · 4 recall', x, y + 54 * k);
   }
 
   /** Pilot G-strain meter under the speed tape. */
