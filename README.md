@@ -120,7 +120,7 @@ voice installed; without it the game simply stays quiet.
   blackout, no control) and redout from negative G. Forward ("eyeballs-in") G
   is tolerated best. Turn radius is `r = v²/a`, so **slow down to turn
   tighter**.
-- **Linear approximations for speed.** Rotation axes are decoupled (the
+- **Linear approximations for computational speed.** Rotation axes are decoupled (the
   gyroscopic term is optional), the quaternion update is first order, and
   integration is semi-implicit Euler at a fixed 60 Hz.
 - **SI units throughout.** Readouts use m, km, m/s, m/s² and g.
