@@ -252,6 +252,7 @@ condition for any protocol.
 the model equations, parameters, methodology, validation evidence, results to
 date, limitations and suggested next experiments.
 For a readable summary of the results, see [docs/FINDINGS.md](docs/FINDINGS.md).
+What changed and when is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Swarm Lab: headless experiments
 

@@ -1,0 +1,75 @@
+# Changelog
+
+All notable changes to Starfighter, the cockpit combat game and human–swarm research testbed. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project has no numbered releases yet, so entries are grouped by date, newest first. Research results behind each change are in [docs/FINDINGS.md](docs/FINDINGS.md) and [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md).
+
+## 2026-11-28
+
+### Changed
+- Controls are now named the way the connected controller labels them. With a Logitech Dual Action you see "button 8" and "D-pad ← (the cross-shaped pad, upper left)" instead of Xbox names such as "RT". This applies in Flight School, the HUD hints, the main-menu controls reference and the calibration screen, and it follows any remapping.
+- The calibration screen's live button readout shows the numbers printed on the controller instead of the browser's internal indices.
+- The README controls table now leads with the Logitech Dual Action and explains where each numbered button and the D-pad are; Xbox names are in their own column.
+
+### Fixed
+- The replay hint said T/Y switch the camera; the keys are R/T.
+
+## 2026-11-27
+
+### Added
+
+**Game**
+- Cockpit starfighter flown from inside the cockpit in a 3D environment, with a canopy, three instrument screens and a full HUD.
+- Rigid-body Newtonian flight model in SI units with a linear flight computer (rate and velocity P-control, G limiter), and a flight-assist-off mode for Newtonian drift.
+- Human pilot G tolerance: strain builds above tolerance, causing greyout, G-LOC (4 s blackout) and redout. The player is limited to 9 g.
+- Joystick and gamepad input with per-device bindings: generic flight stick or HOTAS, Ace Combat-style twin-stick for standard gamepads, and the raw Logitech Dual Action layout (Firefox). Keyboard and mouse also work.
+- Flight School: 10 short lessons with measurable goals and no one shooting at you, covering throttle, pitch, roll, rudder, rings, flight assist, guns, missiles, commanding drones and G-force.
+- Combat waves on three difficulty levels (Trainee, Normal, Ace) against manned raiders, with homing missiles that use proportional navigation.
+- Locust swarms: kamikaze enemies that flock as boids and home with proportional navigation, arriving every third wave.
+- Afterburner engages when throttle-up is held at 100%.
+- Cockpit voice warnings and drone radio acknowledgements (Web Speech API), with a settings toggle.
+- Control-loop scope (F3), swarm order-parameter charts and a tactical map showing drone assignments and radio links.
+- Mission debrief with summary, operator workload metrics and telemetry timelines.
+- Click-to-start splash screen so sound works (browsers ignore gamepad presses for this).
+- Adaptive quality: bloom turns off, then resolution drops, after sustained frame rates below 40 fps.
+
+**Drone wing (optional, off by default)**
+- Player-commanded wing of 4, 8 or 12 unmanned 20 g drones with orders attack, defend, screen, form up and recall, and four formations.
+- Screen order: drones form a disk on the threat axis between the pilot and the threat.
+- Levels of automation: manual, consent, veto and adaptive.
+- Radio (C2) model: versioned orders, per-drone beliefs, range, latency, loss, mesh relay and heartbeat.
+- Turreted, proximity-fused flak for drones, on by default because it raised wins against swarms from 10–25% to 80–95%.
+- Split screen (optional): one disk per attack direction, with drones shared in proportion to each group's size.
+- Two-stage screen schedule (optional): deploy long, then contract to a hold range.
+
+**Research tools**
+- Telemetry at 10 Hz, exported as JSON (F9).
+- Deterministic replays verified by a state hash, with chase, orbit, tactical and cockpit cameras, plus export and load.
+- Counterfactual branching: take control at any moment of a replay; the branch is itself a deterministic recording.
+- Swarm Lab: headless Monte Carlo trials, parameter sweeps with confidence bands, and paired statistics (McNemar exact tests, paired t-intervals, Wilson intervals).
+- Any Swarm Lab trial can be watched in 3D, verified identical to the headless run.
+- Swarm Lab scenarios for attacks from several directions (`swarmAxes`, `swarmSpread`, `swarmStagger`), screen geometry parameters (`screenRange`, `screenSpacing`, `screenHold`, `screenContractAfter`, `screenSplit`), and `set=key:value` to hold parameters fixed across a sweep.
+- Simulated operator (lognormal response latency, approval probability) for testing consent and veto.
+- Collective-motion metrics: polarization, milling, dispersion and nearest-neighbour distance.
+- Study mode for human participants: a 2×2 autonomy × comms protocol and a 4-level automation protocol, Williams Latin square counterbalancing, NASA-TLX after each trial, and one JSON bundle per participant including replays.
+- Objective workload measures from recorded stick inputs: RMS, time deflected and reversals per minute.
+- `analysis/analyze_study.py` for study bundles (standard library only).
+- `docs/RESEARCH_NOTES.md` (models, equations, methods, results, limitations) and `docs/FINDINGS.md` (readable summary of results).
+
+**Testing**
+- Unit tests, headless smoke boot, scripted gameplay tests (including an autopilot student that flies every Flight School lesson), and `scripts/check.sh`, which runs the full suite and gates commits.
+
+### Changed
+- Common random numbers: each agent and subsystem now has its own random stream, so experiments are properly paired. This removed a spurious "radio effect" in earlier results, which were corrected.
+- The adaptive policy now screens against swarms instead of defending, which cut pilot losses against swarms from 85% to 45% (before flak).
+- AI pilots limit their stick input to stay within human G tolerance, which cut AI blackouts from about 32 per 180 s to about 0.
+- AI gun lead uses each shooter's own projectile speed.
+- Default screen range raised from 220 m to 500 m after a geometry sweep: pilot damage against swarms fell from 114 to 2.
+- Flight assist toggle moved to R3 (button 12 on the Dual Action).
+- Menus are compact and scroll safely on small screens.
+
+### Fixed
+- Flight School crashed when recording a lesson (missing throttle setter on the replay wrapper).
+- The G-force lesson was impossible to pass because the trainee tolerance exceeded what the airframe can pull.
+- A syntax error that broke the Swarm Lab and unit-test pages (a comment swallowed an `else` branch).
+- Spectated lab trials diverged from headless runs until the bolt pool was reset between trials.
+- The Swarm Lab silently ignored new sweep parameters it didn't list; its menu is now built from the parameter table.
+- Study questionnaire: the submit button moved below the scales, and gamepad confirm no longer submits form screens by accident.

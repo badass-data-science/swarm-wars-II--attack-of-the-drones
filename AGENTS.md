@@ -133,5 +133,6 @@ above 0 for AI means the G limiter is broken. Trace scripts can go in `.smoke/`
   from the lab.
 
 ## Git
-Commit and push to `main` as you go. Commit messages end with the
+Commit and push to `main` as you go. Add an entry to `CHANGELOG.md`
+(newest date first; Added / Changed / Fixed) for every user-visible change. Commit messages end with the
 Co-Authored-By trailer.
