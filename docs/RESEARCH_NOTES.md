@@ -160,8 +160,10 @@ All results use paired seeds with common random numbers. Details are in §4.
     (5001–5080). The overlap window W is a one-parameter price knob from
     urgency split (W = ∞) to near single screen (W ≤ 2 s); a rule W(λ)
     chosen on training seeds matched the three-way λ selector for λ ≤ 20 and
-    beat it at λ = 30 (ΔJ −10.6 [−17.3, −3.8]). An apparent harm of the size
-    filter on the training seeds (+4.2 J) did not replicate (+0.1).
+    beat it at λ = 30 (ΔJ −10.6 [−17.3, −3.8]) on the test seeds, but not
+    on a third seed set (+3.5 ± 6.3), so the four-band rule is opt-in and the
+    default stays three-way. An apparent harm of the size filter on the
+    training seeds (+4.2 J) did not replicate (+0.1).
 21. **Wing-size scaling has a sharp threshold, sublinear in swarm size.**
     Against a single-axis swarm with flak, the 50% win point grows as
     N₅₀ ∝ M^0.68; one 4-drone step adds 60–82 win-rate points. The wing is
@@ -1405,6 +1407,17 @@ population 145.4, 145.0, 143.8, 142.8; one policy for all = always 20 s
   The training-seed estimate of the size filter's harm (+4.2 J) was not
   confirmed, an instance of the selection effect of §4 (seed
   heterogeneity).
+- **Third seed set (7001–7080) and the four-band selector.** Break-even λ
+  (95% bootstrap): threat-aware → W = 2 s: 16.9 [9.5, 27.3], 18.4 [10.5,
+  29.1], 27.5 [15.5, 50.6] on seeds 4001 / 5001 / 7001, pooled 20.3 [15.2,
+  26.3]; W = 2 s → single: 30.0 [15.3, 55.0], 77.3 [41.3, 447], 22.0 [10.4,
+  38.4], pooled 36.6 [26.1, 53.6]; threat-aware → single 21.8, 33.5, 24.9,
+  pooled 26.3 [22.3, 31.1]. On seeds 7001–7080 the window is dominated.
+  Four-band rule (breaks 6.5 / 20.5 / 36.5) − three-way selector, ΔJ at
+  λ = 30: 0.0 ± 7.1, −10.6 ± 6.8, +3.5 ± 6.3. Implemented as an option
+  (`CONFIG.droneValue.breaks` with three entries, `narrowOverlap` = 2 s;
+  Swarm Lab `valueBands` = 4), verified trial-for-trial against the fixed
+  policies; default unchanged.
 
 ### Swarm-size scaling with flak (`analysis/swarm_scaling.py`)
 
@@ -1490,8 +1503,10 @@ population 145.4, 145.0, 143.8, 142.8; one policy for all = always 20 s
    add mid-fight policy switching.
 1e. ~~Timing-aware split~~: **done** (§4). Timing filters, not size,
    save the drones; the overlap window is a one-parameter price knob, and
-   W(λ) beat the λ selector at λ = 30. Next: decide whether the `value`
-   rule uses W = 2 s for λ ≈ 21–40; confirm on a third seed set.
+   W(λ) beat the λ selector at λ = 30 on one seed set but not on a third,
+   so the four-band rule is opt-in. Next: a split rule for staggered
+   attacks (split for a later group once it is within a fixed time to
+   arrival).
 2. ~~Order-switching cost~~: **done** (§4). Re-tasking dead time, dead-time
    compensation and override hold × operator type.
 2a. ~~Adaptive override hold~~: **done, negative** (§4). An

@@ -78,9 +78,12 @@ export const CONFIG = {
   // Value-of-drones split rules (Squad.screenSplitRule 'value' / 'valueThreshold'). λ: pilot damage points
   // (shield + hull, 200 in all) one drone is worth. breaks: λ where the best split policy changes
   // (urgency split → threat-aware → single screen), pooled break-even points from two seed sets.
+  // Optional fourth band (off by default): breaks: [6.5, 20.5, 36.5] puts a 'narrow' policy between
+  // threat-aware and the single screen (split only for groups arriving within narrowOverlap s of the first).
+  // Its gain did not replicate on a third seed set (FINDINGS §21), so the default stays three-way.
   // a0, a, c0, c1: marginal model of one extra disk for the threshold ablation (12 drones, seeds 2001–2040,
   // with commitment). See RESEARCH_NOTES §4.
-  droneValue: { lambda: 10, breaks: [6.5, 21], a0: -14.6, a: 3.09, c0: 0.583, c1: 0 },
+  droneValue: { lambda: 10, breaks: [6.5, 21], narrowOverlap: 2, a0: -14.6, a: 3.09, c0: 0.583, c1: 0 },
   // Order switching (Squad): overrideHold = s an operator order suppresses adaptive automation;
   // delay = re-tasking dead time τ per drone and order change (0 = no switching cost);
   // leadSpeed = dead-time compensation, screen a swarm leadSpeed·τ m earlier (0 = off). RESEARCH_NOTES §4.

@@ -5,6 +5,7 @@
   python3 analysis/split_timing.py grid DIR           A2: timing grid → rule H(λ), W(λ) chosen on training seeds
   python3 analysis/split_timing.py test DIR           A3: chosen timing rules vs the λ selector, fresh seeds
   python3 analysis/split_timing.py choices DIR        the chosen (λ, H, W), one per line
+  python3 analysis/split_timing.py breaks DIR [DIR3]  break-even λ: threat-aware → 2 s window → single screen
 
 DIR holds a1_<scen>_b<base>.json (splitFilter 0–7: +1 size ≥ 4 locusts and 20%,
 +2 horizon due within 15 s, +4 overlap within 6 s of the first; 0 = urgency split,
@@ -194,6 +195,35 @@ def test(d):
                 print(f"      {SCEN_LABEL[s]:<26} {fmt(ci([J(tim[k][s][seed], lam) - J(val[s][lam][seed], lam) for seed in sorted(fix[s][0])]))}")
 
 
+def breaks(d, d3=None):
+    """Break-even λ between threat-aware → 2 s window → single screen, per seed set and pooled (bootstrap 95%).
+    d: training (a1_/a1s_/a2_) and test (t_) files; d3: third seed set (fix_ splitRule 0,3; nar_ splitOverlap 2)."""
+    import random
+    sets = {'4001–4080': [], '5001–5080': [], '7001–7080': []}
+    for s in SCEN:
+        T, N, G = load(d, f'a1_{s}_').get(7, {}), load(d, f'a2_{s}_w2_').get(INF, {}), load(d, f'a1s_{s}_').get(0, {})
+        sets['4001–4080'] += [(T[x], N[x], G[x]) for x in T if x in N and x in G]
+        F, N = load(d, f't_{s}_fix'), load(d, f't_{s}_tim_w2_').get(INF, {})
+        sets['5001–5080'] += [(F[3][x], N[x], F[0][x]) for x in F.get(3, {}) if x in N and x in F.get(0, {})]
+        if d3:
+            F, N = load(d3, f'fix_{s}_'), load(d3, f'nar_{s}_').get(2, {})
+            sets['7001–7080'] += [(F[3][x], N[x], F[0][x]) for x in F.get(3, {}) if x in N and x in F.get(0, {})]
+    sets = {k: v for k, v in sets.items() if v}
+    sets['pooled'] = [u for v in list(sets.values()) for u in v]
+    def be(us, a, b):
+        dD = st.mean(u[a]['leaderDamage'] - u[b]['leaderDamage'] for u in us); dL = st.mean(u[a]['dronesLost'] - u[b]['dronesLost'] for u in us)
+        return (-dD / dL if dL < 0 else float('inf')), dD, dL
+    rng = random.Random(3)
+    print('Break-even λ* = Δdamage / −Δdrones lost (95% bootstrap over engagements). Policies: threat-aware, 2 s window (no horizon, no size filter), single screen')
+    for name, us in sets.items():
+        parts = []
+        for a, b, lab_ in ((1, 0, 'threat-aware → 2 s window'), (2, 1, '2 s window → single'), (2, 0, 'threat-aware → single')):
+            x, dD, dL = be(us, a, b)
+            bs = sorted(be([us[rng.randrange(len(us))] for _ in us], a, b)[0] for _ in range(2000))
+            parts.append(f"{lab_} {x:5.1f} [{bs[50]:5.1f}, {bs[1949]:6.1f}] (Δdamage {dD:+.1f}, Δlost {dL:+.2f})")
+        print(f"   {name:<10} n = {len(us):4}: " + ';  '.join(parts))
+
+
 def choices(d):
     """Print 'λ H W' lines of the timing rule chosen on the training seeds (used to queue the test runs)."""
     for lam, (h, w) in grid(d, quiet=True).items(): print(lam, h, w)
@@ -201,4 +231,4 @@ def choices(d):
 
 if __name__ == '__main__':
     a = sys.argv[1:]
-    {'decompose': decompose, 'grid': grid, 'test': test, 'choices': choices}.get(a[0] if a else '', lambda *_: print(__doc__))(*a[1:])
+    {'decompose': decompose, 'grid': grid, 'test': test, 'choices': choices, 'breaks': breaks}.get(a[0] if a else '', lambda *_: print(__doc__))(*a[1:])
