@@ -9,7 +9,10 @@
 #   npm install --no-save typescript@5.6.3 @types/three@0.170.0
 set -uo pipefail
 cd "$(dirname "$0")/.."
-TSC=$(command -v tsc || echo node_modules/.bin/tsc)
+# Prefer the pinned local install: the baseline's wording depends on the TypeScript version, and CI
+# runners ship their own global tsc.
+if [ -x node_modules/.bin/tsc ]; then TSC=node_modules/.bin/tsc; else TSC=$(command -v tsc) || { echo "tsc not found: npm install --no-save typescript@5.6.3 @types/three@0.170.0"; exit 2; }; fi
+echo "$("$TSC" --version)"
 BASE=tests/tsc-baseline.txt
 cur=$("$TSC" -p jsconfig.json --pretty false 2>&1 | grep -E '^[^ ].*: error TS[0-9]+' | sed -E 's/\([0-9]+,[0-9]+\): /: /' | LC_ALL=C sort)
 if [ "${1:-}" = "--update" ]; then printf '%s\n' "$cur" | sed '/^$/d' > "$BASE"; echo "baseline: $(wc -l < "$BASE") errors"; exit 0; fi
