@@ -344,6 +344,48 @@ export function studyPolicySwitch(game) {
   return out;
 }
 
+/**
+ * D-pad squad commands through the real input layer, with a fake controller in each supported layout, in
+ * combat and in Flight School with a wing: Chrome's standard mapping (D-pad = buttons 12–15), the Dual
+ * Action raw layout (axes 4/5) and Firefox's partial Dual Action mapping (up/down on axis 3 only).
+ */
+export async function squadDpad(game) {
+  const realGetGamepads = navigator.getGamepads;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const run = async (ms) => { const end = performance.now() + ms; while (performance.now() < end) { game.frame(performance.now()); await sleep(16); } };
+  const layouts = [
+    { name: 'standard', id: 'Logitech Dual Action (STANDARD GAMEPAD Vendor: 046d Product: c216)', mapping: 'standard', press: (i, on, p) => { p.buttons[12 + i].pressed = on; p.buttons[12 + i].value = on ? 1 : 0; }, expect: 4 },
+    { name: 'dual action raw', id: 'Logitech Dual Action (Vendor: 046d Product: c216)', mapping: '', press: (i, on, p) => { const [ax, d] = [[5, -1], [5, 1], [4, -1], [4, 1]][i]; p.axes[ax] = on ? d : 0; }, expect: 4 },
+    { name: 'firefox partial', id: '046d-c216-Logitech Logitech Dual Action', mapping: 'standard', press: (i, on, p) => { if (i < 2) p.axes[3] = on ? (i ? 1 : -1) : 0; }, expect: 2 },
+  ];
+  const out = { cases: [] };
+  try {
+    for (const L of layouts) {
+      for (const scenario of ['combat', 'school']) {
+        localStorage.removeItem(`starfighter.bindings.${L.id}`);
+        const pad = { id: L.id, mapping: L.mapping, connected: true, index: 0, timestamp: 0, axes: [0, 0, 0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+        navigator.getGamepads = () => /** @type {any} */ ([pad]);   // a test stub, not a full Gamepad
+        game.startGame({ scenario, wing: 4 });
+        await run(300);
+        const sq = game.squad, c0 = sq ? sq.commandCount : null;
+        let lookMoved = false;
+        for (let i = 0; i < 4; i++) {
+          L.press(i, true, pad); await run(200);
+          if (Math.abs(game.input.axes.lookY) > 0.05) lookMoved = true;
+          L.press(i, false, pad); await run(200);
+        }
+        const commands = sq ? sq.commandCount - c0 : null;
+        out.cases.push({ layout: L.name, scenario, profile: game.input.profile, wing: sq ? sq.drones.length : 0, commands, expect: L.expect, lookMoved });
+      }
+    }
+  } finally {
+    navigator.getGamepads = realGetGamepads;
+  }
+  game.toMainMenu();
+  out.ok = out.cases.every((c) => c.wing > 0 && c.commands === c.expect && !c.lookMoved);
+  return out;
+}
+
 /** A spectated trial must reproduce the headless lab trial exactly. */
 export async function spectateEquiv(game) {
   const { createTrial } = await import('../src/research/Experiment.js');

@@ -1,5 +1,5 @@
 // DOM overlay menus: main, pause, game over, and the controls/calibration screen.
-import { AXIS_ACTIONS, BUTTON_ACTIONS, KEYBOARD, defaultBindings } from '../input/bindings.js';
+import { AXIS_ACTIONS, BUTTON_ACTIONS, KEYBOARD, defaultBindings, mappingWarning } from '../input/bindings.js';
 import { CONFIG } from '../config.js';
 import { analyze, buildDebrief } from './Debrief.js';
 import { COMMS_MODES } from '../swarm/Comms.js';
@@ -124,13 +124,14 @@ export class Menus {
       <table><tr><th></th>${cols.map((c) => `<th>${esc(c[0])}</th>`).join('')}<th>Keyboard + mouse</th></tr>${rows}</table>` });
   }
 
-  /** A line naming the connected controller, kept up to date every frame. */
+  /** A line naming the connected controller (with a warning for known broken browser mappings), kept up to date. */
   _deviceLine() {
     const p = el('p', { class: 'device' });
     this._live = () => {
       const gp = this.game.input.gamepad;
+      const warn = mappingWarning(gp);
       p.textContent = gp
-        ? `Controller: ${gp.id}  —  profile: ${this.game.input.profile}`
+        ? `Controller: ${gp.id}  —  profile: ${this.game.input.profile}${warn ? `  ⚠ ${warn}` : ''}`
         : 'No controller detected. Plug in a joystick and PRESS A BUTTON on it (browsers hide gamepads until then). Keyboard + mouse work too.';
     };
     this._live();

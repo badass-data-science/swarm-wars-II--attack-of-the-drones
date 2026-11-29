@@ -144,6 +144,8 @@ button readouts.
 | Squad commands (drones) | D-pad (cross pad, upper left) | D-pad | Buttons 7–10 | 1–4 |
 | Pause | Button 10 (middle, right) | Start | Button 10 | Esc / P |
 
+**Firefox and the Logitech Dual Action:** Firefox reports this controller with an incomplete mapping. D-pad up/down arrive on the axis that belongs to the right stick's up/down, and D-pad left/right and the right stick's up/down are not passed on at all. The game detects this, warns you, and uses a fallback: D-pad up/down give the wing's attack and defend orders, head look up/down is off, and form up and recall stay on keys 3 and 4 (or a button you assign). **Use Chrome or Chromium for full Dual Action support.**
+
 In the game itself, Flight School, the HUD hints, the controls reference and the calibration screen all name controls the way the connected controller labels them, so with the Dual Action plugged in you'll see "button 8", not "RT". This also follows any remapping you make. The game handles both Chrome's mapping and Firefox's raw layout.
 
 Other keys: **N** skips a Flight School lesson, **C** recenters the mouse stick,
