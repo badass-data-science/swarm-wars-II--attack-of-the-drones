@@ -270,6 +270,7 @@ test('New-contact split: a group that appears mid-fight gets a disk at once; the
   };
   ok(run(false) === 0, 'both groups visible from the start: the far one waits (single screen)');
   ok(run(true) === 2, 'the far group appears 5 s into the fight: new contact → its own disk');
+  { const { w, mk } = miniWorld(); const sq = new Squad(w, mk('blue', 'leader', 0)); ok(sq.splitThreat.newContact === 4, 'on by default with a 4 s grace period (FINDINGS §24)'); }
 });
 test('Value-of-drones selector, four bands: between threat-aware and single screen, split only for groups arriving within 2 s', () => {
   const setup = (groups, lam) => {

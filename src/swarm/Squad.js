@@ -95,7 +95,9 @@ export class Squad {
     this.screenSplitMin = 0;         // gated split: split only if every disk would get ≥ this many drones (0 = always)
     // 'proportional' (drones ∝ group size, all groups) or 'threat' (see _threatSplit).
     this.screenSplitRule = 'proportional';
-    this.splitThreat = { horizon: 15, overlap: 6, minShare: 0.2, minN: 4, minPerDisk: 3 };
+    // newContact: a group that appears more than 4 s after the fight's first contact gets its own disk at once
+    // (FINDINGS §24: helps against staggered waves, neutral at the game's spawn distances; 0 = off).
+    this.splitThreat = { horizon: 15, overlap: 6, minShare: 0.2, minN: 4, minPerDisk: 3, newContact: 4 };
     // Value-of-drones rules. λ = pilot damage points one drone is worth (CONFIG.droneValue).
     // 'value': choose the split policy that minimizes E[pilot damage] + λ·E[drones lost] (breakpoints measured
     // in the Swarm Lab): λ < breaks[0] urgency split, λ < breaks[1] threat-aware, λ < breaks[2] narrow
@@ -117,6 +119,7 @@ export class Squad {
     // New-contact tracking for the split (splitThreat.newContact): locust → time first seen within 2500 m,
     // and the time of the fight's first contact (reset when no locust is in range).
     this._firstSeen = new Map(); this._contactT0 = null;
+    this.contactRange = 2500; // m, range within which locusts count as contacts for new-contact timing
     this._screenGroup = new Map();   // drone → { k: axis index, j: index within that disk }  // m, sunflower-disk spacing constant (slot i at radius spacing·√(i+½))
     // Adaptive policy's response to a close swarm. 'screen' chosen on evidence:
     // vs 32 locusts it cut leader losses 85% → 45% at no cost vs raiders (docs/RESEARCH_NOTES.md §4).
@@ -366,12 +369,21 @@ export class Squad {
       const d = h.position.distanceTo(L);
       if (d > 2500 || d < 1) continue;
       const u = h.position.clone().sub(L).divideScalar(d);
-      if (!this._firstSeen.has(h)) this._firstSeen.set(h, this.world.time);
-      items.push({ u, w: 1 / d, d, closing: -h.velocity.clone().sub(this.leader.velocity).dot(u), seen: this._firstSeen.get(h) });
+      items.push({ u, w: 1 / d, d, closing: -h.velocity.clone().sub(this.leader.velocity).dot(u), h });
     }
+    // Contacts for new-contact timing: locusts within contactRange (may exceed the 2500 m clustering range).
+    let nContacts = 0, minSeen = Infinity;
+    for (const h of hostiles) {
+      if (h.kind !== 'locust') continue;
+      const d = h.position.distanceTo(L);
+      if (d > this.contactRange || d < 1) continue;
+      if (!this._firstSeen.has(h)) this._firstSeen.set(h, this.world.time);
+      nContacts++; minSeen = Math.min(minSeen, this._firstSeen.get(h));
+    }
+    for (const it of items) it.seen = this._firstSeen.get(it.h) ?? this.world.time;
     for (const k of this._firstSeen.keys()) if (!k.alive) this._firstSeen.delete(k);
-    if (!items.length) this._contactT0 = null;
-    else if (this._contactT0 === null) this._contactT0 = Math.min(...items.map((it) => it.seen));
+    if (!nContacts) this._contactT0 = null;
+    else if (this._contactT0 === null) this._contactT0 = minSeen;
     // A locust is a new contact if it was first seen more than newContact s after the fight's first contact.
     const grace = this.splitThreat.newContact, t0 = this._contactT0;
     for (const it of items) it.isNew = grace > 0 && it.seen > t0 + grace ? 1 : 0;
@@ -406,7 +418,7 @@ export class Squad {
         : this.splitThreat;
       this._threatSplit(cl, drones, items.length, { ...T, commit: this.splitCommit ?? false }); return;
     }
-    if (this.screenSplitRule === 'valueThreshold') { this._threatSplit(cl, drones, items.length, { ...this.splitThreat, minShare: 0, minN: this._valueThreshold(), overlap: Infinity, horizon: Infinity, commit: this.splitCommit ?? true }); return; }
+    if (this.screenSplitRule === 'valueThreshold') { this._threatSplit(cl, drones, items.length, { ...this.splitThreat, minShare: 0, minN: this._valueThreshold(), overlap: Infinity, horizon: Infinity, newContact: 0, commit: this.splitCommit ?? true }); return; }
     // Largest-remainder allocation proportional to cluster size, at least one drone each.
     const N = drones.length, tot = cl.reduce((s, c) => s + c.n, 0);
     const q = cl.map((c) => Math.max(1, Math.floor(N * c.n / tot)));

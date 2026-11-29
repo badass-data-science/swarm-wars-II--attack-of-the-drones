@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """New-contact split for staggered attacks (stdlib only).
 
-  python3 analysis/new_contact.py DIR
+  python3 analysis/new_contact.py DIR             pre-registered test and replication (lab spawn distance)
+  python3 analysis/new_contact.py robust DIR      grace × contact range at game spawn distances (training)
+  python3 analysis/new_contact.py choose DIR      print "G C" of the chosen variant
+  python3 analysis/new_contact.py test2 DIR       test of the chosen variant on fresh seeds
 
 Rule: timing only (overlap 6 s, horizon 15 s, no size filter; FINDINGS §21) plus new contact:
 a group at least half of whose locusts were first seen more than G = 2 s after the fight's
@@ -111,5 +114,75 @@ def main(d):
         for s in STAG: cmp('new contact', 'timing only', (s,), f"   stagger {STAGGER[s]} s")
 
 
+# ---- Robustness at game spawn distances (FINDINGS §24, follow-up) ----
+# DIR holds r<R>_<scen>_b*.json (threat-aware base, sweep G = 0 off / 2, contact range 2500),
+# g_r<R>_c<C>_<scen>_b*.json (sweep G; contact range C), seeds 11001–11080 (training), and
+# t_r<R>_<scen>_b*.json (sweep 0 / chosen G at the chosen C), seeds 12001–12160 (test).
+SPAWN = (2200, 2600)
+VARIANTS = [(2, 2500), (4, 2500), (6, 2500), (2, 4000), (4, 4000), (6, 4000)]
+
+
+def robust_cells(d):
+    """{(R, variant or 'off'): {scen: {seed: row}}}"""
+    C = defaultdict(dict)
+    for R in SPAWN:
+        for s in SCEN:
+            a = load(d, f'r{R}_{s}_')
+            if 0 in a: C[(R, 'off')][s] = a[0]
+            if 2 in a: C[(R, (2, 2500))][s] = a[2]
+            for c in (2500, 4000):
+                g = load(d, f'g_r{R}_c{c}_{s}_')
+                for G, rows in g.items(): C[(R, (G, c))][s] = rows
+    return {k: v for k, v in C.items() if all(s in v for s in SCEN)}
+
+
+def choose(d, quiet=False):
+    C = robust_cells(d)
+    pooled = {v: st.mean(J(r) for R in SPAWN for s in SCEN for r in C[(R, v)][s].values()) for v in VARIANTS if all((R, v) in C for R in SPAWN)}
+    best = min(pooled, key=pooled.get)
+    if not quiet: print(best[0], best[1])
+    return best, pooled
+
+
+def robust(d):
+    C = robust_cells(d)
+    best, pooled = choose(d, quiet=True)
+    off = st.mean(J(r) for R in SPAWN for s in SCEN for r in C[(R, 'off')][s].values())
+    print(f"Robustness at game spawn distances (threat-aware base; training seeds 11001–11080). Pooled J(10): off {off:.1f}")
+    for v in VARIANTS:
+        if v not in pooled: continue
+        parts = []
+        for R in SPAWN:
+            for grp, ss in (('simult.', SIMUL), ('stagg.', STAG)):
+                units = [(s, x) for s in ss for x in C[(R, v)][s] if x in C[(R, 'off')][s]]
+                dj = ci([J(C[(R, v)][s][x]) - J(C[(R, 'off')][s][x]) for s, x in units])
+                parts.append(f"{R} m {grp} {fmt(dj)}")
+        print(f"   G {v[0]} s, contact range {v[1]} m: pooled J(10) {pooled[v]:.1f};  ΔJ(10) vs off: " + ';  '.join(parts))
+    print(f"   chosen: G {best[0]} s, contact range {best[1]} m")
+
+
+def test2(d):
+    ch = open(os.path.join(d, 'choice.txt')).read().split(); G, Cr = int(ch[0]), int(ch[1])
+    print(f"Test, seeds 12001–12160: new contact (G {G} s, contact range {Cr} m) − off, threat-aware base")
+    for R in (1500, 2200, 2600):
+        T = {s: load(d, f't_r{R}_{s}_') for s in SCEN}
+        if not all(0 in T[s] and G in T[s] for s in SCEN): print(f"   {R} m incomplete"); continue
+        for grp, ss in (('all', SCEN), ('simultaneous', SIMUL), ('staggered', STAG)):
+            units = [(s, x) for s in ss for x in T[s][G] if x in T[s][0]]
+            dD = ci([T[s][G][x]['leaderDamage'] - T[s][0][x]['leaderDamage'] for s, x in units])
+            dL = ci([T[s][G][x]['dronesLost'] - T[s][0][x]['dronesLost'] for s, x in units])
+            dJ = ci([J(T[s][G][x]) - J(T[s][0][x]) for s, x in units])
+            same = sum((T[s][G][x]['leaderDamage'], T[s][G][x]['time']) == (T[s][0][x]['leaderDamage'], T[s][0][x]['time']) for s, x in units)
+            sa = sum(bool(lost(T[s][0][x])) and not lost(T[s][G][x]) for s, x in units); sb = sum(bool(lost(T[s][G][x])) and not lost(T[s][0][x]) for s, x in units)
+            print(f"   spawn {R} m, {grp:<12} n = {len(units):4}  Δdamage {fmt(dD)}  Δdrones lost {fmt(dL, 2)}  ΔJ(10) {fmt(dJ)}  identical {same}  pilot saved/lost {sa}/{sb} (p = {sign_p(sa, sb):.3f})")
+    units = [(R, s, x) for R in SPAWN for s in SCEN for x in load(d, f't_r{R}_{s}_').get(G, {})]
+    TT = {(R, s): load(d, f't_r{R}_{s}_') for R in SPAWN for s in SCEN}
+    dJ = ci([J(TT[(R, s)][G][x]) - J(TT[(R, s)][0][x]) for R, s, x in units])
+    print(f"   PRIMARY (pre-registered): pooled over 2200 and 2600 m, all scenarios, n = {len(units)}: ΔJ(10) {fmt(dJ)}")
+
+
 if __name__ == '__main__':
-    main(sys.argv[1]) if len(sys.argv) > 1 else print(__doc__)
+    a = sys.argv[1:]
+    if a and a[0] in ('choose', 'robust', 'test2'): {'choose': choose, 'robust': robust, 'test2': test2}[a[0]](*a[1:])
+    elif a: main(a[0])
+    else: print(__doc__)
