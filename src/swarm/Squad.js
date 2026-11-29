@@ -76,6 +76,9 @@ export class Squad {
     // Decision-criticality experiments (FINDINGS §32): hold the k-th automation decision (1-based) until this
     // time (s); the automation then decides afresh. null = off.
     this.delayDecision = null; this._mapLatched = false;
+    // Opening hold (FINDINGS §33): the adaptive automation's first decision, if it is an attack order, waits
+    // this many s after it was first recommended (a screen order is never held). 0 = off.
+    this.openingHold = 0; this._openingT0 = null;
     this.retaskLeadSpeed = CONFIG.retask.leadSpeed; // m/s; 0 = no dead-time compensation
     this.orderChanges = 0;    // published changes of the wing's order
     this._lastPublished = this.order;
@@ -606,6 +609,10 @@ export class Squad {
     if (this.autonomy === 'adaptive') {
       const dd = this.delayDecision;
       if (dd && this.autoDecisions + 1 === dd.k && now < dd.until - 0.01) return;   // decision k held back
+      if (this.openingHold > 0 && !this.autoDecisions && rec.order === 'attack') {
+        if (this._openingT0 === null) this._openingT0 = now;
+        if (now < this._openingT0 + this.openingHold - 0.01) return;   // the opening attack waits
+      }
       if (this.holdAdapt.enabled && this._opOrder && this.order === this._opOrder && rec.order !== this.order) this._reverted = { order: this.order, t: this.world.time };
       if (rec.order !== this.order) this._opOrder = null;
       if (rec.order === this.swarmResponse) this.screenAt = null;   // only the first swarm decision is shifted
