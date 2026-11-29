@@ -325,6 +325,30 @@ test('Map gate: with minGroups 3 the threat-aware rule splits against three dire
   ok(setup(two, 12, map) === 0, 'map gate: two directions → one screen');
   ok(setup(three, 12, map) === 3, 'map gate: three directions → three disks');
   ok(setup(three, 6, map) === 0, 'map gate: fewer than 8 drones → one screen');
+  {
+    // Latch: once three directions have been seen, a depleted group no longer collapses the split.
+    const { w, mk } = miniWorld();
+    const L = mk('blue', 'leader', 0);
+    const ds = Array.from({ length: 12 }, (_, i) => mk('blue', 'drone', 10 + i));
+    const groups = three.map((a) => Array.from({ length: 10 }, (_, i) => {
+      const h = mk('red', 'locust', 0), r = 1250 + i * 5;
+      h.object.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); h.velocity.set(-Math.cos(a) * 120, 0, -Math.sin(a) * 120);
+      return h;
+    }));
+    const run = (latch) => {
+      const sq = new Squad(w, L); ds.forEach((d) => sq.add(d)); sq.screenSplit = true; sq.screenSplitRule = 'threat'; sq.setOrder('screen');
+      Object.assign(sq.splitThreat, { minGroups: 3, minDrones: 8, latch });
+      sq._updateScreenSplit(w.hostilesOf('blue'));
+      const first = sq.screenAxes.length;
+      groups[2].forEach((h) => { h.alive = false; });
+      sq._updateScreenSplit(w.hostilesOf('blue'));
+      groups[2].forEach((h) => { h.alive = true; });
+      return [first, sq.screenAxes.length];
+    };
+    const [a0, a1] = run(false), [b0, b1] = run(true);
+    ok(a0 === 3 && a1 === 0, `unlatched: a depleted group collapses the split to one screen (${a0} → ${a1})`);
+    ok(b0 === 3 && b1 === 2, `latched: the split continues on the two remaining groups (${b0} → ${b1})`);
+  }
 });
 
 test('Mid-fight policy switching: setScreenPolicy logs valid changes and ignores unknown or unchanged ones', () => {

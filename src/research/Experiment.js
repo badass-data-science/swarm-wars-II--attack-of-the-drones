@@ -68,13 +68,14 @@ export const SWEEPABLE = {
   swarmStagger: { label: 'swarm group arrival stagger (s)', apply: (o, v) => { o.swarmStagger = v; } },
   screenSplit: { label: 'split screen across threat axes (0/1)', apply: (o, v) => { o.screenSplit = !!v; } },
   splitRule: {
-    label: 'split rule: 0 single, 1 always split, 2 gate 4/disk, 3 threat-aware, 4 urgency allocation only (no filters), 5 map rule (threat-aware only against ≥ 3 directions with ≥ 8 drones)',
+    label: 'split rule: 0 single, 1 always split, 2 gate 4/disk, 3 threat-aware, 4 urgency allocation only (no filters), 5 map rule (threat-aware only against ≥ 3 directions with ≥ 8 drones), 6 map rule latched (the gate is checked only until the split first forms)',
     apply: (o, v) => {
       o.screenSplit = v >= 1;
       o.screenSplitMin = v === 2 ? 4 : 0;
       o.screenSplitRule = v >= 3 ? 'threat' : 'proportional';
       if (v === 4) o.splitThreat = { minShare: 0, minN: 1, overlap: Infinity, horizon: Infinity, newContact: 0 };
       if (v === 5) o.splitThreat = { minGroups: 3, minDrones: 8 };
+      if (v === 6) o.splitThreat = { minGroups: 3, minDrones: 8, latch: true };
     }
   },
   splitFilter: {
@@ -163,6 +164,7 @@ export const SWEEPABLE = {
   },
   trackPeriod: { label: 'automation sensor: track scan period (s; 0 = perfect, current picture)', apply: (o, v) => { o.trackPeriod = v; } },
   trackNoise: { label: 'automation sensor: track position noise per axis (m, Gaussian; with trackPeriod)', apply: (o, v) => { o.trackNoise = v; } },
+  feintMode: { label: 'feint route: 0 through the weakest disk, 1 through the gap between disks', apply: (o, v) => { o.feintMode = v; } },
   feint: { label: 'orienting enemy: the last locust group re-routes through the weakest disk this many s after the split forms (< 0 = off)', apply: (o, v) => { o.feint = v; } },
   splitCommit: { label: 'split commitment: a group keeps its disk once given one (0/1)', apply: (o, v) => { o.splitCommit = !!v; } },
   swarmSideShare: { label: 'share of locusts in the last (side) group, rest even (0 = even groups)', apply: (o, v) => { o.swarmSideShare = v; } },
@@ -321,8 +323,8 @@ class PolicySwitcher {
  * that disk, then resumes its attack. It decides once.
  */
 class FeintPlanner {
-  constructor(world, squad, leader, group, delay) {
-    this.world = world; this.squad = squad; this.leader = leader; this.group = group; this.delay = delay;
+  constructor(world, squad, leader, group, delay, mode = 0) {
+    this.world = world; this.squad = squad; this.leader = leader; this.group = group; this.delay = delay; this.mode = mode;
     this.since = null; this.firedAt = null; this._via = new THREE.Vector3();
   }
   step() {
@@ -335,6 +337,24 @@ class FeintPlanner {
     const c = new THREE.Vector3();
     for (const s of mine) c.add(s.position);
     c.multiplyScalar(1 / mine.length).sub(this.leader.position).normalize();   // the group's own bearing
+    if (this.mode === 1) {
+      // Gap feint: aim for the bisector of two disk axes that lies farthest from every disk, just outside them.
+      const axes = sq.screenAxes.map((u) => u.clone().normalize());
+      let best = null, bestMin = -Infinity;
+      for (let i = 0; i < axes.length; i++) for (let j = i + 1; j < axes.length; j++) {
+        const b = axes[i].clone().add(axes[j]);
+        if (b.lengthSq() < 0.01) continue;
+        b.normalize();
+        const minAngle = Math.min(...axes.map((u) => Math.acos(Math.max(-1, Math.min(1, u.dot(b))))));
+        if (minAngle > bestMin) { bestMin = minAngle; best = b; }
+      }
+      if (!best) return;
+      const R = sq.screenRangeNow() + 100;
+      const via = () => this._via.copy(this.leader.position).addScaledVector(best, R);
+      for (const s of mine) if (s.controller) s.controller.via = via;
+      this.firedAt = +t.toFixed(2);
+      return;
+    }
     const counts = sq.screenAxes.map(() => 0);
     for (const [, g] of sq._screenGroup) counts[g.k]++;
     let k = -1;
@@ -395,7 +415,7 @@ export function createTrial({
   screenContractAfter = null, swarmAxes = 1, swarmSpread = 360, swarmStagger = 0, screenSplit = false,
   screenSplitMin = 0, screenSplitRule = 'proportional', splitThreat = null, droneValue = null,
   droneValueModel = null, splitCommit = null, swarmMainShare = 0, swarmSideShare = 0, swarmRange = null,
-  contactRange = null, trackRange = null, sensorDelay = null, screenPolicy = null, switchOperator = 0, screenAt = null, trackPeriod = 0, trackNoise = 0, feint = null, overrideHold = null, retaskDelay = null,
+  contactRange = null, trackRange = null, sensorDelay = null, screenPolicy = null, switchOperator = 0, screenAt = null, delayDecision = null, trackPeriod = 0, trackNoise = 0, feint = null, feintMode = 0, overrideHold = null, retaskDelay = null,
   retaskLead = null, adaptiveHold = null, overrideOperator = 'none', overrideArms = null, recordLeader = false,
   leaderControls = null, scriptedCommands = null, scriptedHold = null, swarmDelay = 0, safety = null,
   shipCollisions = CONFIG.collisions.ships, maxTime = 180, withAsteroids = true, world: hostWorld = null,
@@ -454,8 +474,9 @@ export function createTrial({
   // Fixed screen policy (revealed drone-value protocol) and an optional simulated mid-fight switcher.
   if (screenPolicy) { squad.screenSplit = true; squad.screenSplitRule = 'value'; squad.screenPolicy = screenPolicy; }
   if (screenAt !== null) squad.screenAt = screenAt;
+  if (delayDecision) squad.delayDecision = delayDecision;
   if (trackPeriod > 0) { squad.trackPeriod = trackPeriod; squad.trackNoise = trackNoise || 0; }
-  const feinter = feint !== null && feint >= 0 && locusts && swarmAxes > 1 ? new FeintPlanner(world, squad, leader, Math.round(swarmAxes) - 1, feint) : null;
+  const feinter = feint !== null && feint >= 0 && locusts && swarmAxes > 1 ? new FeintPlanner(world, squad, leader, Math.round(swarmAxes) - 1, feint, feintMode) : null;
   const switcher = screenPolicy && switchOperator ? new PolicySwitcher(world, squad, () => m.leaderDamage, switchOperator) : null;
   if (droneValue !== null) squad.droneValue = droneValue;
   if (droneValueModel) Object.assign(squad.droneValueModel, droneValueModel);
@@ -584,6 +605,9 @@ export function createTrial({
   // slot (act complete), and the first locust within 300 m of the pilot (arrival).
   const ooda = { detect: null, trigger: null, order: null, delivered: null, onStation: null, arrival: null };
   world.events.on('squadAuto', ({ command }) => { if (ooda.order === null && command === squad.swarmResponse) ooda.order = +world.time.toFixed(2); });
+  // Every automation decision in order (decision criticality, FINDINGS §32): time, previous order, new order.
+  const decisions = []; let lastOrder = squad.order;
+  world.events.on('squadAuto', ({ command }) => { decisions.push({ t: +world.time.toFixed(2), from: lastOrder, to: command }); lastOrder = command; });
   const _slot = new THREE.Vector3();
   function sampleOoda() {
     const t = +world.time.toFixed(2), L = leader.position;
@@ -680,6 +704,7 @@ export function createTrial({
         accuracyRed: m.shots.red ? m.hits.red / m.shots.red : 0,
         policySwitches: squad.policyLog.length || undefined,
         ooda: { ...ooda },
+        decisions: decisions.slice(),
         feintAt: feinter ? feinter.firedAt : undefined
       };
     },

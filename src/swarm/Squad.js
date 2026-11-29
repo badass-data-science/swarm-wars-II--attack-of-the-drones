@@ -73,6 +73,9 @@ export class Squad {
     // Value-of-tempo experiments (FINDINGS §31): move the automation's first swarm-response decision to
     // this simulated time (s): not before it, and at it even if the trigger has not fired. null = off.
     this.screenAt = null;
+    // Decision-criticality experiments (FINDINGS §32): hold the k-th automation decision (1-based) until this
+    // time (s); the automation then decides afresh. null = off.
+    this.delayDecision = null; this._mapLatched = false;
     this.retaskLeadSpeed = CONFIG.retask.leadSpeed; // m/s; 0 = no dead-time compensation
     this.orderChanges = 0;    // published changes of the wing's order
     this._lastPublished = this.order;
@@ -248,9 +251,12 @@ export class Squad {
     const kept = (c) => (T.commit && c.covered) || (T.newContact > 0 && 2 * c.nNew >= c.n);
     // Map gate (optional; FINDINGS §28): split only against at least minGroups attack directions of
     // significant size, and only with at least minDrones drones; otherwise keep one screen. Off by default.
-    if (T.minGroups > 2 || T.minDrones > 0) {
+    // With T.latch, the gate is checked only until it first passes in a fight (FINDINGS §32): after that the
+    // wing keeps the threat-aware split even if a group is depleted, until no locust is in range.
+    if ((T.minGroups > 2 || T.minDrones > 0) && !(T.latch && this._mapLatched)) {
       const sig = cl.filter((c) => c.n >= Math.max(T.minN, T.minShare * nLocusts)).length;
       if (sig < (T.minGroups || 2) || N < (T.minDrones || 0)) { this.screenAxes = []; return; }
+      if (T.latch) this._mapLatched = true;
     }
     let use = cl.filter((c) => kept(c) || (c.n >= Math.max(T.minN, T.minShare * nLocusts) && c.tau <= T.horizon));
     // late (optional): a later group also qualifies once it is within `late` s of arriving (staggered attacks).
@@ -473,7 +479,7 @@ export class Squad {
     for (const it of items) it.seen = this._firstSeen.get(it.h) ?? this.world.time;
     for (const k of this._firstSeen.keys()) if (!k.alive) this._firstSeen.delete(k);
     for (const k of this._sensor.keys()) if (!k.alive) this._sensor.delete(k);
-    if (!nContacts) this._contactT0 = null;
+    if (!nContacts) { this._contactT0 = null; this._mapLatched = false; }
     else if (this._contactT0 === null) this._contactT0 = minSeen;
     // A locust is a new contact if it was first seen more than newContact s after the fight's first contact.
     const grace = this.splitThreat.newContact, t0 = this._contactT0;
@@ -598,6 +604,8 @@ export class Squad {
     const rec = this._recommend();
     if (!rec) return;
     if (this.autonomy === 'adaptive') {
+      const dd = this.delayDecision;
+      if (dd && this.autoDecisions + 1 === dd.k && now < dd.until - 0.01) return;   // decision k held back
       if (this.holdAdapt.enabled && this._opOrder && this.order === this._opOrder && rec.order !== this.order) this._reverted = { order: this.order, t: this.world.time };
       if (rec.order !== this.order) this._opOrder = null;
       if (rec.order === this.swarmResponse) this.screenAt = null;   // only the first swarm decision is shifted
