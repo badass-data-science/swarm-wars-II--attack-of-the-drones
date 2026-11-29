@@ -53,6 +53,20 @@ scripts/serve.sh          # serves on http://127.0.0.1:8000
 Open <http://127.0.0.1:8000> in Chrome or Firefox. **Press any button on your
 controller** once the page has focus: browsers hide gamepads until then.
 
+### Server options
+
+`scripts/serve.sh` runs `scripts/serve.py` with the same arguments; either can be used.
+
+| Option | Meaning |
+|---|---|
+| `-p PORT`, `--port PORT` | Listen on PORT instead of the default 8000, e.g. `scripts/serve.sh --port 8080`, then open <http://127.0.0.1:8080>. |
+| `PORT` | Same as `--port` (the older form, still accepted): `scripts/serve.sh 8080`. |
+| `-h`, `--help` | Show the options and exit. |
+
+The server listens on 127.0.0.1 only, so it can't be reached from other machines. If the port is already taken (for example, by another copy of the server), it says so and exits; stop the other copy or choose another port. Press Ctrl+C to stop it.
+
+Settings and key bindings are saved by the browser per address, port included, so those saved on port 8000 don't appear on another port.
+
 `scripts/serve.sh` tells the browser not to cache, so a reload always shows the latest version. If a tab still looks out of date (for example, no "Swarm Wars II" title), stop any old server, start `scripts/serve.sh` again and press Ctrl+Shift+R. The main menu shows the simulation version at the bottom, so you can tell which version a tab is running.
 
 New to flight games? Choose **Flight School (start here)**. It is a guided,
