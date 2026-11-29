@@ -121,6 +121,14 @@ export class Squad {
     // and the time of the fight's first contact (reset when no locust is in range).
     this._firstSeen = new Map(); this._contactT0 = null;
     this.contactRange = 2500; // m, range within which locusts count as contacts for new-contact timing
+    // The wing's sensor picture: hostiles beyond trackRange are ignored by the threat axis and the split
+    // screen's clustering (was a fixed 2500 m; FINDINGS §25 varies it).
+    this.trackRange = 2500;
+    // Optional sensor model for the split screen (FINDINGS §25): each locust is detected only sensorDelay·X s
+    // after it first comes within contactRange, X ~ Exp(1) drawn per locust from its own stream. 0 = instant.
+    this.sensorDelay = 0;
+    this._sensor = new Map();   // locust → { since, delay }
+    this._sensorRng = world.stream('sensor');
     this._screenGroup = new Map();   // drone → { k: axis index, j: index within that disk }  // m, sunflower-disk spacing constant (slot i at radius spacing·√(i+½))
     // Adaptive policy's response to a close swarm. 'screen' chosen on evidence:
     // vs 32 locusts it cut leader losses 85% → 45% at no cost vs raiders (docs/RESEARCH_NOTES.md §4).
@@ -351,12 +359,28 @@ export class Squad {
     _u.set(0, 0, 0); let w = 0;
     for (const h of hostiles) {
       const d = h.position.distanceTo(L);
-      if (d > 2500 || d < 1) continue;
+      if (d > this.trackRange || d < 1) continue;
       const k = (h.kind === 'locust' ? 1 : 0.5) / d; // nearer threats weigh more
       _u.addScaledVector(_a.copy(h.position).sub(L).divideScalar(d), k); w += k;
     }
     if (w > 0 && _u.lengthSq() > 1e-8) this.threatAxis.lerp(_u.normalize(), 0.5).normalize();
     else this.leader.forward(this.threatAxis);
+  }
+
+  /**
+   * Sensor model for the split screen: whether locust h at range d is detected. With sensorDelay = 0 every
+   * locust in range is. Otherwise its detection clock starts the first time it is within contactRange and it
+   * is detected once its own exponential delay has passed (drawn once, from the 'sensor' stream).
+   */
+  _detected(h, d) {
+    if (!(this.sensorDelay > 0)) return true;
+    let s = this._sensor.get(h);
+    if (!s) {
+      if (d > this.contactRange) return false;
+      s = { since: this.world.time, delay: -this.sensorDelay * Math.log(1 - this._sensorRng.next()) };
+      this._sensor.set(h, s);
+    }
+    return this.world.time - s.since >= s.delay;
   }
 
   /** Split screen: cluster locust bearings, smooth axes against the previous ones, allocate drones. */
@@ -368,7 +392,7 @@ export class Squad {
     for (const h of hostiles) {
       if (h.kind !== 'locust') continue;
       const d = h.position.distanceTo(L);
-      if (d > 2500 || d < 1) continue;
+      if (d > this.trackRange || d < 1 || !this._detected(h, d)) continue;
       const u = h.position.clone().sub(L).divideScalar(d);
       items.push({ u, w: 1 / d, d, closing: -h.velocity.clone().sub(this.leader.velocity).dot(u), h });
     }
@@ -377,12 +401,13 @@ export class Squad {
     for (const h of hostiles) {
       if (h.kind !== 'locust') continue;
       const d = h.position.distanceTo(L);
-      if (d > this.contactRange || d < 1) continue;
+      if (d > this.contactRange || d < 1 || !this._detected(h, d)) continue;
       if (!this._firstSeen.has(h)) this._firstSeen.set(h, this.world.time);
       nContacts++; minSeen = Math.min(minSeen, this._firstSeen.get(h));
     }
     for (const it of items) it.seen = this._firstSeen.get(it.h) ?? this.world.time;
     for (const k of this._firstSeen.keys()) if (!k.alive) this._firstSeen.delete(k);
+    for (const k of this._sensor.keys()) if (!k.alive) this._sensor.delete(k);
     if (!nContacts) this._contactT0 = null;
     else if (this._contactT0 === null) this._contactT0 = minSeen;
     // A locust is a new contact if it was first seen more than newContact s after the fight's first contact.

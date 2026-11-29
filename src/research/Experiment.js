@@ -60,6 +60,8 @@ export const SWEEPABLE = {
   splitLate: { label: 'late release: a later group also gets a disk once it is within L s of arriving (with the overlap filter; 0 = off)', apply: (o, v) => { o.screenSplit = true; o.screenSplitMin = 0; o.screenSplitRule = 'threat'; o.splitThreat = { minShare: 0, minN: 1, horizon: Infinity, overlap: Infinity, newContact: 0, ...(o.splitThreat || {}), late: v > 0 ? v : -Infinity }; } },
   splitNewContact: { label: 'new contact: a group that appears more than G s after the first contact gets its own disk at once (G in s; default 4 for the threat-aware and value rules; 0 = off)', apply: (o, v) => { if (!o.screenSplit) { o.screenSplit = true; o.screenSplitMin = 0; o.screenSplitRule = 'threat'; } o.splitThreat = { ...(o.splitThreat || {}), newContact: v > 0 ? v : 0 }; } },
   contactRange: { label: 'new-contact timing: range within which locusts count as seen (m; default 2500, the clustering range)', apply: (o, v) => { o.contactRange = v; } },
+  trackRange: { label: 'wing sensor range for the threat axis and split clustering (m; default 2500)', apply: (o, v) => { o.trackRange = v; } },
+  sensorDelay: { label: 'split-screen sensor: mean detection delay per locust after it comes within contact range (s, exponential; default 0 = instant)', apply: (o, v) => { o.sensorDelay = v; } },
   splitMinN: { label: 'urgency split, cover only groups of ≥ N locusts (size threshold)', apply: (o, v) => { o.screenSplit = true; o.screenSplitMin = 0; o.screenSplitRule = 'threat'; o.splitThreat = { minShare: 0, minN: v, overlap: Infinity, horizon: Infinity, newContact: 0 }; } },
   droneValue: { label: 'value-of-drones split (policy selector: urgency, threat-aware, 2 s window, single): λ = pilot damage points per drone', apply: (o, v) => { o.screenSplit = true; o.screenSplitMin = 0; o.screenSplitRule = 'value'; o.droneValue = v; } },
   valueBands: { label: 'value-of-drones selector bands: 3 (default: urgency, threat-aware, single) or 4 (adds the 2 s window between threat-aware and single)', apply: (o, v) => { o.droneValueModel = { ...(o.droneValueModel || {}), breaks: v >= 4 ? [6.5, 20.5, 36.5] : [6.5, 21] }; } },
@@ -198,7 +200,7 @@ class SimOperator {
   }
 }
 
-export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', commsOver = null, droneGLimit = null, opLatency = 2.5, opAccept = 0.8, flak = CONFIG.drone.flak.enabled, raiderSkill = 0.6, leaderSkill = 0.6, screenRange = null, screenSpacing = null, screenHold = null, screenContractAfter = null, swarmAxes = 1, swarmSpread = 360, swarmStagger = 0, screenSplit = false, screenSplitMin = 0, screenSplitRule = 'proportional', splitThreat = null, droneValue = null, droneValueModel = null, splitCommit = null, swarmMainShare = 0, swarmSideShare = 0, swarmRange = null, contactRange = null, overrideHold = null, retaskDelay = null, retaskLead = null, adaptiveHold = null, overrideOperator = 'none', overrideArms = null, recordLeader = false, leaderControls = null, scriptedCommands = null, scriptedHold = null, swarmDelay = 0, safety = null, shipCollisions = CONFIG.collisions.ships, maxTime = 180, withAsteroids = true, world: hostWorld = null, withMesh = false }) {
+export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', commsOver = null, droneGLimit = null, opLatency = 2.5, opAccept = 0.8, flak = CONFIG.drone.flak.enabled, raiderSkill = 0.6, leaderSkill = 0.6, screenRange = null, screenSpacing = null, screenHold = null, screenContractAfter = null, swarmAxes = 1, swarmSpread = 360, swarmStagger = 0, screenSplit = false, screenSplitMin = 0, screenSplitRule = 'proportional', splitThreat = null, droneValue = null, droneValueModel = null, splitCommit = null, swarmMainShare = 0, swarmSideShare = 0, swarmRange = null, contactRange = null, trackRange = null, sensorDelay = null, overrideHold = null, retaskDelay = null, retaskLead = null, adaptiveHold = null, overrideOperator = 'none', overrideArms = null, recordLeader = false, leaderControls = null, scriptedCommands = null, scriptedHold = null, swarmDelay = 0, safety = null, shipCollisions = CONFIG.collisions.ships, maxTime = 180, withAsteroids = true, world: hostWorld = null, withMesh = false }) {
   // Headless by default; the game passes its own world (withMesh) to spectate a trial in 3D.
   let world;
   if (hostWorld) {
@@ -240,6 +242,8 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
   squad.screenSplitRule = screenSplitRule;
   if (splitThreat) Object.assign(squad.splitThreat, splitThreat);
   if (contactRange) squad.contactRange = contactRange;
+  if (trackRange) squad.trackRange = trackRange;
+  if (sensorDelay) squad.sensorDelay = sensorDelay;
   if (droneValue !== null) squad.droneValue = droneValue;
   if (droneValueModel) Object.assign(squad.droneValueModel, droneValueModel);
   if (splitCommit !== null) squad.splitCommit = splitCommit;
