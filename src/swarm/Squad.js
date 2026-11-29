@@ -70,6 +70,9 @@ export class Squad {
     this.retaskDelay = CONFIG.retask.delay;
     this.retasks = 0;         // drone re-tasking events
     this.swarmTrigger = 1800; // m: the adaptive policy screens against ≥ 4 locusts within this range
+    // Value-of-tempo experiments (FINDINGS §31): move the automation's first swarm-response decision to
+    // this simulated time (s): not before it, and at it even if the trigger has not fired. null = off.
+    this.screenAt = null;
     this.retaskLeadSpeed = CONFIG.retask.leadSpeed; // m/s; 0 = no dead-time compensation
     this.orderChanges = 0;    // published changes of the wing's order
     this._lastPublished = this.order;
@@ -524,8 +527,13 @@ export class Squad {
     const swarm = hostiles.filter((h) => h.kind === 'locust' && h.position.distanceTo(L) < trigger).length;
     const raiders = hostiles.filter((h) => h.kind !== 'locust');
     let order, focus = null;
+    // Shifted first swarm decision (screenAt): suppress it before the set time, force it at that time.
+    const shifted = this.screenAt !== null;
+    // (0.01 s tolerance: screenAt is given to 0.01 s, less than one 1/60 s step)
+    const early = shifted && this.world.time >= this.screenAt - 0.01 && hostiles.some((h) => h.kind === 'locust');
+    const swarmNow = shifted ? early : swarm >= 4;
     if (!hostiles.length) order = 'formUp';
-    else if (swarm >= 4) order = this.swarmResponse;
+    else if (swarmNow) order = this.swarmResponse;
     else if (this.pilotTarget && this.pilotTarget.alive && this.pilotTarget.kind !== 'locust') { order = 'attack'; focus = this.pilotTarget; }
     else if (raiders.length && raiders.length <= this.alive.length) order = 'attack';
     else order = 'defend';
@@ -551,6 +559,7 @@ export class Squad {
     if (this.autonomy === 'adaptive') {
       if (this.holdAdapt.enabled && this._opOrder && this.order === this._opOrder && rec.order !== this.order) this._reverted = { order: this.order, t: this.world.time };
       if (rec.order !== this.order) this._opOrder = null;
+      if (rec.order === this.swarmResponse) this.screenAt = null;   // only the first swarm decision is shifted
       this._apply(rec.order, rec.focus); this.autoDecisions++; this._publish();
       this.world.events.emit('squadAuto', { command: rec.order, formation: this.formation, target: rec.focus });
     } else {

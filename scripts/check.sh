@@ -24,4 +24,7 @@ step "swarm lab runs";        scripts/lab.sh "drones=4&orders=defend,screen&seed
 step "override branches reproduce the factual run (trust calibration)"; LAB_TRIALS=.smoke/branchcheck.json scripts/lab.sh "drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=2&branchOverrides=1&branchArms=20&set=swarmDelay:25,overrideOperator:1,overrideHold:20" > /dev/null; python3 -c "
 import json; r = json.load(open('.smoke/branchcheck.json')); f = {x['seed']: x for x in r if x['k'] == -1}; b = [x for x in r if x['k'] >= 0]
 assert b and all((x['leaderDamage'], x['dronesLost'], x['time'], x['outcome']) == (f[x['seed']]['leaderDamage'], f[x['seed']]['dronesLost'], f[x['seed']]['time'], f[x['seed']]['outcome']) for x in b)" && echo ok || { echo FAIL; fail=1; }
+step "tempo shift of 0 s reproduces the factual run (value-of-tempo harness)"; LAB_TRIALS=.smoke/tempocheck.json scripts/lab.sh "drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=2&maxTime=90&tempoShift=0&set=swarmDelay:25" > /dev/null; python3 -c "
+import json; r = json.load(open('.smoke/tempocheck.json')); f = {x['seed']: x for x in r if x['dt'] is None}; z = [x for x in r if x['dt'] == 0]
+assert z and all((x['leaderDamage'], x['dronesLost'], x['time'], x['ooda']['order']) == (f[x['seed']]['leaderDamage'], f[x['seed']]['dronesLost'], f[x['seed']]['time'], f[x['seed']]['ooda']['order']) for x in z)" && echo ok || { echo FAIL; fail=1; }
 [ $fail = 0 ] && echo "ALL CHECKS PASSED" || { echo "CHECKS FAILED"; exit 1; }

@@ -356,7 +356,7 @@ export function createTrial({
   screenContractAfter = null, swarmAxes = 1, swarmSpread = 360, swarmStagger = 0, screenSplit = false,
   screenSplitMin = 0, screenSplitRule = 'proportional', splitThreat = null, droneValue = null,
   droneValueModel = null, splitCommit = null, swarmMainShare = 0, swarmSideShare = 0, swarmRange = null,
-  contactRange = null, trackRange = null, sensorDelay = null, screenPolicy = null, switchOperator = 0, overrideHold = null, retaskDelay = null,
+  contactRange = null, trackRange = null, sensorDelay = null, screenPolicy = null, switchOperator = 0, screenAt = null, overrideHold = null, retaskDelay = null,
   retaskLead = null, adaptiveHold = null, overrideOperator = 'none', overrideArms = null, recordLeader = false,
   leaderControls = null, scriptedCommands = null, scriptedHold = null, swarmDelay = 0, safety = null,
   shipCollisions = CONFIG.collisions.ships, maxTime = 180, withAsteroids = true, world: hostWorld = null,
@@ -414,6 +414,7 @@ export function createTrial({
   if (sensorDelay) squad.sensorDelay = sensorDelay;
   // Fixed screen policy (revealed drone-value protocol) and an optional simulated mid-fight switcher.
   if (screenPolicy) { squad.screenSplit = true; squad.screenSplitRule = 'value'; squad.screenPolicy = screenPolicy; }
+  if (screenAt !== null) squad.screenAt = screenAt;
   const switcher = screenPolicy && switchOperator ? new PolicySwitcher(world, squad, () => m.leaderDamage, switchOperator) : null;
   if (droneValue !== null) squad.droneValue = droneValue;
   if (droneValueModel) Object.assign(squad.droneValueModel, droneValueModel);
@@ -536,6 +537,29 @@ export function createTrial({
   // Seen: a locust within the contact range; arrived: a locust within 300 m of the leader.
   const _c = new THREE.Vector3(), _ax = new THREE.Vector3(), cos45 = Math.SQRT1_2, start = leader.position.clone();
   const firstAxis = [];
+  // OODA phase timestamps of the automation's response to the swarm (read-only; FINDINGS §31): first
+  // locust within the wing's sensor range (observe), ≥ 4 within the trigger range (orient), the screen
+  // order (decide), every drone holding it (delivered), ≥ 80% of screening drones within 150 m of their
+  // slot (act complete), and the first locust within 300 m of the pilot (arrival).
+  const ooda = { detect: null, trigger: null, order: null, delivered: null, onStation: null, arrival: null };
+  world.events.on('squadAuto', ({ command }) => { if (ooda.order === null && command === squad.swarmResponse) ooda.order = +world.time.toFixed(2); });
+  const _slot = new THREE.Vector3();
+  function sampleOoda() {
+    const t = +world.time.toFixed(2), L = leader.position;
+    const loc = world.ships.filter((s) => s.alive && s.kind === 'locust');
+    if (!loc.length) return;
+    const dists = loc.map((s) => s.position.distanceTo(L));
+    if (ooda.detect === null && dists.some((x) => x <= squad.trackRange)) ooda.detect = t;
+    if (ooda.trigger === null && dists.filter((x) => x < squad.swarmTrigger).length >= 4) ooda.trigger = t;
+    if (ooda.arrival === null && dists.some((x) => x <= 300)) ooda.arrival = t;
+    if (ooda.order !== null && ooda.delivered === null && squad.alive.length && squad.synced === squad.alive.length) ooda.delivered = t;
+    if (ooda.order !== null && ooda.onStation === null) {
+      const scr = squad.alive.filter((d) => squad.orderOf(d) === 'screen');
+      const near = scr.filter((d) => d.position.distanceTo(squad.slotFor(d, _slot)) < 150).length;
+      if (scr.length && near >= 0.8 * scr.length) ooda.onStation = t;
+    }
+  }
+
   function sampleGroups() {
     const G = m.diag.groups; if (!G.length) return;
     const R = squad.contactRange ?? 2500, live = squad.drones.filter((d) => d.alive);
@@ -588,7 +612,7 @@ export function createTrial({
             w.alive += op.n;
           }
         }
-        if (world.tick % (CONFIG.simHz / 10) === 0) sampleGroups();
+        if (world.tick % (CONFIG.simHz / 10) === 0) { sampleGroups(); sampleOoda(); }
         if (!leader.alive) { m.outcome = 'loss'; done = true; }
         else if (!world.hostilesOf('blue').length && !pendingLocusts.length) { m.outcome = 'win'; done = true; }
         else if (world.time >= maxTime) done = true;
@@ -612,7 +636,8 @@ export function createTrial({
         expired: ps.expired, msgsSent: squad.net.sent, msgsLost: squad.net.lost,
         leaderHullEnd: Math.max(0, leader.hull), accuracyBlue: m.shots.blue ? m.hits.blue / m.shots.blue : 0,
         accuracyRed: m.shots.red ? m.hits.red / m.shots.red : 0,
-        policySwitches: squad.policyLog.length || undefined
+        policySwitches: squad.policyLog.length || undefined,
+        ooda: { ...ooda }
       };
     },
   };
