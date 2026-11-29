@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Why the new-contact gain vanishes at game spawn distances: per-group diagnostic (stdlib only).
 
-  python3 analysis/staggered_diag.py DIR
+  python3 analysis/staggered_diag.py DIR [PREFIX SPAWNS]
+
+PREFIX and SPAWNS (comma-separated swarmRange values) select other runs with the same layout, e.g.
+`.smoke/grs a1_r 1000,1400,1800` for the game-range study A1 (FINDINGS §25, §29).
 
 DIR holds d_r<R>_<scen>_b*.json: the new-contact test (seeds 12001–12160, threat-aware base,
 sweep splitNewContact 0 = off, 4 = on), rerun with the Swarm Lab's read-only per-group logging
@@ -23,7 +26,8 @@ def read_json(path):
 
 
 SCEN = [('A12', 0), ('S5', 5), ('B', 10), ('S15', 15), ('S20', 20)]
-SPAWN = (1500, 2200, 2600)
+SPAWN: tuple[int, ...] = (1500, 2200, 2600)
+PREFIX = 'd_r'   # file prefix before the swarmRange value (set from the command line)
 LAM = 10
 
 
@@ -31,7 +35,7 @@ def load(d, R, s):
     """Per-trial rows for spawn setting R and scenario s: {sweep (new contact 0 or 4): {seed: row}}."""
     c = defaultdict(dict)
     for f in sorted(os.listdir(d)):
-        if f.startswith(f'd_r{R}_{s}_') and f.endswith('.json') and os.path.getsize(os.path.join(d, f)):
+        if f.startswith(f'{PREFIX}{R}_{s}_') and f.endswith('.json') and os.path.getsize(os.path.join(d, f)):
             for r in read_json(os.path.join(d, f)):
                 c[r['sweep']][r['seed']] = r
     return c
@@ -69,9 +73,9 @@ def G(r):
 def main(d):
     """Print the four diagnostic tables: pilot damage by source; late-group timing; late-group coverage rule on − off; late-group damage by arrival direction."""
     D = {(R, s): load(d, R, s) for R in SPAWN for s, _ in SCEN}
-    n = len(D[(2600, 'B')].get(0, {}))
+    n = len(D[(SPAWN[-1], 'B')].get(0, {}))
     print(
-        f"Per-group diagnostic, seeds 12001–12160 ({n} per cell), threat-aware base, 12 drones, 48 locusts in 3 groups"
+        f"Per-group diagnostic, files {PREFIX}*, swarmRange {', '.join(map(str, SPAWN))} ({n} per cell), threat-aware base, 12 drones, 48 locusts in 3 groups"
     )
 
     print("\n1. Where the pilot's damage comes from (rule off): mean pilot damage by source")
@@ -170,7 +174,9 @@ def main(d):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) > 1:
+    if len(sys.argv) == 4:
+        PREFIX, SPAWN = sys.argv[2], tuple(int(x) for x in sys.argv[3].split(','))
+    if len(sys.argv) in (2, 4):
         main(sys.argv[1])
     else:
         print(__doc__)

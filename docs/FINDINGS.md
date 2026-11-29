@@ -1101,7 +1101,7 @@ Seeds 13001–13160, 160 per cell, ΔJ(10) new contact − off (negative = the r
 
 - **Primary, pooled over the three distances: ΔJ(10) −2.8 [−5.0, −0.7]** (n = 1,920 staggered engagements). Pilot damage −4.8 [−6.9, −2.7]; the pilot survived 29 fights only with the rule and 14 only without it (p = 0.032). The price is 0.20 more drones lost per fight [+0.12, +0.28]. The hypothesis is confirmed.
 - **No harm when waves arrive together:** ΔJ(10) +0.1 [−0.0, +0.1], with 2,871 of 2,880 fights identical (the pre-registered no-harm limit was +2).
-- **The gain is largest where it should be:** short staggers (5 s: −4.2; 10 s: −4.1) and the middle and far end of the range. At 1.8 km there is no gain; a likely reason (untested) is that late waves launch so close that they fall inside the existing timing filters' window anyway.
+- **The gain is largest where it should be:** short staggers (5 s: −4.2; 10 s: −4.1) and the middle and far end of the range. At 1.8 km there is no gain; section 29 finds no mechanism for that and no evidence that the gain differs between distances (heterogeneity p = 0.22), so it is most likely noise.
 
 ### A2. A longer detection range does not bring a gain back (pre-registered, not supported)
 
@@ -1243,6 +1243,20 @@ Paired against the single screen (pilots saved / lost, exact sign test):
 - **Wins don't tell the story.** With 8 and 12 drones splitting lowers the win rate (fights take longer with diluted fire); the gain is in pilot survival.
 
 **What changes:** section 11's tentative "gate of 4 against three or more directions" is now an established result. The split screen remains off by default in the game. The threat-aware and value-of-drones rules of sections 13–24 are the more refined successors, but the simple gate is a strong, easily explained baseline for any study that needs one.
+
+## 29. Why the new-contact rule gained nothing at 1.8 km
+
+Section 25 confirmed the new-contact rule across the game's spawn range, but its gain against staggered attacks was −4.6 and −3.6 at 2.2 and 2.6 km and only −0.2 [−3.8, +3.3] at 1.8 km. This section asks why, using the per-group diagnostic rows already recorded in that study (no new runs; `analysis/staggered_diag.py .smoke/grs a1_r 1000,1400,1800`).
+
+I tested three explanations against the data, and none of them holds:
+
+- **"Late waves launch so close that they fall inside the timing filters anyway."** At all three distances the late groups are in view from the moment they launch (100% at 1.8 and 2.2 km, first seen within 1.7 s at 2.6 km), and the warning from first sight to arrival is similar (9–15 s at 1.8 km, 11–15 s at 2.2 km). Nothing about the timing is special at 1.8 km.
+- **"The first group is already dealt with when the late ones arrive, so the whole screen can swing to them."** The first group arrives 5–6 s into the fight at every distance, and the late groups 16–36 s after it. They overlap in essentially no fights at any distance (0–1%).
+- **"The single screen already covers the late groups well at 1.8 km."** When a late group reaches the pilot, the drones on its bearing number 8.0–9.1 at 1.8 km and 7.9–9.0 at 2.2 km, the same. An apparent difference in mean coverage while inbound (8–9 vs about 6 drones) comes from averaging over a shorter approach. The rule also brings first cover forward by about the same amount at every distance (up to 1.7 s).
+
+**The three distances are statistically consistent with one common gain.** A heterogeneity test across them gives Q = 3.0 on 2 degrees of freedom (p = 0.22), and the 1.8 km estimate is 1.6 standard errors from the 2.2 km one. Seed sets at a single distance vary as much: at 2.2 km the sensor-delay study's no-delay control (section 25, A4) gave −1.3 [−7.6, +5.0] on another 80 seeds.
+
+**Conclusion:** the "no gain at 1.8 km" is most likely sampling noise, like section 24's null beyond tracking range. The best estimate of the rule's gain against staggered attacks across the game's spawn range is the pooled one, ΔJ(10) ≈ −2.7 (section 25), with no evidence that it depends on distance.
 
 ## Other observations
 
