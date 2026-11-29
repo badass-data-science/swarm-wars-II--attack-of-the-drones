@@ -129,6 +129,17 @@ All results use paired seeds with common random numbers. Details are in §4.
     Across 31 never-selected blocks (1,240 seeds), Q = 35.4 on 30 df
     (p ≈ 0.23). Revised anticipatory effect at τ = 0: ΔJ −3.6 [−7.8, +0.6],
     pilot lost 52 / 80 discordant fights (p = 0.018).
+18. **A policy-level trust record, scored over several hundred
+    engagements, is calibrated and picks near-optimal hold policies.** On
+    400 training and 400 test engagements per operator and τ, re-running
+    each engagement with all overrides ignored or held 5 s gave a
+    calibration slope of 1.02 (r = 0.89). Branching one override at a time
+    gave 0.67 (r = 0.56), biased for the erratic operator, whose many
+    overrides interact. The chosen policy scored mean test J 136.6 against
+    a hindsight optimum of 135.7 and 145.3 for the 20 s default. Regret fell
+    from 2.8 J (n = 20) to 0.9 J (n ≥ 200). Holding purposeful operators'
+    orders 20 s improved pilot survival (panicky, τ = 2: 28% → 12%,
+    p < 0.001).
 
 ## 1. Purpose
 
@@ -452,6 +463,14 @@ These are logged at 10 Hz in telemetry and plotted live (F3 twice).
 - **Trust value.** A_e = J(episode ignored) − J(held 20 s); A_e > 0 means the
   override helped. Additive engagement-level estimate for arm a:
   Ĵ(a) = J_factual + Σ_e [J(e at a) − J_factual].
+- **Policy-level record** (pooled experiment, §4): d_a(s) = J(every
+  override at arm a)(s) − J(every override held 20 s)(s), measured by direct
+  re-runs of the training engagement (ignore = no operator). It captures
+  interactions between overrides that the additive per-override record
+  misses. Decision rules: raw argmin; empirical-Bayes shrinkage toward the
+  default, d̂ = d̄·A²/(A² + SE²), with A² estimated across all
+  operator × τ × arm cells; conservative (switch only if the 95% CI lies
+  below 0). `analysis/trust_pooled.py`.
 - **Policy.** Per operator and τ, choose argmin_a Ĵ(a) over {ignore, 5 s, 20 s}
   from the training seeds. Score it on the test seeds with the section 15
   grid; ignore = the no-operator cell, because the operator has its own RNG
@@ -1195,6 +1214,55 @@ exclude 0.
   by attention to extreme cells. Its size (4.5 SE between the original and
   fresh estimates) is unusual but not explained by any mechanism found.
 
+**Pooled trust calibration** (order-switching scenario; training seeds
+70001–70400 with every override branched, plus policy-level re-runs;
+test seeds 80001–80400 with direct policy runs; n = 400 each per
+operator × τ; J = D + 10·L; arms ignore / 5 s / 20 s).
+
+*Test: arm vs ignore (ΔJ, pilot lost with arm vs ignore, McNemar):*
+
+| Operator | τ = 0 | τ = 2 s | τ = 5 s |
+|---|---|---|---|
+| Panicky, 20 s | −5.7 [−16.0, +4.6]; 14% vs 23%, 30/68 (p < 0.001) | −15.4 [−25.6, −5.2]; 12% vs 28%, 20/83 (p < 0.001) | −1.9 [−8.4, +4.6]; 25% vs 30%, 17/36 (p = 0.013) |
+| Panicky, 5 s | −3.3; 36/50 (p = 0.16) | −6.3; 39/61 (p = 0.035) | +0.9; 20/25 |
+| Erratic, 20 s | +27.6 [+16.5, +38.8]; 71/54 | +24.0 [+13.0, +35.1]; 64/54 | +34.3 [+24.0, +44.6]; 58/58 |
+| Erratic, 5 s | +0.0; 53/53 | +5.6; 58/57 | +11.8 [+1.6, +21.9]; 45/57 |
+| Anticipatory, 20 s | −5.3 [−12.8, +2.2]; 11/30 (p = 0.004) | −8.2 [−16.0, −0.5]; 15/40 (p = 0.001) | −3.5; 20/35 (p = 0.058) |
+| Anticipatory, 5 s | −5.6; 13/30 (p = 0.014) | −6.5; 14/40 (p = 0.001) | −3.6; 21/35 (p = 0.081) |
+
+No-operator baseline: J 144.1 / 145.9 / 130.7, pilot lost 23% / 28% / 30%.
+
+*Training estimate vs test (d = J(arm) − J(20 s); per-override additive /
+policy-level / test):* panicky τ = 2, ignore +15.7 / +18.5 / +15.4;
+anticipatory τ = 2, ignore +9.0 / +9.1 / +8.2; erratic τ = 0, ignore
+−11.3 / −26.0 / −27.6; erratic τ = 5, ignore +12.3 / −13.1 / −34.3;
+erratic τ = 5, 5 s +5.1 / −5.3 / −22.5. Calibration over 18 cell-arms:
+per-override slope 0.67 (r = 0.56); per-override for the panicky and
+anticipatory operators only, 0.52 (r = 0.76); policy-level 1.02 (r = 0.89).
+Empirical-Bayes prior SD of true advantages: 10.4 J.
+
+*Policies, mean test J over operators* (τ = 0 / 2 / 5 / all): per-override
+raw 143.0 / 138.0 / 140.3 / 140.4; policy-level raw 143.0 / 138.0 / 128.9
+/ 136.6; policy-level conservative 140.4 / 138.0 / 128.9 / 135.8; always
+20 s 149.6 / 146.0 / 140.3 / 145.3; always 5 s 141.1 / 143.6 / 133.7 /
+139.5; always ignore 144.1 / 145.9 / 130.7 / 140.2; hindsight 140.3 / 138.0
+/ 128.8 / 135.7.
+
+*Learning curve* (mean regret over cells, 100 resamples of n training
+engagements): per-override raw 4.9, 4.4, 3.9, 4.1, 4.7; policy-level raw
+2.8, 2.2, 1.6, 0.9, 0.9; policy-level conservative 7.7, 6.8, 5.2, 3.7, 0.0
+(n = 20, 50, 100, 200, 400).
+
+- **Interpretation.** For operators who override about once per
+  engagement, additive per-override counterfactuals are calibrated. For
+  frequent overriders the overrides substitute for one another: removing
+  one barely matters because the next follows, so the additive record
+  underestimates the joint effect. Policy-level counterfactuals capture it
+  and converge. A few hundred engagements per operator and condition are
+  needed. Purposeful overrides held long enough to execute improve pilot
+  survival, which corrects the earlier "automation alone never worse"
+  conclusion drawn from 80–120 engagements.
+
 ## 5. Limitations
 
 - Space flight has no aerodynamics, so turn performance is set by thruster
@@ -1258,6 +1326,9 @@ exclude 0.
 2c. ~~Seed-set heterogeneity~~: **done** (§4). No structural cause: noise
    plus selection. Confirm grid-selected effects on fresh, pre-decided
    seed sets.
+2d. ~~Pooled trust calibration~~: **done** (§4). The policy-level trust
+   record is calibrated and near-optimal at 200–400 engagements. Next:
+   human operators via study replays (orders removed, flight inputs kept).
 3. **Human study pilot:** 8–12 participants on the built-in 2×2 protocol.
    Primary outcomes are survival and damage taken; secondary are commands/min
    and Raw TLX.

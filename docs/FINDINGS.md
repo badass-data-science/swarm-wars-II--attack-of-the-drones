@@ -29,6 +29,7 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 | 19 | A hold that adapts to whether the operator insists on their orders did no better than the fixed hold it started from. A single fight gives too little evidence, and insisting is the wrong signal for operators whose useful orders are rare | Starting at 20 s: ΔJ +0.4 [−0.6, +1.3] vs fixed 20 s; starting at 2.5 s: +1.5 [−0.3, +3.3] vs fixed 2.5 s; n = 1080 paired fights each |
 | 20 | Replaying each override with and without it gives an accurate, additive measure of what that override was worth. But a trust policy chosen from 80 training engagements did no better than always ignoring the simulated operators, because the differences between policies were small next to the error from 80 engagements. Only the erratic operator was clearly harmful | Per-override estimates matched whole-policy runs within 3 J; three seed sets gave +21, −26 and −2 J for the same comparison (permutation p < 0.001) |
 | 21 | The seeds are fine. Spread between blocks of seeds is what chance predicts, and results do not depend on run order or on how large the seed numbers are. The earlier conflict between seed sets was sampling noise in a heavy-tailed outcome, made worse by attention to extreme comparisons. Revised estimate: the anticipatory operator is roughly neutral (it was reported as harmful) | 31 fresh blocks, 1,240 seeds: Q = 35.4 on 30 df (p ≈ 0.23); ΔJ −3.6 [−7.8, +0.6]; a pre-registered low-vs-high seed test came out in the opposite direction |
+| 22 | With 400 engagements per operator, a trust record scored at the level of the operator's whole pattern of overrides is calibrated and picks the best hold policy for each operator. It matches the hindsight optimum and beats the 20 s default. Scoring overrides one at a time misjudges an operator who overrides often. Held 20 s, purposeful operators' orders measurably save the pilot | Calibration slope 1.02, correlation 0.89 (one at a time: 0.67, 0.56); test J 136.6 vs hindsight 135.7, default 145.3; panicky operator, pilot lost 28% → 12% at τ = 2 (p < 0.001) |
 
 ## How the experiments were run
 
@@ -612,6 +613,8 @@ Pooled over 200 seeds, only the erratic operator was clearly harmful: holding it
 - **Calibrated trust needs a lot of varied experience.** Override effects are highly variable: a single engagement's J differs by about 74 points between two policies, so 80 engagements give an error of about ±16 J, comparable to the differences between policies. Eighty engagements per operator were not enough to choose a policy that generalises. A practical rule should pool across many engagement sets and pull the estimates toward "neutral" unless the evidence is strong, as it is for the erratic operator.
 - **For these operators the robust policy is simple:** ignore or shorten overrides from an operator whose orders are erratic, and otherwise keep the default hold. The automation alone was never significantly worse than trusting any of the three operators.
 
+> **Update (section 19).** With 400 engagements per operator the picture is sharper. Holding the panicky and anticipatory operators' orders for 20 s significantly *improves* pilot survival compared with ignoring them, so the automation alone is worse than trusting them. Scoring the whole policy, rather than single overrides, is what makes the trust record work.
+
 ## 18. Seed heterogeneity: are independent seed sets really independent?
 
 Section 17 found seed sets that disagreed far more than their error bars allowed, which would undermine every result in this report. This experiment asks why.
@@ -643,6 +646,63 @@ The conflict was sampling noise. The difference in J between two policies has a 
 - **Results picked out of a grid are inflated.** When an effect stands out among many cells, re-test it on a fresh seed set that was decided before looking. The confirmations in section 17 (dead-time compensation, 20 s over 5 s, the erratic operator) did this and held; the anticipatory effect did not.
 - **No change to the simulation is needed.** Consecutive seeds are fine to use. `seedStride` and `seedOrder` stay in the Swarm Lab as checks.
 
+## 19. Trust calibration with several hundred engagements
+
+Section 17 built a trust record from 80 engagements per operator and found that the policy it chose did not generalise. Section 18 showed why: each fight is noisy, so 80 engagements cannot separate small differences between policies. This experiment repeats trust calibration at five times the scale, with everything fixed in advance.
+
+### Design
+
+- **Training:** 400 engagements per operator and τ (seeds 70001–70400). Every override is replayed ignored, held 5 s, and held 20 s, as in section 17. That is 13,728 overrides and about 31,000 runs.
+- **Test:** 400 fresh engagements per operator and τ (seeds 80001–80400), running each policy directly: no operator (which is what "ignore every override" amounts to), and every override held 5 s or 20 s.
+- **Policies compared:**
+  - pick the arm with the best training estimate (*raw*);
+  - pull each estimate toward the 20 s default by empirical Bayes (*shrunk*);
+  - move away from the default only if the 95% interval says the change helps (*conservative*);
+  - fixed baselines (always 20 s, 5 s or ignore), and the best arm chosen with hindsight on the test seeds.
+- **Calibration check:** regress the effect measured on the test seeds against the training estimate. A slope of 1 means the record is calibrated.
+
+### What it showed
+
+**1. With enough data, trusting purposeful operators clearly helps.** On the 400 test engagements, compared with ignoring the operator:
+
+| Operator, orders held 20 s | τ = 0 | τ = 2 s | τ = 5 s |
+|---|---|---|---|
+| Panicky: pilot lost (vs ignore) | **14% vs 23%** (p < 0.001) | **12% vs 28%** (p < 0.001) | 25% vs 30% (p = 0.013) |
+| Anticipatory: pilot lost | **18% vs 23%** (p = 0.004) | **22% vs 28%** (p = 0.001) | 26% vs 30% (p = 0.058) |
+| Erratic: ΔJ | **+27.6 J** worse | **+24.0 J** worse | **+34.3 J** worse |
+
+For J the purposeful operators are neutral or better (panicky at τ = 2: −15.4 J [−25.6, −5.2]). Held for only 5 s, the erratic operator's orders are about neutral.
+
+**2. Scoring overrides one at a time fails for an operator who overrides often.** For the panicky and anticipatory operators (about one override per engagement), the one-at-a-time record predicted the test results well. Ignoring the panicky operator at τ = 2 was estimated at +15.7 J and measured at +15.4 J; the anticipatory operator, +9.0 vs +8.2. For the erratic operator it was badly wrong. At τ = 5 it said ignoring the operator would cost +12.3 J, when on the test seeds ignoring it *saved* 34.3 J. Each of the erratic operator's nine or so random orders matters little alone, because another follows within seconds, so removing them one at a time shows little effect. Removing all of them matters a lot.
+
+**3. Scoring the whole pattern of overrides fixes it.** I replayed the same 400 training engagements with *all* of the operator's overrides ignored, and with all held 5 s. That is two extra runs per engagement, fewer than branching nine overrides one by one.
+
+| Trust record | Calibration slope | Correlation | Mean test J of the chosen policy |
+|---|---|---|---|
+| One override at a time | 0.67 | 0.56 | 140.4 |
+| Whole policy | **1.02** | **0.89** | **136.6** (conservative rule: 135.8) |
+| Best arm in hindsight | — | — | 135.7 |
+| Always 20 s (default) / always 5 s / always ignore | — | — | 145.3 / 139.5 / 140.2 |
+
+The policy-level record is calibrated (slope 1.02), and the policy it picks is within 1 J of the best possible, about 9 J better than the current default. It learned what one would hope: hold the panicky operator's orders 20 s when there is a re-tasking delay; ignore the erratic operator (or hold its orders only 5 s); and hold the anticipatory operator's orders about 20 s (at τ = 0 the arms are nearly tied).
+
+**4. More data helps the policy-level record and not the one-at-a-time record.** Average regret against the hindsight-best arm:
+
+| Training engagements | 20 | 50 | 100 | 200 | 400 |
+|---|---|---|---|---|---|
+| One at a time (raw) | 4.9 | 4.4 | 3.9 | 4.1 | 4.7 |
+| Whole policy (raw) | 2.8 | 2.2 | 1.6 | 0.9 | 0.9 |
+| Whole policy (conservative) | 7.7 | 6.8 | 5.2 | 3.7 | 0.0 |
+
+The one-at-a-time record has a bias that more data cannot remove. The whole-policy record converges, and by about 200 engagements it is within 1 J of the optimum. The conservative rule is safe but slow: it needs all 400 engagements before it stops leaving value on the table. Empirical-Bayes shrinkage changed almost nothing, because the true effects vary between operators by more (SD ≈ 10 J) than the uncertainty in each estimate.
+
+### What it means
+
+- **Trust should be judged by what an operator's overrides do together, not one by one.** When orders are frequent, each depends on the others, and single-override counterfactuals miss the joint effect. The fix is cheap: replay each engagement with all of that operator's overrides ignored, or shortened.
+- **A calibrated trust record needs a few hundred engagements per operator and condition** in this scenario. Eighty were too few (section 17); 200–400 were enough.
+- **Purposeful human input has measurable value.** A "cover me" order held long enough to carry out more than halved pilot losses when the drones were slow to re-task. Automation that ignored its operator would throw that away. Automation that trusted every operator equally would be dragged down by an erratic one.
+- **Next step with people:** the same policy-level record can be built from study replays. Replay each trial with the participant's wing orders removed, keeping their recorded flight inputs (an approximation, because the pilot can't react to the changed situation), then compare with what happened.
+
 ## Other observations
 
 - **Crewed–uncrewed asymmetry.** Drones (20 g, 3.5 m radius) are rarely lost to raiders (≤ 0.4 per engagement) and score about 90% of raider kills, while the human pilot is limited to 9 g and can black out.
@@ -658,7 +718,7 @@ The conflict was sampling noise. The difference in J between two policies has a 
 
 ## Next experiments
 
-1. **Trust calibration with pooling and shrinkage:** rebuild the per-operator trust record from several hundred engagements, pull it toward neutral unless the evidence is strong, and test it on a fresh set. Then try it with human operators, whose overrides can be scored the same way from study replays.
+1. **Policy-level trust for human operators:** build the trust record from study replays, by replaying each trial with the participant's wing orders removed (keeping their recorded flight inputs), and test whether a per-person hold policy chosen from early trials improves later ones.
 2. **Run the revealed drone-value study** with 8–12 participants: compare stated and revealed λ (does what people say match what they choose?), check whether choices drift toward their own experience, and add mid-fight policy switching.
 3. **Timing-aware split rule:** test whether the threat-aware rule's drone savings come from its timing filters (splitting only for groups that are close and arriving together), and if so, price timing rather than group size.
 4. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
