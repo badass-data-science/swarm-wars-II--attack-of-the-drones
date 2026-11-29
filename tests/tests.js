@@ -461,6 +461,18 @@ test('button bindings: button and axis-direction (hat)', () => {
   ok(readButtonBinding(gp, { kind: 'axis', index: 1, dir: -1 }) === 1);
   ok(readButtonBinding(gp, { kind: 'axis', index: 1, dir: 1 }) === 0);
 });
+test("Firefox's partial Dual Action mapping: squad attack/defend on D-pad up/down (axis 3), head look up/down off, labelled D-pad", () => {
+  const ff = { id: '046d-c216-Logitech Logitech Dual Action', mapping: 'standard' };
+  const b = defaultBindings(ff);
+  ok(b.buttons.squadAttack.kind === 'axis' && b.buttons.squadAttack.index === 3 && b.buttons.squadAttack.dir === -1, 'attack = D-pad up');
+  ok(b.buttons.squadDefend.index === 3 && b.buttons.squadDefend.dir === 1, 'defend = D-pad down');
+  ok(b.buttons.squadFormUp === null && b.buttons.squadRecall === null && b.axes.lookY === null, 'form up / recall unbound, head look up/down off');
+  ok(b.buttons.fire.index === 0 && b.axes.lookX.index === 2, 'rest of the standard layout kept');
+  ok(/D-pad/.test(bindingLabel(ff, b.buttons.squadAttack)), `label: ${bindingLabel(ff, b.buttons.squadAttack)}`);
+  const chrome = defaultBindings({ id: 'Logitech Dual Action (STANDARD GAMEPAD Vendor: 046d Product: c216)', mapping: 'standard' });
+  ok(chrome.buttons.squadAttack.kind === 'button' && chrome.buttons.squadAttack.index === 12, "Chrome's correct mapping unchanged (D-pad = buttons 12–15)");
+});
+
 test('default profiles: Dual Action raw, standard, flight stick', () => {
   const da = defaultBindings({ id: 'Logitech Dual Action (Vendor: 046d Product: c216)', mapping: '' });
   ok(da.buttons.fire.index === 1 && da.buttons.throttleUp.index === 7 && da.buttons.yawLeft.index === 4, 'dual action raw');

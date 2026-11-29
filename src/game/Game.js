@@ -25,6 +25,7 @@ import { orderParameters } from '../swarm/metrics.js';
 import { AudioEngine } from '../audio/AudioEngine.js';
 import { Voice } from '../audio/Voice.js';
 import { InputManager } from '../input/InputManager.js';
+import { mappingWarning } from '../input/bindings.js';
 import { actionLabel } from '../input/labels.js';
 import { Telemetry } from '../research/Telemetry.js';
 import { Menus } from '../ui/Menus.js';
@@ -119,10 +120,14 @@ export class Game {
     this._wireEvents();
     window.addEventListener('resize', () => this.resize());
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.mode === 'playing') this.pause(); });
-    this.input.onGamepadChange = (kind, gp) => this.hud.message(
-      kind === 'connected' ? `CONTROLLER CONNECTED: ${gp.id.slice(0, 40)}` : 'CONTROLLER DISCONNECTED',
-      kind === 'connected' ? '#7dffc4' : '#ff5040', 3
-    );
+    this.input.onGamepadChange = (kind, gp) => {
+      this.hud.message(
+        kind === 'connected' ? `CONTROLLER CONNECTED: ${gp.id.slice(0, 40)}` : 'CONTROLLER DISCONNECTED',
+        kind === 'connected' ? '#7dffc4' : '#ff5040', 3
+      );
+      // Known broken browser mappings (e.g. the Dual Action in Firefox): say what is missing.
+      if (kind === 'connected' && mappingWarning(gp)) this.hud.message('PARTIAL CONTROLLER MAPPING: see Controls & calibration', '#ffc04d', 6);
+    };
     canvas.addEventListener('click', () => { if (this.mode === 'playing') this.input.requestPointerLock(); });
     window.addEventListener('keydown', (e) => {
       if (e.code === 'F9') { e.preventDefault(); this.telemetry.download(); }

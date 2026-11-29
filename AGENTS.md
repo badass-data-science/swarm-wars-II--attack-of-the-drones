@@ -162,6 +162,11 @@ above 0 for AI means the G limiter is broken. Trace scripts can go in `.smoke/`
   `game.run.swarm` ({axes, stagger, mainShare, locusts}) shapes swarm waves,
   `run.endAfterWave` ends a run when that wave is cleared and
   `run.screenPolicy` fixes the wing's split policy (revealed drone-value protocol).
+- **Browser gamepad mappings can be wrong.** Firefox reports the Logitech Dual Action
+  (id `046d-c216-…`) as `standard` but puts D-pad up/down on axis 3 and drops D-pad
+  left/right and right-stick up/down. `bindings.js` (`isFirefoxDualAction`) detects it and
+  uses a fallback profile; `scripts/devtest.sh squadDpad` drives fake controllers in every
+  layout. When adding a controller profile, add its layout to that devtest.
 - **Ending a run mid-tick.** Call `Game._markEnd()` (`gameOver` and `endRun` do).
   The replay end hash is taken at the end of that tick's `simStep`, where
   replay verification checks it. Hashing inside an event handler made every

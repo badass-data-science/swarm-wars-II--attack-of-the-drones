@@ -51,6 +51,8 @@ export function bindingLabel(gp, b, { long = false, axis = false } = {}) {
     return `axis ${b.index + 1}`;
   }
   if (b.kind === 'axis') {
+    // Firefox's broken Dual Action mapping puts D-pad up/down on axis 3 (bindings.js isFirefoxDualAction).
+    if (style === 'dualAction' && std && b.index === 3 && /^046d-c216-/i.test(gp.id)) return dpad(style, b.dir < 0 ? '↑' : '↓', long);
     if (style === 'dualAction' && !std && b.index === 5) return dpad(style, b.dir < 0 ? '↑' : '↓', long);
     if (style === 'dualAction' && !std && b.index === 4) return dpad(style, b.dir < 0 ? '←' : '→', long);
     return `axis ${b.index + 1} ${b.dir > 0 ? '+' : '−'}`;

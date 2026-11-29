@@ -126,14 +126,44 @@ function dualActionRawDefaults() {
   };
 }
 
+/**
+ * Firefox reports the Logitech Dual Action (id "046d-c216-…") with the standard mapping but a broken
+ * remap: D-pad up/down arrives on axis 3 (where the right stick's up/down belongs), and D-pad left/right
+ * and the right stick's up/down are not passed on at all. Chrome maps this controller correctly.
+ */
+export function isFirefoxDualAction(gamepad) {
+  return !!gamepad && gamepad.mapping === 'standard' && /^046d-c216-/i.test(gamepad.id);
+}
+
+/** Warning to show for a controller whose browser mapping is known to be broken (null if none). */
+export function mappingWarning(gamepad) {
+  return isFirefoxDualAction(gamepad)
+    ? 'Firefox maps this controller incompletely: D-pad left/right and right-stick up/down are missing. D-pad up/down give attack and defend; use keys 3 and 4 (or bind buttons) for form up and recall, or use Chrome/Chromium for full support.'
+    : null;
+}
+
+/**
+ * Logitech Dual Action under Firefox's broken standard mapping (see isFirefoxDualAction): the standard
+ * layout, but squad attack / defend on D-pad up / down (axis 3), no default for form up / recall, and head
+ * look up/down off (axis 3 is the D-pad, not the right stick).
+ */
+function firefoxDualActionDefaults() {
+  const d = standardDefaults();
+  d.axes.lookY = null;
+  Object.assign(d.buttons, { squadAttack: dir(3, -1), squadDefend: dir(3, 1), squadFormUp: null, squadRecall: null });
+  return d;
+}
+
 export function profileName(gamepad) {
   if (!gamepad) return 'keyboard/mouse';
+  if (isFirefoxDualAction(gamepad)) return 'Logitech Dual Action (Firefox, partial mapping)';
   if (gamepad.mapping === 'standard') return 'standard gamepad (twin-stick)';
   if (/046d/i.test(gamepad.id) && /c216/i.test(gamepad.id)) return 'Logitech Dual Action (raw)';
   return 'generic flight stick';
 }
 
 export function defaultBindings(gamepad) {
+  if (isFirefoxDualAction(gamepad)) return firefoxDualActionDefaults();
   if (gamepad && gamepad.mapping === 'standard') return standardDefaults();
   if (gamepad && /046d/i.test(gamepad.id) && /c216/i.test(gamepad.id)) return dualActionRawDefaults();
   return joystickDefaults();
@@ -148,10 +178,18 @@ export function loadBindings(gamepad) {
     if (!raw) return defaults;
     const saved = JSON.parse(raw);
     // Merge so newly added actions get defaults.
-    return {
+    const merged = {
       axes: { ...defaults.axes, ...(saved.axes || {}) },
       buttons: { ...defaults.buttons, ...(saved.buttons || {}) },
     };
+    // Firefox's Dual Action never sends standard D-pad buttons 12–15: bindings saved on them are dead, so
+    // they fall back to this profile's defaults (D-pad up/down on axis 3).
+    if (isFirefoxDualAction(gamepad)) {
+      for (const [id, b] of Object.entries(merged.buttons)) {
+        if (b && b.kind === 'button' && b.index >= 12 && b.index <= 15) merged.buttons[id] = defaults.buttons[id] ?? null;
+      }
+    }
+    return merged;
   } catch {
     return defaults;
   }
