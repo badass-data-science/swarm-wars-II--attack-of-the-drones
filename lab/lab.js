@@ -172,7 +172,7 @@ function trialRow(t) {
     dronesLost: t.dronesLost, raidersKilled: t.raidersKilled, killsByDrones: t.killsByDrones,
     overrides: t.overrides, orderChanges: t.orderChanges, retasks: t.retasks, autoDecisions: t.autoDecisions,
     orderTime: t.orderTime, holdEnd: t.holdEnd, holdInsist: t.holdInsist, holdNoise: t.holdNoise,
-    killsByLeader: t.killsByLeader,
+    killsByLeader: t.killsByLeader, policySwitches: t.policySwitches,
     wing: wingMeans(t.wing),
     diag: diagRow(t.diag),
   };

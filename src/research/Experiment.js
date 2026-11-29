@@ -68,12 +68,13 @@ export const SWEEPABLE = {
   swarmStagger: { label: 'swarm group arrival stagger (s)', apply: (o, v) => { o.swarmStagger = v; } },
   screenSplit: { label: 'split screen across threat axes (0/1)', apply: (o, v) => { o.screenSplit = !!v; } },
   splitRule: {
-    label: 'split rule: 0 single, 1 always split, 2 gate 4/disk, 3 threat-aware, 4 urgency allocation only (no filters)',
+    label: 'split rule: 0 single, 1 always split, 2 gate 4/disk, 3 threat-aware, 4 urgency allocation only (no filters), 5 map rule (threat-aware only against ≥ 3 directions with ≥ 8 drones)',
     apply: (o, v) => {
       o.screenSplit = v >= 1;
       o.screenSplitMin = v === 2 ? 4 : 0;
       o.screenSplitRule = v >= 3 ? 'threat' : 'proportional';
       if (v === 4) o.splitThreat = { minShare: 0, minN: 1, overlap: Infinity, horizon: Infinity, newContact: 0 };
+      if (v === 5) o.splitThreat = { minGroups: 3, minDrones: 8 };
     }
   },
   splitFilter: {
@@ -125,6 +126,14 @@ export const SWEEPABLE = {
   contactRange: {
     label: 'new-contact timing: range within which locusts count as seen (m; default 2500, the clustering range)',
     apply: (o, v) => { o.contactRange = v; }
+  },
+  screenPolicy: {
+    label: 'fixed screen policy, as chosen in the revealed drone-value protocol: 1 urgency (cover every group), 2 threat-aware, 3 single (0 = none)',
+    apply: (o, v) => { o.screenPolicy = [null, 'urgency', 'threat', 'single'][v] || null; },
+  },
+  switchOperator: {
+    label: 'simulated mid-fight policy switcher (with screenPolicy): 0 none, 1 new wave → cover every group, 2 pilot damage ≥ 60 → cover every group, 3 erratic (random switch, mean 15 s)',
+    apply: (o, v) => { o.switchOperator = v; },
   },
   trackRange: { label: 'wing sensor range for the threat axis and split clustering (m; default 2500)', apply: (o, v) => { o.trackRange = v; } },
   sensorDelay: {
@@ -273,6 +282,35 @@ class ScriptedOperator {
 }
 
 /** Records what the leader's controller outputs each tick (same format as replay recordings). */
+/**
+ * Simulated pilot who switches the screen policy mid-fight (FINDINGS §30), standing in for the
+ * revealed drone-value protocol's policy switching. Kinds: 1 'new wave': when locusts appear after the
+ * first second, switch to covering every group; 2 'damage': once the pilot has taken 60 points, switch
+ * to covering every group; 3 'erratic': switch to a random other policy at exponential intervals (mean
+ * 15 s), from its own 'switcher' stream.
+ */
+class PolicySwitcher {
+  constructor(world, squad, damageTaken, kind) {
+    this.world = world; this.squad = squad; this.damageTaken = damageTaken; this.kind = kind;
+    this.seen = new Set(); this.rng = world.stream('switcher'); this.next = this._interval();
+  }
+  _interval() { return -15 * Math.log(1 - this.rng.next()); }
+  step() {
+    const sq = this.squad, t = this.world.time;
+    if (this.kind === 1) {
+      let fresh = false;
+      for (const s of this.world.ships) if (s.kind === 'locust' && !this.seen.has(s)) { this.seen.add(s); if (t > 1) fresh = true; }
+      if (fresh) sq.setScreenPolicy('urgency');
+    } else if (this.kind === 2) {
+      if (this.damageTaken() >= 60) sq.setScreenPolicy('urgency');
+    } else if (this.kind === 3 && t >= this.next) {
+      const others = ['urgency', 'threat', 'single'].filter((p) => p !== sq.screenPolicy);
+      sq.setScreenPolicy(others[Math.floor(this.rng.next() * others.length)]);
+      this.next = t + this._interval();
+    }
+  }
+}
+
 class LeaderRecorder {
   constructor(inner) { this.inner = inner; this.controls = []; }
   get target() { return this.inner.target; }
@@ -318,7 +356,7 @@ export function createTrial({
   screenContractAfter = null, swarmAxes = 1, swarmSpread = 360, swarmStagger = 0, screenSplit = false,
   screenSplitMin = 0, screenSplitRule = 'proportional', splitThreat = null, droneValue = null,
   droneValueModel = null, splitCommit = null, swarmMainShare = 0, swarmSideShare = 0, swarmRange = null,
-  contactRange = null, trackRange = null, sensorDelay = null, overrideHold = null, retaskDelay = null,
+  contactRange = null, trackRange = null, sensorDelay = null, screenPolicy = null, switchOperator = 0, overrideHold = null, retaskDelay = null,
   retaskLead = null, adaptiveHold = null, overrideOperator = 'none', overrideArms = null, recordLeader = false,
   leaderControls = null, scriptedCommands = null, scriptedHold = null, swarmDelay = 0, safety = null,
   shipCollisions = CONFIG.collisions.ships, maxTime = 180, withAsteroids = true, world: hostWorld = null,
@@ -374,6 +412,9 @@ export function createTrial({
   if (contactRange) squad.contactRange = contactRange;
   if (trackRange) squad.trackRange = trackRange;
   if (sensorDelay) squad.sensorDelay = sensorDelay;
+  // Fixed screen policy (revealed drone-value protocol) and an optional simulated mid-fight switcher.
+  if (screenPolicy) { squad.screenSplit = true; squad.screenSplitRule = 'value'; squad.screenPolicy = screenPolicy; }
+  const switcher = screenPolicy && switchOperator ? new PolicySwitcher(world, squad, () => m.leaderDamage, switchOperator) : null;
   if (droneValue !== null) squad.droneValue = droneValue;
   if (droneValueModel) Object.assign(squad.droneValueModel, droneValueModel);
   if (splitCommit !== null) squad.splitCommit = splitCommit;
@@ -530,6 +571,7 @@ export function createTrial({
         while (pendingLocusts.length && world.time >= pendingLocusts[0].at) pendingLocusts.shift().spawn();
         if (operator) operator.step();
         if (overrider) overrider.step();
+        if (switcher) switcher.step();
         squad.step(h);
         for (const s of [...world.ships]) if (!s.alive && s !== leader) world.removeShip(s);
         if (leader.pilot) m.maxLeaderStrain = Math.max(m.maxLeaderStrain, leader.pilot.strain);
@@ -569,7 +611,8 @@ export function createTrial({
         proposals: ps.proposed, approved: ps.accepted, vetoed: ps.vetoed, autoExecuted: ps.autoExecuted,
         expired: ps.expired, msgsSent: squad.net.sent, msgsLost: squad.net.lost,
         leaderHullEnd: Math.max(0, leader.hull), accuracyBlue: m.shots.blue ? m.hits.blue / m.shots.blue : 0,
-        accuracyRed: m.shots.red ? m.hits.red / m.shots.red : 0
+        accuracyRed: m.shots.red ? m.hits.red / m.shots.red : 0,
+        policySwitches: squad.policyLog.length || undefined
       };
     },
   };

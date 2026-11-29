@@ -38,6 +38,9 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 | 28 | The new-contact rule is confirmed across the game's spawn range (1.8–2.6 km): it cuts pilot damage and pilot losses against staggered attacks for a small drone cost and never changes fights where waves arrive together. Section 24's null beyond tracking range was most likely noise; a longer detection range adds nothing | Pre-registered: staggered ΔJ(10) −2.8 [−5.0, −0.7], pilots saved/lost 29/14 (p = 0.032); simultaneous identical in 2,871/2,880; detection-range interaction +3.4 [−1.8, +8.7] |
 | 29 | Against three attack directions a single screen leaves a floor of pilot losses that more drones barely lower, and the threshold wing size scales worse (N50 ∝ M^0.84); the split screen removes the floor and restores one-direction scaling (M^0.71), cutting J(10) by 13–44 points from 8 drones up. Against two directions it buys nothing. A cost per drone fielded puts the best wing at 12–16 drones either way | 12,480 paired engagements, 80 seeds per cell; most three-direction cells' CIs exclude 0 |
 | 30 | Confirmed: against three attack directions, splitting the screen only when every disk gets at least 4 drones saves pilots at every wing size, for about one drone per fight; it beats always splitting on J(10) with half the drone losses, except with a small wing | Pre-registered, 960 paired fights: pilots saved/lost 89/25 (p ≈ 10⁻⁹), ΔJ(10) −8.7 [−13.6, −3.8] |
+| 31 | A split rule chosen from the scaling map (threat-aware only against ≥ 3 directions with ≥ 8 drones) is the best split rule tested: no drones wasted against two directions, as good as the threat-aware split against three, far better than the gate of 4 | Pre-registered, 7,680 engagements: map − threat-aware (2 directions) ΔJ(10) −3.6 [97.5%: −6.7, −0.4]; map − gate 4 −10.5 [−13.6, −7.5] |
+| 32 | The new-contact rule's missing gain at 1.8 km has no mechanism and is consistent with noise | Heterogeneity across distances p = 0.22 |
+| 33 | Revealed drone-value groundwork: no attack reliably fills the λ 12.75–20.75 gap (E10's break-even 16.25 did not replicate: 25 [13.25, 44.25]); mid-fight policy switching is built, replays exactly, and with simulated pilots neither helps significantly (new wave −3.6 [−8.5, +1.4]) nor harms (erratic +1.0 [−1.0, +3.1]) | Pre-registered; 240 + 7,680 engagements |
 
 ## How the experiments were run
 
@@ -1101,7 +1104,7 @@ Seeds 13001–13160, 160 per cell, ΔJ(10) new contact − off (negative = the r
 
 - **Primary, pooled over the three distances: ΔJ(10) −2.8 [−5.0, −0.7]** (n = 1,920 staggered engagements). Pilot damage −4.8 [−6.9, −2.7]; the pilot survived 29 fights only with the rule and 14 only without it (p = 0.032). The price is 0.20 more drones lost per fight [+0.12, +0.28]. The hypothesis is confirmed.
 - **No harm when waves arrive together:** ΔJ(10) +0.1 [−0.0, +0.1], with 2,871 of 2,880 fights identical (the pre-registered no-harm limit was +2).
-- **The gain is largest where it should be:** short staggers (5 s: −4.2; 10 s: −4.1) and the middle and far end of the range. At 1.8 km there is no gain; a likely reason (untested) is that late waves launch so close that they fall inside the existing timing filters' window anyway.
+- **The gain is largest where it should be:** short staggers (5 s: −4.2; 10 s: −4.1) and the middle and far end of the range. At 1.8 km there is no gain; section 29 finds no mechanism for that and no evidence that the gain differs between distances (heterogeneity p = 0.22), so it is most likely noise.
 
 ### A2. A longer detection range does not bring a gain back (pre-registered, not supported)
 
@@ -1244,6 +1247,79 @@ Paired against the single screen (pilots saved / lost, exact sign test):
 
 **What changes:** section 11's tentative "gate of 4 against three or more directions" is now an established result. The split screen remains off by default in the game. The threat-aware and value-of-drones rules of sections 13–24 are the more refined successors, but the simple gate is a strong, easily explained baseline for any study that needs one.
 
+## 28. A split rule chosen from the scaling map
+
+Section 26 showed where splitting the screen pays: against three attack directions, from 8 drones up, and not against two. This study turns that into a rule and tests it, pre-registered (`docs/PREREGISTRATION.md`, S1). The **map rule** (`splitRule` 5, built on two new optional threat-aware settings, `minGroups` and `minDrones`) uses the threat-aware split only when it sees at least 3 attack directions of significant size and has at least 8 drones; otherwise it keeps one screen. It was compared with the single screen, the gate of 4 (section 27) and the threat-aware split on 2 and 3 simultaneous attack directions × wings of 8 / 12 / 24 × swarms of 24 / 48 locusts, 160 fresh seeds per cell (17001–17160), 7,680 engagements (`analysis/map_rule.py`).
+
+Pilot damage / drones lost / pilot lost:
+
+| Cell | Single screen | Gate 4 | Threat-aware | Map rule |
+|---|---|---|---|---|
+| 2 dir, 8 drones, 48 locusts | 46 / 4.1 / 7% | 51 / 5.7 / 5% | 53 / 5.1 / 6% | 46 / 4.1 / 7% |
+| 2 dir, 12 drones, 48 locusts | 23 / 2.9 / 4% | 17 / 5.0 / 0% | 20 / 3.6 / 1% | 23 / 2.9 / 3% |
+| 3 dir, 8 drones, 48 locusts | 132 / 3.1 / 23% | 127 / 3.1 / 21% | 90 / 5.0 / 6% | 95 / 4.5 / 11% |
+| 3 dir, 12 drones, 48 locusts | 97 / 2.3 / 16% | 58 / 4.6 / 2% | 52 / 3.9 / 5% | 50 / 3.6 / 5% |
+| 3 dir, 24 drones, 48 locusts | 60 / 2.6 / 6% | 33 / 3.4 / 0% | 21 / 3.5 / 1% | 28 / 3.2 / 1% |
+
+(The 24-locust cells follow the same pattern at lower damage.)
+
+- **Co-primary P1, map rule − threat-aware against two directions: ΔJ(10) −3.6** [97.5% interval −6.7, −0.4]: met. Not splitting against two directions saves 0.46 drones per fight, and pilot damage is no different (+1.1 [−1.6, +3.7]). Against two directions every split rule costs drones for nothing: threat-aware − single +3.6 [+0.8, +6.3], gate 4 − single **+8.0** [+4.5, +11.5].
+- **Co-primary P2, map rule − gate 4 over all cells: ΔJ(10) −10.5** [97.5% interval −13.6, −7.5]: met. The map rule takes 4.7 less pilot damage and loses 0.58 fewer drones than the gate.
+- **Against three directions the map rule and the threat-aware split are equally good** (ΔJ(10) −0.1 [−3.2, +3.1]); both cut J(10) against the single screen by about 22 points and pilot losses by about two-thirds (map rule: pilots saved/lost 64/13). They are not identical: when one group is depleted mid-fight, the threat-aware rule keeps a two-way split and the map rule falls back to one screen, losing 0.28 fewer drones but slightly more pilots (10 saved vs 18 lost relative to threat-aware, p = 0.19, mostly with 8 drones).
+- **The gate of 4 replicated section 27** against three directions (ΔJ(10) −8.6 vs −8.7 there) and is beaten there by both threat-based rules (ΔJ(10) against the single screen −22 for them vs −9 for the gate).
+
+**Recommendation:** the map rule is the best split rule tested. It never splits where splitting doesn't pay and matches the threat-aware split where it does. With a small wing (8 drones) against three directions the threat-aware split protects the pilot slightly better, so an operator who values the pilot far above drones may prefer it there. Both remain options; the split screen stays off by default in the game.
+
+## 29. Why the new-contact rule gained nothing at 1.8 km
+
+Section 25 confirmed the new-contact rule across the game's spawn range, but its gain against staggered attacks was −4.6 and −3.6 at 2.2 and 2.6 km and only −0.2 [−3.8, +3.3] at 1.8 km. This section asks why, using the per-group diagnostic rows already recorded in that study (no new runs; `analysis/staggered_diag.py .smoke/grs a1_r 1000,1400,1800`).
+
+I tested three explanations against the data, and none of them holds:
+
+- **"Late waves launch so close that they fall inside the timing filters anyway."** At all three distances the late groups are in view from the moment they launch (100% at 1.8 and 2.2 km, first seen within 1.7 s at 2.6 km), and the warning from first sight to arrival is similar (9–15 s at 1.8 km, 11–15 s at 2.2 km). Nothing about the timing is special at 1.8 km.
+- **"The first group is already dealt with when the late ones arrive, so the whole screen can swing to them."** The first group arrives 5–6 s into the fight at every distance, and the late groups 16–36 s after it. They overlap in essentially no fights at any distance (0–1%).
+- **"The single screen already covers the late groups well at 1.8 km."** When a late group reaches the pilot, the drones on its bearing number 8.0–9.1 at 1.8 km and 7.9–9.0 at 2.2 km, the same. An apparent difference in mean coverage while inbound (8–9 vs about 6 drones) comes from averaging over a shorter approach. The rule also brings first cover forward by about the same amount at every distance (up to 1.7 s).
+
+**The three distances are statistically consistent with one common gain.** A heterogeneity test across them gives Q = 3.0 on 2 degrees of freedom (p = 0.22), and the 1.8 km estimate is 1.6 standard errors from the 2.2 km one. Seed sets at a single distance vary as much: at 2.2 km the sensor-delay study's no-delay control (section 25, A4) gave −1.3 [−7.6, +5.0] on another 80 seeds.
+
+**Conclusion:** the "no gain at 1.8 km" is most likely sampling noise, like section 24's null beyond tracking range. The best estimate of the rule's gain against staggered attacks across the game's spawn range is the pooled one, ΔJ(10) ≈ −2.7 (section 25), with no evidence that it depends on distance.
+
+## 30. Groundwork for the revealed drone-value study: a new design point and mid-fight switching
+
+Two pieces of the revealed drone-value study (section 14) were built and tested with simulated pilots, pre-registered (S3a, S3b).
+
+### A design point between λ = 12.75 and 20.75: not reliably found
+
+The study's six attacks reveal an operator's drone value λ through where the best screen policy changes; no attack had its break-even between 12.75 (E8) and 20.75 (E). Three candidates were measured on the design's own seeds (1001–1040, 2001–2040). The method was checked first: re-running E8 and E reproduced the design file's values exactly.
+
+| Candidate | Urgency | Threat-aware | Single | Single screen best from |
+|---|---|---|---|---|
+| E10 (24 + 12 + 12 locusts, 10 drones) | 49 / 5.5 | 53 / 4.1 | 69 / 3.1 | **λ = 16.25** |
+| E40 (same shape, 40 locusts, 12 drones) | 29 / 3.5 | 32 / 2.5 | 45 / 2.2 | λ = 43.5 |
+| A10 (16 + 16 + 16, 10 drones) | 65 / 5.4 | 53 / 4.5 | 122 / 2.2 | λ = 30.25 |
+
+- **E10 qualified by the pre-set rule, but did not replicate.** On 160 fresh seeds (18001–18160) its break-even was λ = 25 (bootstrap 95% interval 13.25–44.25). Pooled over all 240 seeds it is 20.25 with the rounded values a participant would see (21.75 unrounded), on top of E's 20.75 rather than in the middle of the gap. Single-attack break-evens are noisy because they are ratios of small differences.
+- **Adding it would help only a little.** In the parameter-recovery simulation, adding E10 (with its pooled values) to the 12-choice protocol narrowed the 95% interval for a true λ of 15 from 8.2 to 7.5 (deterministic choosers), 9.8 to 8.2 (β = 0.3) and 26 to 21 (β = 0.1), at the cost of two more trials, with similar coverage.
+- **Decision: the protocol is unchanged** (six attacks, 12 trials). E10's pooled values are given above if a later study wants it; the next candidate to try is the same shape with 9 drones, between E8 (12.75) and E10.
+
+### Mid-fight policy switching
+
+A new protocol variant, `revealed-drone-value-switch`, lets the pilot change the screen policy during a trial with a new action, "Next screen policy" (the C key; flight-stick button 13; unbound by default on the two gamepad layouts, whose buttons are all taken, and assignable in Controls & calibration). Every switch goes through the recorded pilot actions, so it replays bit-identically, and is logged in the trial result (`policySwitches`: time, from, to). A new check in `scripts/check.sh` flies three trials with two switches each, verifies the replays and the logs, and confirms that the plain protocol ignores the action.
+
+To see what switching is worth, three simulated pilots were added to the Swarm Lab (`switchOperator`): **new wave** (switch to covering every group when locusts appear mid-fight), **damage** (switch to covering every group once the pilot has taken 60 points) and **erratic** (a random switch every 15 s on average). They ran on the six design attacks plus two staggered ones (10 s and 20 s), from each starting policy, on seeds 19001–19080 (7,680 engagements; `analysis/policy_switch.py`). ΔJ(10), switcher − no switching:
+
+| Switcher | Where | ΔJ(10) | Pilot damage | Drones lost |
+|---|---|---|---|---|
+| New wave (primary) | staggered attacks, threat-aware or single start | −3.6 [−8.5, +1.4] | −5.4 [−10.2, −0.6] | +0.18 |
+| New wave | everything | −0.6 [−1.4, +0.2] | −0.9 | +0.03 |
+| Damage | everything | −0.5 [−1.4, +0.3] | −1.1 [−1.9, −0.4] | +0.06 |
+| Erratic | everything | +1.0 [−1.0, +3.1] | +0.9 | +0.01 |
+
+- **Primary (new-wave switching helps against staggered attacks): not met.** It cuts pilot damage by 5 points but costs 0.2 drones, so J(10) does not improve significantly. Its gain is concentrated where the pilot started with one screen (10 s stagger: −13.4 [−29.5, +2.6]); starting from the threat-aware split, which already gives new waves their own disk (section 24), switching adds nothing.
+- **Reacting to damage helps the pilot slightly** (−1.1 damage) at a small drone cost, for no net change in J(10).
+- **Erratic switching does no measurable harm** (+1.0 [−1.0, +3.1], 7 switches per fight), so allowing switches is safe even for a restless operator.
+- **For the human study:** switching is worth offering mainly when the starting choice was one screen and the attack evolves. Its real interest is behavioural (when do people switch, and does it reveal a different λ than their first choice?), which only the human study can answer.
+
 ## Other observations
 
 - **Crewed–uncrewed asymmetry.** Drones (20 g, 3.5 m radius) are rarely lost to raiders (≤ 0.4 per engagement) and score about 90% of raider kills, while the human pilot is limited to 9 g and can black out.
@@ -1261,6 +1337,6 @@ Paired against the single screen (pilots saved / lost, exact sign test):
 
 1. **Human trust study:** run a protocol with adaptive autonomy with 8–12 participants. Score their wing orders from the replays (`scripts/counterfactuals.sh`, `analysis/human_trust.py`), estimate the human open-loop bias by having some trials flown again with the orders disabled, and test whether a per-person hold chosen from early trials improves later ones.
 2. **Run the revealed drone-value study** with 8–12 participants: compare stated and revealed λ (does what people say match what they choose?), check whether choices drift toward their own experience, and add mid-fight policy switching.
-3. **A split rule chosen from the multi-direction map:** section 26 shows where the split pays (three directions, 8+ drones, 16+ locusts) and where it does not (two directions). Test a rule that splits only in the cells where the map says it pays, against the gate of 4 (section 27) and the threat-aware split, pre-registered on fresh seeds. Also open: why the new-contact rule gains nothing at 1.8 km (section 25), and re-checking its 4 s grace period if the game ever models detection delay.
+3. **Revealed drone-value design point:** try the 24 + 12 + 12 attack with 9 drones (between E8's break-even of 12.75 and E10's ~20), measured on the design seeds and replicated on fresh ones before adding it (section 30). Also open: the map rule with an 8-drone wing against three directions, where the threat-aware split protected the pilot slightly better (section 28).
 4. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
 5. **Human studies need participants:** items 1, 2 and 4 are ready to run (protocols, replays and analysis scripts are built and tested) and are waiting for 8–12 participants each; a university human-factors partner could supply participants and ethics review.

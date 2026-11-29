@@ -304,6 +304,39 @@ test('New-contact split: a group that appears mid-fight gets a disk at once; the
     ok(sq.splitThreat.newContact === 4, 'on by default with a 4 s grace period (FINDINGS §24)');
   }
 });
+test('Map gate: with minGroups 3 the threat-aware rule splits against three directions but not two; minDrones keeps small wings on one screen', () => {
+  const setup = (angles, drones = 12, T = {}) => {
+    const { w, mk } = miniWorld();
+    const L = mk('blue', 'leader', 0);
+    const ds = Array.from({ length: drones }, (_, i) => mk('blue', 'drone', 10 + i));
+    // 10 locusts per direction, 1250 m out, flying toward the leader at 120 m/s
+    for (const a of angles) for (let i = 0; i < 10; i++) {
+      const h = mk('red', 'locust', 0), r = 1250 + i * 5;
+      h.object.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+      h.velocity.set(-Math.cos(a) * 120, 0, -Math.sin(a) * 120);
+    }
+    const sq = new Squad(w, L); ds.forEach((d) => sq.add(d)); sq.screenSplit = true; sq.screenSplitRule = 'threat'; sq.setOrder('screen');
+    Object.assign(sq.splitThreat, T);
+    sq._updateScreenSplit(w.hostilesOf('blue'));
+    return sq.screenAxes.length;
+  };
+  const two = [0, Math.PI], three = [0, (2 * Math.PI) / 3, (4 * Math.PI) / 3], map = { minGroups: 3, minDrones: 8 };
+  ok(setup(two) === 2 && setup(three) === 3, 'default threat-aware rule: splits for two and for three directions');
+  ok(setup(two, 12, map) === 0, 'map gate: two directions → one screen');
+  ok(setup(three, 12, map) === 3, 'map gate: three directions → three disks');
+  ok(setup(three, 6, map) === 0, 'map gate: fewer than 8 drones → one screen');
+});
+
+test('Mid-fight policy switching: setScreenPolicy logs valid changes and ignores unknown or unchanged ones', () => {
+  const { w, mk } = miniWorld();
+  const sq = new Squad(w, mk('blue', 'leader', 0));
+  sq.screenPolicy = 'single';
+  w.time = 3;
+  ok(sq.setScreenPolicy('urgency') && sq.screenPolicy === 'urgency', 'switch applied');
+  ok(!sq.setScreenPolicy('urgency') && !sq.setScreenPolicy('bogus'), 'same or unknown policy ignored');
+  ok(sq.policyLog.length === 1 && sq.policyLog[0].from === 'single' && sq.policyLog[0].to === 'urgency' && sq.policyLog[0].t === 3, 'logged');
+});
+
 test('Sensor picture: trackRange limits split clustering; sensorDelay hides a locust until its own delay has passed', () => {
   const setup = () => {
     const { w, mk } = miniWorld();

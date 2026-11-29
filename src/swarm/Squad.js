@@ -109,6 +109,7 @@ export class Squad {
     this.droneValueModel = { ...CONFIG.droneValue };
     // Operator's chosen split policy ('urgency' | 'threat' | 'narrow' | 'single'); overrides λ in the 'value' rule (study mode).
     this.screenPolicy = null;
+    this.policyLog = [];   // mid-fight screen-policy switches: { t, from, to } (setScreenPolicy)
     // Commitment: a group that already has a disk keeps it while it lasts, whatever its size now.
     // null = rule default ('valueThreshold' commits, others do not); true/false forces it (Swarm Lab: splitCommit).
     this.splitCommit = null;
@@ -236,6 +237,12 @@ export class Squad {
     // committed: already has a disk, keeps it. New contact (T.newContact > 0): a group most of whose locusts
     // appeared after the fight began gets a disk at first sight, bypassing the size, horizon and overlap filters.
     const kept = (c) => (T.commit && c.covered) || (T.newContact > 0 && 2 * c.nNew >= c.n);
+    // Map gate (optional; FINDINGS §28): split only against at least minGroups attack directions of
+    // significant size, and only with at least minDrones drones; otherwise keep one screen. Off by default.
+    if (T.minGroups > 2 || T.minDrones > 0) {
+      const sig = cl.filter((c) => c.n >= Math.max(T.minN, T.minShare * nLocusts)).length;
+      if (sig < (T.minGroups || 2) || N < (T.minDrones || 0)) { this.screenAxes = []; return; }
+    }
     let use = cl.filter((c) => kept(c) || (c.n >= Math.max(T.minN, T.minShare * nLocusts) && c.tau <= T.horizon));
     // late (optional): a later group also qualifies once it is within `late` s of arriving (staggered attacks).
     if (use.length) {
@@ -263,6 +270,17 @@ export class Squad {
    * (never if a ≤ λ·c1). Large λ keeps one screen. a0 < 0: a small group is
    * better left to the neighbouring disks even when drones cost nothing.
    */
+  /**
+   * Switch the fixed screen policy mid-fight ('urgency' | 'threat' | 'single'; revealed value-of-drones
+   * protocol with policy switching, FINDINGS §30). Logged in policyLog; returns false for an unknown id.
+   */
+  setScreenPolicy(id) {
+    if (!['urgency', 'threat', 'single'].includes(id) || id === this.screenPolicy) return false;
+    this.policyLog.push({ t: +this.world.time.toFixed(2), from: this.screenPolicy, to: id });
+    this.screenPolicy = id;
+    return true;
+  }
+
   /** Value-of-drones policy selector: 'urgency' | 'threat' | 'narrow' | 'single' for the current λ. */
   valuePolicy() {
     if (this.screenPolicy) return this.screenPolicy;

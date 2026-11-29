@@ -301,6 +301,49 @@ export async function studyRevealed(game) {
   return out;
 }
 
+/**
+ * Mid-fight policy switching (revealed-drone-value-switch protocol): the pilot's cyclePolicy presses are
+ * applied, logged in the trial result, and replay bit-identically; in the plain protocol they do nothing.
+ */
+export function studyPolicySwitch(game) {
+  const run = (protocolName, trials) => {
+    game.startStudy('5', PROTOCOLS[protocolName]);
+    const st = game.study;
+    st.download = () => {};
+    const rows = [];
+    for (let k = 0; k < trials; k++) {
+      st.choosePolicy('single');
+      game.startStudyTrial();
+      let n = 0;
+      while (game.mode === 'playing' && n++ < 200 * 60) {
+        if (n === 300 || n === 900) game._act('cyclePolicy');   // two presses, 5 s and 15 s in
+        game.simStep(1 / 60);
+      }
+      if (game.mode === 'dead') { game._deadTimer = 0; game.frame(performance.now()); }
+      const t = st.trials[st.trials.length - 1];
+      rows.push({ cond: t.condition.id, switches: t.result.policySwitches, replay: t.replay });
+      st.recordTLX({ mental: 50, physical: 20, temporal: 50, performance: 40, effort: 50, frustration: 30 }, '', 10);
+    }
+    game.study = null;
+    return rows;
+  };
+  const sw = run('revealed-drone-value-switch', 3);
+  const plain = run('revealed-drone-value', 1);
+  const out = {
+    switchesLogged: sw.every((r) => r.switches.length >= 1 && r.switches[0].from === 'single'),
+    plainIgnores: plain.every((r) => r.switches.length === 0),
+    trials: sw.map((r) => ({ cond: r.cond, switches: r.switches })),
+  };
+  out.replays = sw.map((r) => {
+    game.startGame({ replay: JSON.parse(JSON.stringify(r.replay)) });
+    let g2 = 0;
+    while (game.mode === 'replay' && g2++ < 100000) game._replayFrame(1);
+    return { verified: game.replayVerified, sameSwitches: JSON.stringify(game.squad ? game.squad.policyLog : null) === JSON.stringify(r.switches) };
+  });
+  out.ok = out.switchesLogged && out.plainIgnores && out.replays.every((r) => r.verified === true && r.sameSwitches);
+  return out;
+}
+
 /** A spectated trial must reproduce the headless lab trial exactly. */
 export async function spectateEquiv(game) {
   const { createTrial } = await import('../src/research/Experiment.js');
