@@ -38,3 +38,24 @@ All runs: Swarm Lab, autoScreen wing, 2 raiders. J(10) = pilot damage + 10 · dr
 - **Design:** 3 attack directions, 48 locusts, wings of 8 / 12 / 18, `splitGate` −1 (single) / 0 (always split) / 4, seeds 16001–16320 (fresh, 320 per wing).
 - **Primary:** pilot-loss discordance, gate 4 vs single screen, pooled over the three wing sizes (§11 found 12 vs 3, p = 0.035, uncorrected). Hypothesis: fewer pilot losses with the gate, exact two-sided p < 0.05.
 - **Secondary:** Δpilot damage, Δdrones lost, ΔJ(10) and wins for gate 4 and always split vs single, per wing size.
+
+## 2026-11-29 (second batch): map-based split rule, and a design point for the revealed drone-value study (FINDINGS §28–§30)
+
+Queue: `.smoke/mrs/queue.sh`. Same conventions as above.
+
+### S1. A split rule chosen from the section 26 map (§28)
+
+- **Rules compared:** single screen (`splitRule` 0); gate of 4 (`splitRule` 2, section 27); threat-aware with new contact (`splitRule` 3); and the **map rule** (`splitRule` 5): threat-aware, but only against at least 3 attack directions of significant size and with at least 8 drones, otherwise one screen. The map rule was fixed from section 26 before these runs.
+- **Cells:** 2 and 3 attack directions (simultaneous) × wings of 8 / 12 / 24 drones × swarms of 24 / 48 locusts; 2 raiders, adaptive wing; seeds 17001–17160 (fresh), 160 per cell.
+- **Co-primary tests** (each at α = 0.025, Bonferroni for two):
+  - P1: ΔJ(10) map − threat-aware, pooled over the 2-direction cells (the only cells where the two rules can differ). Hypothesis: negative (not splitting against two directions saves drones without costing the pilot).
+  - P2: ΔJ(10) map − gate 4, pooled over all 12 cells. Hypothesis: negative.
+- **Secondary:** every rule against the single screen per cell; pilot losses; drones lost.
+
+### S3a. A design point between λ = 12.75 and 20.75 (§30)
+
+- **Candidates** (three groups from three directions, 48 locusts unless stated, adaptive wing, 2 raiders): E10 (24 + 12 + 12 locusts, 10 drones), E40 (24 + 12 + 12 shape with 40 locusts, 12 drones), A10 (16 + 16 + 16, 10 drones). Controls: E8 and E (existing design attacks), which must reproduce the design's expected values to validate the method.
+- **Estimation:** expected pilot damage and drones lost per policy (urgency = `splitRule` 4, threat-aware = 3, single = 0) on the design's own seeds 1001–1040 and 2001–2040, as for the existing design.
+- **Selection rule:** the candidate whose break-even into the single screen lies in [13, 20.75] and is closest to 16.75. If none qualifies, none is added.
+- **Replication:** the chosen attack's break-even on fresh seeds 18001–18160, with a bootstrap 95% interval.
+- **Effect on identification:** the parameter-recovery simulation (`analysis/revealed_lambda.py simulate`) with the old and the extended design; outcome: the median 95% interval width and coverage at true λ = 15.
