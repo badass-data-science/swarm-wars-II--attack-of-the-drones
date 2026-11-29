@@ -121,3 +121,31 @@ Queue: `.smoke/s4/queue.sh`. Same conventions as above.
 - **Design:** the late-swarm engagement (8 drones, 4 raiders, 32 locusts arriving 25 s in, τ = 0); for each seed the factual fight, then one re-run per automation decision k with only that decision held back 3 s (`?criticality=3`); seeds 27001–27200.
 - **Primary (H3):** the cost of delay is concentrated at the swarm response: mean ΔJ(10) for decisions whose new order is the screen, minus mean ΔJ(10) for all other decisions, > 0 (95% interval excluding 0; Welch-style, decisions as units).
 - **Secondary:** ΔJ(10) per decision type (from → to).
+
+## 2026-11-29 (fifth batch): the opening decision, attackers that do not detour, the tempo cost again (FINDINGS §33)
+
+Queue: `.smoke/s5/queue.sh`. Same conventions as above (J(10) = pilot damage + 10 · drones lost; 95% normal intervals on paired differences; exact two-sided sign tests for pilot losses). Written before any of these seeds were run.
+
+### S5a. Is the automation's opening attack premature?
+
+- **Background:** in S4d (section 32, not pre-registered) holding the automation's first decision, defend → attack against the raiders at t = 0.02 s, for 3 s improved J(10) by 24 points.
+- **Rule:** `openingHold` h: the adaptive automation's first decision, if it is an attack order, waits h s after it was first recommended; a screen order is never held. h = 3 is identical to S4d's hold of decision 1 (checked in `scripts/check.sh`).
+- **Primary design:** the late-swarm engagement of T1 and S4d (8 drones, 4 raiders, 32 locusts arriving 25 s in, τ = 0), h ∈ {0, 1, 2, 3, 4, 6, 8} s, fresh seeds 28001–28400.
+- **Primary:** ΔJ(10) for h = 3 minus h = 0 < 0, 95% interval excluding 0.
+- **Secondary:** ΔJ(10) against h (dose–response); Δ pilot damage and Δ drones lost separately (where the gain comes from).
+- **Generalisation (seeds 28401–28600, h = 0 vs 3):** G1 raiders only (8 drones, 6 raiders, no swarm); G2 the swarm from the start (8 drones, 4 raiders, 32 locusts, no delay); G3 three directions (12 drones, 2 raiders, 48 locusts, threat-aware split).
+- **Decision rule:** make h = 3 s the automation's default only if the primary is confirmed **and** the upper end of the 95% interval of ΔJ(10) (h = 3 − 0) is below +3 in each of G1–G3. Otherwise the default stays 0 and the result is reported.
+
+### S5b. Attackers that do not detour
+
+- **Background:** both re-routing feints (T4, S4c) backfired because the detour costs the attacker more time than it gains.
+- **Design:** as S4c (3 simultaneous directions, 48 locusts, 12 drones, 2 raiders, threat-aware split, no commitment), seeds 30001–30160. Against no feint: **attack the screen** (`feintMode` 2: 0 or 3 s after the split forms, the last group's locusts target the nearest drone instead of the pilot; no new route) and **split early** (`feintMode` 3: at once, before the wing has seen it, every second locust of the last group re-routes via the bisector of its bearing and the nearest other group's, at 0.6 of its distance from the pilot).
+- **Primary:** attacking the screen hurts the wing: ΔJ(10) attack-the-screen − none > 0, pooled over both delays.
+- **Secondary:** split early − none (hypothesis: > 0); Δ pilot damage and Δ drones lost separately for both.
+
+### S5c. The tempo cost of the swarm response, again
+
+- **Background:** a 3 s delay of the first screen order cost +20.2 in T1 (seeds 20001–20200) but holding attack → screen 3 s cost +2.3 in S4d (seeds 27001–27200), same engagement.
+- **Design:** the T1 engagement at τ = 0, the first screen order moved by Δt ∈ {0, +3} s (`?tempoShift=0,3`), fresh seeds 29001–29400; the factual decision log gives the order the screen replaced.
+- **Primary:** ΔJ(10)(+3) − (0) > 0, 95% interval excluding 0.
+- **Secondary:** the same split by the order the screen replaced (hypothesis, from S4d: costlier when it replaces defend than attack); the pooled estimate over T1, S4d and S5c.
