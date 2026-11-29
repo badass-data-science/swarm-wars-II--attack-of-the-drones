@@ -1,0 +1,4 @@
+# CodeQL scans our own code only: the vendored Three.js and local headless output are skipped.
+paths-ignore:
+  - vendor
+  - .smoke

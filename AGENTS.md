@@ -20,6 +20,13 @@ SI units, reproducibility and telemetry over arcade hacks.
   `uvx mypy@1.13.0` must pass for any Python change (Ruff: bug rules only,
   `ruff.toml`; don't turn on style rules). Give new Python modules type hints
   so mypy checks them (`mypy.ini`).
+- **JavaScript lint** (same workflow): Biome (`npx @biomejs/biome@1.9.4 lint .`,
+  bug rules only, `biome.jsonc`) and `scripts/typecheck.sh` (tsc --checkJs;
+  fails on type errors not in `tests/tsc-baseline.txt`). Don't add new type
+  errors; when you fix baseline ones, run `scripts/typecheck.sh --update`.
+  Fixing baseline errors in simulation files changes the `SIM_VERSION`
+  fingerprint, so do that deliberately, not as a drive-by.
+- **CodeQL** (`.github/workflows/codeql.yml`) scans JS, Python and workflows.
 - `scripts/serve.sh`: static server (no build step). ES modules plus an import map.
 - `scripts/test.sh`: headless unit tests (`tests/tests.js`). **Keep these passing.**
 - `scripts/smoke.sh [query] [outdir]`: headless boot. It prints the `?selftest` JSON

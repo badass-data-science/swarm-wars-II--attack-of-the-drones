@@ -1,4 +1,4 @@
-# Lint: Ruff (bug-finding rules only, ruff.toml) and mypy (mypy.ini) over the Python code in analysis/ and scripts/.
+# Lint: Ruff and mypy for the Python (ruff.toml, mypy.ini); Biome and TypeScript's checker for the JavaScript (biome.jsonc, jsconfig.json).
 name: Lint
 
 on:
@@ -42,3 +42,29 @@ jobs:
         run: python -m pip install mypy==1.13.0
       - name: mypy
         run: mypy   # files and options in mypy.ini
+
+  biome:
+    name: Biome
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Biome (pinned; bug-finding rules only, see biome.jsonc)
+        run: npx --yes @biomejs/biome@1.9.4 ci --reporter=github .
+
+  typescript:
+    name: TypeScript (checkJs)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install TypeScript and Three.js types (pinned; not saved to the repo)
+        run: npm install --no-save --no-package-lock --no-audit --no-fund typescript@5.6.3 @types/three@0.170.0
+      - name: Type-check, failing only on errors not in tests/tsc-baseline.txt
+        run: scripts/typecheck.sh

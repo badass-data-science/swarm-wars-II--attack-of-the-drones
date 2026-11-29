@@ -1,0 +1,21 @@
+{
+  // Biome lints the JavaScript (src/, lab/, tests/) with bug-finding rule groups only:
+  // correctness and suspicious. Formatting and style rules are off on purpose, as with Ruff
+  // for the Python. CI runs the version pinned in .github/workflows/lint.yml.
+  "$schema": "https://biomejs.dev/schemas/1.9.4/schema.json",
+  "files": { "include": ["src/**/*.js", "lab/**/*.js", "tests/**/*.js"], "ignore": ["vendor/**"] },
+  "formatter": { "enabled": false },
+  "organizeImports": { "enabled": false },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "recommended": false,
+      "correctness": { "recommended": true },
+      "suspicious": {
+        "recommended": true,
+        // `x = (this.y = ...)` is a deliberate idiom here (rng.js, AudioEngine.js, Game.js).
+        "noAssignInExpressions": "off"
+      }
+    }
+  }
+}

@@ -1,0 +1,141 @@
+lab/lab.js: error TS2339: Property 'checked' does not exist on type 'HTMLElement'.
+lab/lab.js: error TS2339: Property 'disabled' does not exist on type 'HTMLElement'.
+lab/lab.js: error TS2339: Property 'disabled' does not exist on type 'HTMLElement'.
+lab/lab.js: error TS2339: Property 'disabled' does not exist on type 'HTMLElement'.
+lab/lab.js: error TS2339: Property 'disabled' does not exist on type 'HTMLElement'.
+lab/lab.js: error TS2339: Property 'getContext' does not exist on type 'HTMLElement'.
+lab/lab.js: error TS2339: Property 'height' does not exist on type 'HTMLElement'.
+lab/lab.js: error TS2339: Property 'height' does not exist on type 'HTMLElement'.
+lab/lab.js: error TS2339: Property 'options' does not exist on type 'HTMLElement'.
+lab/lab.js: error TS2339: Property 'value' does not exist on type 'HTMLElement'.
+lab/lab.js: error TS2339: Property 'value' does not exist on type 'HTMLElement'.
+lab/lab.js: error TS2339: Property 'value' does not exist on type 'HTMLElement'.
+lab/lab.js: error TS2339: Property 'value' does not exist on type 'HTMLElement'.
+lab/lab.js: error TS2339: Property 'value' does not exist on type 'HTMLElement'.
+lab/lab.js: error TS2339: Property 'value' does not exist on type 'HTMLElement'.
+lab/lab.js: error TS2339: Property 'value' does not exist on type 'HTMLElement'.
+lab/lab.js: error TS2339: Property 'value' does not exist on type 'HTMLElement'.
+lab/lab.js: error TS2339: Property 'value' does not exist on type 'HTMLElement'.
+lab/lab.js: error TS2339: Property 'value' does not exist on type 'HTMLElement'.
+lab/lab.js: error TS2339: Property 'value' does not exist on type 'HTMLElement'.
+lab/lab.js: error TS2339: Property 'value' does not exist on type 'HTMLElement'.
+lab/lab.js: error TS2339: Property 'value' does not exist on type 'HTMLElement'.
+lab/lab.js: error TS2339: Property 'width' does not exist on type 'HTMLElement'.
+lab/lab.js: error TS2339: Property 'width' does not exist on type 'HTMLElement'.
+lab/lab.js: error TS2345: Argument of type 'string | number' is not assignable to parameter of type 'string'.
+src/ai/FighterAI.js: error TS2304: Cannot find name 'World'.
+src/ai/FighterAI.js: error TS2339: Property 'rngKey' does not exist on type '{ world: World; skill: number; }'.
+src/audio/AudioEngine.js: error TS2551: Property 'webkitAudioContext' does not exist on type 'Window & typeof globalThis'. Did you mean 'AudioContext'?
+src/cockpit/Cockpit.js: error TS2345: Argument of type 'string | number' is not assignable to parameter of type 'number'.
+src/core/World.js: error TS2554: Expected 0 arguments, but got 1.
+src/fx/Effects.js: error TS2339: Property 'scale' does not exist on type '{ light: PointLight; t: number; }'.
+src/fx/Effects.js: error TS2339: Property 'scale' does not exist on type '{ light: PointLight; t: number; }'.
+src/game/FlightSchool.js: error TS2339: Property 'isShip' does not exist on type 'Ship'.
+src/game/Game.js: error TS2322: Type 'string | boolean' is not assignable to type 'boolean'.
+src/game/Game.js: error TS2322: Type '{ scenario: string; }' is not assignable to type '{ scenario?: "combat" | "school"; wing?: number; replay?: Recording; }'.
+src/game/Game.js: error TS2322: Type '{ scenario?: "combat" | "school"; wing?: number; replay?: Recording; }' is not assignable to type '{ scenario: string; }'.
+src/game/Game.js: error TS2339: Property 'difficulty' does not exist on type 'Waves | FlightSchool'.
+src/game/Game.js: error TS2339: Property 'difficulty' does not exist on type 'Waves | FlightSchool'.
+src/game/Game.js: error TS2339: Property 'lasers' does not exist on type 'Ship'.
+src/game/Game.js: error TS2339: Property 'lasers' does not exist on type 'Ship'.
+src/game/Game.js: error TS2339: Property 'lasers' does not exist on type 'Ship'.
+src/game/Game.js: error TS2339: Property 'lasers' does not exist on type 'Ship'.
+src/game/Game.js: error TS2339: Property 'lasers' does not exist on type 'Ship'.
+src/game/Game.js: error TS2339: Property 'missiles' does not exist on type 'Ship'.
+src/game/Game.js: error TS2339: Property 'missiles' does not exist on type 'Ship'.
+src/game/Game.js: error TS2339: Property 'missiles' does not exist on type 'Ship'.
+src/game/Game.js: error TS2339: Property 'missiles' does not exist on type 'Ship'.
+src/game/Game.js: error TS2339: Property 'missiles' does not exist on type 'Ship'.
+src/game/Game.js: error TS2339: Property 'missiles' does not exist on type 'Ship'.
+src/game/Game.js: error TS2339: Property 'missiles' does not exist on type 'Ship'.
+src/game/Game.js: error TS2339: Property 'overrides' does not exist on type '{ scenario?: "combat" | "school"; wing?: number; replay?: Recording; }'.
+src/game/Game.js: error TS2339: Property 'overrides' does not exist on type '{ scenario?: "combat" | "school"; wing?: number; replay?: Recording; }'.
+src/game/Game.js: error TS2339: Property 'overrides' does not exist on type '{ scenario?: "combat" | "school"; wing?: number; replay?: Recording; }'.
+src/game/Game.js: error TS2339: Property 'overrides' does not exist on type '{ scenario?: "combat" | "school"; wing?: number; replay?: Recording; }'.
+src/game/Game.js: error TS2339: Property 'overrides' does not exist on type '{ scenario?: "combat" | "school"; wing?: number; replay?: Recording; }'.
+src/game/Game.js: error TS2339: Property 'overrides' does not exist on type '{ scenario?: "combat" | "school"; wing?: number; replay?: Recording; }'.
+src/game/Game.js: error TS2339: Property 'size' does not exist on type 'Squad'.
+src/game/Game.js: error TS2339: Property 'size' does not exist on type 'Squad'.
+src/game/Game.js: error TS2339: Property 'skip' does not exist on type 'Waves | FlightSchool'.
+src/game/Game.js: error TS2339: Property 'skip' does not exist on type 'Waves | FlightSchool'.
+src/game/Game.js: error TS2339: Property 'skip' does not exist on type 'Waves | FlightSchool'.
+src/game/Game.js: error TS2339: Property 'verified' does not exist on type '{ endTick: number; dropSquad: boolean; hold: any; reason: any; survived: boolean; time: number; score: number; kills: number; droneKills: any; accuracy: number; hullEnd: number; damageTaken: number; ... 11 more ...; control: { ...; }; }'.
+src/game/Game.js: error TS2339: Property 'wave' does not exist on type 'Waves | FlightSchool | { wave: number; }'.
+src/game/Game.js: error TS2339: Property 'wave' does not exist on type 'Waves | FlightSchool | { wave: number; }'.
+src/game/Game.js: error TS2339: Property 'wave' does not exist on type 'Waves | FlightSchool | { wave: number; }'.
+src/game/Game.js: error TS2339: Property 'wave' does not exist on type 'Waves | FlightSchool | { wave: number; }'.
+src/game/Game.js: error TS2353: Object literal may only specify known properties, and 'overrides' does not exist in type '{ scenario?: "combat" | "school"; wing?: number; replay?: Recording; }'.
+src/game/Game.js: error TS2353: Object literal may only specify known properties, and 'overrides' does not exist in type '{ scenario?: "combat" | "school"; wing?: number; replay?: Recording; }'.
+src/game/Game.js: error TS2367: This comparison appears to be unintentional because the types 'boolean' and 'string' have no overlap.
+src/game/Game.js: error TS2367: This comparison appears to be unintentional because the types 'boolean' and 'string' have no overlap.
+src/game/factory.js: error TS2353: Object literal may only specify known properties, and 'rngKey' does not exist in type '{ world: World; skill: number; }'.
+src/hud/SystemsViews.js: error TS1005: '}' expected.
+src/hud/SystemsViews.js: error TS2304: Cannot find name 'pitchRate'.
+src/hud/SystemsViews.js: error TS2345: Argument of type 'string | boolean' is not assignable to parameter of type 'boolean'.
+src/hud/SystemsViews.js: error TS2538: Type 'false' cannot be used as an index type.
+src/hud/SystemsViews.js: error TS2538: Type 'true' cannot be used as an index type.
+src/input/InputManager.js: error TS2339: Property 'tagName' does not exist on type 'EventTarget'.
+src/input/InputManager.js: error TS2339: Property 'tagName' does not exist on type 'EventTarget'.
+src/main.js: error TS2322: Type 'string' is not assignable to type 'boolean'.
+src/main.js: error TS2322: Type 'string' is not assignable to type 'boolean'.
+src/main.js: error TS2339: Property '__errors' does not exist on type 'Window & typeof globalThis'.
+src/main.js: error TS2339: Property '__game' does not exist on type 'Window & typeof globalThis'.
+src/main.js: error TS2339: Property '__game' does not exist on type 'Window & typeof globalThis'.
+src/main.js: error TS2339: Property '__game' does not exist on type 'Window & typeof globalThis'.
+src/main.js: error TS2339: Property '__game' does not exist on type 'Window & typeof globalThis'.
+src/main.js: error TS2339: Property '__game' does not exist on type 'Window & typeof globalThis'.
+src/main.js: error TS2339: Property '__game' does not exist on type 'Window & typeof globalThis'.
+src/main.js: error TS2339: Property '__game' does not exist on type 'Window & typeof globalThis'.
+src/main.js: error TS2339: Property '__game' does not exist on type 'Window & typeof globalThis'.
+src/main.js: error TS2339: Property '__replayVerified' does not exist on type 'Window & typeof globalThis'.
+src/main.js: error TS2339: Property '__replayVerified' does not exist on type 'Window & typeof globalThis'.
+src/research/Experiment.js: error TS2322: Type 'LeaderRecorder' is not assignable to type 'FighterAI | ReplayController'.
+src/research/Experiment.js: error TS2339: Property 'controls' does not exist on type 'FighterAI | ReplayController'.
+src/research/Experiment.js: error TS2339: Property 'controls' does not exist on type 'FighterAI | ReplayController'.
+src/research/Experiment.js: error TS2339: Property 'early' does not exist on type 'OverrideOperator'.
+src/research/Experiment.js: error TS2339: Property 'early' does not exist on type 'OverrideOperator'.
+src/research/Experiment.js: error TS2339: Property 'latency' does not exist on type 'OverrideOperator'.
+src/research/Experiment.js: error TS2339: Property 'leader' does not exist on type 'OverrideOperator'.
+src/research/Experiment.js: error TS2339: Property 'leader' does not exist on type 'OverrideOperator'.
+src/research/Experiment.js: error TS2339: Property 'leader' does not exist on type 'OverrideOperator'.
+src/research/Experiment.js: error TS2339: Property 'leader' does not exist on type 'OverrideOperator'.
+src/research/Experiment.js: error TS2339: Property 'rate' does not exist on type 'OverrideOperator'.
+src/research/Experiment.js: error TS2339: Property 'squad' does not exist on type 'OverrideOperator'.
+src/research/Experiment.js: error TS2339: Property 'squad' does not exist on type 'OverrideOperator'.
+src/research/Experiment.js: error TS2339: Property 'type' does not exist on type 'OverrideOperator'.
+src/research/Experiment.js: error TS2339: Property 'type' does not exist on type 'OverrideOperator'.
+src/research/Experiment.js: error TS2339: Property 'type' does not exist on type 'OverrideOperator'.
+src/research/Experiment.js: error TS2339: Property 'type' does not exist on type '{ latency?: number; rate?: number; early?: number; arms?: null; }'.
+src/research/Experiment.js: error TS2339: Property 'world' does not exist on type 'OverrideOperator'.
+src/research/Experiment.js: error TS2339: Property 'world' does not exist on type 'OverrideOperator'.
+src/research/Experiment.js: error TS2339: Property 'world' does not exist on type 'OverrideOperator'.
+src/research/Experiment.js: error TS2339: Property 'world' does not exist on type 'OverrideOperator'.
+src/research/Experiment.js: error TS2339: Property 'world' does not exist on type 'OverrideOperator'.
+src/research/Experiment.js: error TS2339: Property 'world' does not exist on type 'OverrideOperator'.
+src/research/Experiment.js: error TS2339: Property 'world' does not exist on type 'OverrideOperator'.
+src/research/Experiment.js: error TS2345: Argument of type '{ position: any; lookAt: THREE.Vector3; skill: number; index: number; withMesh: boolean; }' is not assignable to parameter of type '{ position: any; lookAt: any; skill: any; wave?: number; index?: number; d?: { label: string; skillCap: number; enemyDamage: number; enemyFireRate: number; enemySpeed: number; first: number; perWave: number; max: number; playerShieldRegen: number; pilotTolerance: number; autoTarget: boolean; }; name: any; withMesh?:...'.
+src/research/Experiment.js: error TS2353: Object literal may only specify known properties, and 'rngKey' does not exist in type '{ world: World; skill: number; }'.
+src/research/Experiment.js: error TS2353: Object literal may only specify known properties, and 'type' does not exist in type '{ latency?: number; rate?: number; early?: number; arms?: any; }'.
+src/research/Experiment.js: error TS2363: The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+src/swarm/DroneController.js: error TS2353: Object literal may only specify known properties, and 'rngKey' does not exist in type '{ world: World; skill: number; }'.
+src/swarm/Squad.js: error TS2339: Property 'az' does not exist on type '{ u: any; n: number; nNew: any; minD: any; closing: number; }'.
+src/swarm/Squad.js: error TS2339: Property 'az' does not exist on type '{ u: any; n: number; nNew: any; minD: any; closing: number; }'.
+src/swarm/Squad.js: error TS2339: Property 'az' does not exist on type '{ u: any; n: number; nNew: any; minD: any; closing: number; }'.
+src/swarm/Squad.js: error TS2339: Property 'covered' does not exist on type '{ u: any; n: number; nNew: any; minD: any; closing: number; }'.
+src/swarm/Squad.js: error TS2339: Property 'isNew' does not exist on type '{ u: any; w: number; d: any; closing: number; h: any; }'.
+src/swarm/Squad.js: error TS2339: Property 'isNew' does not exist on type '{ u: any; w: number; d: any; closing: number; h: any; }'.
+src/swarm/Squad.js: error TS2339: Property 'isNew' does not exist on type '{ u: any; w: number; d: any; closing: number; h: any; }'.
+src/swarm/Squad.js: error TS2339: Property 'seen' does not exist on type '{ u: any; w: number; d: any; closing: number; h: any; }'.
+src/swarm/Squad.js: error TS2339: Property 'seen' does not exist on type '{ u: any; w: number; d: any; closing: number; h: any; }'.
+src/ui/Menus.js: error TS2339: Property 'map' does not exist on type 'string | any[][]'.
+tests/tests.js: error TS2339: Property 'belief' does not exist on type 'Ship'.
+tests/tests.js: error TS2339: Property 'belief' does not exist on type 'Ship'.
+tests/tests.js: error TS2339: Property 'belief' does not exist on type 'Ship'.
+tests/tests.js: error TS2339: Property 'belief' does not exist on type 'Ship'.
+tests/tests.js: error TS2339: Property 'belief' does not exist on type 'Ship'.
+tests/tests.js: error TS2339: Property 'belief' does not exist on type 'Ship'.
+tests/tests.js: error TS2339: Property 'belief' does not exist on type 'Ship'.
+tests/tests.js: error TS2339: Property 'belief' does not exist on type 'Ship'.
+tests/tests.js: error TS2339: Property 'speed' does not exist on type 'never'.
+tests/tests.js: error TS2739: Type '{ a0: number; a: number; c0: number; c1: number; }' is missing the following properties from type '{ lambda: number; breaks: number[]; narrowOverlap: number; a0: number; a: number; c0: number; c1: number; }': lambda, breaks, narrowOverlap
+tests/tests.js: error TS2739: Type '{ a0: number; a: number; c0: number; c1: number; }' is missing the following properties from type '{ lambda: number; breaks: number[]; narrowOverlap: number; a0: number; a: number; c0: number; c1: number; }': lambda, breaks, narrowOverlap
