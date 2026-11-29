@@ -21,7 +21,7 @@ SI units, reproducibility and telemetry over arcade hacks.
   cannot write to `/tmp`, so the output stays inside the repo (git-ignored).
 - `scripts/devtest.sh <name>`: scripted gameplay tests in the real game
   (`tests/devtests.js`): `school`, `study`, `studyLOA`, `branch`,
-  `spectateEquiv`, `seedRepeat`, `schoolBounds` and `studyRevealed`. The `school` "autopilot student" flies every Flight School
+  `spectateEquiv`, `seedRepeat`, `schoolBounds`, `studyRevealed` and `studyCounterfactual`. The `school` "autopilot student" flies every Flight School
   lesson through the real input layer. If you add or change a lesson, teach
   the student how to pass it.
 - `scripts/lab.sh "<query>"`: headless Swarm Lab experiment with paired

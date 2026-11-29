@@ -30,6 +30,7 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 | 20 | Replaying each override with and without it gives an accurate, additive measure of what that override was worth. But a trust policy chosen from 80 training engagements did no better than always ignoring the simulated operators, because the differences between policies were small next to the error from 80 engagements. Only the erratic operator was clearly harmful | Per-override estimates matched whole-policy runs within 3 J; three seed sets gave +21, −26 and −2 J for the same comparison (permutation p < 0.001) |
 | 21 | The seeds are fine. Spread between blocks of seeds is what chance predicts, and results do not depend on run order or on how large the seed numbers are. The earlier conflict between seed sets was sampling noise in a heavy-tailed outcome, made worse by attention to extreme comparisons. Revised estimate: the anticipatory operator is roughly neutral (it was reported as harmful) | 31 fresh blocks, 1,240 seeds: Q = 35.4 on 30 df (p ≈ 0.23); ΔJ −3.6 [−7.8, +0.6]; a pre-registered low-vs-high seed test came out in the opposite direction |
 | 22 | With 400 engagements per operator, a trust record scored at the level of the operator's whole pattern of overrides is calibrated and picks the best hold policy for each operator. It matches the hindsight optimum and beats the 20 s default. Scoring overrides one at a time misjudges an operator who overrides often. Held 20 s, purposeful operators' orders measurably save the pilot | Calibration slope 1.02, correlation 0.89 (one at a time: 0.67, 0.56); test J 136.6 vs hindsight 135.7, default 145.3; panicky operator, pilot lost 28% → 12% at τ = 2 (p < 0.001) |
+| 23 | Study replays can score a person's wing orders: re-simulate each trial with their recorded flying and the orders removed or shortened. Because recorded flying cannot react, this makes any change look 12–16 J worse than it is. With that bias corrected from the Swarm Lab, the replay-based trust record picks hold policies as well as true counterfactuals do, and per-person choices from a few trials beat the default | Open-loop vs true counterfactual: r = 0.78 across cells, bias +12 to +16 J; corrected policy test J 136.1 vs 136.6 (true counterfactual) and 145.3 (default) |
 
 ## How the experiments were run
 
@@ -703,6 +704,69 @@ The one-at-a-time record has a bias that more data cannot remove. The whole-poli
 - **Purposeful human input has measurable value.** A "cover me" order held long enough to carry out more than halved pilot losses when the drones were slow to re-task. Automation that ignored its operator would throw that away. Automation that trusted every operator equally would be dragged down by an erratic one.
 - **Next step with people:** the same policy-level record can be built from study replays. Replay each trial with the participant's wing orders removed, keeping their recorded flight inputs (an approximation, because the pilot can't react to the changed situation), then compare with what happened.
 
+## 20. Policy-level trust for human operators, from study replays
+
+Section 19 showed that a trust record works when it scores what an operator's overrides do together, measured by re-running each engagement without them. With a human participant you cannot re-run the engagement: the person is not there to fly it again. What you have is the study replay, with the participant's recorded stick inputs and wing orders. This experiment builds the tool that turns study replays into a trust record and measures how far it can be trusted.
+
+### The tool
+
+`Game.counterfactualReplay(recording, {dropSquad, hold})` re-simulates a recorded trial. The participant's flight inputs play back exactly as recorded (*open loop*), and their wing orders are either removed or given a different hold time. Damage and drones lost are measured over the same time window as the original trial. Unchanged, it reproduces the trial exactly (replay hash verified, in the new `studyCounterfactual` test in `scripts/check.sh`). `scripts/counterfactuals.sh bundle.json …` runs it over study bundles, and `analysis/human_trust.py bundles` prints each participant's trust record and the hold policy it suggests.
+
+The approximation is that the recorded flying cannot react to the changed situation. With the orders removed, the drones behave differently, but the recorded pilot keeps flying as if they had not.
+
+### How good is the approximation? Testing it in the Swarm Lab
+
+In the lab the "pilot" is an AI, so the true counterfactual can be measured too. For the same 400 training engagements per operator and τ as section 19, I ran:
+
+- **Open loop (what a study replay allows):** the AI pilot's recorded controls played back, and the operator's recorded orders re-issued at the same moments, removed or held 5 s.
+- **Closed loop (the truth):** the same engagement with the AI pilot and the operator free to react (section 19's policy-level runs).
+
+Replaying unchanged reproduced the original fight in 3,600 of 3,600 cases.
+
+**Open-loop replays are biased toward what actually happened.** Removing or shortening orders looks worse open-loop than it really is:
+
+| d = J(arm) − J(as it happened), τ = 2 s | Open loop | Closed loop (truth) | Measured on test |
+|---|---|---|---|
+| Panicky operator, orders removed | +37.4 | +18.5 | +15.4 |
+| Erratic operator, orders removed | −4.9 | −18.4 | −24.0 |
+| Anticipatory operator, orders removed | +16.2 | +9.1 | +8.2 |
+
+Across all 18 operator × τ × arm cells, the open-loop estimate averaged 12–16 J above the true one. The two still agree strongly across cells (r = 0.78), but less well engagement by engagement (r ≈ 0.3–0.5). The reason is that a recorded pilot's inputs were adapted to the situation that actually happened. Change the situation, and the same inputs fit it worse: dodges in the wrong place, shots at targets that are no longer there. So every counterfactual pays a penalty for the pilot not being able to adapt. This penalty affects the "orders removed" and "held 5 s" replays alike, so it largely cancels when those two are compared with each other: for the erratic operator at τ = 5, removed minus 5 s was −8.5 open-loop vs −7.8 closed-loop. It biases only the comparison with what actually happened.
+
+### Does it still pick the right policy?
+
+Mean test J of the hold policy each trust record picks (lower is better):
+
+| Trust record | Mean test J |
+|---|---|
+| Open loop, uncorrected | 139.6 |
+| **Open loop, bias corrected** (correction fitted in the lab on the other cells, leave one out) | **136.1** |
+| Closed loop (only possible in simulation) | 136.6 |
+| Best arm in hindsight | 135.7 |
+| Always 20 s (current default) | 145.3 |
+
+Uncorrected, the bias makes the record too reluctant to change anything. At τ = 5 it keeps holding the erratic operator's orders for 20 s when ignoring them would be much better. A lab-derived correction (true ≈ −11 + 0.72 × open-loop estimate) removes most of that: the corrected record does as well as true counterfactuals.
+
+### Learning one person's policy from a few trials
+
+To mimic a study, I simulated participants, each one of the three operator types, with k early trials scored open-loop. Each participant's hold policy was then scored by the expected J on later trials.
+
+| Hold policy (τ = 2 s) | k = 3 trials | k = 6 | k = 12 | k = 24 |
+|---|---|---|---|---|
+| Per person, from their own trials | 143.4 | 142.4 | 141.6 | 141.1 |
+| Per person, shrunk toward the population | 145.4 | 145.0 | 143.8 | 142.8 |
+| One policy for everyone / always 20 s | 146.0 | 146.0 | 146.0 | 146.0 |
+
+At τ = 0 and τ = 5 the pattern is the same (per person 3–6 J better than the default). Two points stand out:
+
+- **A per-person policy pays off even from 3–6 trials.** Operators differ so much (erratic vs purposeful) that even a noisy individual estimate beats a policy chosen for everyone.
+- **Shrinking toward the population hurt.** With operators this different, pulling each person toward the average throws away the very differences that matter. Shrinkage may still help with real people, whose differences are probably smaller than between these caricatures.
+
+### What it means
+
+- **Study replays can measure what a person's wing orders were worth,** with one important correction. Open-loop replays favour the status quo by roughly 12–16 J in this scenario, because recorded flying cannot react. Compare the counterfactual arms with each other, or apply a lab-derived correction before comparing them with what actually happened.
+- **The tool is ready for the human study.** Run any protocol with adaptive autonomy, then `scripts/counterfactuals.sh` on the bundles and `analysis/human_trust.py bundles`. The open-loop bias for human pilots is probably different from the AI's, since people may adapt differently, so the first human study should check it, for example by having a subset of trials flown twice with the orders disabled.
+
 ## Other observations
 
 - **Crewed–uncrewed asymmetry.** Drones (20 g, 3.5 m radius) are rarely lost to raiders (≤ 0.4 per engagement) and score about 90% of raider kills, while the human pilot is limited to 9 g and can black out.
@@ -718,7 +782,7 @@ The one-at-a-time record has a bias that more data cannot remove. The whole-poli
 
 ## Next experiments
 
-1. **Policy-level trust for human operators:** build the trust record from study replays, by replaying each trial with the participant's wing orders removed (keeping their recorded flight inputs), and test whether a per-person hold policy chosen from early trials improves later ones.
+1. **Human trust study:** run a protocol with adaptive autonomy with 8–12 participants. Score their wing orders from the replays (`scripts/counterfactuals.sh`, `analysis/human_trust.py`), estimate the human open-loop bias by having some trials flown again with the orders disabled, and test whether a per-person hold chosen from early trials improves later ones.
 2. **Run the revealed drone-value study** with 8–12 participants: compare stated and revealed λ (does what people say match what they choose?), check whether choices drift toward their own experience, and add mid-fight policy switching.
 3. **Timing-aware split rule:** test whether the threat-aware rule's drone savings come from its timing filters (splitting only for groups that are close and arriving together), and if so, price timing rather than group size.
 4. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.

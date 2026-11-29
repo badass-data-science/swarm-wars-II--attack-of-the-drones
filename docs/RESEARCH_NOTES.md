@@ -140,6 +140,17 @@ All results use paired seeds with common random numbers. Details are in §4.
     from 2.8 J (n = 20) to 0.9 J (n ≥ 200). Holding purposeful operators'
     orders 20 s improved pilot survival (panicky, τ = 2: 28% → 12%,
     p < 0.001).
+19. **Open-loop study replays give a usable but status-quo-biased trust
+    record.** Re-simulating with recorded pilot controls and the recorded
+    orders removed or held 5 s reproduced the original exactly when unchanged
+    (3,600 / 3,600). Against the true closed-loop counterfactual the
+    estimates were r = 0.78 across cells, but biased by +12 to +16 J,
+    because recorded inputs cannot adapt. The bias cancels when the
+    counterfactual arms are compared with each other. With a lab-derived
+    correction (leave-one-cell-out), the chosen policies scored test J 136.1
+    against 136.6 (closed loop), 135.7 (hindsight) and 145.3 (default).
+    Simulated participants: a per-person hold chosen from 3–6 trials beat
+    the default by 3–6 J; shrinkage toward the population hurt.
 
 ## 1. Purpose
 
@@ -475,6 +486,28 @@ These are logged at 10 Hz in telemetry and plotted live (F3 twice).
   from the training seeds. Score it on the test seeds with the section 15
   grid; ignore = the no-operator cell, because the operator has its own RNG
   stream. `analysis/trust_calibration.py`.
+
+### 2.14 Open-loop counterfactuals from study replays — `src/game/Game.js`, `src/research/Experiment.js`
+
+- **Game tool.** `Game.counterfactualReplay(recording, {dropSquad, hold})`
+  plays the recorded pilot controls back open-loop and applies the
+  recorded actions at their ticks. `dropSquad` drops every `squad*` action;
+  `hold` sets the squad's override hold for the run. It runs headless to
+  the recorded end tick or the pilot's destruction and returns
+  `runResult` over that window. With no options the end-state hash must
+  equal the recording's (`verified`). `?counterfactuals=bundle` and
+  `scripts/counterfactuals.sh` apply it to study bundles (unchanged / no
+  orders / 5 s).
+- **Lab validation harness** (`?openLoop=1`). `recordLeader` wraps the AI
+  leader's controller and records its controls. `leaderControls` replaces
+  it with a `ReplayController`. `scriptedCommands` plus `scriptedHold`
+  re-issue the factual override log at the same ticks (ignore = no
+  orders). The 20 s arm reproduces the factual run. Open-loop advantage:
+  d_OL(a) = J(open-loop arm a) − J(factual). Closed-loop truth: d_CL(a) from
+  policy re-runs on the same seeds (§2.13).
+- **Bias correction.** Fit d_CL ≈ α + β·d_OL across operator × τ × arm
+  cells (leave the target cell out) and decide on the corrected estimate.
+  For human pilots α and β must be re-estimated.
 
 ## 3. Methodology
 
@@ -1263,6 +1296,51 @@ engagements): per-override raw 4.9, 4.4, 3.9, 4.1, 4.7; policy-level raw
   survival, which corrects the earlier "automation alone never worse"
   conclusion drawn from 80–120 engagements.
 
+**Policy-level trust from open-loop replays** (pooled order-switching
+scenario; training seeds 70001–70400, n = 400 per operator × τ; test
+seeds 80001–80400; J = D + 10·L). `analysis/human_trust.py validate`.
+
+*Checks:* the 20 s open-loop replay equals the factual run, and the factual
+run (with leader recording) equals the closed-loop 20 s policy run, in
+3,600 / 3,600 engagements each.
+
+*d (orders removed / held 5 s) − factual: open loop vs closed loop vs test:*
+
+| | τ = 0 | τ = 2 s | τ = 5 s |
+|---|---|---|---|
+| Panicky, removed | +35.1 / +1.9 / +5.7 | +37.4 / +18.5 / +15.4 | +14.3 / +3.3 / +1.9 |
+| Panicky, 5 s | +27.8 / −1.6 / +2.4 | +38.8 / +18.4 / +9.2 | +17.9 / +9.1 / +2.8 |
+| Erratic, removed | −3.0 / −26.0 / −27.6 | −4.9 / −18.4 / −24.0 | +4.2 / −13.1 / −34.3 |
+| Erratic, 5 s | −5.8 / −29.2 / −27.6 | −1.4 / −15.4 / −18.4 | +12.7 / −5.3 / −22.5 |
+| Anticipatory, removed | +4.8 / −0.6 / +5.3 | +16.2 / +9.1 / +8.2 | +18.0 / +7.0 / +3.5 |
+| Anticipatory, 5 s | +3.6 / +0.4 / −0.3 | +0.8 / +1.1 / +1.8 | +1.9 / +0.3 / −0.1 |
+
+Per-engagement r(open, closed) = 0.25–0.54. Across the 18 cell-arms:
+open-loop → test slope 0.72, intercept −14.3, r = 0.69; closed-loop → test
+1.02, −3.2, 0.89; open-loop → closed-loop 0.72, −11.0, 0.78. Leave-one-out
+mean bias (open − closed) +12.3 to +15.8.
+
+*Chosen policy, mean test J:* open loop raw 139.6 (τ = 0 / 2 / 5: 140.4 /
+138.0 / 140.3); open loop, leave-one-out corrected, 136.1; open loop, arms
+ranked with the 20 s default needing to be beaten by the lab bias, 136.1;
+closed loop 136.6; hindsight 135.7; always 20 s 145.3.
+
+*Simulated participants* (600 per type and τ; mean expected later-trial J,
+regret vs type-best in brackets), τ = 2: per person 143.4 (+5.4), 142.4
+(+4.4), 141.6 (+3.6), 141.1 (+3.1) for k = 3, 6, 12, 24; shrunk toward the
+population 145.4, 145.0, 143.8, 142.8; one policy for all = always 20 s
+146.0. τ = 0: per person 144.5 → 143.5, default 149.6. τ = 5: per person
+134.8–135.5, default 140.3.
+
+- **Interpretation.** Open-loop replays carry a status-quo bias: the
+  recorded inputs were adapted to the situation that actually happened, so
+  any counterfactual pays a penalty for the pilot not adapting. The bias is
+  similar across arms, so comparisons between arms survive. Decisions
+  against the factual default need a correction. The AI-derived
+  correction will not transfer exactly to humans, so a human study should
+  estimate its own (for example by having trials re-flown with orders
+  disabled).
+
 ## 5. Limitations
 
 - Space flight has no aerodynamics, so turn performance is set by thruster
@@ -1329,6 +1407,9 @@ engagements): per-override raw 4.9, 4.4, 3.9, 4.1, 4.7; policy-level raw
 2d. ~~Pooled trust calibration~~: **done** (§4). The policy-level trust
    record is calibrated and near-optimal at 200–400 engagements. Next:
    human operators via study replays (orders removed, flight inputs kept).
+2e. ~~Policy-level trust for human operators~~: **tool done, validated in
+   simulation** (§2.14, §4). Next: the human study, with its own estimate of
+   the open-loop bias.
 3. **Human study pilot:** 8–12 participants on the built-in 2×2 protocol.
    Primary outcomes are survival and damage taken; secondary are commands/min
    and Raw TLX.
