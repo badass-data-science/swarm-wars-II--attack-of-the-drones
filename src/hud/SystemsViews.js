@@ -11,6 +11,7 @@ export class ScopeBuffer {
   clear() { this.data.length = 0; }
 }
 
+/** Plot data[i][key] as a line in the box (x, y, w, h), scaled from [lo, hi]; newest sample on the right. */
 function trace(ctx, data, key, x, y, w, h, lo, hi, color, dashed = false) {
   if (data.length < 2) return;
   ctx.strokeStyle = color; ctx.setLineDash(dashed ? [4, 3] : []);
@@ -24,6 +25,7 @@ function trace(ctx, data, key, x, y, w, h, lo, hi, color, dashed = false) {
   ctx.stroke(); ctx.setLineDash([]);
 }
 
+/** Shade the time spans where data[i][key] is true (e.g. actuator saturation) in the box (x, y, w, h). */
 function shade(ctx, data, key, x, y, w, h, color) {
   const n = data.length; if (n < 2) return;
   ctx.fillStyle = color;
@@ -118,7 +120,11 @@ export function drawTacMap(ctx, cx, cy, R, d) {
     ctx.restore();
     // Elevation stalk
     const e = Math.max(-1, Math.min(1, it.y / 800)) * 14;
-    if (Math.abs(e) > 1.5) { ctx.strokeStyle = col; ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, py - e); ctx.stroke(); ctx.globalAlpha = 1; }
+    if (Math.abs(e) > 1.5) {   // altitude stalk: a line from the ship's map position up or down by its height
+      ctx.strokeStyle = col; ctx.globalAlpha = 0.5;
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, py - e); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
     if (it.selected) { ctx.strokeStyle = C.amber; ctx.strokeRect(px - 10, py - 10, 20, 20); }
   }
   ctx.restore();

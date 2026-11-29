@@ -42,7 +42,11 @@ export class Telemetry {
     if (!this.enabled || w.tick % this.everyTicks !== 0) return;
     if (this.snapshots.length >= this.maxSnapshots) return;
     const r = (v) => Math.round(v * 100) / 100;
-    const op = (kind) => { const o = orderParameters(w.ships.filter((s) => s.alive && s.kind === kind)); return o ? { n: o.n, P: r(o.polarization), M: r(o.milling), R: r(o.dispersion), nnd: r(o.nnd) } : null; };
+    // Order parameters of the living ships of one kind: polarization P, milling M, dispersion R, NND.
+    const op = (kind) => {
+      const o = orderParameters(w.ships.filter((s) => s.alive && s.kind === kind));
+      return o ? { n: o.n, P: r(o.polarization), M: r(o.milling), R: r(o.dispersion), nnd: r(o.nnd) } : null;
+    };
     this.snapshots.push({
       t: +w.time.toFixed(3), tick: w.tick,
       swarm: { drones: op('drone'), locusts: op('locust') },

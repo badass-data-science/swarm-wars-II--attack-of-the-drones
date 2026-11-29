@@ -110,6 +110,20 @@ ui/Menus             DOM menus and the controls/calibration screen
 - **Physics.** Keep it linear where possible. Document any new nonlinear term
   and make it optional.
 
+## Readability conventions
+- **Analysis scripts** (`analysis/`): every function has a docstring saying what it returns or prints;
+  one statement per line. Layout as produced by
+  `uvx ruff@0.8.4 format --isolated --line-length 110 --config "format.quote-style='preserve'" analysis/`
+  (a one-off tool, not enforced in CI).
+- **JavaScript:** a doc comment on each exported function, class and non-trivial method; keep lines
+  under about 160 characters except data tables, shader source and prose strings.
+- **Simulation files** (`SIM_FILES` in `src/research/version.js`): the fingerprint hashes their source
+  text, comments included, so a comment-only edit still changes it. Bundle readability edits there with a
+  real simulation change rather than making them on their own.
+- **Proving a cleanup changed nothing:** compare syntax trees before and after (Python `ast`, JavaScript
+  `acorn`, ignoring positions and comments), or compare outputs byte for byte (analysis reports, Swarm
+  Lab `#labtrials`/`#labresult`/`#labpaired`).
+
 ## Research docs
 `docs/RESEARCH_NOTES.md` is the white-paper source of truth for models and results.
 When you change a model or parameter, update its equations and table there.

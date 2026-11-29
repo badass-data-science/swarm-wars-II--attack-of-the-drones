@@ -5,6 +5,10 @@ const COL = { hull: '#7dffc4', shield: '#79c9ff', g: '#ffc04d', strain: '#ff5040
 
 import { controlActivity } from '../research/Replay.js';
 
+/**
+ * Turn a run's telemetry into debrief data: time series for the player (hull, shield, G, pilot strain),
+ * order segments and proposals for the wing, control-activity metrics from the recording, and totals.
+ */
 export function analyze(tel, playerId, stats, recording = null) {
   const snaps = tel.snapshots, events = tel.events;
   const T = snaps.length ? snaps[snaps.length - 1].t : 0;
@@ -40,6 +44,10 @@ export function analyze(tel, playerId, stats, recording = null) {
   };
 }
 
+/**
+ * A titled canvas chart w × h px with a time axis 0…T s. draws({ctx, X, Y, x0, y0, W, H}) does the plotting:
+ * X(t) maps time to x, Y(v, lo, hi) maps a value (clamped to [lo, hi]) to y.
+ */
 function chart(title, w, h, T, draws) {
   const cv = document.createElement('canvas');
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -57,12 +65,14 @@ function chart(title, w, h, T, draws) {
   return cv;
 }
 
+/** Plot series[i][key] against series[i].t as one line on a chart (see chart()). */
 function line(ctx, X, Y, series, key, lo, hi, color) {
   ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.beginPath();
   series.forEach((s, i) => { const x = X(s.t), y = Y(s[key], lo, hi); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
   ctx.stroke();
 }
 
+/** Build the debrief DOM from analyze()'s result: summary table and timeline charts. */
 export function buildDebrief(a) {
   const root = document.createElement('div');
   root.className = 'debrief';
@@ -83,12 +93,16 @@ export function buildDebrief(a) {
     if (a.proposals.length) {
       const res = a.resolved, lat = res.filter((e) => e.latency !== undefined).map((e) => e.latency);
       const cnt = (h) => res.filter((e) => e.how === h).length;
-      rows.push(['Wing proposals', `${a.proposals.length}: approved ${cnt('accepted')}, vetoed ${cnt('vetoed')}, auto-executed ${cnt('auto')}, expired ${cnt('expired')}`]);
+      rows.push(['Wing proposals',
+        `${a.proposals.length}: approved ${cnt('accepted')}, vetoed ${cnt('vetoed')}, auto-executed ${cnt('auto')}, expired ${cnt('expired')}`]);
       if (lat.length) rows.push(['Mean response time', `${(lat.reduce((x, y) => x + y, 0) / lat.length).toFixed(1)} s`]);
     }
     const tot = Object.values(a.orderTime).reduce((x, y) => x + y, 0) || 1;
     rows.push(['Wing near misses (< 25 m)', `${a.nearMisses} · safety dodges ${a.safetyDodges} · collisions with you (any ship) ${a.collisions}`]);
-    rows.push(['Time per order', Object.entries(a.orderTime).filter(([, v]) => v / tot > 0.005).map(([k, v]) => `${k} ${Math.round((100 * v) / tot)}%`).join(' · ')]);
+    rows.push(['Time per order', Object.entries(a.orderTime)
+      .filter(([, v]) => v / tot > 0.005)   // hide orders held under 0.5% of the time
+      .map(([k, v]) => `${k} ${Math.round((100 * v) / tot)}%`)
+      .join(' · ')]);
   }
   const tbl = document.createElement('table');
   tbl.innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
@@ -108,12 +122,25 @@ export function buildDebrief(a) {
   }));
   if (a.hasWing) {
     root.append(chart('WING ORDER  (▼ operator command  ▽ autonomous decision)', w, 70, T, ({ ctx, X, y0, H }) => {
-      for (const sg of a.segments) { ctx.fillStyle = COL[sg.order] || '#888'; ctx.globalAlpha = 0.55; ctx.fillRect(X(sg.t0), y0 + 8, Math.max(1, X(sg.t1) - X(sg.t0)), H - 16); }
+      for (const sg of a.segments) {   // one coloured band per stretch of time under the same order
+        ctx.fillStyle = COL[sg.order] || '#888'; ctx.globalAlpha = 0.55;
+        ctx.fillRect(X(sg.t0), y0 + 8, Math.max(1, X(sg.t1) - X(sg.t0)), H - 16);
+      }
       ctx.globalAlpha = 1;
-      const mark = (e, filled) => { const x = X(e.t); ctx.fillStyle = ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x - 4, y0); ctx.lineTo(x + 4, y0); ctx.lineTo(x, y0 + 7); ctx.closePath(); filled ? ctx.fill() : ctx.stroke(); };
+      // A small downward triangle at time e.t (filled or outlined).
+      const mark = (e, filled) => {
+        const x = X(e.t);
+        ctx.fillStyle = ctx.strokeStyle = '#fff';
+        ctx.beginPath(); ctx.moveTo(x - 4, y0); ctx.lineTo(x + 4, y0); ctx.lineTo(x, y0 + 7); ctx.closePath();
+        filled ? ctx.fill() : ctx.stroke();
+      };
       a.cmds.forEach((e) => mark(e, true)); a.autos.forEach((e) => mark(e, false));
       ctx.font = '10px monospace'; let lx = 40;
-      for (const k of ['attack', 'defend', 'screen', 'formUp', 'recall']) { ctx.fillStyle = COL[k]; ctx.fillRect(lx, y0 + H + 4, 8, 8); ctx.fillStyle = '#cfe9ff'; ctx.fillText(k, lx + 11, y0 + H + 12); lx += 70; }
+      for (const k of ['attack', 'defend', 'screen', 'formUp', 'recall']) {   // legend
+        ctx.fillStyle = COL[k]; ctx.fillRect(lx, y0 + H + 4, 8, 8);
+        ctx.fillStyle = '#cfe9ff'; ctx.fillText(k, lx + 11, y0 + H + 12);
+        lx += 70;
+      }
     }));
   }
   return root;

@@ -30,7 +30,10 @@ export function school(game, { maxPerLesson = 120 } = {}) {
         case 'Pitch': ax.pitch = sc.data.up < Math.PI / 2 ? 1 : -1; break;
         case 'Roll': ax.roll = 1; break;
         case 'Rudder (yaw)': ax.yaw = (sc.data.l || 0) < 0.6 ? -1 : 1; break;
-        case 'Gates': if (sc.data.waypoint) steer(sc.data.waypoint, 2.5); dn.throttleDown = p.controls.throttle > 0.5; dn.throttleUp = p.controls.throttle < 0.45; break;
+        case 'Gates':   // fly through each gate at about half throttle
+          if (sc.data.waypoint) steer(sc.data.waypoint, 2.5);
+          dn.throttleDown = p.controls.throttle > 0.5; dn.throttleUp = p.controls.throttle < 0.45;
+          break;
         case 'Flight assist':
           if (phase === 0) { game._act('toggleAssist'); phase = 1; dn.throttleUp = true; }
           else if (phase === 1) { ax.pitch = 1; dn.throttleUp = true; if ((sc.data.maxSlip || 0) >= 0.55) { game._act('toggleAssist'); phase = 2; } }
@@ -92,7 +95,10 @@ export function study(game, protocolName) {
     while (game.mode === 'playing' && n++ < 200 * 60) game.simStep(1 / 60);
     if (game.mode === 'dead') { game._deadTimer = 0; game.frame(performance.now()); }
     const t = st.trials[st.trials.length - 1];
-    out.trials.push({ cond: t.condition.id, seed: t.seed, reason: t.result.reason, time: t.result.time, kills: t.result.kills, auto: t.result.autoDecisions, ticks: t.replay.controls.length });
+    out.trials.push({
+      cond: t.condition.id, seed: t.seed, reason: t.result.reason, time: t.result.time,
+      kills: t.result.kills, auto: t.result.autoDecisions, ticks: t.replay.controls.length,
+    });
     st.recordTLX({ mental: 60, physical: 20, temporal: 50, performance: 30, effort: 55, frustration: 25 }, 'test', 15);
   }
   const b = st.bundle();
@@ -115,7 +121,11 @@ export function branch(game) {
   game.settings.wing = 4;
   game.startGame({ scenario: 'combat' });
   const ax = game.input.axes, dn = game.input.down;
-  for (let i = 0; i < 1500; i++) { ax.pitch = Math.sin(i / 40) * 0.7; ax.roll = Math.cos(i / 70) * 0.5; dn.fire = i % 90 < 40; if (i === 300) game._act('squadAttack'); game.simStep(1 / 60); }
+  for (let i = 0; i < 1500; i++) {   // 25 s of scripted stick input and fire, with one wing order
+    ax.pitch = Math.sin(i / 40) * 0.7; ax.roll = Math.cos(i / 70) * 0.5; dn.fire = i % 90 < 40;
+    if (i === 300) game._act('squadAttack');
+    game.simStep(1 / 60);
+  }
   game.watchReplay();
   while (game.world.tick < 900) game._replayFrame(1 / 60);
   const before = game.player.position.clone();
@@ -142,7 +152,11 @@ export function seedRepeat(game) {
   game.setNextSeed(424242);
   const fly = () => {
     const ax = game.input.axes, dn = game.input.down;
-    for (let i = 0; i < 1200; i++) { ax.pitch = Math.sin(i / 50) * 0.6; ax.roll = Math.cos(i / 80) * 0.4; dn.fire = i % 70 < 30; if (i === 200) game._act('squadAttack'); game.simStep(1 / 60); }
+    for (let i = 0; i < 1200; i++) {   // 20 s of scripted stick input and fire, with one wing order
+      ax.pitch = Math.sin(i / 50) * 0.6; ax.roll = Math.cos(i / 80) * 0.4; dn.fire = i % 70 < 30;
+      if (i === 200) game._act('squadAttack');
+      game.simStep(1 / 60);
+    }
     ax.pitch = ax.roll = 0; dn.fire = false;
     return stateHash(game.world);
   };
@@ -159,7 +173,8 @@ export function seedRepeat(game) {
     sameHash: h1 === h2, sameSettings: ['difficulty', 'wing', 'autonomy', 'comms'].every((k) => first[k] === second[k]),
     telemetryHasSeed: meta.seed === first.seed, simVersion: first.simVersion,
     versioned: !!first.simVersion && !first.simVersion.includes('unknown') && meta.simVersion === first.simVersion,
-    ok: first.seed === 424242 && second.seed === 424242 && third === 424243 && h1 === h2 && meta.seed === first.seed && !!first.simVersion && !first.simVersion.includes('unknown'),
+    ok: first.seed === 424242 && second.seed === 424242 && third === 424243 && h1 === h2
+      && meta.seed === first.seed && !!first.simVersion && !first.simVersion.includes('unknown'),
   };
 }
 
@@ -235,7 +250,11 @@ export async function studyRevealed(game) {
   const design = await (await fetch('analysis/revealed_design.json')).json();
   const P = PROTOCOLS['revealed-drone-value'];
   const strip = (c) => JSON.stringify({ id: c.id, wing: c.wing, swarm: c.swarm, intel: c.intel, expected: c.expected, autonomy: c.autonomy, comms: c.comms });
-  const out = { designMatches: design.conditions.length === P.conditions.length && design.conditions.every((c, i) => strip(c) === strip(P.conditions[i])), trials: [] };
+  const out = {
+    // the analysis design file and the protocol's conditions must describe the same attacks
+    designMatches: design.conditions.length === P.conditions.length && design.conditions.every((c, i) => strip(c) === strip(P.conditions[i])),
+    trials: [],
+  };
   game.startStudy('3', P);
   const st = game.study;
   st.download = () => {};
@@ -253,14 +272,20 @@ export async function studyRevealed(game) {
     }
     if (game.mode === 'dead') { game._deadTimer = 0; game.frame(performance.now()); }
     const t = st.trials[st.trials.length - 1];
-    out.trials.push({ cond: t.condition.id, policy: t.policy, squadPolicy: t.result.screenPolicy, reason: t.result.reason, time: t.result.time, damage: t.result.damageTaken, dronesLost: t.result.dronesLost, maxAxes, maxLocusts });
+    out.trials.push({
+      cond: t.condition.id, policy: t.policy, squadPolicy: t.result.screenPolicy, reason: t.result.reason, time: t.result.time,
+      damage: t.result.damageTaken, dronesLost: t.result.dronesLost, maxAxes, maxLocusts,
+    });
     st.recordTLX({ mental: 50, physical: 20, temporal: 50, performance: 40, effort: 50, frustration: 30 }, '', LAMBDA);
   }
   const b = st.bundle();
   out.policyOrder = b.trials[0].policyOrder;
-  out.allRecorded = b.trials.length === 2 * P.conditions.length && b.trials.every((t) => t.policy && t.shown && t.result.screenPolicy === t.policy && t.droneValue === LAMBDA);
+  out.allRecorded = b.trials.length === 2 * P.conditions.length
+    && b.trials.every((t) => t.policy && t.shown && t.result.screenPolicy === t.policy && t.droneValue === LAMBDA);
   // Splits form when chosen: a split policy against 3 groups must give ≥ 2 disks at some point.
-  out.splitsForm = out.trials.filter((t) => t.policy !== 'single' && t.cond !== 'D').every((t) => t.maxAxes >= 2) && out.trials.filter((t) => t.policy === 'single').every((t) => t.maxAxes === 0);
+  // Split policies must actually form two or more disks, and the single screen none.
+  out.splitsForm = out.trials.filter((t) => t.policy !== 'single' && t.cond !== 'D').every((t) => t.maxAxes >= 2)
+    && out.trials.filter((t) => t.policy === 'single').every((t) => t.maxAxes === 0);
   out.swarmSizes = out.trials.every((t) => t.maxLocusts === P.conditions.find((c) => c.id === t.cond).swarm.locusts);
   out.bundle = b; // for analysis/revealed_lambda.py
   // Every stored trial must replay bit-identically, whether it ended with the pilot destroyed or the attack cleared.
@@ -284,7 +309,10 @@ export async function spectateEquiv(game) {
   game.settings.wing = 4; game.startGame({ scenario: 'combat' });
   for (let i = 0; i < 900; i++) { game.input.down.fire = i % 50 < 20; game.simStep(1 / 60); }
   game.input.down.fire = false;
-  for (const opts of [{ seed: 1003, drones: 12, order: 'screen', raiders: 2, locusts: 32, maxTime: 90 }, { seed: 1007, drones: 8, order: 'autoScreen', comms: 'degraded', raiders: 3, locusts: 16, maxTime: 90 }]) {
+  for (const opts of [
+    { seed: 1003, drones: 12, order: 'screen', raiders: 2, locusts: 32, maxTime: 90 },
+    { seed: 1007, drones: 8, order: 'autoScreen', comms: 'degraded', raiders: 3, locusts: 16, maxTime: 90 },
+  ]) {
     const lab = createTrial(opts);
     while (!lab.step(600));
     const a = lab.result();

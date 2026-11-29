@@ -52,7 +52,8 @@ export function createDroneModel() {
 /** Training target: orange octahedron with a glowing band. */
 export function createTargetModel() {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.OctahedronGeometry(4, 0), new THREE.MeshStandardMaterial({ color: 0xff8a2a, metalness: 0.3, roughness: 0.5, flatShading: true, emissive: 0x401800 }));
+  const body = new THREE.Mesh(new THREE.OctahedronGeometry(4, 0),
+    new THREE.MeshStandardMaterial({ color: 0xff8a2a, metalness: 0.3, roughness: 0.5, flatShading: true, emissive: 0x401800 }));
   g.add(body);
   const band = new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.25, 6, 24), new THREE.MeshBasicMaterial({ color: 0xffaa44, toneMapped: false }));
   band.rotation.x = Math.PI / 2;
@@ -63,7 +64,8 @@ export function createTargetModel() {
 /** Enemy locust micro-drone: small glowing tetra-dart. */
 export function createLocustModel() {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.ConeGeometry(1.1, 3.2, 3).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3a2020, metalness: 0.5, roughness: 0.5, flatShading: true, emissive: 0x330800 }));
+  const body = new THREE.Mesh(new THREE.ConeGeometry(1.1, 3.2, 3).rotateX(-Math.PI / 2),
+    new THREE.MeshStandardMaterial({ color: 0x3a2020, metalness: 0.5, roughness: 0.5, flatShading: true, emissive: 0x330800 }));
   g.add(body);
   const eye = new THREE.Mesh(new THREE.SphereGeometry(0.45, 6, 4), new THREE.MeshBasicMaterial({ color: 0xff3311, toneMapped: false }));
   eye.position.z = -1.2; g.add(eye);
@@ -85,7 +87,9 @@ export function createPlayerModel() {
   cp.scale.set(0.8, 0.6, 2); cp.position.set(0, 0.9, -1.5); g.add(cp);
   // Delta wing
   const wingShape = new THREE.Shape();
-  wingShape.moveTo(0, -2); wingShape.lineTo(7, 4); wingShape.lineTo(7, 5); wingShape.lineTo(0, 5); wingShape.lineTo(-7, 5); wingShape.lineTo(-7, 4); wingShape.closePath();
+  // Wing planform outline (m): nose point, out to the tips, flat trailing edge.
+  wingShape.moveTo(0, -2); wingShape.lineTo(7, 4); wingShape.lineTo(7, 5); wingShape.lineTo(0, 5);
+  wingShape.lineTo(-7, 5); wingShape.lineTo(-7, 4); wingShape.closePath();
   const wing = new THREE.Mesh(new THREE.ExtrudeGeometry(wingShape, { depth: 0.25, bevelEnabled: false }).rotateX(Math.PI / 2), accent);
   wing.position.set(0, -0.1, 0); g.add(wing);
   for (const side of [-1, 1]) {

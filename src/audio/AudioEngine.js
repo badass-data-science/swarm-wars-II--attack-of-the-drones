@@ -37,12 +37,14 @@ export class AudioEngine {
 
   setVolume(v) { this.volume = v; if (this.master) this.master.gain.value = v; }
 
+  /** Exponential attack–decay envelope on a gain node: rise to `peak` in a s, decay to silence by dur s. */
   _env(node, t0, a, peak, dur) {
     node.gain.setValueAtTime(0.0001, t0);
     node.gain.exponentialRampToValueAtTime(peak, t0 + a);
     node.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   }
 
+  /** Output node for a sound: a stereo panner at `pan` (−1 left … 1 right) if supported, else the master gain. */
   _out(pan) {
     const ctx = this.ctx;
     if (ctx.createStereoPanner && pan) {

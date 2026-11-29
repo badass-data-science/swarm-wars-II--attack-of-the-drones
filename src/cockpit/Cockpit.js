@@ -4,11 +4,13 @@
 import * as THREE from 'three';
 import { drawStatus, drawTarget, drawRadar } from './displays.js';
 
+/** A tube mesh of the given radius along a smooth curve through `points` ([x, y, z] in m). */
 function tube(points, radius, mat, segs = 40) {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
   return new THREE.Mesh(new THREE.TubeGeometry(curve, segs, radius, 8, false), mat);
 }
 
+/** A cockpit display: a canvas redrawn by drawFn(ctx, w, h, state) and shown as a texture on a plane of `size` m. */
 class Screen {
   constructor(w, h, drawFn, size) {
     this.canvas = document.createElement('canvas');
@@ -41,7 +43,8 @@ export class Cockpit {
     this.materials = { metal, dark, trim };
 
     // Canopy frame: front arch, side rails, center rib.
-    this.rig.add(tube([[-1.05, -0.36, -1.15], [-0.95, 0.35, -1.05], [-0.5, 0.78, -1.0], [0, 0.88, -1.0], [0.5, 0.78, -1.0], [0.95, 0.35, -1.05], [1.05, -0.36, -1.15]], 0.035, metal, 64));
+    this.rig.add(tube([[-1.05, -0.36, -1.15], [-0.95, 0.35, -1.05], [-0.5, 0.78, -1.0], [0, 0.88, -1.0],
+      [0.5, 0.78, -1.0], [0.95, 0.35, -1.05], [1.05, -0.36, -1.15]], 0.035, metal, 64));
     this.rig.add(tube([[-1.05, -0.36, -1.15], [-1.1, -0.3, -0.4], [-1.05, -0.28, 0.4]], 0.04, metal));
     this.rig.add(tube([[1.05, -0.36, -1.15], [1.1, -0.3, -0.4], [1.05, -0.28, 0.4]], 0.04, metal));
     this.rig.add(tube([[0, 0.88, -1.0], [0, 1.0, -0.4], [0, 0.98, 0.4]], 0.03, metal));
@@ -108,7 +111,8 @@ export class Cockpit {
     this.stick.scale.setScalar(0.8);
     const sStem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.02, 0.24, 8), trim); sStem.position.y = 0.12;
     const sGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.028, 0.1, 10), dark); sGrip.position.y = 0.27;
-    const sBtn = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.012, 0.02), new THREE.MeshBasicMaterial({ color: 0xff3322, toneMapped: false })); sBtn.position.set(0, 0.325, -0.01);
+    const sBtn = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.012, 0.02), new THREE.MeshBasicMaterial({ color: 0xff3322, toneMapped: false }));
+    sBtn.position.set(0, 0.325, -0.01);
     this.stick.add(sStem, sGrip, sBtn);
     this.rig.add(this.stick);
 

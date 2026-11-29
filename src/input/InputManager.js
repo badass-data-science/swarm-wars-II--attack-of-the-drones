@@ -75,11 +75,13 @@ export class InputManager {
   releasePointerLock() { if (document.pointerLockElement) document.exitPointerLock(); }
   centerMouse() { this.mouse.x = 0; this.mouse.y = 0; }
 
+  /** Connected gamepads (the browser lists one only after a button press). */
   listGamepads() {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     return Array.from(pads).filter(Boolean);
   }
 
+  /** The gamepad to use: the preferred one if connected, else the first flight stick, else the first pad. */
   _pickGamepad() {
     const pads = this.listGamepads();
     if (!pads.length) return null;
@@ -91,6 +93,10 @@ export class InputManager {
     return pads.find((g) => g.mapping !== 'standard') || pads[0];
   }
 
+  /**
+   * Poll once per frame: pick the gamepad, load its bindings when it changes, then combine gamepad axes,
+   * keyboard and mouse into this.axes (pitch, roll, yaw, throttle, look) and button states into this.down.
+   */
   update() {
     const gp = this._pickGamepad();
     this.gamepad = gp;
@@ -157,6 +163,7 @@ export class InputManager {
 
   get profile() { return profileName(this.gamepad); }
 
+  /** Whether action id is held this frame / was pressed this frame (not the previous one). */
   isDown(id) { return !!this.down[id]; }
   justPressed(id) { return !!this.down[id] && !this.prev[id]; }
 
@@ -166,6 +173,7 @@ export class InputManager {
   }
 
   // ---- Binding capture (used by the controls screen) ----
+  /** Start binding capture: the next axis moved (kind 'axis') or button pressed (kind 'button') is passed to callback. */
   startCapture(kind, callback) {
     const gp = this._pickGamepad();
     if (!gp) { callback(null); return; }
@@ -177,6 +185,7 @@ export class InputManager {
   }
   cancelCapture() { this._capture = null; }
 
+  /** One capture step: after 3 settling frames, report the first button pressed or axis moved by more than 0.5. */
   _pollCapture(gp) {
     const c = this._capture;
     if (!gp) return;
@@ -206,6 +215,7 @@ export class InputManager {
     cb(binding);
   }
 
+  /** Bind an action to a captured axis or button (throttle axes get their own defaults) and save it. */
   setBinding(group, actionId, binding) {
     if (!this.gamepad || !this.bindings) return;
     if (group === 'axes' && binding && actionId === 'throttle') binding = { index: binding.index, invert: false, deadzone: 0.03 };

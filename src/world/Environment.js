@@ -33,6 +33,7 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
 }`;
 
+/** Backdrop: sky gradient, star field, lights and a distant planet with an atmosphere rim. Cosmetic only. */
 export class Environment {
   constructor(scene, rng) {
     this.scene = scene;
