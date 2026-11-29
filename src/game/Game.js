@@ -31,7 +31,7 @@ import { Menus } from '../ui/Menus.js';
 import { Waves } from './Waves.js';
 import { Recording, RecordingController, ReplayController, stateHash, controlActivity } from '../research/Replay.js';
 import { createPlayerModel } from '../world/models.js';
-import { Study } from '../research/Study.js';
+import { Study, SCREEN_POLICIES } from '../research/Study.js';
 import { createTrial } from '../research/Experiment.js';
 import { FlightSchool } from './FlightSchool.js';
 import { dampFactor } from '../core/math.js';
@@ -398,7 +398,20 @@ export class Game {
         this.hud.message(p.flight.assist ? 'FLIGHT ASSIST ON' : 'FLIGHT ASSIST OFF — Newtonian drift', p.flight.assist ? '#7dffc4' : '#ffc04d', 1.8);
         break;
       case 'skipLesson': if (this.scenario && this.scenario.skip) this.scenario.skip(); break;
+      case 'cyclePolicy': this._cyclePolicy(); break;
       default: if (type.startsWith('squad')) this.onSquadCommand(type);
+    }
+  }
+
+  /** Next screen policy, in the study's display order (only in runs that allow mid-fight switching). */
+  _cyclePolicy() {
+    const sq = this.squad, r = this.run;
+    if (!sq || !r || !r.policySwitch || !sq.screenPolicy) return;
+    const order = r.policyOrder || SCREEN_POLICIES.map((p) => p.id);
+    const next = order[(order.indexOf(sq.screenPolicy) + 1) % order.length];
+    if (sq.setScreenPolicy(next)) {
+      const label = (SCREEN_POLICIES.find((p) => p.id === next) || {}).label || next;
+      this.hud.message(`SCREEN: ${label.toUpperCase()}`, '#79c9ff', 2);
     }
   }
 
@@ -693,7 +706,7 @@ export class Game {
     const i = this.input;
     if (i.justPressed('pause')) { this.pause(); return; }
     if (i.justPressed('toggleScope')) this._cycleScope(); // cosmetic, not recorded
-    for (const a of ['toggleMap', 'targetNearest', 'targetNext', 'toggleAssist', 'squadAttack', 'squadDefend', 'squadFormUp', 'squadRecall']) {
+    for (const a of ['toggleMap', 'targetNearest', 'targetNext', 'toggleAssist', 'cyclePolicy', 'squadAttack', 'squadDefend', 'squadFormUp', 'squadRecall']) {
       if (i.justPressed(a)) this._act(a);
     }
   }
@@ -829,7 +842,7 @@ export class Game {
   flyAgain() {
     const r = this.run;
     if (!r || r.spectate) return;
-    const keep = ['seed', 'difficulty', 'wing', 'autonomy', 'comms', 'timeLimit', 'firstWave', 'swarm', 'endAfterWave', 'screenPolicy'];
+    const keep = ['seed', 'difficulty', 'wing', 'autonomy', 'comms', 'timeLimit', 'firstWave', 'swarm', 'endAfterWave', 'screenPolicy', 'policySwitch', 'policyOrder'];
     const overrides = Object.fromEntries(keep.filter((k) => r[k] !== undefined).map((k) => [k, r[k]]));
     this.startGame({ scenario: r.scenario || 'combat', overrides });
   }
@@ -850,6 +863,7 @@ export class Game {
       proposals: sq ? { ...sq.proposalStats, meanLatency: sq.proposalStats.latencies.length ? +(sq.proposalStats.latencies.reduce((a, b) => a + b, 0) / sq.proposalStats.latencies.length).toFixed(2) : null } : null,
       orderTime: sq ? { ...sq.orderTime } : null, wave: this.waves.wave,
       screenPolicy: this.run.screenPolicy || null,
+      policySwitches: sq ? sq.policyLog.slice() : [],
       control: this.recording ? controlActivity(this.recording.controls) : null,
     };
   }
