@@ -65,3 +65,31 @@ Queue: `.smoke/mrs/queue.sh`. Same conventions as above.
 - **Design:** the six revealed-design attacks (D, C, E8, A24, E, A12) plus two staggered attacks (3 groups of 16, 12 drones, staggered 10 s and 20 s); the screen policy fixed at the start (`screenPolicy` urgency / threat-aware / single) × a simulated switcher (`switchOperator`): none; "new wave" (switch to covering every group when locusts appear mid-fight); "damage" (switch to covering every group once the pilot has taken 60 points); "erratic" (a random switch every 15 s on average). Seeds 19001–19080, 2 raiders, adaptive wing. Run from the `policy-switch` branch code.
 - **Primary:** ΔJ(10) "new wave" − none, pooled over the two staggered attacks and the threat-aware and single starting policies (where the switch can act). Hypothesis: negative.
 - **Secondary:** "damage" − none and "erratic" − none, pooled over all attacks and starting policies (hypothesis for erratic: positive, i.e. harmful); per attack and starting policy.
+
+## 2026-11-29 (third batch): the Boyd Cycle (OODA loop) in the testbed (FINDINGS §31)
+
+Queue: `.smoke/ooda/queue.sh`. Scenario unless stated: the late-swarm engagement of sections 15–19 (8 drones, adaptive wing, 4 raiders, 32 locusts arriving 25 s in). J(10) = pilot damage + 10 · drones lost. Δt is analysed as the *realized* shift of the decision (its new time − t0), since the automation evaluates about every 0.52 s.
+
+### T1. The value of tempo (hypotheses H1 and H3 of the brainstorm)
+
+- **Design:** for each seed, the factual run, then the same seed with only the automation's first screen order moved by Δt ∈ {−4, −3, −2, −1, 0, +1, +2, +3, +4} s (`?tempoShift`), at re-tasking dead time τ = 0 and τ = 2 s. Seeds 20001–20200.
+- **Primary (H1, asymmetry):** at τ = 0, A = [J(+4) − J(0)] − [J(0) − J(−4)] > 0, paired by seed: a delay costs more than the same advance gains, because the response is already ready before the swarm's kinematic arrival. 95% interval must exclude 0.
+- **Secondary:** the J(Δt) curve at both τ; at τ = 2 s, ΔJ(−2) < 0 (an earlier decision offsets the Act delay, as dead-time compensation did in section 15); the share of seeds where any shift changes the outcome (how concentrated the value of tempo is, H3).
+
+### T2. OODA phase latencies (descriptive)
+
+- **Design:** factual runs with `?ooda=1`, comms ideal vs degraded, τ = 0, seeds 20001–20200: time from first detection (a locust within 2.5 km) to the trigger, the order, delivery to every drone, drones on station, and the swarm's arrival.
+- **Analysis:** phase durations and the margin between "on station" and "arrival"; whether degraded comms lengthen delivery (H4 predicts little effect on outcomes, because drones act on standing intent).
+
+### T3. Do key conclusions survive imperfect observation? (Observe)
+
+- **Sensor model:** the automation acts on tracks scanned every T s with 25 m Gaussian noise per axis, extrapolated at constant velocity (`trackPeriod`, `trackNoise`), T ∈ {0 (truth), 1, 2} s. Run from the `ooda-models` branch.
+- **Conclusions re-tested** (seeds 22001–22160 each): (a) screen vs defend against the late swarm (`orders` autoScreen vs auto); (b) threat-aware split vs single screen, 3 simultaneous directions, 12 drones, 48 locusts (`splitRule` 3 vs 0); (c) new contact vs off in staggered attacks (5 s and 10 s), threat-aware base.
+- **Primary:** a conclusion survives if, at T = 2 s, its paired ΔJ(10) keeps its sign and its 95% interval excludes 0. (c) is expected to be underpowered at this seed count (section 25 needed 1,920 engagements); it is reported but not counted as a failure if its interval includes 0 with the right sign.
+
+### T4. An enemy that orients: a feint against the split screen (H5)
+
+- **Design:** 3 simultaneous directions, 48 locusts, 12 drones, threat-aware split, commitment off vs on (`splitCommit`), feint off vs on with an enemy decision delay of 0, 3 or 6 s after the split forms (`feint`: the last group re-routes through the weakest other disk). Seeds 23001–23160.
+- **Primary 1:** the feint hurts the wing: ΔJ(10) feint − none > 0 pooled over delays, commitment off.
+- **Primary 2 (H5):** commitment makes the feint costlier: [feint − none with commitment] − [feint − none without] > 0, pooled over delays.
+- **Secondary:** the feint's cost as a function of its decision delay (the enemy's loop period).

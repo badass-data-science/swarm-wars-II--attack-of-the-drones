@@ -37,6 +37,7 @@ export class LocustController {
     this.target = null;
     this.retarget = 0;
     this.state = 'swarm';
+    this.via = null;   // optional mid-course waypoint (a feint, FINDINGS §31): () → Vector3, or null
   }
 
   _pickTarget(ship) {
@@ -67,7 +68,12 @@ export class LocustController {
         this.world.events.emit('locustDetonated', { ship, target: t });
         return c;
       }
-      if (dist > P.terminalRange) {
+      const via = this.via ? this.via() : null;
+      if (via && ship.position.distanceTo(via) < 250) this.via = null;   // waypoint reached: resume the attack
+      if (via && this.via) {
+        // Feint: fly to the waypoint first.
+        _pt.copy(via).sub(ship.position).normalize().multiplyScalar(vMax * P.wPursuit);
+      } else if (dist > P.terminalRange) {
         // Mid-course: lead pursuit (time-to-go ≈ dist / own top speed).
         const tgo = Math.min(3, dist / Math.max(60, vMax));
         _pt.copy(t.position).addScaledVector(t.velocity, tgo).sub(ship.position).normalize().multiplyScalar(vMax * P.wPursuit);

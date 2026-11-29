@@ -360,6 +360,8 @@ Seeds are paired across conditions. The lab reports win and loss rates with
 Wilson 95% CIs, time-to-win, drones lost, leader damage, drone kill share and
 G-LOCs, and exports CSV/JSON. About 1 s per simulated engagement.
 
+**Special modes** (query options for `lab/` or `scripts/lab.sh`; per-trial rows with `LAB_TRIALS=file`): `branchOverrides=1` re-runs each fight once per operator override with that override changed (trust calibration); `openLoop=1` replays the leader's recorded inputs with the orders removed or held (study-replay counterfactuals); `tempoShift=-4,-2,0,2,4` re-runs each fight with only the automation's screen decision moved by each shift in seconds (the value of tempo, FINDINGS §31); `ooda=1` adds each trial's OODA phase timestamps (detection, trigger, order, delivery, drones on station, swarm arrival). Optional models for the OODA studies: `trackPeriod` / `trackNoise` (the automation sees radar-like tracks instead of the truth) and `feint` (one locust group re-routes through the weakest disk after the split screen forms).
+
 **Methodology note: common random numbers.** Every subsystem and agent
 draws from its own keyed RNG stream (`world.stream('comms')`,
 `raider:w:i`, `drone:i`, `leader`). Changing one factor, such as packet loss,

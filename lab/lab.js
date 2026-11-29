@@ -146,6 +146,31 @@ async function runOpenLoop(d) {
   emitHidden('labtrials', rows);
 }
 
+/**
+ * ?tempoShift=-4,-2,0,2,4: value of tempo (FINDINGS §31). For every seed, run the factual engagement and
+ * note when the automation first ordered the screen (t0), then re-run it with only that decision moved to
+ * t0 + Δt for each Δt (negative = earlier). Δt = 0 must reproduce the factual run exactly.
+ */
+async function runTempo(d) {
+  const shifts = (q.get('tempoShift') || '-4,-2,0,2,4').split(',').map(parseFloat).filter(Number.isFinite);
+  const rows = [];
+  const t0w = performance.now();
+  for (const s of seedIdx(d.seeds)) {
+    const base = baseCase(d, s);
+    const f = await play(base);
+    const t0 = f.ooda && f.ooda.order;
+    rows.push({ seed: base.seed, dt: null, t0, ...briefRow(f), ooda: f.ooda });
+    if (t0 === null || t0 === undefined) continue;
+    for (const dt of shifts) {
+      const r = await play({ ...base, screenAt: Math.max(0, t0 + dt) });
+      rows.push({ seed: base.seed, dt, t0, ...briefRow(r), ooda: r.ooda });
+    }
+    $('progress').textContent = `seed ${s}/${d.seeds}, ${rows.length} runs (${elapsed(t0w)})`;
+  }
+  $('progress').textContent += '  — done';
+  emitHidden('labtrials', rows);
+}
+
 /** Mean wing order parameters over the 1 Hz samples of a trial (null if the wing was never sampled). */
 function wingMeans(w) {
   if (!w.samples) return null;
@@ -175,6 +200,8 @@ function trialRow(t) {
     killsByLeader: t.killsByLeader, policySwitches: t.policySwitches,
     wing: wingMeans(t.wing),
     diag: diagRow(t.diag),
+    ooda: q.has('ooda') ? t.ooda : undefined,   // OODA phase timestamps, on request (?ooda=1)
+    feintAt: t.feintAt ?? undefined,
   };
 }
 
@@ -196,6 +223,7 @@ async function run() {
   const d = design();
   if (q.has('branchOverrides')) { await runBranches(d); return; }
   if (q.has('openLoop')) { await runOpenLoop(d); return; }
+  if (q.has('tempoShift')) { await runTempo(d); return; }
   trials = [];
   const cells = designCells(d);
   const total = cells.length * d.seeds;
