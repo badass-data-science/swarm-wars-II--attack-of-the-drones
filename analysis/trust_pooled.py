@@ -62,8 +62,15 @@ def main(d, lam=10.0):
             test_seeds = sorted(set(none) & set(te[20]) & set(te[5]))
             tj = {'ignore': st.mean(J(none[s]) for s in test_seeds), 5: st.mean(J(te[5][s]) for s in test_seeds), 20: st.mean(J(te[20][s]) for s in test_seeds)}
             tdiff = {a: ci([J((none if a == 'ignore' else te[a])[s]) - J(te[20][s]) for s in test_seeds]) for a in ('ignore', 5)}
-            cells[(tau, op)] = dict(adv=adv, events=events, tj=tj, tdiff=tdiff, ntrain=len(fact), ntest=len(test_seeds),
-                                    jtrain20=st.mean(J(f) for f in fact.values()))
+            # Policy-level trust record: the same training engagements replayed with *every*
+            # override ignored (no operator) or held 5 s (trpol_* files), minus the 20 s run.
+            pol0 = {r['seed']: r for r in load_rows(d, f'trpol_tau{tau}_op0_')}
+            polh = defaultdict(dict)
+            for r in load_rows(d, f'trpol_tau{tau}_op{op}_'): polh[r['sweep']][r['seed']] = r
+            ps = sorted(set(pol0) & set(polh.get(20, {})) & set(polh.get(5, {})) & set(fact))
+            padv = {'ignore': [J(pol0[s]) - J(polh[20][s]) for s in ps], 5: [J(polh[5][s]) - J(polh[20][s]) for s in ps]} if ps else None
+            cells[(tau, op)] = dict(adv=adv, padv=padv, events=events, tj=tj, tdiff=tdiff, ntrain=len(fact), ntest=len(test_seeds),
+                                    per=len(events) / max(1, len(fact)), jtrain20=st.mean(J(f) for f in fact.values()))
     if not cells: print('no complete cells yet'); return
     # Empirical-Bayes prior variance of the true advantages, across all (τ, operator, arm) estimates.
     est = [(k, a, *ci(c['adv'][a])) for k, c in cells.items() for a in ('ignore', 5)]
@@ -71,10 +78,12 @@ def main(d, lam=10.0):
     print(f'J = pilot damage + {lam:g} × drones lost. Advantage d = J(arm) − J(default 20 s hold); negative = the arm is better.')
     print(f'Empirical-Bayes prior SD of true advantages across {len(est)} cell-arms: {math.sqrt(A2):.1f} J')
 
-    def choose(c, rule, idx=None):
+    def choose(c, rule, idx=None, src='adv'):
+        if src == 'hybrid': src = 'adv' if c['per'] <= 2 else 'padv'
+        if c.get(src) is None: return None
         best, bestv = 20, 0.0
         for a in ('ignore', 5):
-            x = c['adv'][a] if idx is None else [c['adv'][a][i] for i in idx]
+            x = c[src][a] if idx is None else [c[src][a][i] for i in idx]
             m, se = ci(x)
             if rule == 'raw': v = m
             elif rule == 'shrunk': v = m * A2 / (A2 + se * se) if A2 + se * se > 0 else 0.0
@@ -94,39 +103,50 @@ def main(d, lam=10.0):
         for o, near, a in c['events']: byo[o].append(a)
         print('   value of trusting one override (ignored − held), by order: ' + '; '.join(f"{o} {st.mean(v):+.1f} (n={len(v)})" for o, v in sorted(byo.items(), key=lambda x: -len(x[1])) if len(v) >= 5))
         picks = {r: choose(c, r) for r in ('raw', 'shrunk', 'conservative')}
+        if c['padv']:
+            for a in ('ignore', 5):
+                m, se = ci(c['padv'][a]); tm, tse = c['tdiff'][a]
+                print(f"   policy-level {str(a) + (' s' if a == 5 else ''):<7} training {m:+6.1f} [{m - 1.96 * se:+6.1f}, {m + 1.96 * se:+6.1f}];   test {tm:+6.1f}")
+            for r in ('raw', 'shrunk', 'conservative'): picks['policy ' + r] = choose(c, r, src='padv')
+            picks['hybrid'] = choose(c, 'raw', src='hybrid')
         best = min(ARMS, key=c['tj'].get)
         print('   test J by arm: ' + '  '.join(f"{a}: {c['tj'][a]:6.1f}" for a in ARMS) + f";  best: {best};  picks: " + ', '.join(f"{r} → {p}" for r, p in picks.items()))
         c['picks'] = picks; c['best'] = best
     # Calibration of the trust record: regress test effect on training estimate.
-    xs = [m for m, *_ in calib]; ys = [t for _, t, *_ in calib]
-    mx, my = st.mean(xs), st.mean(ys); sxx = sum((x - mx) ** 2 for x in xs)
-    slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sxx if sxx else float('nan')
-    print(f"\nCalibration: test effect vs training estimate over {len(xs)} cell-arms: slope {slope:.2f}, intercept {my - slope * mx:+.1f}, correlation {st.correlation(xs, ys):+.2f}")
+    def calib_line(name, pairs):
+        xs = [m for m, _ in pairs]; ys = [t for _, t in pairs]
+        mx, my = st.mean(xs), st.mean(ys); sxx = sum((x - mx) ** 2 for x in xs)
+        slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sxx if sxx else float('nan')
+        print(f"   {name:<34} slope {slope:.2f}, intercept {my - slope * mx:+.1f}, correlation {st.correlation(xs, ys):+.2f} ({len(xs)} cell-arms)")
+    print('\nCalibration: test effect vs training estimate')
+    calib_line('per-override record (all operators)', [(m, t) for m, t, *_ in calib])
+    calib_line('per-override, panicky + anticipatory', [(ci(c['adv'][a])[0], c['tdiff'][a][0]) for (tau, op), c in cells.items() if op != 2 for a in ('ignore', 5)])
+    if all(c['padv'] for c in cells.values()):
+        calib_line('policy-level record (all operators)', [(ci(c['padv'][a])[0], c['tdiff'][a][0]) for c in cells.values() for a in ('ignore', 5)])
     print('\nPolicies on the test engagements (mean J over operators):')
-    for tau in taus:
-        cs = [cells[(tau, op)] for op in OPS if (tau, op) in cells]
-        if len(cs) < 3: continue
+    names = list(next(iter(cells.values()))['picks'].keys())
+    for tau in list(taus) + ['all']:
+        cs = [c for (t, op), c in cells.items() if tau == 'all' or t == tau]
         f = lambda pick: st.mean(c['tj'][pick(c)] for c in cs)
-        print(f"   τ = {tau}: raw {f(lambda c: c['picks']['raw']):6.1f}   shrunk {f(lambda c: c['picks']['shrunk']):6.1f}   conservative {f(lambda c: c['picks']['conservative']):6.1f}   "
-              f"always 20 s {f(lambda c: 20):6.1f}   always 5 s {f(lambda c: 5):6.1f}   always ignore {f(lambda c: 'ignore'):6.1f}   hindsight {f(lambda c: c['best']):6.1f}")
+        parts = [f"{n} {f(lambda c, n=n: c['picks'][n]):6.1f}" for n in names if all(c['picks'].get(n) is not None for c in cs)]
+        parts += [f"always 20 s {f(lambda c: 20):6.1f}", f"always 5 s {f(lambda c: 5):6.1f}", f"always ignore {f(lambda c: 'ignore'):6.1f}", f"hindsight {f(lambda c: c['best']):6.1f}"]
+        print(f"   τ = {tau}: " + '   '.join(parts))
     allc = list(cells.values())
-    g = lambda pick: st.mean(c['tj'][pick(c)] for c in allc)
-    print(f"   all: raw {g(lambda c: c['picks']['raw']):6.1f}   shrunk {g(lambda c: c['picks']['shrunk']):6.1f}   conservative {g(lambda c: c['picks']['conservative']):6.1f}   "
-          f"always 20 s {g(lambda c: 20):6.1f}   always 5 s {g(lambda c: 5):6.1f}   always ignore {g(lambda c: 'ignore'):6.1f}   hindsight {g(lambda c: c['best']):6.1f}")
     # Learning curves: regret vs number of training engagements (300 resamples without replacement).
     rng = random.Random(11)
     print('\nLearning curve: mean regret on test (J above the hindsight-best arm), averaged over cells')
     for n in (20, 50, 100, 200, 400):
         out = {}
-        for rule in ('raw', 'shrunk', 'conservative'):
+        for rule, src in (('raw', 'adv'), ('shrunk', 'adv'), ('conservative', 'adv'), ('raw', 'padv'), ('shrunk', 'padv'), ('conservative', 'padv')):
             regs = []
             for c in allc:
-                N = len(c['adv']['ignore'])
+                if c.get(src) is None: continue
+                N = len(c[src]['ignore'])
                 if n > N: continue
                 for _ in range(100 if n < N else 1):
                     idx = rng.sample(range(N), n)
-                    regs.append(c['tj'][choose(c, rule, idx)] - c['tj'][c['best']])
-            out[rule] = st.mean(regs) if regs else float('nan')
+                    regs.append(c['tj'][choose(c, rule, idx, src)] - c['tj'][c['best']])
+            out[('policy ' if src == 'padv' else '') + rule] = st.mean(regs) if regs else float('nan')
         print(f"   n = {n:>3}: " + '   '.join(f"{r} {v:+5.1f}" for r, v in out.items()))
 
 
