@@ -1320,6 +1320,67 @@ To see what switching is worth, three simulated pilots were added to the Swarm L
 - **Erratic switching does no measurable harm** (+1.0 [−1.0, +3.1], 7 switches per fight), so allowing switches is safe even for a restless operator.
 - **For the human study:** switching is worth offering mainly when the starting choice was one screen and the attack evolves. Its real interest is behavioural (when do people switch, and does it reveal a different λ than their first choice?), which only the human study can answer.
 
+## 31. The Boyd Cycle (OODA loop): measuring the wing's decision loop
+
+John Boyd's OODA loop (observe, orient, decide, act) is the most quoted model of decision-making in conflict: whoever cycles faster gets "inside" the opponent's loop. Boyd's own late version (*The Essence of Winning and Losing*, 28 June 1995) puts **orientation** at the centre and is not a simple circle. Speed matters because it lets you change the situation faster than the opponent can re-orient, not for its own sake (*Patterns of Conflict*, 1986; Osinga 2007). The model is also easy to stretch over anything. Brehmer's dynamic OODA loop (DOODA, 2005) argues that it needs explicit delays and dynamics to say anything testable. This section does exactly that for the testbed: it turns the loop into measured phase times and tests hypotheses that could fail. Designs and primary tests were committed before the runs (`docs/PREREGISTRATION.md`, third 2026-11-29 batch); the analysis is `analysis/ooda.py`.
+
+### The testbed's loops, phase by phase
+
+- **Observe:** until now every agent read the true state of the world. A new optional sensor model (T3 below) gives the automation radar-like tracks instead.
+- **Orient:** the split screen's clustering of locust bearings, the threat-aware rule's urgency (size ÷ time to arrival), the drones' beliefs against the wing's intent, and on the human side the operator's value of a drone λ (sections 13–14).
+- **Decide:** the levels of automation (manual, consent, veto, adaptive) are a dial on who owns this phase; the value-of-drones selector is an explicit decision rule.
+- **Act:** flight dynamics and weapons (below), the drones' transit to their slots, and the re-tasking dead time τ (section 15).
+- **The enemy's loops are degenerate:** locusts go from observe to act at 60 Hz (proportional navigation) with no orientation or decision, and raiders re-pick a target every 2–4 s. An enemy that orients is added in T4.
+
+### Act capability: energy-maneuverability envelopes
+
+Boyd's other legacy is energy-maneuverability theory (with Christie, in the 1960s): compare fighters by excess power and turn performance across the speed range. Without aerodynamics the envelopes here are simple: acceleration is the engine's, and a sustained turn needs a sideways acceleration V·ω from the lateral thrusters, limited by their thrust, by the G limit and, for the crewed fighter, by the pilot's 6 g tolerance (`analysis/em_diagram.py`, from `src/config.js`):
+
+| Class | Acceleration | Top speed | Sustained turn acceleration | Turn rate at top speed | Turn radius | 180° reversal |
+|---|---|---|---|---|---|---|
+| Crewed fighter | 40 m/s² | 140 m/s | 59 m/s² (6.0 g, the pilot's limit) | 24°/s | 333 m | 7.5 s |
+| Raider | 36 m/s² | 125 m/s | 60 m/s² (6.1 g) | 28°/s | 260 m | 6.5 s |
+| Wing drone | 60 m/s² | 170 m/s | 150 m/s² (15.3 g) | 51°/s | 193 m | 3.6 s |
+| Locust | 60 m/s² | 165 m/s | 130 m/s² (13.3 g) | 45°/s | 209 m | 4.0 s |
+
+- **Only the drones can out-act the swarm, and only just:** at top speed a drone turns 1.12 times as fast as a locust; the crewed fighter turns about half as fast (0.53) and cannot out-manoeuvre locusts at all, which is why the screen exists.
+- **The crewed fighter is limited by its pilot, not its airframe** (the thrusters could give 7.1 g); a drone out-turns a raider almost two to one (1.84).
+
+### T2. How long the loop takes (descriptive)
+
+The automation's response to the late swarm (8 drones, 4 raiders, 32 locusts arriving 25 s in), seeds 20001–20200, median times:
+
+| Phase | Ideal comms | Degraded comms |
+|---|---|---|
+| Observe → orient: first locust within 2.5 km → 4 locusts within the 1.8 km trigger | 3.8 s | 3.4 s |
+| Orient → decide: trigger → screen order | 0.2 s | 0.2 s |
+| Decide → delivered to every drone | 0.0 s | 1.3 s |
+| Act: delivered → screen on station (≥ 80% of drones within 150 m of their slots) | 7.6 s | 8.5 s |
+| Order → first locust within 300 m of the pilot | 8.5 s | 7.1 s |
+| First detection → first locust within 300 m | 14.2 s | 11.7 s |
+
+- **The decision is fast; the action is slow.** The automation decides within 0.2 s of its trigger, but the drones need about 7.6 s to reach their slots, so the screen is complete only about 1–2 s before the swarm arrives. (The "on station" criterion is strict and was met in only a quarter of fights; the other times rest on all 197.)
+- **Degraded comms add about 1.3 s to delivery and change nothing else measurable** (J(10) 140.5 vs 144.6). This is the implicit-guidance reading of section 5's null: drones act on standing intent, so a C2 delay is a small part of a loop dominated by transit time.
+
+### T1. The value of tempo: a delay costs, an advance does not pay (pre-registered, confirmed)
+
+Because every engagement is deterministic, the same fight can be re-run with **only the automation's screen decision moved** by Δt, everything else unchanged. Moving it by 0 s reproduced the factual fight in 391 of 391 cases. Seeds 20001–20200, ΔJ(10) against Δt = 0 (the decision is evaluated about every 0.52 s, so the realized shift is given):
+
+| Shift asked (realized) | τ = 0: ΔJ(10) | Pilot lost | τ = 2 s: ΔJ(10) | Pilot lost |
+|---|---|---|---|---|
+| −4 s (−3.1 s) | +3.1 [−6.7, +12.9] | 25% | −4.7 [−12.0, +2.5] | 30% |
+| −2 s (−1.6 s) | +6.2 [−3.4, +15.8] | 29% | −2.1 [−10.6, +6.4] | 32% |
+| 0 | 0 | 27% | 0 | 31% |
+| +1 s (+1.0 s) | +0.6 [−8.9, +10.2] | 28% | **+10.2 [+1.1, +19.4]** | 34% |
+| +2 s (+2.1 s) | +7.8 [−2.6, +18.2] | 31% | **+16.1 [+6.6, +25.6]** | 38% |
+| +3 s (+3.1 s) | **+20.2 [+9.4, +30.9]** | 36% | **+20.1 [+10.1, +30.1]** | 40% |
+| +4 s (+4.1 s) | **+20.1 [+9.2, +31.0]** | 40% | **+19.4 [+9.4, +29.4]** | 39% |
+
+- **Primary (H1): confirmed.** The asymmetry A = [J(+4) − J(0)] − [J(0) − J(−4)] was **+23.2 [+5.6, +40.8]** at τ = 0: a 4 s delay costs about 20 points of J(10) and raises pilot losses from 27% to 40%, while deciding 3 s earlier gains nothing.
+- **The cost has a threshold, and T2 says where it is.** At τ = 0 the curve is flat up to +1 s and jumps at +2 to +3 s: the 1–2 s of slack between the screen being complete and the swarm arriving. Faster than the swarm's kinematics requires has no value; slower is expensive. This is tempo set by the threat's *kinematics*, not by any enemy cognition, because the enemy has none.
+- **A slower Act phase moves the threshold forward.** With a 2 s re-tasking dead time the slack is gone: even a 1 s delay costs (+10.2), and deciding earlier helps a little (−4.7 at −3 s, not significant), as dead-time compensation did in section 15. The secondary prediction (ΔJ(−2) < 0 at τ = 2 s) was −2.1 [−10.6, +6.4]: right sign, not significant.
+- **"Where tempo matters" (H3) is only partly answered:** almost every fight changes somewhere when the decision moves (151 of 197 seeds, because small changes grow chaotically), but the *cost* appears only beyond the threshold. Mapping several decisions per fight remains to be done.
+
 ## Other observations
 
 - **Crewed–uncrewed asymmetry.** Drones (20 g, 3.5 m radius) are rarely lost to raiders (≤ 0.4 per engagement) and score about 90% of raider kills, while the human pilot is limited to 9 g and can black out.
