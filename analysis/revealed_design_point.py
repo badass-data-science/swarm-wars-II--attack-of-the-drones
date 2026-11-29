@@ -17,6 +17,7 @@ import os
 import random
 import sys
 from collections import defaultdict
+from collections.abc import Callable
 
 POLICY = {4: 'urgency', 3: 'threat', 0: 'single'}
 # name: (drones, locusts, Swarm Lab `set` string, condition fields for the design)
@@ -141,7 +142,7 @@ def replicate(d):
 
 if __name__ == '__main__':
     args = sys.argv[1:]
-    cmds = {'candidates': candidates, 'choose': choose, 'replicate': replicate}
+    cmds: dict[str, Callable[..., object]] = {'candidates': candidates, 'choose': choose, 'replicate': replicate}
     if len(args) == 2 and args[0] in cmds:
         cmds[args[0]](args[1])
     else:
