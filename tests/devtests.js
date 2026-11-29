@@ -296,3 +296,41 @@ export async function spectateEquiv(game) {
   return { cases: out, allEqual: out.every((x) => x.equal) };
 }
 
+
+/**
+ * Counterfactual study replays (policy-level trust for human operators). Fly a short
+ * LOA study session with scripted wing orders, then re-simulate every stored trial
+ * open-loop: unchanged (must reproduce the stored result exactly), with every wing
+ * order removed, and with every order held 5 s.
+ */
+export function studyCounterfactual(game) {
+  game.startStudy('5', PROTOCOLS['loa-4level']);
+  const st = game.study; st.download = () => {};
+  const orders = { 600: 'squadAttack', 1500: 'squadDefend', 2400: 'squadDefend', 4200: 'squadFormUp' };
+  let guard = 0;
+  while (!st.done && guard++ < 6) {
+    game.startStudyTrial();
+    let n = 0;
+    while (game.mode === 'playing' && n++ < 200 * 60) {
+      const o = orders[game.world.tick];
+      if (o) game._act(o);
+      game.input.axes.pitch = Math.sin(game.world.tick / 90) * 0.4; // keep the pilot moving
+      game.simStep(1 / 60);
+    }
+    game.input.axes.pitch = 0;
+    if (game.mode === 'dead') { game._deadTimer = 0; game.frame(performance.now()); }
+    st.recordTLX({ mental: 50, physical: 20, temporal: 50, performance: 40, effort: 50, frustration: 30 }, '');
+  }
+  const b = st.bundle();
+  const trials = b.trials.map((t) => {
+    const same = game.counterfactualReplay(t.replay);
+    const drop = game.counterfactualReplay(t.replay, { dropSquad: true });
+    const h5 = game.counterfactualReplay(t.replay, { hold: 5 });
+    return { cond: t.condition.id, commands: t.replay.actions.filter((a) => a.type.startsWith('squad')).length,
+      stored: { damage: t.result.damageTaken, dronesLost: t.result.dronesLost }, same: { damage: same.damageTaken, dronesLost: same.dronesLost, verified: same.verified },
+      drop: { damage: drop.damageTaken, dronesLost: drop.dronesLost }, hold5: { damage: h5.damageTaken, dronesLost: h5.dronesLost } };
+  });
+  const reproduces = trials.every((t) => t.same.verified === true && t.same.damage === t.stored.damage && t.same.dronesLost === t.stored.dronesLost);
+  const dropChanges = trials.some((t) => t.drop.damage !== t.stored.damage || t.drop.dronesLost !== t.stored.dronesLost);
+  return { trials, reproduces, dropChanges, ok: reproduces && dropChanges && trials.every((t) => t.commands > 0) };
+}

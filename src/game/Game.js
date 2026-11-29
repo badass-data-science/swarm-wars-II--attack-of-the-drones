@@ -672,6 +672,31 @@ export class Game {
     if (w.tick >= end + 180) { this.mode = 'replayEnd'; this.menus.showReplayMenu(true); }
   }
 
+  /**
+   * Counterfactual re-simulation of a recorded run (trust calibration from study replays).
+   * The pilot's recorded controls play back open-loop: they cannot react to the changed
+   * situation, which is the approximation this method rests on (validated in the Swarm Lab,
+   * docs/FINDINGS.md section 20). Options: dropSquad removes every wing order; hold (s) gives
+   * every replayed order that override hold. Runs headless to the recorded end tick (or
+   * until the pilot is destroyed) and returns the run's metrics over that window.
+   * With no options it reproduces the recorded run exactly (`verified`).
+   */
+  counterfactualReplay(recording, { dropSquad = false, hold = null } = {}) {
+    const rec = Recording.fromJSON(JSON.parse(JSON.stringify(recording)));
+    const study = this.study; this.study = null;
+    this.startGame({ replay: rec });
+    if (hold !== null && this.squad) { this.squad.overrideHold = hold; this.squad.holdNow = hold; }
+    const w = this.world, h = 1 / CONFIG.simHz, end = rec.endTick ?? rec.controls.length;
+    while (w.tick < end && this.player && this.player.alive) {
+      for (const a of rec.actions) if (a.tick === w.tick && !(dropSquad && a.type.startsWith('squad'))) this._act(a.type);
+      this.simStep(h);
+    }
+    const out = { ...this.runResult('counterfactual'), endTick: w.tick, dropSquad, hold };
+    if (!dropSquad && hold === null) out.verified = rec.endHash ? stateHash(w) === rec.endHash : null;
+    this.replay = null; this.mode = 'menu'; this.study = study;
+    return out;
+  }
+
   _verifyReplay() {
     this._verified = true;
     const rec = this.replay;

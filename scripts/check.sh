@@ -11,6 +11,7 @@ step "replay determinism";    out=$(scripts/smoke.sh "&wing=8&comms=degraded&aut
 step "autopilot student (Flight School completable)"; scripts/devtest.sh school >/dev/null && echo ok || { scripts/devtest.sh school; fail=1; }
 step "study session (4 trials, TLX, bundle replay determinism)"; scripts/devtest.sh study > .smoke/study.json; grep -q '"replayVerified": true' .smoke/study.json && grep -q '"allDroneValue": true' .smoke/study.json && echo ok || { echo FAIL; fail=1; }
 step "revealed drone-value protocol (choices, splits, replays)"; scripts/devtest.sh studyRevealed > .smoke/revealed.json; grep -q '"ok": true' .smoke/revealed.json && echo ok || { echo FAIL; fail=1; }
+step "counterfactual study replays (open-loop, orders removed / held 5 s)"; scripts/devtest.sh studyCounterfactual | grep -q '"ok": true' && echo ok || { echo FAIL; fail=1; }
 step "LOA study protocol";     scripts/devtest.sh studyLOA | grep -q '"replayVerified": true' && echo ok || { echo FAIL; fail=1; }
 step "counterfactual branch replays deterministically"; scripts/devtest.sh branch | grep -q '"replayVerified": true' && echo ok || { echo FAIL; fail=1; }
 step "spectated trial == headless lab trial"; scripts/devtest.sh spectateEquiv | grep -q '"allEqual": true' && echo ok || { echo FAIL; fail=1; }

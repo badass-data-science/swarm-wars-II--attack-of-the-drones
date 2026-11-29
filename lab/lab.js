@@ -62,9 +62,41 @@ async function runBranches(d) {
   document.body.append(tr);
 }
 
+/**
+ * ?openLoop=1: open-loop counterfactuals, as available for a human study replay. For every
+ * seed, run the factual engagement while recording the leader's controls, then replay it
+ * with those controls open-loop (the pilot cannot react) and the operator's recorded orders
+ * re-issued at the same ticks: arm 'ignore' = no orders; a number = every order held that
+ * many seconds (?olArms=ignore,5,20; 20 reproduces the factual run exactly).
+ */
+async function runOpenLoop(d) {
+  const arms = (q.get('olArms') || 'ignore,5,20').split(',').map((a) => (a === 'ignore' ? a : parseFloat(a)));
+  const rows = [];
+  const t0 = performance.now();
+  const summary = (r) => ({ outcome: r.outcome, time: +r.time.toFixed(2), leaderDamage: +r.leaderDamage.toFixed(2), dronesLost: r.dronesLost, overrides: r.overrides });
+  const play = async (opts) => { const tr = createTrial(opts); while (!tr.step(1200)) await new Promise((r) => setTimeout(r, 0)); return tr.result(); };
+  for (const s of seedIdx(d.seeds)) {
+    const base = { ...d, drones: d.drones[0], order: d.orders[0], comms: d.comms[0], seed: seedOf(s) };
+    for (const [k, v] of FIXED) SWEEPABLE[k].apply(base, v);
+    const f = await play({ ...base, recordLeader: true });
+    rows.push({ seed: base.seed, arm: 'factual', ...summary(f), ticks: f.leaderControls.length });
+    const script = f.overrideLog.map((e) => ({ tick: e.tick, cmds: e.cmds }));
+    for (const arm of arms) {
+      const r = await play({ ...base, overrideOperator: 'none', leaderControls: f.leaderControls, scriptedCommands: arm === 'ignore' ? [] : script, scriptedHold: arm === 'ignore' ? null : arm });
+      rows.push({ seed: base.seed, arm, ...summary(r) });
+    }
+    $('progress').textContent = `seed ${s}/${d.seeds}, ${rows.length} runs (${((performance.now() - t0) / 1000).toFixed(1)} s)`;
+  }
+  $('progress').textContent += '  — done';
+  const tr = document.createElement('pre');
+  tr.id = 'labtrials'; tr.style.display = 'none'; tr.textContent = JSON.stringify(rows);
+  document.body.append(tr);
+}
+
 async function run() {
   const d = design();
   if (q.has('branchOverrides')) { await runBranches(d); return; }
+  if (q.has('openLoop')) { await runOpenLoop(d); return; }
   trials = [];
   const cells = [];
   const sweep = d.sweepParam && d.sweepValues.length ? d.sweepValues : [null];
