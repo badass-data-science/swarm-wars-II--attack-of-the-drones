@@ -16,6 +16,7 @@ J(λ) = pilot damage + λ·drones lost; the pre-registered λ is 10.
 """
 import json, math, os, statistics as st, sys
 from collections import defaultdict
+from collections.abc import Callable
 
 SCEN = ['A8', 'A12', 'A18', 'E', 'C', 'D', 'S5', 'B', 'S20']
 LABEL = {'A8': '3 groups, 8 drones', 'A12': '3 groups, 12 drones', 'A18': '3 groups, 18 drones', 'E': 'uneven 50/25/25',
@@ -135,4 +136,5 @@ def test(d):
 
 if __name__ == '__main__':
     a = sys.argv[1:]
-    {'train': train, 'choose': choose, 'test': test}.get(a[0] if a else '', lambda *_: print(__doc__))(*a[1:])
+    cmds: dict[str, Callable[..., object]] = {'train': train, 'choose': choose, 'test': test}
+    cmds.get(a[0] if a else '', lambda *_: print(__doc__))(*a[1:])

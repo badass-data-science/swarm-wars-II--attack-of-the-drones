@@ -16,6 +16,7 @@ J(λ) = pilot damage + λ·drones lost.
 """
 import json, math, os, statistics as st, sys
 from collections import defaultdict
+from collections.abc import Callable
 
 SCEN = ['A8', 'A12', 'A18', 'E', 'B', 'C', 'D']
 SCEN_LABEL = {'A8': '3 groups, 8 drones', 'A12': '3 groups, 12 drones', 'A18': '3 groups, 18 drones', 'E': 'uneven 50/25/25',
@@ -150,7 +151,6 @@ def grid(d, quiet=False):
 
 def test(d):
     choice = grid(d, quiet=True)
-    T = {s: load(d, f't_{s}_') for s in SCEN}
     # t_<s>_fix: splitRule 0,3,4 (sweep 0/3/4); t_<s>_val: droneValue λ (sweep = λ); t_<s>_tim_<i>: chosen timing rules (sweep = H, label in file)
     fix = {s: load(d, f't_{s}_fix') for s in SCEN}; val = {s: load(d, f't_{s}_val') for s in SCEN}
     tim = defaultdict(dict)
@@ -163,7 +163,7 @@ def test(d):
     print(f'A3. Test on fresh seeds (5001–5080): {len(ok)} scenarios')
     if not ok: return
     units = [(s, seed) for s in ok for seed in sorted(fix[s][0])]
-    print(f"   fixed policies, pooled: " + '   '.join(f"{n} {st.mean(fix[s][k][seed]['leaderDamage'] for s, seed in units):.1f} / {st.mean(fix[s][k][seed]['dronesLost'] for s, seed in units):.2f}" for k, n in ((0, 'single'), (3, 'threat-aware'), (4, 'urgency split'))))
+    print("   fixed policies, pooled: " + '   '.join(f"{n} {st.mean(fix[s][k][seed]['leaderDamage'] for s, seed in units):.1f} / {st.mean(fix[s][k][seed]['dronesLost'] for s, seed in units):.2f}" for k, n in ((0, 'single'), (3, 'threat-aware'), (4, 'urgency split'))))
     flt = {s: load(d, f't_{s}_flt') for s in SCEN}
     if all(6 in flt[s] for s in ok):
         print('   Confirmation of A1 on fresh seeds (timing filters only = horizon 15 s + overlap 6 s, no size filter):')
@@ -231,4 +231,5 @@ def choices(d):
 
 if __name__ == '__main__':
     a = sys.argv[1:]
-    {'decompose': decompose, 'grid': grid, 'test': test, 'choices': choices, 'breaks': breaks}.get(a[0] if a else '', lambda *_: print(__doc__))(*a[1:])
+    cmds: dict[str, Callable[..., object]] = {'decompose': decompose, 'grid': grid, 'test': test, 'choices': choices, 'breaks': breaks}
+    cmds.get(a[0] if a else '', lambda *_: print(__doc__))(*a[1:])
