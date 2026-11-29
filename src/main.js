@@ -112,9 +112,12 @@ if (params.has('devtest') && window.__game) {
     const name = params.get('devtest');
     /** @type {Map<string, (game: any) => any>} */
     const tests = new Map(Object.entries(m).filter(([, v]) => typeof v === 'function'));
-    const fn = tests.get(name) || null;
     Promise.resolve()
-      .then(() => { if (!fn) throw new Error(`unknown devtest "${name}"`); return fn(window.__game); })
+      .then(() => {
+        const fn = tests.get(name);
+        if (typeof fn !== 'function') throw new Error(`unknown devtest "${name}"`);
+        return fn(window.__game);
+      })
       .catch((e) => ({ error: String(e && e.stack || e) }))
       .then((out) => {
         const pre = document.createElement('pre'); pre.id = 'devtest'; pre.textContent = JSON.stringify(out); document.body.append(pre);
