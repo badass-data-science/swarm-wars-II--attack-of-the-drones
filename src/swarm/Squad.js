@@ -128,6 +128,12 @@ export class Squad {
     // The wing's sensor picture: hostiles beyond trackRange are ignored by the threat axis and the split
     // screen's clustering (was a fixed 2500 m; FINDINGS §25 varies it).
     this.trackRange = 2500;
+    // Optional track picture for the automation (FINDINGS §31): hostiles within trackRange are scanned every
+    // trackPeriod s (all at once, like a radar sweep) with Gaussian position noise trackNoise m per axis from
+    // the 'tracks' stream; between scans each track is extrapolated at constant velocity. The adaptive
+    // policy, the threat axis and the split screen then act on tracks, not truth. 0 = perfect, current picture.
+    this.trackPeriod = 0; this.trackNoise = 0;
+    this._tracks = new Map(); this._nextScan = 0; this._trackRng = world.stream('tracks'); this._pictureTick = -1; this._pictureList = null;
     // Optional sensor model for the split screen (FINDINGS §25): each locust is detected only sensorDelay·X s
     // after it first comes within contactRange, X ~ Exp(1) drawn per locust from its own stream. 0 = instant.
     this.sensorDelay = 0;
@@ -378,6 +384,41 @@ export class Squad {
   /** Drones whose belief matches the current intent. */
   get synced() { return this.alive.filter((d) => d.belief && d.belief.version === this.version).length; }
 
+  /**
+   * The automation's picture of the hostiles: the true ships (trackPeriod 0) or one persistent track per
+   * scanned hostile, extrapolated at constant velocity from its last scan. Cached per tick.
+   */
+  _picture(hostiles) {
+    if (!(this.trackPeriod > 0)) return hostiles;
+    const w = this.world, t = w.time;
+    if (this._pictureTick === w.tick) return this._pictureList;
+    if (t >= this._nextScan) {
+      const L = this.leader.position, sig = this.trackNoise, rng = this._trackRng;
+      const gauss = () => Math.sqrt(-2 * Math.log(1 - rng.next())) * Math.cos(2 * Math.PI * rng.next());
+      for (const h of hostiles) {
+        if (h.position.distanceTo(L) > this.trackRange) continue;
+        let tr = this._tracks.get(h);
+        if (!tr) {
+          tr = { ref: h, kind: h.kind, t: t, p: new THREE.Vector3(), v: new THREE.Vector3(), position: new THREE.Vector3(), velocity: new THREE.Vector3(), controller: h.controller };
+          Object.defineProperty(tr, 'alive', { get: () => h.alive });
+          this._tracks.set(h, tr);
+        }
+        tr.t = t; tr.p.copy(h.position); tr.v.copy(h.velocity);
+        if (sig > 0) tr.p.x += sig * gauss(), tr.p.y += sig * gauss(), tr.p.z += sig * gauss();
+      }
+      this._nextScan = t + this.trackPeriod;
+    }
+    const list = [];
+    for (const [h, tr] of this._tracks) {
+      if (!h.alive) { this._tracks.delete(h); continue; }
+      tr.position.copy(tr.p).addScaledVector(tr.v, t - tr.t);
+      tr.velocity.copy(tr.v);
+      list.push(tr);
+    }
+    this._pictureTick = w.tick; this._pictureList = list;
+    return list;
+  }
+
   _updateThreatAxis(hostiles) {
     const L = this.leader.position;
     _u.set(0, 0, 0); let w = 0;
@@ -520,7 +561,7 @@ export class Squad {
   /** The adaptive policy's recommendation, or null if it matches the current order. */
   _recommend() {
     const L = this.leader.position;
-    const hostiles = this.world.hostilesOf(this.leader.team);
+    const hostiles = this._picture(this.world.hostilesOf(this.leader.team));
     // Dead-time compensation (optional): with re-tasking delay τ, start screening a swarm
     // leadSpeed·τ earlier, i.e. the distance it closes while the drones re-task.
     const trigger = this.swarmTrigger + this.retaskLeadSpeed * Math.max(0, this.retaskDelay);
@@ -611,8 +652,9 @@ export class Squad {
     this.assignments.clear();
     if (!this.leader.alive) return;
     const hostiles = this.world.hostilesOf(this.leader.team);
-    this._updateThreatAxis(hostiles);
-    this._updateScreenSplit(hostiles);
+    const picture = this._picture(hostiles);   // tracks (optional) for the automation's situation picture
+    this._updateThreatAxis(picture);
+    this._updateScreenSplit(picture);
     const drones = this.alive;
     if (!hostiles.length || !drones.length) return;
     const L = this.leader.position;

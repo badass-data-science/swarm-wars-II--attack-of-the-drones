@@ -161,6 +161,9 @@ export const SWEEPABLE = {
     label: 'value-of-drones per-group threshold rule (ablation): λ = pilot damage points per drone',
     apply: (o, v) => { o.screenSplit = true; o.screenSplitMin = 0; o.screenSplitRule = 'valueThreshold'; o.droneValue = v; }
   },
+  trackPeriod: { label: 'automation sensor: track scan period (s; 0 = perfect, current picture)', apply: (o, v) => { o.trackPeriod = v; } },
+  trackNoise: { label: 'automation sensor: track position noise per axis (m, Gaussian; with trackPeriod)', apply: (o, v) => { o.trackNoise = v; } },
+  feint: { label: 'orienting enemy: the last locust group re-routes through the weakest disk this many s after the split forms (< 0 = off)', apply: (o, v) => { o.feint = v; } },
   splitCommit: { label: 'split commitment: a group keeps its disk once given one (0/1)', apply: (o, v) => { o.splitCommit = !!v; } },
   swarmSideShare: { label: 'share of locusts in the last (side) group, rest even (0 = even groups)', apply: (o, v) => { o.swarmSideShare = v; } },
   swarmMainShare: { label: 'share of locusts in the main group (0 = even groups)', apply: (o, v) => { o.swarmMainShare = v; } },
@@ -311,6 +314,42 @@ class PolicySwitcher {
   }
 }
 
+/**
+ * An orienting enemy (FINDINGS §31): locust group `group` observes the wing and, `delay` s after the wing's
+ * split screen has formed (two or more disks), re-routes every one of its locusts through the weakest other
+ * disk (the one with the fewest drones, not on the group's own bearing): each flies to a point 300 m beyond
+ * that disk, then resumes its attack. It decides once.
+ */
+class FeintPlanner {
+  constructor(world, squad, leader, group, delay) {
+    this.world = world; this.squad = squad; this.leader = leader; this.group = group; this.delay = delay;
+    this.since = null; this.firedAt = null; this._via = new THREE.Vector3();
+  }
+  step() {
+    if (this.firedAt !== null) return;
+    const sq = this.squad, t = this.world.time;
+    if (sq.screenAxes.length >= 2) { if (this.since === null) this.since = t; } else this.since = null;
+    if (this.since === null || t - this.since < this.delay) return;
+    const mine = this.world.ships.filter((s) => s.alive && s.swarmGroup === this.group);
+    if (!mine.length) return;
+    const c = new THREE.Vector3();
+    for (const s of mine) c.add(s.position);
+    c.multiplyScalar(1 / mine.length).sub(this.leader.position).normalize();   // the group's own bearing
+    const counts = sq.screenAxes.map(() => 0);
+    for (const [, g] of sq._screenGroup) counts[g.k]++;
+    let k = -1;
+    sq.screenAxes.forEach((u, i) => {
+      if (u.clone().normalize().dot(c) > 0.7) return;   // not its own disk
+      if (k < 0 || counts[i] < counts[k]) k = i;
+    });
+    if (k < 0) return;
+    const u = sq.screenAxes[k].clone().normalize(), R = sq.screenRangeNow() + 300;
+    const via = () => this._via.copy(this.leader.position).addScaledVector(u, R);
+    for (const s of mine) if (s.controller) s.controller.via = via;
+    this.firedAt = +t.toFixed(2);
+  }
+}
+
 class LeaderRecorder {
   constructor(inner) { this.inner = inner; this.controls = []; }
   get target() { return this.inner.target; }
@@ -356,7 +395,7 @@ export function createTrial({
   screenContractAfter = null, swarmAxes = 1, swarmSpread = 360, swarmStagger = 0, screenSplit = false,
   screenSplitMin = 0, screenSplitRule = 'proportional', splitThreat = null, droneValue = null,
   droneValueModel = null, splitCommit = null, swarmMainShare = 0, swarmSideShare = 0, swarmRange = null,
-  contactRange = null, trackRange = null, sensorDelay = null, screenPolicy = null, switchOperator = 0, screenAt = null, overrideHold = null, retaskDelay = null,
+  contactRange = null, trackRange = null, sensorDelay = null, screenPolicy = null, switchOperator = 0, screenAt = null, trackPeriod = 0, trackNoise = 0, feint = null, overrideHold = null, retaskDelay = null,
   retaskLead = null, adaptiveHold = null, overrideOperator = 'none', overrideArms = null, recordLeader = false,
   leaderControls = null, scriptedCommands = null, scriptedHold = null, swarmDelay = 0, safety = null,
   shipCollisions = CONFIG.collisions.ships, maxTime = 180, withAsteroids = true, world: hostWorld = null,
@@ -415,6 +454,8 @@ export function createTrial({
   // Fixed screen policy (revealed drone-value protocol) and an optional simulated mid-fight switcher.
   if (screenPolicy) { squad.screenSplit = true; squad.screenSplitRule = 'value'; squad.screenPolicy = screenPolicy; }
   if (screenAt !== null) squad.screenAt = screenAt;
+  if (trackPeriod > 0) { squad.trackPeriod = trackPeriod; squad.trackNoise = trackNoise || 0; }
+  const feinter = feint !== null && feint >= 0 && locusts && swarmAxes > 1 ? new FeintPlanner(world, squad, leader, Math.round(swarmAxes) - 1, feint) : null;
   const switcher = screenPolicy && switchOperator ? new PolicySwitcher(world, squad, () => m.leaderDamage, switchOperator) : null;
   if (droneValue !== null) squad.droneValue = droneValue;
   if (droneValueModel) Object.assign(squad.droneValueModel, droneValueModel);
@@ -596,6 +637,7 @@ export function createTrial({
         if (operator) operator.step();
         if (overrider) overrider.step();
         if (switcher) switcher.step();
+        if (feinter) feinter.step();
         squad.step(h);
         for (const s of [...world.ships]) if (!s.alive && s !== leader) world.removeShip(s);
         if (leader.pilot) m.maxLeaderStrain = Math.max(m.maxLeaderStrain, leader.pilot.strain);
@@ -637,7 +679,8 @@ export function createTrial({
         leaderHullEnd: Math.max(0, leader.hull), accuracyBlue: m.shots.blue ? m.hits.blue / m.shots.blue : 0,
         accuracyRed: m.shots.red ? m.hits.red / m.shots.red : 0,
         policySwitches: squad.policyLog.length || undefined,
-        ooda: { ...ooda }
+        ooda: { ...ooda },
+        feintAt: feinter ? feinter.firedAt : undefined
       };
     },
   };
