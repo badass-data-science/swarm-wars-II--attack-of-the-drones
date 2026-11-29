@@ -31,6 +31,8 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 | 21 | The seeds are fine. Spread between blocks of seeds is what chance predicts, and results do not depend on run order or on how large the seed numbers are. The earlier conflict between seed sets was sampling noise in a heavy-tailed outcome, made worse by attention to extreme comparisons. Revised estimate: the anticipatory operator is roughly neutral (it was reported as harmful) | 31 fresh blocks, 1,240 seeds: Q = 35.4 on 30 df (p ≈ 0.23); ΔJ −3.6 [−7.8, +0.6]; a pre-registered low-vs-high seed test came out in the opposite direction |
 | 22 | With 400 engagements per operator, a trust record scored at the level of the operator's whole pattern of overrides is calibrated and picks the best hold policy for each operator. It matches the hindsight optimum and beats the 20 s default. Scoring overrides one at a time misjudges an operator who overrides often. Held 20 s, purposeful operators' orders measurably save the pilot | Calibration slope 1.02, correlation 0.89 (one at a time: 0.67, 0.56); test J 136.6 vs hindsight 135.7, default 145.3; panicky operator, pilot lost 28% → 12% at τ = 2 (p < 0.001) |
 | 23 | Study replays can score a person's wing orders: re-simulate each trial with their recorded flying and the orders removed or shortened. Because recorded flying cannot react, this makes any change look 12–16 J worse than it is. With that bias corrected from the Swarm Lab, the replay-based trust record picks hold policies as well as true counterfactuals do, and per-person choices from a few trials beat the default | Open-loop vs true counterfactual: r = 0.78 across cells, bias +12 to +16 J; corrected policy test J 136.1 vs 136.6 (true counterfactual) and 145.3 (default) |
+| 24 | The threat-aware split saves drones by not splitting for groups that arrive later, not by ignoring small groups. The window for "arriving together" works as a single price knob from urgency split to a single screen, and a rule that sets it from the drone value matched the λ selector up to λ = 20 and beat it at λ = 30 | Timing only vs urgency split: −0.95 drones (training) and −1.08 [−1.33, −0.83] (fresh seeds), ΔJ(10) −6.9 [−12.2, −1.7]; λ = 30: ΔJ −10.6 [−17.3, −3.8] vs the selector |
+| 25 | Against a single-direction swarm, the win rate has a sharp threshold in wing size, and the drones needed grow more slowly than the swarm (about locusts^0.68). By 12–16 drones the pilot is safe; more drones only shorten fights and save drones. Losses grow with the swarm, not the wing, and the wing's collective motion shows no transition | 42 cells × 80 paired seeds; one 4-drone step adds 60–82 win-rate points; losses ≈ 0.064 · locusts^1.13 · drones^−0.26 (±0.29) |
 
 ## How the experiments were run
 
@@ -767,6 +769,140 @@ At τ = 0 and τ = 5 the pattern is the same (per person 3–6 J better than the
 - **Study replays can measure what a person's wing orders were worth,** with one important correction. Open-loop replays favour the status quo by roughly 12–16 J in this scenario, because recorded flying cannot react. Compare the counterfactual arms with each other, or apply a lab-derived correction before comparing them with what actually happened.
 - **The tool is ready for the human study.** Run any protocol with adaptive autonomy, then `scripts/counterfactuals.sh` on the bundles and `analysis/human_trust.py bundles`. The open-loop bias for human pilots is probably different from the AI's, since people may adapt differently, so the first human study should check it, for example by having a subset of trials flown twice with the orders disabled.
 
+## 21. Timing-aware split: when the screen should not split
+
+Section 13 left a guess untested: the threat-aware rule loses fewer drones than urgency split because of its timing filters (split only for groups due within 15 s, and only for groups arriving within 6 s of the first), not because it skips small groups. This experiment tests that guess and then asks whether timing alone can be priced: can the timing limits be set from λ, the value of a drone, instead of switching between fixed policies?
+
+Everything below uses the seven attack scenarios of section 12 (2 raiders, 48 locusts, collisions and the safety layer on). The design and the seed sets were fixed before running. The analysis is in `analysis/split_timing.py`.
+
+### Which filter saves drones
+
+The threat-aware rule has three filters that can each be switched on or off: **size** (a group needs at least 4 locusts and 20% of the swarm), **horizon** (it must be due within 15 s) and **overlap** (it must arrive within 6 s of the first group). With all three off, the rule is urgency split; with all three on, it is the threat-aware rule. I ran all eight combinations in the seven scenarios on 80 new seeds (4001–4080), 560 paired engagements per combination.
+
+Pooled over the seven scenarios (pilot damage / drones lost):
+
+| Policy | Damage | Drones lost |
+|---|---|---|
+| Single screen | 69.9 | 2.6 |
+| Urgency split (no filters) | 40.3 | 4.5 |
+| Size filter only | 37.8 | 4.4 |
+| Horizon only | 44.6 | 4.0 |
+| Overlap only | 43.0 | 3.6 |
+| Horizon + overlap ("timing only") | 42.8 | 3.6 |
+| Threat-aware (all three) | 46.1 | 3.7 |
+
+Effect of switching each filter on, averaged over the settings of the other two (paired by scenario and seed, n = 560):
+
+| Filter | Δ pilot damage | Δ drones lost | Break-even λ |
+|---|---|---|---|
+| Size | +1.7 [−0.9, +4.3] | +0.01 [−0.11, +0.13] | none (saves no drones) |
+| Horizon (15 s) | +3.5 [+1.4, +5.6] | −0.24 [−0.33, −0.15] | 14.5 |
+| Overlap (6 s) | +1.9 [−1.5, +5.3] | −0.57 [−0.74, −0.40] | 3.3 |
+
+- **The guess was right: timing saves the drones and size does not.** The size filter saved no drones overall; it helped only in the scenario built for it (a main group with two small ones: −0.65 drones for +8 damage). The overlap filter saved the most, about half a drone per fight at a cost in damage too small to be significant.
+- **The two timing filters overlap in what they do.** Together they save less than the sum of each alone (interaction +0.43 drones [+0.25, +0.62]). Both stop the wing from splitting for a group that is still far behind the first.
+- **"Timing only" keeps the drone savings.** Compared with urgency split it loses 0.95 fewer drones [0.71, 1.20] for +2.5 damage [−2.1, +7.2], so at λ = 10 it is better by ΔJ −7.0 [−12.1, −1.8]. On these seeds, adding the size filter on top made it worse (threat-aware − timing only, ΔJ(10) +4.2 [+0.5, +7.9]), but that part did not hold up on fresh seeds (below).
+- **The cost of the overlap filter is in staggered attacks.** With groups arriving 10 s apart it added +14.5 damage [+6.2, +22.9], the problem section 12 already found. It is the price of not splitting for a later wave.
+
+### Pricing timing
+
+If timing is what saves drones, the timing limits themselves might act as a price knob. I turned the size filter off and ran a grid of horizons H ∈ {5, 10, 15, 25, 40 s, none} and overlaps W ∈ {2, 4, 6, 12 s, none}, on the same training seeds. Pooled pilot damage / drones lost:
+
+| Overlap W \ horizon H | 5 s | 10 s | 15 s | 25 s | 40 s | none |
+|---|---|---|---|---|---|---|
+| 2 s | 65.6 / 2.81 | 60.1 / 3.00 | 57.5 / 3.01 | 57.7 / 2.99 | 57.8 / 2.99 | 57.8 / 2.99 |
+| 4 s | 65.0 / 2.80 | 52.1 / 3.34 | 50.9 / 3.31 | 51.1 / 3.32 | 51.5 / 3.31 | 51.4 / 3.30 |
+| 6 s | 65.3 / 2.83 | 46.3 / 3.48 | 42.8 / 3.59 | 43.1 / 3.59 | 43.0 / 3.60 | 43.0 / 3.59 |
+| 12 s | 65.3 / 2.83 | 43.9 / 3.61 | 44.5 / 4.07 | 43.0 / 4.03 | 42.9 / 4.04 | 43.0 / 4.02 |
+| none | 65.3 / 2.83 | 43.9 / 3.61 | 44.6 / 3.99 | 38.2 / 4.38 | 39.4 / 4.36 | 40.3 / 4.54 |
+
+- **The overlap window is a smooth price knob.** Narrowing it from none to 6, 4 and 2 s moves the wing steadily along the trade-off, from 40 damage / 4.5 drones lost (urgency split) to 58 / 3.0, close to the single screen. The fixed policies of section 13 are points on this one-parameter curve.
+- **The horizon matters much less, as long as it is not too short.** A 5 s horizon is too late to split at all and behaves like a single screen (65 damage / 2.8 drones). From 15 s up, it changes little.
+- **The threat-aware rule is not on the frontier.** Timing only (H = 15 s, W = 6 s) gives 42.8 / 3.59, against threat-aware's 46.1 / 3.7.
+
+For each λ I picked the cell with the lowest pooled J on these training seeds:
+- λ up to 5: H = 25 s, W none (close to urgency split).
+- λ = 7.5–20: H = 15 s, W = 6 s (timing only).
+- λ = 30: no horizon, W = 2 s.
+- λ = 40: H = 5 s, W = 4 s (in effect a single screen).
+
+Every grid cell that matches one of the filter combinations above reproduced it exactly (560 of 560 engagements, four checks).
+
+### Test on fresh seeds
+
+I then ran everything that had been chosen on the training seeds on 80 fresh seeds (5001–5080), again 560 paired engagements per policy: the three fixed policies, the λ selector of section 13 (`droneValue`), timing only, and the timing rule chosen for each λ.
+
+**The main result held.** Timing only against urgency split: −1.08 drones lost [−1.33, −0.83] for +3.9 damage [−1.0, +8.7], ΔJ(10) −6.9 [−12.2, −1.7], almost exactly the training estimate. It saved drones in all seven scenarios. As before, the damage cost was concentrated in staggered attacks (+18.8) and in the main group with two small ones (+18.4).
+
+**The size filter's harm did not.** On fresh seeds timing only and threat-aware were the same: ΔJ(10) +0.1 [−3.6, +3.8], drones lost −0.09 [−0.26, +0.08]. The +4.2 on the training seeds was noise, or the selection effect of section 18. The size filter is neutral, not harmful.
+
+**The priced timing rule against the λ selector** (J = damage + λ × drones lost, pooled; negative = the timing rule is better):
+
+| λ | Timing rule (from training) | Timing rule J | λ selector J | Timing − selector ΔJ |
+|---|---|---|---|---|
+| 0 | H 25 s, no W | 40.1 | 39.6 | +0.5 [−3.0, +3.9] |
+| 5 | H 25 s, no W | 62.7 | 62.0 | +0.6 [−2.9, +4.2] |
+| 10 | H 15 s, W 6 s | 77.5 | 77.4 | +0.1 [−3.6, +3.8] |
+| 20 | H 15 s, W 6 s | 111.6 | 112.4 | −0.8 [−5.4, +3.7] |
+| 30 | no H, W 2 s | 139.8 | 150.4 | **−10.6 [−17.3, −3.8]** |
+| 40 | H 5 s, W 4 s | 173.7 | 176.6 | −2.9 [−10.6, +4.8] |
+
+(λ = 2.5, 7.5 and 15 were also tested and gave the same picture: +0.5, +0.3 and −0.4, none significant.)
+
+- **Up to λ = 20 the timing rule matches the selector.** There it chooses essentially the same policies (urgency split, then timing only, which equals threat-aware on fresh seeds), so nothing is gained.
+- **Between the threat-aware rule and a single screen, it does better.** The selector jumps from threat-aware straight to a single screen at λ ≈ 21. A narrow overlap window (2 s) sits between them, and at λ = 30 it beat the selector by 10.6 points. It also beat the best fixed policy there (threat-aware) by 7.5 [0.3, 14.7]. This is one significant difference out of nine λ values, but it survives a Bonferroni correction (p ≈ 0.002 before correction, about 0.02 after).
+
+### What it means
+
+- **The drones are saved by timing, not by group size.** Not splitting for a group that arrives well after the first is what saves about one drone per fight; ignoring small groups adds nothing on average. That answers the open question from section 13 and explains why the per-group size price failed there.
+- **Timing gives a one-knob price.** The overlap window W runs smoothly from urgency split (no window) through threat-aware (about 6 s) to nearly a single screen (2 s or less). A rule that sets W from λ matches the three-way selector where the selector already works and fills its gap between λ ≈ 20 and 40.
+- **The cost of timing filters is staggered waves.** Every version that saves drones by not splitting for later groups lets more of a staggered attack through. An operator who expects staggered attacks should value drones lower, or override.
+- **Another training-seed effect shrank on fresh seeds.** The apparent harm of the size filter (+4.2) vanished. Fixing the seed sets in advance, as section 18 recommended, is what caught it.
+
+In the game, the λ selector stays as it is. The timing rule is available in the Swarm Lab (`splitFilter`, `splitHorizon`, `splitOverlap`). Making it the `value` rule's behaviour would mean replacing the 21–40 band of the selector with W = 2 s; that is a small, tested change, but I have left it for you to decide.
+
+## 22. Swarm-size scaling: how many drones does a swarm take?
+
+All earlier experiments used one or two wing sizes. This one maps the whole range: wings of 0, 4, 8, … 24 drones against swarms of 8, 16, … 48 locusts, with 2 raiders, a single attack direction, the auto-screen and flak (the default since section 3). Each of the 42 cells ran the same 80 seeds (6001–6080), fixed before running. The questions were whether more drones bring diminishing returns, whether there is a sharp threshold (a "phase transition") in win rate, and whether the wing's collective motion changes with its size. To answer the last one, each trial now records the wing's order parameters once a second: polarization (1 = every drone flying the same way), milling and spread.
+
+### Results
+
+Win rate / pilot lost:
+
+| Drones \ locusts | 8 | 16 | 24 | 32 | 40 | 48 |
+|---|---|---|---|---|---|---|
+| 0 | 4% / 0% | 0% / 36% | 0% / 86% | 0% / 99% | 0% / 99% | 0% / 99% |
+| 4 | 72% / 0% | 60% / 0% | 29% / 0% | 2% / 9% | 1% / 21% | 0% / 38% |
+| 8 | 99% / 0% | 100% / 0% | 95% / 0% | 85% / 0% | 69% / 1% | 29% / 5% |
+| 12 | 100% / 0% | 100% / 0% | 100% / 0% | 100% / 0% | 95% / 1% | 99% / 0% |
+| 16–24 | 100% / 0% | 100% / 0% | 100% / 0% | 100% / 0% | 100% / 0% | 99–100% / 0% |
+
+Pilot damage (of 200) / drones lost:
+
+| Drones \ locusts | 8 | 16 | 24 | 32 | 40 | 48 |
+|---|---|---|---|---|---|---|
+| 0 | 140 / – | 208 / – | 214 / – | 211 / – | 211 / – | 212 / – |
+| 4 | 6 / 0.4 | 5 / 0.8 | 17 / 2.2 | 84 / 3.5 | 109 / 3.6 | 134 / 3.8 |
+| 8 | 1 / 0.5 | 1 / 0.9 | 2 / 1.2 | 6 / 2.2 | 20 / 3.5 | 49 / 5.4 |
+| 12 | 0 / 0.5 | 3 / 0.7 | 2 / 1.0 | 2 / 1.8 | 9 / 2.4 | 7 / 3.0 |
+| 16 | 0 / 0.5 | 1 / 0.8 | 0 / 0.9 | 0 / 1.4 | 1 / 2.1 | 1 / 2.9 |
+| 24 | 0 / 0.4 | 0 / 0.9 | 0 / 0.9 | 0 / 1.2 | 1 / 1.9 | 1 / 2.2 |
+
+- **There is a sharp threshold, not a smooth curve.** For each swarm size, one 4-drone step lifts the win rate by 60–82 percentage points (0 → 4 drones against 8–16 locusts, 4 → 8 against 24–40, 8 → 12 against 48). The 50% win point is at 2.7 drones against 8 locusts and 9.2 drones against 48. Against large swarms, pilot damage follows an S-shape in wing size rather than a curve of diminishing returns: 4 drones barely help against 48 locusts (212 → 134 damage), and 8 more remove almost all of it.
+- **Past the threshold, more drones buy little protection but shorter fights and fewer losses.** From 12–16 drones on, the pilot takes 0–9 damage and is practically never lost. Adding drones then mostly ends fights sooner (against 48 locusts: 148 s with 8 drones, 64 s with 12, 30 s with 24).
+- **Large swarms are not proportionally harder.** The wing size needed for a 50% win grows as roughly locusts^0.68, not in proportion. At the same drone-to-locust ratio, larger fights go better for the drones: at 1 drone per 4 locusts, 4 vs 16 wins 60% of fights, 8 vs 32 wins 85% and 12 vs 48 wins 99%. My guess, not tested, is that flak bursts hit more locusts in a denser swarm.
+- **A bigger wing does not lose more drones; a wing at the threshold loses the most.** With 12 or more drones, losses grow roughly in proportion to the swarm (about locusts^1.1) and fall only weakly with wing size (wing size^−0.26 ± 0.29, not significant). That is not Lanchester's square law, which would predict losses falling in proportion to wing size. It is closer to each locust having a roughly fixed chance of taking a drone with it. A wing just at the threshold is the worst case: 8 drones against 48 locusts lost 5.4 (68% of the wing), and 4 drones against 32 or more locusts lost almost all of them.
+- **So at any price per drone, bring the biggest wing.** Here bringing a drone costs nothing unless it is lost, and a bigger wing loses fewer. So J(λ) = damage + λ × drones lost is lowest for the largest or nearly the largest wing (16–24 drones) at every λ from 0 to 40. A real cost of fielding drones would change this; the threshold tables say where the useful range ends.
+- **The wing's collective motion shows no transition.** Polarization is about 0.9 in short fights against small swarms (the wing is mostly in formation) and settles at 0.71–0.77 once it screens and engages, for every wing size from 8 to 24. The higher polarization of 4-drone wings against large swarms (0.88–0.92) is an artefact: few drones survive, and the average of a few headings is more aligned by chance. The threshold is in the combat outcome, not in how the wing moves.
+
+### What it means
+
+- **A single-direction swarm is solved by about 12 drones with flak.** Beyond that, extra drones only shorten fights and save drones.
+- **The interesting regime for human studies is near the threshold:** 4–8 drones against 24–48 locusts, where one decision decides the fight. The scenario used for the trust and order-switching experiments (8 drones, 32 locusts, 4 raiders) sits there, with 85% wins in this table's simpler setting.
+- **Splitting needs more drones than this.** Sections 9–13 found that three-direction attacks need wings of 12–18 drones to split well, consistent with each disk needing to be past its own threshold.
+
+The analysis is in `analysis/swarm_scaling.py`.
+
 ## Other observations
 
 - **Crewed–uncrewed asymmetry.** Drones (20 g, 3.5 m radius) are rarely lost to raiders (≤ 0.4 per engagement) and score about 90% of raider kills, while the human pilot is limited to 9 g and can black out.
@@ -784,6 +920,6 @@ At τ = 0 and τ = 5 the pattern is the same (per person 3–6 J better than the
 
 1. **Human trust study:** run a protocol with adaptive autonomy with 8–12 participants. Score their wing orders from the replays (`scripts/counterfactuals.sh`, `analysis/human_trust.py`), estimate the human open-loop bias by having some trials flown again with the orders disabled, and test whether a per-person hold chosen from early trials improves later ones.
 2. **Run the revealed drone-value study** with 8–12 participants: compare stated and revealed λ (does what people say match what they choose?), check whether choices drift toward their own experience, and add mid-fight policy switching.
-3. **Timing-aware split rule:** test whether the threat-aware rule's drone savings come from its timing filters (splitting only for groups that are close and arriving together), and if so, price timing rather than group size.
+3. **Timing-priced split in the game:** decide whether the `value` rule should use the overlap window W = 2 s between λ ≈ 21 and 40 instead of jumping to a single screen (section 21), and if so confirm it on a third seed set and with staggered attacks, where timing filters cost the most.
 4. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
-5. **Swarm-size scaling with flak:** drones 0–24 against locusts 8–48, looking for diminishing returns or phase transitions in win rate and wing polarization.
+5. **Scaling with several attack directions:** repeat the section 22 map for two- and three-direction attacks with the split screen, and with a cost for fielding each drone, to find where each disk passes its own threshold.
