@@ -4,7 +4,7 @@
 
 A **testbed for research on human–swarm interaction**, built as a cockpit-view starfighter combat game that runs in the browser. You fly a crewed fighter *and* an accompanying drone swarm from inside the cockpit. The simulation is physically grounded (rigid-body Newtonian dynamics, closed-loop flight control, human G-tolerance), deterministic per seed, and records telemetry for analysis.
 
-*There was no Swarm Wars I. The Secret Lab™ skipped straight to the sequel, on the theory that sequels get bigger budgets.*
+*There was no Swarm Wars I. Our Heroine's Secret Lab™ skipped straight to the sequel, on the theory that sequels get bigger budgets.*
 
 The graphics aren't fancy--this is for science!
 
