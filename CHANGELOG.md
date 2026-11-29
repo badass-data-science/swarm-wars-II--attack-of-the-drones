@@ -5,6 +5,7 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 ## 2026-11-28
 
 ### Added
+- Counterfactual study replays: `scripts/counterfactuals.sh` re-simulates each trial in study bundles with the participant's wing orders removed, or with every order held 5 s, keeping their recorded flying. `analysis/human_trust.py` turns the results into a per-participant trust record and suggested hold policy. Validated in the Swarm Lab (`?openLoop=1`), which showed the replays favour what actually happened by about 12–16 J unless corrected (docs/FINDINGS.md section 20).
 - Pooled trust calibration (docs/FINDINGS.md section 19): with 400 engagements per operator, a trust record that replays each engagement with all of an operator's overrides ignored or shortened picks a near-optimal hold policy; `analysis/trust_pooled.py`.
 - Swarm Lab options `seedStride` (use seeds spread far apart instead of consecutive ones) and `seedOrder=reverse` (run seeds in reverse order), and `analysis/seed_heterogeneity.py`, used to check that independent seed sets agree within chance (docs/FINDINGS.md section 18).
 - Trust calibration by counterfactual replay: the Swarm Lab can replay every operator override with the override ignored, held 5 s or held 20 s (`?branchOverrides=1`), to measure what each one was worth. `analysis/trust_calibration.py` builds a per-operator trust record and tests the resulting policy on new engagements (docs/FINDINGS.md section 17). `scripts/check.sh` now verifies that these replays reproduce the original run.

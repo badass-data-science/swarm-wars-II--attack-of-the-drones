@@ -102,6 +102,23 @@ if (params.has('devtest') && window.__game) {
   });
 }
 
+// ?counterfactuals=path/to/bundle.json: re-simulate every trial of a study bundle open-loop
+// (unchanged, wing orders removed, every order held 5 s) and write the results into the DOM
+// (scripts/counterfactuals.sh; analysis/human_trust.py).
+if (params.has('counterfactuals') && window.__game) {
+  fetch(params.get('counterfactuals')).then((r) => r.json()).then((b) => {
+    const g = window.__game;
+    const rows = b.trials.filter((t) => t.replay).map((t) => {
+      const run = (o) => { const r = g.counterfactualReplay(t.replay, o); return { damage: r.damageTaken, dronesLost: r.dronesLost, survived: r.survived, verified: r.verified }; };
+      return { participant: b.participant, protocol: b.protocol.name, index: t.index, condition: t.condition.id, autonomy: t.condition.autonomy,
+        commands: t.replay.actions.filter((a) => a.type.startsWith('squad')).length,
+        factual: { damage: t.result.damageTaken, dronesLost: t.result.dronesLost, survived: t.result.survived },
+        same: run({}), drop: run({ dropSquad: true }), hold5: run({ hold: 5 }) };
+    });
+    const pre = document.createElement('pre'); pre.id = 'counterfactuals'; pre.textContent = JSON.stringify(rows); document.body.append(pre);
+  }).catch((e) => { const pre = document.createElement('pre'); pre.id = 'counterfactuals'; pre.textContent = JSON.stringify({ error: String(e) }); document.body.append(pre); });
+}
+
 // ?selftest: after a few seconds, write a JSON status report into the DOM
 // (read by scripts/smoke.sh via headless Chromium --dump-dom).
 if (params.has('selftest')) {

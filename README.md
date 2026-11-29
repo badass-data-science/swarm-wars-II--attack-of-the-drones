@@ -268,6 +268,8 @@ protocol for human–swarm interaction experiments:
   re-simulated later to compute new metrics. Data is also auto-saved to
   localStorage.
 
+**What were a participant's wing orders worth?** `scripts/counterfactuals.sh bundles/*.json > cf.json` re-simulates every trial with that person's wing orders removed, or with every order held 5 s, keeping their recorded flying. `python3 analysis/human_trust.py bundles cf.json` then reports each participant's trust record and suggested hold policy. Recorded flying can't react to the change, so these replays favour what actually happened; see docs/FINDINGS.md section 20 before using them for decisions.
+
 Participants should complete Flight School first. `scripts/devtest.sh study`
 runs a whole simulated session as a check.
 
