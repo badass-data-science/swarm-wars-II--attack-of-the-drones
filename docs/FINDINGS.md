@@ -1359,7 +1359,7 @@ The automation's response to the late swarm (8 drones, 4 raiders, 32 locusts arr
 | Order → first locust within 300 m of the pilot | 8.5 s | 7.1 s |
 | First detection → first locust within 300 m | 14.2 s | 11.7 s |
 
-- **The decision is fast; the action is slow.** The automation decides within 0.2 s of its trigger, but the drones need about 7.6 s to reach their slots, so the screen is complete only about 1–2 s before the swarm arrives. (The "on station" criterion is strict and was met in only a quarter of fights; the other times rest on all 197.)
+- **The decision is fast; the action is slow.** The automation decides within 0.2 s of its trigger, but the drones need about 7.6 s to reach their slots, so the screen is complete only about 1–2 s before the swarm arrives. (The "on station" criterion is strict and was met in only 49 of 197 fights with ideal comms, so the act time rests on those fights; the other times on nearly all 197.)
 - **Degraded comms add about 1.3 s to delivery and change nothing else measurable** (J(10) 140.5 vs 144.6). This is the implicit-guidance reading of section 5's null: drones act on standing intent, so a C2 delay is a small part of a loop dominated by transit time.
 
 ### T1. The value of tempo: a delay costs, an advance does not pay (pre-registered, confirmed)

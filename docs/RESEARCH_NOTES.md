@@ -1788,3 +1788,55 @@ G = 4 s − off unless stated; ΔJ(10) with 95% CIs.
    counterfactually). **Implemented:** replays can be branched at any tick
    (`Game.branchFromReplay`). Fork at the override tick and fly, or script, the
    alternative. Both branches share the exact prefix state.
+
+## 7. The Boyd Cycle (OODA loop)
+
+Results in FINDINGS §31; pre-registrations in docs/PREREGISTRATION.md (third 2026-11-29 batch);
+analysis `analysis/ooda.py` and `analysis/em_diagram.py`.
+
+### 7.1 Framing
+
+Boyd's loop (observe, orient, decide, act; *Patterns of Conflict*, 1986; *The Essence of Winning and
+Losing*, 28 June 1995; Osinga, *Science, Strategy and War*, 2007) is made operational here as measured
+phase times and dose–response tests, following Brehmer's argument (the dynamic OODA loop, 10th ICCRTS,
+2005) that the model needs explicit delays to be testable. Related work: Parasuraman, Sheridan and
+Wickens (2000, IEEE Trans. SMC-A 30(3)) on types and levels of automation by information-processing
+stage; Endsley (1995, Human Factors 37(1)) on situation awareness; Olsen and Goodrich (2003, PERMIS) on
+neglect tolerance and fan-out, and Olsen and Wood (2004, CHI) on fan-out; Walker et al. (2012, IEEE SMC)
+on neglect benevolence in human–swarm control.
+
+### 7.2 Models added
+
+- *Value-of-tempo shift* (`Squad.screenAt`, Swarm Lab `?tempoShift=`): the adaptive policy's first
+  swarm-response decision is suppressed before t0 + Δt and forced at it (0.01 s tolerance); t0 is the
+  factual decision time of the same seed. Δt = 0 reproduces the factual run exactly (check.sh). The
+  automation evaluates every 31 ticks (≈ 0.517 s: `_assignTimer` is reset, not accumulated), so a
+  requested shift is realized at the next evaluation.
+- *Phase timestamps* (`result.ooda`; trial rows with `?ooda=1`): detect (a locust within `trackRange`),
+  trigger (≥ 4 within `swarmTrigger`), order (first `squadAuto` swarm response), delivered (`synced` =
+  all alive), onStation (≥ 80% of screening drones within 150 m of `slotFor`), arrival (a locust within
+  300 m of the leader); sampled at 10 Hz, read-only.
+- *Track picture* (`Squad.trackPeriod` = T, `trackNoise` = σ; off by default): hostiles within
+  `trackRange` are scanned every T s (all at once), each scan adds N(0, σ²) per axis from the 'tracks'
+  stream, and between scans the track is extrapolated at constant velocity: x̂(t) = x(t_k) + v(t_k)(t − t_k).
+  The adaptive policy, the threat axis and the split screen use the tracks; drones' own targeting does not.
+- *Orienting enemy* (Swarm Lab `feint` = d s, off by default): `FeintPlanner` watches the wing; d s after
+  the split screen forms (≥ 2 disks) the last locust group is given a waypoint 300 m beyond the weakest
+  other disk (fewest drones, not on its own bearing; `LocustController.via`), reached within 250 m, after
+  which it resumes its attack. It decides once.
+- *Energy-maneuverability* (analysis only): a = accel; sustained turn acceleration a_t = min(lateral,
+  gLimit·g, pilot tolerance·g); ω(V) = min(pitchRate, a_t / V); corner speed V* = a_t / pitchRate.
+
+### 7.3 Results
+
+- *EM:* turn rate at top speed 24°/s (crewed fighter, pilot-limited at 6 g), 28°/s (raider), 51°/s
+  (drone), 45°/s (locust); drone/locust 1.12, fighter/locust 0.53, drone/raider 1.84.
+- *T2 (late swarm, seeds 20001–20200, medians):* detect → trigger 3.8 s, trigger → order 0.2 s, order →
+  delivered 0.0 s (degraded comms 1.3 s), delivered → on station 7.6 s (n = 49 meeting the criterion),
+  order → first arrival 8.5 s, detect → arrival 14.2 s. Degraded comms: J(10) 140.5 vs 144.6.
+- *T1 (seeds 20001–20200, 197 / 194 seeds with a decision):* ΔJ(10) vs Δt = 0 at τ = 0: −3.1 s +3.1,
+  −1.6 s +6.2, +1.0 s +0.6, +2.1 s +7.8, +3.1 s +20.2 [+9.4, +30.9], +4.1 s +20.1 [+9.2, +31.0]; pilot
+  lost 25% → 27% → 40%. Primary asymmetry A = +23.2 [+5.6, +40.8] (confirmed). τ = 2 s: −2.9 s −4.7
+  [−12.0, +2.5], +1.0 s +10.2 [+1.1, +19.4], +2.1 s +16.1, +3.1 s +20.1; A = +14.7 [+0.7, +28.7].
+  Interpretation: the cost of delay sets in when it exceeds the slack between "screen complete" and
+  "swarm arrives" (≈ 1–2 s at τ = 0; none at τ = 2 s): a kinematic tempo threshold (H1).
