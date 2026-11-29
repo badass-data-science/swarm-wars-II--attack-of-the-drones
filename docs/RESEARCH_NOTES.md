@@ -179,6 +179,14 @@ All results use paired seeds with common random numbers. Details are in §4.
     A later wave appears ≈ 1.5–1.7 km out (≈ 11 s warning, estimate), so
     only a release at first sight (L = H ≥ 25 s) helped (training), at
     +0.9 drones in simultaneous attacks.
+23. **A new-contact release fixes staggered attacks.** Groups with ≥ 50%
+    of their locusts first seen > 2 s after the fight's first contact get a
+    disk at once; others keep the timing filters. Pre-registered (no tuning)
+    on seeds 9001–9160, 4 staggered scenarios, 640 paired engagements: vs
+    timing only ΔJ(10) −4.9 [−9.0, −0.7], Δdamage −7.2 [−11.1, −3.3], pilot
+    saved/lost 13/2 (p = 0.007); replicated on 10001–10160: −4.3 [−8.1,
+    −0.4]. Identical to timing only in 960/960 simultaneous engagements;
+    equal to urgency split in staggered ones (−0.8 [−2.5, +0.9]).
 
 ## 1. Purpose
 
@@ -1490,6 +1498,35 @@ population 145.4, 145.0, 143.8, 142.8; one policy for all = always 20 s
   removes the overlap filter's savings in simultaneous attacks. Next: a
   new-contact rule with persistent cluster identity.
 
+### New-contact split (`analysis/new_contact.py`)
+
+- **Rule.** `Squad._firstSeen` records each locust's first time within
+  2500 m; `_contactT0` is the fight's first contact (reset when no locust
+  is in range). A locust is new if first seen > t0 + G; a cluster with
+  n_new ≥ n/2 bypasses the size, horizon and overlap filters
+  (`splitThreat.newContact` = G; Swarm Lab `splitNewContact`). G = 0
+  reproduces the base rule trial for trial; a unit test covers it.
+- **Design (fixed before running).** G = 2 s, no tuning. Ten scenarios
+  (§12's seven + staggered 5, 15, 20 s; 3 groups, 12 drones), seeds
+  9001–9160, 1,600 paired engagements per policy; replication on
+  10001–10160 for the staggered four. Primary: new contact (timing-only
+  base: W = 6 s, H = 15 s, no size filter) − timing only, ΔJ(10), staggered.
+- **Results.** Pooled damage / lost, staggered | simultaneous: single 48.5 /
+  2.39 | 65.6 / 2.60; urgency 38.3 / 2.87 | 37.9 / 4.62; threat-aware 46.6
+  / 2.53 | 40.9 / 3.50; timing only 44.9 / 2.62 | 42.0 / 3.47; new contact
+  37.7 / 2.85 | 42.0 / 3.47; threat-aware + new contact 37.9 / 2.87 | 40.9
+  / 3.50. Primary −4.9 [−9.0, −0.7] (Δdamage −7.2, Δlost +0.23 [+0.08,
+  +0.38]); replication −4.3 [−8.1, −0.4] (Δdamage −6.0, Δlost +0.17).
+  Threat-aware + new contact − threat-aware, staggered: −5.3 [−9.7, −0.8],
+  replication −2.7 [−6.8, +1.4]. By stagger, Δdamage vs timing only: 5 s
+  −10.8 / −9.8, 10 s −13.3 / −7.5, 15 s −2.7 / −3.0, 20 s −1.9 / −3.8
+  (test / replication).
+- **Interpretation.** First-sight commitment is the only early enough
+  release (§23), and first-seen time separates new waves from distant
+  known groups, so the rule takes urgency split's behaviour in staggered
+  attacks and the timing filters' in simultaneous ones. Untested: a sensor
+  that detects parts of a known group late.
+
 ## 5. Limitations
 
 - Space flight has no aerodynamics, so turn performance is set by thruster
@@ -1546,8 +1583,11 @@ population 145.4, 145.0, 143.8, 142.8; one policy for all = always 20 s
    so the four-band rule is opt-in.
 1f. ~~Staggered attacks, late release~~: **done, negative** (§4). A
    time-to-arrival release is too late (≈ 11 s warning). Next: a
-   new-contact rule (a disk for groups that appear mid-fight) with
-   persistent cluster identity.
+   new-contact rule (a disk for groups that appear mid-fight).
+1g. ~~New-contact split~~: **done, positive, replicated** (§4). Next:
+   decide whether it is on by default for the threat-aware and value
+   rules; test with a sensor model that detects parts of known groups
+   late.
 2. ~~Order-switching cost~~: **done** (§4). Re-tasking dead time, dead-time
    compensation and override hold × operator type.
 2a. ~~Adaptive override hold~~: **done, negative** (§4). An

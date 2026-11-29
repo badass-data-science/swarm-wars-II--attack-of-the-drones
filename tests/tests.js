@@ -254,6 +254,23 @@ test('Value-of-drones selector: λ picks urgency split, threat-aware or single s
   const [p1, n1] = at(10); ok(p1 === 'threat' && n1 === 0, 'λ = 10: threat-aware ignores the decoy → single disk');
   const [p2, n2] = at(30); ok(p2 === 'single' && n2 === 0, 'λ = 30: single screen');
 });
+test('New-contact split: a group that appears mid-fight gets a disk at once; the same groups present from the start do not', () => {
+  const run = (staggered) => {
+    const { w, mk } = miniWorld();
+    const L = mk('blue', 'leader', 0);
+    const ds = Array.from({ length: 12 }, (_, i) => mk('blue', 'drone', 10 + i));
+    const group = (x, n) => { for (let i = 0; i < n; i++) { const h = mk('red', 'locust', x + Math.sign(x) * i * 5); h.velocity.set(-Math.sign(x) * 120, 0, 0); } };
+    const sq = new Squad(w, L); ds.forEach((d) => sq.add(d)); sq.screenSplit = true; sq.screenSplitRule = 'threat'; sq.setOrder('screen');
+    sq.splitThreat = { ...sq.splitThreat, minShare: 0, minN: 1, horizon: 15, overlap: 6, newContact: 2 };
+    group(800, 10);                                  // τ ≈ 6.7 s
+    if (!staggered) group(-2400, 10);                // τ ≈ 20 s: outside the 6 s overlap and the 15 s horizon
+    sq._updateScreenSplit(w.hostilesOf('blue'));
+    if (staggered) { w.time = 5; group(-2400, 10); sq._updateScreenSplit(w.hostilesOf('blue')); }
+    return sq.screenAxes.length;
+  };
+  ok(run(false) === 0, 'both groups visible from the start: the far one waits (single screen)');
+  ok(run(true) === 2, 'the far group appears 5 s into the fight: new contact → its own disk');
+});
 test('Value-of-drones selector, four bands: between threat-aware and single screen, split only for groups arriving within 2 s', () => {
   const setup = (groups, lam) => {
     const { w, mk } = miniWorld();
