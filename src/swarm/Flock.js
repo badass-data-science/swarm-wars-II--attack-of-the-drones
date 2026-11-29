@@ -20,7 +20,10 @@ export class Flock {
   constructor(world, params = {}) {
     this.world = world;
     this.members = [];
-    this.p = { neighborRadius: 90, sepRadius: 22, wPursuit: 1.0, wSep: 1.6, wAli: 0.5, wCoh: 0.35, blastDamage: 18, blastRadius: 8, terminalRange: 450, navGain: 4, ...params };
+    this.p = {
+      neighborRadius: 90, sepRadius: 22, wPursuit: 1.0, wSep: 1.6, wAli: 0.5, wCoh: 0.35, blastDamage: 18,
+      blastRadius: 8, terminalRange: 450, navGain: 4, ...params
+    };
   }
   add(ship) { this.members.push(ship); ship.flock = this; }
   get alive() { return this.members.filter((m) => m.alive); }

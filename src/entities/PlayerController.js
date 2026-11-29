@@ -2,6 +2,10 @@
 import { emptyControls } from './Ship.js';
 import { clamp } from '../core/math.js';
 
+/**
+ * The player's fighter: stick axes pass straight through; throttle is absolute (throttle axis) or integrated
+ * at 0.7 per second (buttons or a rate axis); the afterburner burns fuel and forces full throttle.
+ */
 export class PlayerController {
   constructor(input) {
     this.input = input;
@@ -14,6 +18,7 @@ export class PlayerController {
     this.fullHold = 0; // seconds throttle-up held at 100% (→ afterburner, Ace Combat-style)
   }
 
+  /** Build this tick's controls from the input state (all neutral while disabled, e.g. in menus). */
   update(ship, dt) {
     const i = this.input, c = this.controls;
     if (!this.enabled) { c.pitch = c.yaw = c.roll = 0; c.firePrimary = c.fireSecondary = false; c.boost = false; c.throttle = this.throttle; return c; }

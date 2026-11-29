@@ -1,6 +1,6 @@
 // A Ship is a body (flight model, health, weapons) plus a controller that
-// produces controls each tick. Player, enemies and future drones are all Ships
-// with different controllers. Controllers implement: update(ship, dt) -> controls.
+// produces controls each tick. The player, raiders, wing drones and locusts are all
+// Ships with different controllers. Controllers implement: update(ship, dt) -> controls.
 import * as THREE from 'three';
 import { FlightModel } from '../flight/FlightModel.js';
 import { Pilot } from '../flight/Pilot.js';
@@ -8,16 +8,21 @@ import { Pilot } from '../flight/Pilot.js';
 let nextId = 1;
 const _v = new THREE.Vector3();
 
+/** Controls with every input neutral (see AGENTS.md for the sign conventions). */
 export function emptyControls() {
   return { pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, firePrimary: false, fireSecondary: false };
 }
 
+/**
+ * Any craft in the world: the player, raiders, wing drones and locusts. Health is a regenerating shield
+ * over a hull (shield regenerates after shieldRegenDelay s without damage); a crewed ship also has a Pilot.
+ */
 export class Ship {
   constructor({ world, team, kind, name, stats, mesh = null, controller = null, pilot = null }) {
     this.id = nextId++;
     this.world = world;
-    this.team = team;            // 'blue' (player + future drones) | 'red'
-    this.kind = kind;            // 'player' | 'raider' | ... (future: 'drone')
+    this.team = team;            // 'blue' (player, Swarm Lab leader, wing drones) | 'red' (raiders, locusts)
+    this.kind = kind;            // 'player' | 'leader' | 'raider' | 'drone' | 'locust' | 'target' (Flight School)
     this.name = name || `${kind}-${this.id}`;
     this.object = new THREE.Object3D();
     if (mesh) this.object.add(mesh);
@@ -48,6 +53,7 @@ export class Ship {
     return out.copy(worldPoint).sub(this.object.position).applyQuaternion(_q.copy(this.object.quaternion).invert());
   }
 
+  /** One simulation step: controller → (G-LOC override) → flight model → pilot strain → weapons → shield regen. */
   step(dt) {
     if (!this.alive) return;
     if (this.controller) this.controls = this.controller.update(this, dt) || this.controls;
@@ -67,6 +73,7 @@ export class Ship {
     }
   }
 
+  /** Take damage: the shield absorbs first, the rest hits the hull; destroyed at hull ≤ 0. Emits shipDamaged. */
   applyDamage(amount, source, point) {
     if (!this.alive) return;
     this.sinceDamage = 0;
@@ -83,6 +90,7 @@ export class Ship {
     if (this.hull <= 0) this.destroy(source);
   }
 
+  /** Mark the ship dead (once) and emit shipDestroyed with the source credited for the kill. */
   destroy(source) {
     if (!this.alive) return;
     this.alive = false;

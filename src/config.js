@@ -113,9 +113,18 @@ export const CONFIG = {
 
   // Difficulty presets. Multipliers apply to enemies unless noted.
   difficulty: {
-    trainee: { label: 'Trainee', skillCap: 0.25, enemyDamage: 0.35, enemyFireRate: 0.5, enemySpeed: 0.8, first: 1, perWave: 1, max: 4, playerShieldRegen: 2.5, pilotTolerance: 8, autoTarget: true },
-    normal: { label: 'Normal', skillCap: 0.95, enemyDamage: 1, enemyFireRate: 1, enemySpeed: 1, first: 3, perWave: 1, max: 12, playerShieldRegen: 1, pilotTolerance: 6, autoTarget: false },
-    ace: { label: 'Ace', skillCap: 1, enemyDamage: 1.35, enemyFireRate: 1.25, enemySpeed: 1.08, first: 4, perWave: 2, max: 16, playerShieldRegen: 0.8, pilotTolerance: 6, autoTarget: false, skillBonus: 0.2 },
+    trainee: {
+      label: 'Trainee', skillCap: 0.25, enemyDamage: 0.35, enemyFireRate: 0.5, enemySpeed: 0.8, first: 1,
+      perWave: 1, max: 4, playerShieldRegen: 2.5, pilotTolerance: 8, autoTarget: true
+    },
+    normal: {
+      label: 'Normal', skillCap: 0.95, enemyDamage: 1, enemyFireRate: 1, enemySpeed: 1, first: 3, perWave: 1,
+      max: 12, playerShieldRegen: 1, pilotTolerance: 6, autoTarget: false
+    },
+    ace: {
+      label: 'Ace', skillCap: 1, enemyDamage: 1.35, enemyFireRate: 1.25, enemySpeed: 1.08, first: 4,
+      perWave: 2, max: 16, playerShieldRegen: 0.8, pilotTolerance: 6, autoTarget: false, skillBonus: 0.2
+    },
   },
 
   waves: { first: 3, perWave: 1, max: 12, breakTime: 5, spawnMin: 1800, spawnMax: 2600 },

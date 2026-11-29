@@ -5,6 +5,10 @@ import { Rng } from './rng.js';
 import { ProjectileSystem } from '../combat/Projectiles.js';
 import { CONFIG } from '../config.js';
 
+/**
+ * The simulated world: ships, obstacles, projectiles, the event bus and the seeded random numbers (world.rng
+ * for scenario draws, world.stream(key) for per-agent streams). step(dt) is one simulation tick.
+ */
 export class World {
   constructor(scene, seed = 1) {
     this.scene = scene;
@@ -29,6 +33,7 @@ export class World {
     return new Rng(h);
   }
 
+  /** Add a ship (and its 3D object) and emit shipSpawned. */
   addShip(ship) {
     this.ships.push(ship);
     this.scene.add(ship.object);
@@ -36,15 +41,18 @@ export class World {
     return ship;
   }
 
+  /** Remove a ship and its 3D object. */
   removeShip(ship) {
     const i = this.ships.indexOf(ship);
     if (i >= 0) this.ships.splice(i, 1);
     this.scene.remove(ship.object);
   }
 
+  /** Living ships of a team / of every other team. */
   shipsOfTeam(team) { return this.ships.filter((s) => s.alive && s.team === team); }
   hostilesOf(team) { return this.ships.filter((s) => s.alive && s.team !== team); }
 
+  /** One tick: every ship, then projectiles, then ship–obstacle and (if enabled) ship–ship collisions. */
   step(dt) {
     this.time += dt;
     this.tick++;
@@ -89,6 +97,10 @@ export class World {
     }
   }
 
+  /**
+   * Asteroid contact: push the ship out to the surface, bounce it (normal velocity reversed at 0.6
+   * restitution, then speed halved) and damage it 0.6 per m/s of impact speed above 15 m/s.
+   */
   _collideObstacles() {
     for (const s of this.ships) {
       if (!s.alive) continue;
@@ -113,6 +125,7 @@ export class World {
     }
   }
 
+  /** Remove every ship and projectile (new scenario). */
   clearShips() {
     for (const s of [...this.ships]) this.removeShip(s);
     this.projectiles.clear();
