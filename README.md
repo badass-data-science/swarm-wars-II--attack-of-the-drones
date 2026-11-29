@@ -1,5 +1,7 @@
 # Swarm Wars II: Attack of the Drones
 
+[![CI](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/actions/workflows/ci.yml) [![Last commit](https://img.shields.io/github/last-commit/badass-data-science/swarm-wars-II--attack-of-the-drones/main)](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/commits/main) ![No build step](https://img.shields.io/badge/build-none%20(static%20ES%20modules)-informational) ![Three.js r170](https://img.shields.io/badge/Three.js-r170%20(vendored)-black?logo=threedotjs) ![Analysis: Python stdlib](https://img.shields.io/badge/analysis-Python%20stdlib-3776AB?logo=python&logoColor=white)
+
 *There was no Swarm Wars I. The Secret Lab™ skipped straight to the sequel, on the theory that sequels get bigger budgets.*
 
 A cockpit-view starfighter combat game that runs in the browser, built as a **testbed for research on human–swarm interaction**. You fly a crewed fighter from inside the cockpit with a USB joystick or gamepad. The simulation is physically grounded (rigid-body Newtonian dynamics, closed-loop flight control, human G-tolerance), deterministic per seed, and records telemetry for analysis.
@@ -418,6 +420,8 @@ scripts/test.sh    # unit tests (physics, control, pilot model, input), headless
 scripts/smoke.sh   # boots the game headless, prints an error/status report, saves .smoke/smoke.png
 scripts/devtest.sh school   # "autopilot student" completes every Flight School lesson via the input layer
 ```
+
+**Continuous integration.** GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `main` and every pull request: first the unit tests and a compile check of the analysis scripts, then the full `scripts/check.sh` suite in headless Chrome. The suite's logs and screenshots (`.smoke/`) are uploaded as a build artifact, so a failure can be inspected without rerunning it. The CI badge at the top shows the state of `main`.
 
 ## Is the browser fast enough?
 

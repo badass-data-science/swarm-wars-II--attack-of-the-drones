@@ -14,6 +14,8 @@ SI units, reproducibility and telemetry over arcade hacks.
   a Swarm Lab run. Gate commits on its exit code, as in
   `if scripts/check.sh > .smoke/check.log 2>&1; then git commit …; fi`.
   Never pipe it through `tail` (that masks failures).
+- **CI** (`.github/workflows/ci.yml`) runs the unit tests, then `scripts/check.sh`,
+  on every push to `main` and every pull request. Keep it green.
 - `scripts/serve.sh`: static server (no build step). ES modules plus an import map.
 - `scripts/test.sh`: headless unit tests (`tests/tests.js`). **Keep these passing.**
 - `scripts/smoke.sh [query] [outdir]`: headless boot. It prints the `?selftest` JSON
