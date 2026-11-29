@@ -1086,7 +1086,7 @@ At the lab default a late wave launches inside tracking range, so the rule can g
 
 ## 25. New contact across the game's spawn range, and the detection question
 
-Section 24 showed the new-contact rule helping against staggered attacks at the lab's default geometry (about 2.3–2.45 km from the pilot), found no gain when waves launched 3.0–3.5 km out, and traced that to detection. Three questions were left: does the rule hold across the game's own spawn range (1.8–2.6 km), does a longer detection range bring the gain back farther out, and why do waves arriving together hurt the pilot less farther out? The designs, seed sets and primary tests were committed before any run (`docs/PREREGISTRATION.md`, 2026-11-29). All runs use the threat-aware split, the ten scenarios of section 24, and compare new contact (G = 4 s) with the rule off on the same seeds. A new Swarm Lab option, `trackRange`, sets the wing's sensor range for the threat axis and the split screen's clustering (until now a fixed 2,500 m); its default reproduces every earlier trial exactly.
+Section 24 showed the new-contact rule helping against staggered attacks at the lab's default geometry (about 2.3–2.45 km from the pilot), found no gain when waves launched 3.0–3.5 km out, and traced that to detection. Four questions were left: does the rule hold across the game's own spawn range (1.8–2.6 km), does a longer detection range bring the gain back farther out, why do waves arriving together hurt the pilot less farther out, and does the rule misfire when a sensor detects parts of a known wave late? The designs, seed sets and primary tests were committed before any run (`docs/PREREGISTRATION.md`, 2026-11-29). All runs use the threat-aware split, the ten scenarios of section 24, and compare new contact (G = 4 s) with the rule off on the same seeds. A new Swarm Lab option, `trackRange`, sets the wing's sensor range for the threat axis and the split screen's clustering (until now a fixed 2,500 m); its default reproduces every earlier trial exactly.
 
 ### A1. Across the game's spawn range: the rule helps (pre-registered, confirmed)
 
@@ -1132,11 +1132,26 @@ From the per-group diagnostic of the rule-off fights, six simultaneous scenarios
 - **A wave launched together arrives spread out when it starts farther away.** The pilot keeps flying (chasing raiders) for longer before the locusts close in, so the three groups, launched at the same moment from three directions, reach the pilot 18–21 s apart instead of 12 s. The wing then meets them more nearly one at a time, with more drones on each group's bearing when it arrives (8 → 10).
 - **The damage trend is real but not clean.** Locust damage falls from about 43 to 21–36 points; raiders do more harm farther out (1 → 9 points), because the pilot spends longer near them. The 3.0 km value (25) is lower than the 3.4 km one (37), so this is a tendency, not a law.
 
+### A4. A noisier sensor: parts of a known wave detected late
+
+Section 24's concern was a misfire: if some locusts of a wave already in view are detected late, the rule might count them as a new wave and split the screen for them. A new, optional sensor model (`sensorDelay`; off by default) delays each locust's detection by a random time (exponential, mean 0, 2 or 5 s, drawn from its own random stream) after it comes within range. Seeds 15001–15080, 2.2 km, new contact − off:
+
+| Mean detection delay | Staggered | Simultaneous | Simultaneous fights the rule changes |
+|---|---|---|---|
+| 0 s | −1.3 [−7.6, +5.0] | 0.0 (identical) | 0 of 480 |
+| 2 s | 0.0 [−5.7, +5.7] | 0.0 [−1.3, +1.4] | 68 of 480 |
+| 5 s | −5.0 [−10.8, +0.7] | −0.9 [−3.8, +2.0] | 198 of 480 |
+
+- **Primary (no harm in simultaneous attacks at a 5 s delay, upper limit below +2): not met, by a hair.** The upper limit was +2.01. The estimate itself, −0.9, leans the other way, so the misfire happens (the rule changes 198 of 480 fights) but costs nothing measurable on average. The rule did not demonstrate harmlessness to the standard set in advance; it also showed no sign of harm.
+- **The sensor delay itself is what hurts.** With the rule off, a 2 s mean delay raised J(10) in simultaneous attacks by 10.5 [+5.3, +15.7] and a 5 s delay by 21.9 [+15.8, +28.1]: the wing screens late against what it cannot see. Staggered attacks were barely affected (−0.1 and −1.1).
+- **Consequence:** with a realistic, noisier sensor, the 4 s grace period is about the right size; a shorter one would misfire more. If the game ever models detection delay, re-check the grace period against it.
+
 ### What it means
 
 - **The new-contact rule is confirmed where it matters:** across the game's spawn range it saves pilot damage and pilots against staggered attacks at a small drone cost, and it never changes a fight where the waves arrive together. It stays on by default.
 - **Section 24's "no gain beyond tracking range" should be read as "not shown on that seed set".** Pooled with A2, the rule helps a little there too.
 - **No change to the detection range is needed.** `trackRange` stays at 2,500 m; the option remains in the Swarm Lab.
+- **Sensor quality matters more than the rule.** Late detection costs 10–22 J(10) per fight when waves arrive together, whatever the rule; with late detection the rule's harmlessness was not demonstrated to the pre-set standard (upper limit +2.01 vs +2), though its estimate favours it.
 
 ## 27. Confirming the drones-per-disk gate against three attack directions
 
