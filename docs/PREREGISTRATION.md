@@ -80,3 +80,16 @@ Queue: `.smoke/ooda/queue.sh`. Scenario unless stated: the late-swarm engagement
 
 - **Design:** factual runs with `?ooda=1`, comms ideal vs degraded, τ = 0, seeds 20001–20200: time from first detection (a locust within 2.5 km) to the trigger, the order, delivery to every drone, drones on station, and the swarm's arrival.
 - **Analysis:** phase durations and the margin between "on station" and "arrival"; whether degraded comms lengthen delivery (H4 predicts little effect on outcomes, because drones act on standing intent).
+
+### T3. Do key conclusions survive imperfect observation? (Observe)
+
+- **Sensor model:** the automation acts on tracks scanned every T s with 25 m Gaussian noise per axis, extrapolated at constant velocity (`trackPeriod`, `trackNoise`), T ∈ {0 (truth), 1, 2} s. Run from the `ooda-models` branch.
+- **Conclusions re-tested** (seeds 22001–22160 each): (a) screen vs defend against the late swarm (`orders` autoScreen vs auto); (b) threat-aware split vs single screen, 3 simultaneous directions, 12 drones, 48 locusts (`splitRule` 3 vs 0); (c) new contact vs off in staggered attacks (5 s and 10 s), threat-aware base.
+- **Primary:** a conclusion survives if, at T = 2 s, its paired ΔJ(10) keeps its sign and its 95% interval excludes 0. (c) is expected to be underpowered at this seed count (section 25 needed 1,920 engagements); it is reported but not counted as a failure if its interval includes 0 with the right sign.
+
+### T4. An enemy that orients: a feint against the split screen (H5)
+
+- **Design:** 3 simultaneous directions, 48 locusts, 12 drones, threat-aware split, commitment off vs on (`splitCommit`), feint off vs on with an enemy decision delay of 0, 3 or 6 s after the split forms (`feint`: the last group re-routes through the weakest other disk). Seeds 23001–23160.
+- **Primary 1:** the feint hurts the wing: ΔJ(10) feint − none > 0 pooled over delays, commitment off.
+- **Primary 2 (H5):** commitment makes the feint costlier: [feint − none with commitment] − [feint − none without] > 0, pooled over delays.
+- **Secondary:** the feint's cost as a function of its decision delay (the enemy's loop period).
