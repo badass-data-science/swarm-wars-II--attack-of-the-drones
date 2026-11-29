@@ -41,6 +41,9 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 | 31 | A split rule chosen from the scaling map (threat-aware only against ≥ 3 directions with ≥ 8 drones) is the best split rule tested: no drones wasted against two directions, as good as the threat-aware split against three, far better than the gate of 4 | Pre-registered, 7,680 engagements: map − threat-aware (2 directions) ΔJ(10) −3.6 [97.5%: −6.7, −0.4]; map − gate 4 −10.5 [−13.6, −7.5] |
 | 32 | The new-contact rule's missing gain at 1.8 km has no mechanism and is consistent with noise | Heterogeneity across distances p = 0.22 |
 | 33 | Revealed drone-value groundwork: no attack reliably fills the λ 12.75–20.75 gap (E10's break-even 16.25 did not replicate: 25 [13.25, 44.25]); mid-fight policy switching is built, replays exactly, and with simulated pilots neither helps significantly (new wave −3.6 [−8.5, +1.4]) nor harms (erratic +1.0 [−1.0, +3.1]) | Pre-registered; 240 + 7,680 engagements |
+| 34 | Boyd Cycle, value of tempo: delaying the automation's screen decision costs once the delay exceeds the 1–2 s of slack before the swarm arrives; deciding earlier buys nothing. Tempo is set by the threat's kinematics (decide 0.2 s, act ≈ 7.6 s, detection to arrival ≈ 14 s) | Pre-registered, 391 paired counterfactual series: asymmetry A = +23.2 [+5.6, +40.8]; +4 s delay ΔJ(10) +20.1 [+9.2, +31.0] |
+| 35 | Boyd Cycle, observe: the main conclusions (screen vs defend, split vs single, new contact) survive radar-like tracks with 2 s scans and 25 m noise | Pre-registered: ΔJ(10) −28.5, −28.7, −7.9 at a 2 s scan, all intervals excluding 0 |
+| 36 | Boyd Cycle, an orienting enemy: a feint through the weakest disk backfires on the attacker (it costs the enemy tempo), and commitment does not make the wing more exploitable | Pre-registered, both hypotheses failed: feint − none ΔJ(10) −20.0 [−25.4, −14.5]; commitment interaction −5.8 [−12.1, +0.6] |
 
 ## How the experiments were run
 
@@ -1395,6 +1398,28 @@ A new optional sensor model gives the automation radar-like **tracks** instead o
 - **The new-contact rule gains more with coarse tracks** (−7.9 vs −2.3): its first-seen times are robust to scan timing, while the timing filters it complements rely on precise times to arrival. One seed set, so this is a lead rather than a result.
 - **The screen's advantage dips at a 1 s scan and recovers at 2 s**, which is not a monotonic trend and most likely noise.
 
+### T4. An enemy that orients: a feint that backfires (pre-registered, both hypotheses fail)
+
+The locusts never orient, so "getting inside the enemy's loop" could not be tested. A new optional enemy behaviour gives one locust group an orient-and-decide step: a set delay after the wing's split screen forms, the last group **re-routes through the weakest other disk** (the one with the fewest drones), flying to a point 300 m beyond it before resuming its attack (`feint` = the enemy's decision delay). Three simultaneous directions, 48 locusts, 12 drones, threat-aware split, commitment off and on, seeds 23001–23160, ΔJ(10) feint − none:
+
+| Enemy decision delay | Commitment off | Commitment on |
+|---|---|---|
+| 0 s | **−34.4 [−45.3, −23.6]** | **−35.0 [−45.3, −24.8]** |
+| 3 s | **−20.5 [−29.1, −12.0]** | **−38.7 [−47.6, −29.8]** |
+| 6 s | −5.0 [−13.2, +3.2] (fired in 70 of 160) | −3.5 [−13.0, +6.0] (fired in 142 of 160) |
+
+- **Primary 1 (the feint hurts the wing): reversed.** Pooled over delays, the feint *helped* the wing: ΔJ(10) **−20.0 [−25.4, −14.5]**, with 1.0 fewer drones lost and 10 points less pilot damage.
+- **Primary 2 (H5, commitment makes the feint costlier): not supported:** −5.8 [−12.1, +0.6], if anything the other way.
+- **Why:** the re-route is a detour. The feinting group flies across to another disk and then turns in, so it reaches the pilot later and passes through drones on the way; the wing, which re-evaluates every half second, simply follows it. The quicker the enemy re-plans, the more it gives away (−34 at 0 s, −5 at 6 s, when the split has often dissolved before the feint fires). In Boyd's terms, a change of orientation only pays if acting on it costs less time than it gains; here re-orienting costs the attacker tempo against a defender whose decide phase is fast.
+- **What it does not show:** that the wing cannot be out-thought. A better feint (through the gap between disks rather than through a disk, or timed to the wing's re-tasking) is the next thing to test, now that the machinery exists.
+
+### What the Boyd Cycle analysis shows
+
+- **Tempo here is kinematic, and it has a threshold.** The automation's decide phase is fast (0.2 s); the act phase is slow (about 7.6 s to form the screen); the threat sets the clock (about 14 s from detection to arrival). Delays cost only once they eat the 1–2 s of slack, and deciding earlier than needed buys nothing (H1 confirmed). A longer act phase (re-tasking dead time) removes the slack and makes every second count, which is why dead-time compensation worked in section 15.
+- **The conclusions do not rest on perfect observation.** Radar-like tracks with 2 s scans and 25 m noise left the three main conclusions intact (T3).
+- **An enemy that re-orients is not automatically dangerous.** The first orienting enemy lost tempo by re-planning; getting inside a loop requires acting on the new orientation faster than the defender can follow (T4).
+- **The platform's verdict:** good for operationalised, quantitative OODA research (phase timing, counterfactual tempo, nested loops, imperfect observation), because fights are deterministic and decisions can be moved in time. The human-side hypotheses (orientation shaped by values, workload, G-LOC as a loop breaker; H7–H9) need the human study.
+
 ## Other observations
 
 - **Crewed–uncrewed asymmetry.** Drones (20 g, 3.5 m radius) are rarely lost to raiders (≤ 0.4 per engagement) and score about 90% of raider kills, while the human pilot is limited to 9 g and can black out.
@@ -1413,5 +1438,6 @@ A new optional sensor model gives the automation radar-like **tracks** instead o
 1. **Human trust study:** run a protocol with adaptive autonomy with 8–12 participants. Score their wing orders from the replays (`scripts/counterfactuals.sh`, `analysis/human_trust.py`), estimate the human open-loop bias by having some trials flown again with the orders disabled, and test whether a per-person hold chosen from early trials improves later ones.
 2. **Run the revealed drone-value study** with 8–12 participants: compare stated and revealed λ (does what people say match what they choose?), check whether choices drift toward their own experience, and add mid-fight policy switching.
 3. **Revealed drone-value design point:** try the 24 + 12 + 12 attack with 9 drones (between E8's break-even of 12.75 and E10's ~20), measured on the design seeds and replicated on fresh ones before adding it (section 30). Also open: the map rule with an 8-drone wing against three directions, where the threat-aware split protected the pilot slightly better (section 28).
-4. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
-5. **Human studies need participants:** items 1, 2 and 4 are ready to run (protocols, replays and analysis scripts are built and tested) and are waiting for 8–12 participants each; a university human-factors partner could supply participants and ethics review.
+4. **Boyd Cycle follow-ups (section 31):** a better orienting enemy (a feint through the gap between disks, or timed to the wing's re-tasking); a decision-criticality map that shifts every automation decision in a fight, not only the first screen order (H3); and, with participants, the human-side hypotheses (orientation and values, workload, G-LOC as a loop breaker; H7–H9).
+5. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
+6. **Human studies need participants:** items 1, 2 and 4 are ready to run (protocols, replays and analysis scripts are built and tested) and are waiting for 8–12 participants each; a university human-factors partner could supply participants and ethics review.
