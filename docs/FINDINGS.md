@@ -36,6 +36,7 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 | 26 | In staggered attacks, the timing filters that save drones let later waves through, and a late release (a disk once a later group is within 10 s of arriving) does not fix it: the wave appears only about 11 s out. Only a disk committed at first sight protects, and that costs drones in simultaneous attacks | Pre-registered test, 1,440 paired engagements: late release − timing only ΔJ(10) −1.0 [−3.0, +1.0]; staggered, timing only − urgency split Δdamage +10.4 [+5.5, +15.4] |
 | 27 | A new-contact rule fixes staggered attacks when waves appear inside tracking range: give a disk at once to any group that appears after the fight's first contact, and keep the timing filters for groups visible from the start. That is the lab default geometry (2.3–2.45 km from the pilot), inside the game's 1.8–2.6 km spawn range. When waves launch beyond tracking range (3.0–3.5 km) a 2 s grace period misfired, and with 4 s the rule is harmless but gains nothing: late waves are first seen 4.5–8 s after launch, so detection, not assignment, is the likely limit. It is now on by default (4 s) | Lab default: ΔJ(10) −4.9 [−9.0, −0.7], replicated −4.3 and −5.6; 3.0–3.5 km, pre-registered: −0.8 [−2.2, +0.6] |
 | 28 | The new-contact rule is confirmed across the game's spawn range (1.8–2.6 km): it cuts pilot damage and pilot losses against staggered attacks for a small drone cost and never changes fights where waves arrive together. Section 24's null beyond tracking range was most likely noise; a longer detection range adds nothing | Pre-registered: staggered ΔJ(10) −2.8 [−5.0, −0.7], pilots saved/lost 29/14 (p = 0.032); simultaneous identical in 2,871/2,880; detection-range interaction +3.4 [−1.8, +8.7] |
+| 29 | Against three attack directions a single screen leaves a floor of pilot losses that more drones barely lower, and the threshold wing size scales worse (N50 ∝ M^0.84); the split screen removes the floor and restores one-direction scaling (M^0.71), cutting J(10) by 13–44 points from 8 drones up. Against two directions it buys nothing. A cost per drone fielded puts the best wing at 12–16 drones either way | 12,480 paired engagements, 80 seeds per cell; most three-direction cells' CIs exclude 0 |
 | 30 | Confirmed: against three attack directions, splitting the screen only when every disk gets at least 4 drones saves pilots at every wing size, for about one drone per fight; it beats always splitting on J(10) with half the drone losses, except with a small wing | Pre-registered, 960 paired fights: pilots saved/lost 89/25 (p ≈ 10⁻⁹), ΔJ(10) −8.7 [−13.6, −3.8] |
 
 ## How the experiments were run
@@ -1152,6 +1153,68 @@ Section 24's concern was a misfire: if some locusts of a wave already in view ar
 - **Section 24's "no gain beyond tracking range" should be read as "not shown on that seed set".** Pooled with A2, the rule helps a little there too.
 - **No change to the detection range is needed.** `trackRange` stays at 2,500 m; the option remains in the Swarm Lab.
 - **Sensor quality matters more than the rule.** Late detection costs 10–22 J(10) per fight when waves arrive together, whatever the rule; with late detection the rule's harmlessness was not demonstrated to the pre-set standard (upper limit +2.01 vs +2), though its estimate favours it.
+
+## 26. Scaling with several attack directions
+
+Section 22 mapped how the pilot's survival depends on wing size and swarm size for a swarm coming from one direction. This repeats that map (wings of 0–24 drones × swarms of 8–48 locusts, 2 raiders, the adaptive wing, 80 seeds per cell, the same seeds 6001–6080) for swarms split into two or three groups from different directions, under the single screen and under the threat-aware split (with new contact), and adds a cost for every drone fielded. 12,480 engagements; the design was fixed in advance and the analysis is descriptive (`analysis/multiaxis_scaling.py`).
+
+### Pilot lost, three directions
+
+| Drones \ locusts | 16 | 24 | 32 | 40 | 48 |
+|---|---|---|---|---|---|
+| 8, single screen | 0% | 0% | 6% | 11% | 20% |
+| 8, split | 0% | 0% | 0% | 2% | 5% |
+| 12, single screen | 0% | 0% | 2% | 9% | 16% |
+| 12, split | 0% | 0% | 0% | 4% | 5% |
+| 24, single screen | 0% | 0% | 1% | 4% | 10% |
+| 24, split | 0% | 0% | 0% | 0% | 1% |
+
+With one direction, 12 or more drones already keep pilot losses at 0–1% (section 22). **Against three directions a single screen leaves a floor of pilot losses that more drones barely lower** (still 10% with 24 drones against 48 locusts); the split screen removes it.
+
+### Split − single screen, ΔJ(10) per cell (negative = the split is better)
+
+| Drones \ locusts | 16 | 24 | 32 | 40 | 48 |
+|---|---|---|---|---|---|
+| 3 directions, 8 drones | −8 | **−23** | **−22** | **−22** | −19 |
+| 3 directions, 12 drones | **−13** | **−16** | **−28** | **−23** | **−44** |
+| 3 directions, 24 drones | **−12** | **−23** | **−29** | **−31** | **−39** |
+| 2 directions, 8 drones | +4 | +6 | **+16** | +1 | −3 |
+| 2 directions, 12–24 drones | −1 to +1 | 0 to +3 | −2 to +0 | −4 to +9 | 0 to +2 |
+
+Bold: 95% interval excludes zero. With 4 drones the split never forms (each disk needs 3 drones), and against 8 locusts the groups are too small to split for, so those cells are identical.
+
+- **Three directions: the split pays almost everywhere it can form.** From 8 drones and 16–24 locusts upward it cuts J(10) by 13–44 points, and the gain grows with the swarm. Pilot damage falls by half or more (24 drones vs 48 locusts: 59 → 18); drone losses rise only a little (+0.3 with 24 drones, up to +2.6 with 8).
+- **Two directions: the split buys nothing.** Every cell is within a few points of zero except one where it hurts (8 drones vs 32 locusts, +16). A single screen copes with two groups by swinging between them (as section 11 found).
+- **Where a disk passes its own threshold:** the split pays from the smallest wing that can form three disks (8 drones, about 3 per disk) and from groups of about 5 locusts (16 in all); below that the rule does not split, so a finer threshold cannot be resolved on this grid.
+
+### Thresholds and scaling
+
+Wing size for a 50% win rate, and the power law N50 ∝ M^b:
+
+| Attack | 8 | 16 | 24 | 32 | 40 | 48 locusts | b |
+|---|---|---|---|---|---|---|---|
+| 1 direction (section 22) | 2.7 | 3.3 | 5.3 | 6.3 | 6.9 | 9.2 | 0.68 |
+| 2 directions, single | 2.9 | 5.0 | 6.0 | 6.8 | 7.4 | 9.9 | 0.62 |
+| 2 directions, split | 2.9 | 5.0 | 6.2 | 6.9 | 8.6 | 10.0 | 0.66 |
+| 3 directions, single | 3.0 | 5.0 | 6.6 | 7.6 | 10.4 | 15.6 | 0.84 |
+| 3 directions, split | 3.0 | 4.6 | 6.2 | 7.0 | 9.9 | 10.6 | 0.71 |
+
+- **A three-way attack against a single screen scales worse:** 48 locusts need 15.6 drones instead of 9.2, and the exponent rises from 0.68 to 0.84. **The split restores nearly the one-direction scaling** (10.6 drones, exponent 0.71).
+
+### With a cost for every drone fielded
+
+J(10, c) = pilot damage + 10 · drones lost + c · drones fielded. The J-optimal wing size against 48 locusts:
+
+| Cost per drone fielded c | 1 direction | 3 directions, single | 3 directions, split |
+|---|---|---|---|
+| 0 | 24 (J 22) | 24 (J 91) | 24 (J 52) |
+| 1 | 20 (J 45) | 16 (J 113) | 16 (J 75) |
+| 2 | 12 (J 61) | 16 (J 129) | 16 (J 91) |
+| 5 | 12 (J 97) | 12 (J 176) | 12 (J 132) |
+
+- **Fielding costs pull the best wing down to 12–16 drones** whatever the attack, in line with section 22's saturation at 12–16.
+- **The split doesn't change how many drones to field; it lowers the cost of the fight** by 38–44 points of J at every price. Against three directions it is worth more than adding drones: against 48 locusts, 12 drones with the split (J(10) = 37 + 10 · 3.5 = 72) beat 24 drones without it (59 + 10 · 3.2 = 91).
+- **One oddity:** with no drones at all, three-way swarms kill the pilot less often than one-way swarms (66% vs 99% against 48 locusts), presumably because the groups arrive at slightly different times and the pilot can shoot some of them down. Not explored further.
 
 ## 27. Confirming the drones-per-disk gate against three attack directions
 
