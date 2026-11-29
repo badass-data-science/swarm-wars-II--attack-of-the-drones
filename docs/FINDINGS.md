@@ -1381,6 +1381,20 @@ Because every engagement is deterministic, the same fight can be re-run with **o
 - **A slower Act phase moves the threshold forward.** With a 2 s re-tasking dead time the slack is gone: even a 1 s delay costs (+10.2), and deciding earlier helps a little (−4.7 at −3 s, not significant), as dead-time compensation did in section 15. The secondary prediction (ΔJ(−2) < 0 at τ = 2 s) was −2.1 [−10.6, +6.4]: right sign, not significant.
 - **"Where tempo matters" (H3) is only partly answered:** almost every fight changes somewhere when the decision moves (151 of 197 seeds, because small changes grow chaotically), but the *cost* appears only beyond the threshold. Mapping several decisions per fight remains to be done.
 
+### T3. Observe: do the main conclusions survive imperfect observation? (pre-registered, all survive)
+
+A new optional sensor model gives the automation radar-like **tracks** instead of the truth: every hostile within 2.5 km is scanned every T seconds with 25 m of Gaussian position noise per axis, and between scans each track is extrapolated at constant velocity. The adaptive policy, the threat axis and the split screen then act on tracks; a new contact is invisible until the next scan. Three of the report's main conclusions were re-tested at T = 0 (truth), 1 and 2 s, seeds 22001–22160, ΔJ(10):
+
+| Conclusion | Truth | Tracks every 1 s | Tracks every 2 s |
+|---|---|---|---|
+| (a) Screen rather than defend against the late swarm (section 4) | −18.7 [−31.8, −5.7] | −10.9 [−22.9, +1.1] | **−28.5 [−40.7, −16.2]** |
+| (b) Threat-aware split rather than one screen, three directions (section 13) | −25.4 [−38.7, −12.0] | −20.7 [−35.2, −6.3] | **−28.7 [−41.3, −16.2]** |
+| (c) New contact in staggered attacks (sections 24–25) | −2.3 [−7.7, +3.2] | −4.1 [−10.1, +1.9] | **−7.9 [−14.4, −1.5]** |
+
+- **Primary: all three conclusions survive** at a 2 s scan (same sign as with the truth, 95% interval excluding 0). None of them depended on perfect observation.
+- **The new-contact rule gains more with coarse tracks** (−7.9 vs −2.3): its first-seen times are robust to scan timing, while the timing filters it complements rely on precise times to arrival. One seed set, so this is a lead rather than a result.
+- **The screen's advantage dips at a 1 s scan and recovers at 2 s**, which is not a monotonic trend and most likely noise.
+
 ## Other observations
 
 - **Crewed–uncrewed asymmetry.** Drones (20 g, 3.5 m radius) are rarely lost to raiders (≤ 0.4 per engagement) and score about 90% of raider kills, while the human pilot is limited to 9 g and can black out.
