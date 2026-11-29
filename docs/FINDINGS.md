@@ -44,6 +44,9 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 | 34 | Boyd Cycle, value of tempo: delaying the automation's screen decision costs once the delay exceeds the 1–2 s of slack before the swarm arrives; deciding earlier buys nothing. Tempo is set by the threat's kinematics (decide 0.2 s, act ≈ 7.6 s, detection to arrival ≈ 14 s) | Pre-registered, 391 paired counterfactual series: asymmetry A = +23.2 [+5.6, +40.8]; +4 s delay ΔJ(10) +20.1 [+9.2, +31.0] |
 | 35 | Boyd Cycle, observe: the main conclusions (screen vs defend, split vs single, new contact) survive radar-like tracks with 2 s scans and 25 m noise | Pre-registered: ΔJ(10) −28.5, −28.7, −7.9 at a 2 s scan, all intervals excluding 0 |
 | 36 | Boyd Cycle, an orienting enemy: a feint through the weakest disk backfires on the attacker (it costs the enemy tempo), and commitment does not make the wing more exploitable | Pre-registered, both hypotheses failed: feint − none ΔJ(10) −20.0 [−25.4, −14.5]; commitment interaction −5.8 [−12.1, +0.6] |
+| 37 | Decision criticality (Boyd H3): the cost of a 3 s delay is concentrated in reactions to a new threat (a new wave after a lull +81, a swarm met from defence +61); ending a phase is not time-critical | Pre-registered: move-to-screen minus other decisions +19.3 [+4.1, +34.5]; 571 decisions in 200 fights |
+| 38 | Feints that detour, through a disk or through the gap between disks, cost the attacker more tempo than they gain against this wing | Gap feint − none ΔJ(10) −18.4 [−25.5, −11.3] (pre-registered hypothesis failed) |
+| 39 | No small-wing exception to the map rule is needed (section 28's hint was noise), and single-attack break-evens are too noisy to place a drone-value design point in a gap of a few λ | Threat-aware − map rule, 8 drones: ΔJ(10) −0.1 [−3.9, +3.7]; E9 break-even 28 (expected 13–21) |
 
 ## How the experiments were run
 
@@ -1420,6 +1423,60 @@ The locusts never orient, so "getting inside the enemy's loop" could not be test
 - **An enemy that re-orients is not automatically dangerous.** The first orienting enemy lost tempo by re-planning; getting inside a loop requires acting on the new orientation faster than the defender can follow (T4).
 - **The platform's verdict:** good for operationalised, quantitative OODA research (phase timing, counterfactual tempo, nested loops, imperfect observation), because fights are deterministic and decisions can be moved in time. The human-side hypotheses (orientation shaped by values, workload, G-LOC as a loop breaker; H7–H9) need the human study.
 
+## 32. Follow-ups: a 9-drone design point, the map rule with a small wing, a smarter feint, and which decisions matter
+
+Four follow-ups to sections 28, 30 and 31, pre-registered (`docs/PREREGISTRATION.md`, fourth 2026-11-29 batch); analysis `analysis/followups_s4.py` and `analysis/revealed_design_point.py`.
+
+### S4a. A 9-drone design point for the revealed drone-value study: not found
+
+The 24 + 12 + 12 attack against 9 drones (E9) was meant to land between E8 (break-even into the single screen at λ = 12.75) and E10 (≈ 20). On the design's own seeds it came out at **λ = 28** (urgency 68 / 6.0, threat-aware 66 / 3.8, single 91 / 2.9), outside the window, so by the pre-registered rule it was not replicated and the protocol is unchanged. The break-evens of the same attack shape do not even fall in order of wing size (8 drones 12.75, 9 drones 28, 10 drones 16.25 on the design seeds and 25 on fresh ones). **Single-attack break-evens are too noisy to place a design point in a gap of a few λ units** on 80 seeds; a design point would need several hundred seeds per policy to place reliably, or a different instrument (several attacks with a smooth, known trend in λ).
+
+### S4b. The map rule with a small wing: no exception needed
+
+Section 28 hinted that with 8 drones against three directions the threat-aware split protected the pilot slightly better than the map rule (pilots 10 saved vs 18 lost relative to threat-aware, p = 0.19). This tested it on 480 fresh seeds per swarm size (24 and 48 locusts, seeds 25001–25480), together with a **latched map rule** (`splitRule` 6: once three directions have been seen in a fight, the wing keeps the threat-aware split even if a group is depleted).
+
+| Comparison | ΔJ(10) | Pilots saved / lost |
+|---|---|---|
+| Threat-aware − map rule (primary) | −0.1 [−3.9, +3.7] | 18 / 26 (p = 0.29) |
+| Latched map rule − map rule | −0.1 [−3.9, +3.7] | 18 / 26 |
+| Latched map rule − threat-aware | −0.1 [−0.3, +0.1] | 0 / 0 |
+
+- **Primary: not supported.** The pilot-loss difference went the other way this time (the map rule lost slightly fewer pilots), so section 28's hint was noise. On J(10) the rules are identical.
+- **The latched map rule behaves exactly like the threat-aware split** once three directions have been seen, and the threat-aware split costs 0.17 more drones per fight than the plain map rule.
+- **Recommendation unchanged:** the map rule (section 28) needs no small-wing exception.
+
+### S4c. A smarter feint, through the gap between disks: it still backfires
+
+Section 31's feint flew through the weakest disk and helped the wing. This one aims for the **gap between disks** (a waypoint on the bisector of two disk axes farthest from every disk, just outside the disks), with the enemy deciding 0 or 3 s after the split forms; 3 directions, 48 locusts, 12 drones, seeds 26001–26160, ΔJ(10) for the wing:
+
+| Enemy decision delay | Gap feint − none | Disk feint − none | Gap − disk |
+|---|---|---|---|
+| 0 s | −21.5 [−32.3, −10.7] | −28.3 [−38.4, −18.2] | +6.8 [−2.7, +16.4] |
+| 3 s | −15.2 [−24.5, −6.0] | −24.7 [−33.2, −16.3] | **+9.5 [+1.7, +17.3]** |
+
+- **Primary (the gap feint hurts the wing): not supported.** Pooled, it *helped* the wing: −18.4 [−25.5, −11.3], with 1.3 fewer drones lost.
+- **It is a better feint than the disk feint** (it does about 10 points less good to the wing at a 3 s delay, and more damage to the pilot), but a detour still costs the attacker more time than it gains against a wing that re-aims every half second. To get inside this wing's loop, an attacker would have to change its plan without changing its route, or act faster than the drones can transit (about 7.6 s, section 31).
+
+### S4d. Which decisions matter: the reactions to a new threat (H3 confirmed)
+
+Every automation decision in a fight was held back 3 s in turn, each in its own re-run (`?criticality=3`; a 0 s hold reproduces the fight for every decision, now a check in `scripts/check.sh`). Late swarm, seeds 27001–27200, 200 fights, 571 decisions:
+
+| Decision (from → to) | Count | ΔJ(10) when held 3 s |
+|---|---|---|
+| Defend → attack (the opening decision) | 200 | **−24.2 [−41.5, −6.9]** |
+| Attack → screen (the swarm response) | 187 | +2.3 [−9.2, +13.8] |
+| Screen → attack (after the swarm) | 90 | +2.0 [−3.0, +7.0] |
+| Defend → screen | 26 | **+61.1 [+26.0, +96.2]** |
+| Screen → defend | 22 | −0.8 [−7.7, +6.0] |
+| Attack → form up | 17 | +0.6 [−0.6, +1.7] |
+| Form up → defend (a new wave after a lull) | 16 | **+80.6 [+28.3, +132.9]** |
+| Attack → defend | 13 | −11.1 [−25.7, +3.5] |
+
+- **Primary (H3): confirmed.** Holding a move to the screen costs 19.3 points more than holding any other decision [+4.1, +34.5]. The cost of tempo is concentrated in a few decisions.
+- **The most critical decisions are reactions to a new threat from a quiet state:** a new wave arriving after the wing has formed up (+81) and a swarm met from a defensive posture (+61). Ending a phase (screen → attack, attack → form up) is not time-critical at all.
+- **The swarm response from attack** cost only +2.3 here, against +20.2 for the same 3 s delay in section 31's T1 on other seeds, about two standard errors apart. Pooled over both (384 fights), a 3 s delay of that decision costs **+11.5 [+3.6, +19.4]**: real, but smaller than T1 alone suggested.
+- **Not pre-registered, a lead:** holding the opening decision (defend → attack against the raiders) by 3 s *improved* J(10) by 24 points. The automation may commit the drones to the raiders too early; worth a dedicated test.
+
 ## Other observations
 
 - **Crewed–uncrewed asymmetry.** Drones (20 g, 3.5 m radius) are rarely lost to raiders (≤ 0.4 per engagement) and score about 90% of raider kills, while the human pilot is limited to 9 g and can black out.
@@ -1437,7 +1494,7 @@ The locusts never orient, so "getting inside the enemy's loop" could not be test
 
 1. **Human trust study:** run a protocol with adaptive autonomy with 8–12 participants. Score their wing orders from the replays (`scripts/counterfactuals.sh`, `analysis/human_trust.py`), estimate the human open-loop bias by having some trials flown again with the orders disabled, and test whether a per-person hold chosen from early trials improves later ones.
 2. **Run the revealed drone-value study** with 8–12 participants: compare stated and revealed λ (does what people say match what they choose?), check whether choices drift toward their own experience, and add mid-fight policy switching.
-3. **Revealed drone-value design point:** try the 24 + 12 + 12 attack with 9 drones (between E8's break-even of 12.75 and E10's ~20), measured on the design seeds and replicated on fresh ones before adding it (section 30). Also open: the map rule with an 8-drone wing against three directions, where the threat-aware split protected the pilot slightly better (section 28).
-4. **Boyd Cycle follow-ups (section 31):** a better orienting enemy (a feint through the gap between disks, or timed to the wing's re-tasking); a decision-criticality map that shifts every automation decision in a fight, not only the first screen order (H3); and, with participants, the human-side hypotheses (orientation and values, workload, G-LOC as a loop breaker; H7–H9).
+3. **The automation's opening decision:** holding its first decision (defend → attack against the raiders) by 3 s improved J(10) by 24 points (section 32, not pre-registered). Test whether the opening attack order is premature, pre-registered on fresh seeds. A revealed drone-value design point in the λ 12.75–20.75 gap would need several hundred seeds per policy, or a different instrument (section 32).
+4. **Boyd Cycle follow-ups (sections 31–32):** an attacker that changes its plan without a detour (switching targets inside the screen, or timing its arrival to the drones' transit); and, with participants, the human-side hypotheses (orientation and values, workload, G-LOC as a loop breaker; H7–H9).
 5. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
 6. **Human studies need participants:** items 1, 2 and 5 are ready to run (protocols, replays and analysis scripts are built and tested) and are waiting for 8–12 participants each; a university human-factors partner could supply participants and ethics review.
