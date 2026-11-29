@@ -170,6 +170,15 @@ All results use paired seeds with common random numbers. Details are in §4.
     saturated by 12–16 drones. Losses scale as M^1.13 N^−0.26 (±0.29), not
     the Lanchester square law; wings at the threshold lose the most. Wing
     polarization shows no transition (0.71–0.77 while screening).
+22. **A late release does not fix staggered attacks.** Adding to the overlap
+    filter a release once a later group's τ ≤ L (L = 10 s, H = 25 s, chosen
+    on seeds 4001–4080 among 12 settings) vs timing only on 1,440 fresh
+    paired engagements (seeds 8001–8160, 9 scenarios): ΔJ(10) −1.0 [−3.0,
+    +1.0]; staggered only +0.6 [−2.4, +3.7]. Staggered, timing only −
+    urgency split: Δdamage +10.4 [+5.5, +15.4], Δlost −0.27 [−0.47, −0.08].
+    A later wave appears ≈ 1.5–1.7 km out (≈ 11 s warning, estimate), so
+    only a release at first sight (L = H ≥ 25 s) helped (training), at
+    +0.9 drones in simultaneous attacks.
 
 ## 1. Purpose
 
@@ -1451,6 +1460,36 @@ population 145.4, 145.0, 143.8, 142.8; one policy for all = always 20 s
   insurance. Experiments on human decision-making should sit near the
   threshold (N = 4–8 for M = 24–48), where single decisions matter.
 
+### Staggered attacks and late release (`analysis/staggered_split.py`)
+
+- **Design (fixed before running).** Nine scenarios: the seven of §12 plus
+  3 groups / 12 drones staggered 5 s (S5) and 20 s (S20). Rule: urgency
+  allocation, overlap W = 6 s, no size filter, horizon H, and late release
+  (a group also qualifies if τ ≤ L; Squad `splitThreat.late`, Swarm Lab
+  `splitLate`). Training grid H ∈ {15, 25, 40} × L ∈ {0, 10, 15, 25, 40},
+  L ≤ H, seeds 4001–4080; choice by pooled J(10); test seeds 8001–8160
+  (160 per scenario). L = 0, H = 15 is timing only; L = H is horizon only
+  (both reproduced trial for trial).
+- **Training.** Pooled J(10): timing only 75.7, chosen H 25 / L 10 75.3,
+  threat-aware 78.8, urgency 82.5, single 89.4; horizon only 79.2–80.4.
+  Staggered 10 s: L ≤ 15 50–58 damage, L = H ≥ 25 34–41, urgency 32.
+  Horizon only − timing only, simultaneous: Δlost +0.84 to +0.93.
+- **Test.** Pooled damage / lost / J(10): single 63.8 / 2.68 / 90.5;
+  urgency 39.7 / 4.14 / 81.1; threat-aware 44.3 / 3.42 / 78.5; timing only
+  43.5 / 3.34 / 76.9; late release 42.0 / 3.40 / 75.9. Late release −
+  timing only: ΔJ(10) −1.0 [−3.0, +1.0] (primary), staggered +0.6 [−2.4,
+  +3.7], simultaneous −1.8 [−4.4, +0.8]. Timing only − urgency,
+  staggered: Δdamage +10.4 [+5.5, +15.4], ΔJ(10) +7.7 [+2.6, +12.9].
+  Stagger curve, damage (single / urgency / timing only): 0 s 100.9 / 47.6
+  / 49.4; 5 s 39.2 / 17.4 / 36.3; 10 s 53.6 / 37.2 / 52.0; 20 s 47.1 / 51.3
+  / 49.0.
+- **Interpretation.** Later waves spawn ≈ 1.5–1.7 km out and arrive ≈ 11 s
+  later (60 m/s² to 165 m/s; estimate), shorter than the time to deploy a
+  500 m disk after a release at τ ≤ 10–15 s. A first-sight release works
+  but cannot distinguish a new wave from a distant known group, so it also
+  removes the overlap filter's savings in simultaneous attacks. Next: a
+  new-contact rule with persistent cluster identity.
+
 ## 5. Limitations
 
 - Space flight has no aerodynamics, so turn performance is set by thruster
@@ -1504,9 +1543,11 @@ population 145.4, 145.0, 143.8, 142.8; one policy for all = always 20 s
 1e. ~~Timing-aware split~~: **done** (§4). Timing filters, not size,
    save the drones; the overlap window is a one-parameter price knob, and
    W(λ) beat the λ selector at λ = 30 on one seed set but not on a third,
-   so the four-band rule is opt-in. Next: a split rule for staggered
-   attacks (split for a later group once it is within a fixed time to
-   arrival).
+   so the four-band rule is opt-in.
+1f. ~~Staggered attacks, late release~~: **done, negative** (§4). A
+   time-to-arrival release is too late (≈ 11 s warning). Next: a
+   new-contact rule (a disk for groups that appear mid-fight) with
+   persistent cluster identity.
 2. ~~Order-switching cost~~: **done** (§4). Re-tasking dead time, dead-time
    compensation and override hold × operator type.
 2a. ~~Adaptive override hold~~: **done, negative** (§4). An

@@ -207,7 +207,8 @@ export class Squad {
    * urgency w_k = n_k / max(τ_k, 1 s). A cluster is a significant threat if
    * n_k ≥ max(minN, minShare · N_locusts) and τ_k ≤ horizon. Split only across
    * significant clusters that arrive together (τ_k − τ_min ≤ overlap); later
-   * waves and small decoy groups are left to the single screen's tracking.
+   * waves and small decoy groups are left to the single screen's tracking. With T.late, a later wave
+   * still gets its own disk once τ_k ≤ late (late release, for staggered attacks).
    * With T.commit, a cluster that already had a disk passes the filters.
    * Each disk gets minPerDisk drones, the rest ∝ urgency (largest remainder);
    * if the wing can't cover every disk, the least urgent cluster is dropped.
@@ -218,7 +219,8 @@ export class Squad {
     for (const c of cl) { c.tau = c.minD / Math.max(30, c.closing / c.n); c.wt = c.n / Math.max(1, c.tau); }
     const kept = (c) => T.commit && c.covered; // committed: already has a disk, keeps it
     let use = cl.filter((c) => kept(c) || (c.n >= Math.max(T.minN, T.minShare * nLocusts) && c.tau <= T.horizon));
-    if (use.length) { const t0 = Math.min(...use.map((c) => c.tau)); use = use.filter((c) => kept(c) || c.tau - t0 <= T.overlap); }
+    // late (optional): a later group also qualifies once it is within `late` s of arriving (staggered attacks).
+    if (use.length) { const t0 = Math.min(...use.map((c) => c.tau)); use = use.filter((c) => kept(c) || c.tau - t0 <= T.overlap || c.tau <= (T.late ?? -Infinity)); }
     while (use.length >= 2 && N < T.minPerDisk * use.length) use = use.filter((c) => c !== use.reduce((a, b) => (b.wt < a.wt ? b : a)));
     if (use.length < 2) { this.screenAxes = []; return; }
     const spare = N - T.minPerDisk * use.length, W = use.reduce((s, c) => s + c.wt, 0);
