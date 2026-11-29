@@ -34,9 +34,20 @@ const _v = new THREE.Vector3();
  */
 /** Parameters the Swarm Lab can sweep, and how each is applied to a trial. */
 export const SWEEPABLE = {
-  loss: { label: 'packet loss (0–1)', apply: (o, v) => { o.commsOver = { ...(o.commsOver || {}), loss: v, relay: true, range: o.commsOver?.range ?? 1200, latency: o.commsOver?.latency ?? 0.6 }; } },
-  latency: { label: 'latency per hop (s)', apply: (o, v) => { o.commsOver = { ...(o.commsOver || {}), latency: v, relay: true, range: o.commsOver?.range ?? 1200, loss: o.commsOver?.loss ?? 0.15 }; } },
-  range: { label: 'radio range (m)', apply: (o, v) => { o.commsOver = { ...(o.commsOver || {}), range: v, relay: true, latency: o.commsOver?.latency ?? 0.6, loss: o.commsOver?.loss ?? 0.15 }; } },
+  loss: {
+    label: 'packet loss (0–1)',
+    apply: (o, v) => {
+      o.commsOver = { ...(o.commsOver || {}), loss: v, relay: true, range: o.commsOver?.range ?? 1200, latency: o.commsOver?.latency ?? 0.6 };
+    }
+  },
+  latency: {
+    label: 'latency per hop (s)',
+    apply: (o, v) => { o.commsOver = { ...(o.commsOver || {}), latency: v, relay: true, range: o.commsOver?.range ?? 1200, loss: o.commsOver?.loss ?? 0.15 }; }
+  },
+  range: {
+    label: 'radio range (m)',
+    apply: (o, v) => { o.commsOver = { ...(o.commsOver || {}), range: v, relay: true, latency: o.commsOver?.latency ?? 0.6, loss: o.commsOver?.loss ?? 0.15 }; }
+  },
   droneG: { label: 'drone G-limit (g)', apply: (o, v) => { o.droneGLimit = v; } },
   drones: { label: 'drone count', apply: (o, v) => { o.drones = v; } },
   raiderSkill: { label: 'raider skill (0–1)', apply: (o, v) => { o.raiderSkill = v; } },
@@ -50,24 +61,104 @@ export const SWEEPABLE = {
   screenContractAfter: { label: 'two-stage screen: contract after (s)', apply: (o, v) => { o.screenContractAfter = v; } },
   swarmAxes: { label: 'swarm attack axes (groups)', apply: (o, v) => { o.swarmAxes = v; } },
   swarmSpread: { label: 'swarm axes azimuth spread (deg)', apply: (o, v) => { o.swarmSpread = v; } },
-  swarmRange: { label: 'swarm launch point z = −value (m; default 1500); distance from the leader ≈ value + 800 (the game spawns at 1800–2600 from the pilot)', apply: (o, v) => { o.swarmRange = v; } },
+  swarmRange: {
+    label: 'swarm launch point z = −value (m; default 1500); distance from the leader ≈ value + 800 (the game spawns at 1800–2600 from the pilot)',
+    apply: (o, v) => { o.swarmRange = v; }
+  },
   swarmStagger: { label: 'swarm group arrival stagger (s)', apply: (o, v) => { o.swarmStagger = v; } },
   screenSplit: { label: 'split screen across threat axes (0/1)', apply: (o, v) => { o.screenSplit = !!v; } },
-  splitRule: { label: 'split rule: 0 single, 1 always split, 2 gate 4/disk, 3 threat-aware, 4 urgency allocation only (no filters)', apply: (o, v) => { o.screenSplit = v >= 1; o.screenSplitMin = v === 2 ? 4 : 0; o.screenSplitRule = v >= 3 ? 'threat' : 'proportional'; if (v === 4) o.splitThreat = { minShare: 0, minN: 1, overlap: Infinity, horizon: Infinity, newContact: 0 }; } },
-  splitFilter: { label: 'threat-aware split filters as a bitmask: +1 size (≥ 4 and 20%), +2 horizon (due within 15 s), +4 overlap (within 6 s of the first); 0 = urgency split, 7 = threat-aware', apply: (o, v) => { o.screenSplit = true; o.screenSplitMin = 0; o.screenSplitRule = 'threat'; o.splitThreat = { minShare: v & 1 ? 0.2 : 0, minN: v & 1 ? 4 : 1, horizon: v & 2 ? 15 : Infinity, overlap: v & 4 ? 6 : Infinity, newContact: 0 }; } },
-  splitHorizon: { label: 'urgency split, cover only groups due within H s (≥ 1000 = no limit)', apply: (o, v) => { o.screenSplit = true; o.screenSplitMin = 0; o.screenSplitRule = 'threat'; o.splitThreat = { minShare: 0, minN: 1, overlap: Infinity, newContact: 0, ...(o.splitThreat || {}), horizon: v >= 1000 ? Infinity : v }; } },
-  splitOverlap: { label: 'urgency split, cover only groups due within W s of the first (≥ 1000 = no limit)', apply: (o, v) => { o.screenSplit = true; o.screenSplitMin = 0; o.screenSplitRule = 'threat'; o.splitThreat = { minShare: 0, minN: 1, horizon: Infinity, newContact: 0, ...(o.splitThreat || {}), overlap: v >= 1000 ? Infinity : v }; } },
-  splitLate: { label: 'late release: a later group also gets a disk once it is within L s of arriving (with the overlap filter; 0 = off)', apply: (o, v) => { o.screenSplit = true; o.screenSplitMin = 0; o.screenSplitRule = 'threat'; o.splitThreat = { minShare: 0, minN: 1, horizon: Infinity, overlap: Infinity, newContact: 0, ...(o.splitThreat || {}), late: v > 0 ? v : -Infinity }; } },
-  splitNewContact: { label: 'new contact: a group that appears more than G s after the first contact gets its own disk at once (G in s; default 4 for the threat-aware and value rules; 0 = off)', apply: (o, v) => { if (!o.screenSplit) { o.screenSplit = true; o.screenSplitMin = 0; o.screenSplitRule = 'threat'; } o.splitThreat = { ...(o.splitThreat || {}), newContact: v > 0 ? v : 0 }; } },
-  contactRange: { label: 'new-contact timing: range within which locusts count as seen (m; default 2500, the clustering range)', apply: (o, v) => { o.contactRange = v; } },
-  splitMinN: { label: 'urgency split, cover only groups of ≥ N locusts (size threshold)', apply: (o, v) => { o.screenSplit = true; o.screenSplitMin = 0; o.screenSplitRule = 'threat'; o.splitThreat = { minShare: 0, minN: v, overlap: Infinity, horizon: Infinity, newContact: 0 }; } },
-  droneValue: { label: 'value-of-drones split (policy selector: urgency, threat-aware, 2 s window, single): λ = pilot damage points per drone', apply: (o, v) => { o.screenSplit = true; o.screenSplitMin = 0; o.screenSplitRule = 'value'; o.droneValue = v; } },
-  valueBands: { label: 'value-of-drones selector bands: 3 (default: urgency, threat-aware, single) or 4 (adds the 2 s window between threat-aware and single)', apply: (o, v) => { o.droneValueModel = { ...(o.droneValueModel || {}), breaks: v >= 4 ? [6.5, 20.5, 36.5] : [6.5, 21] }; } },
-  droneValueThreshold: { label: 'value-of-drones per-group threshold rule (ablation): λ = pilot damage points per drone', apply: (o, v) => { o.screenSplit = true; o.screenSplitMin = 0; o.screenSplitRule = 'valueThreshold'; o.droneValue = v; } },
+  splitRule: {
+    label: 'split rule: 0 single, 1 always split, 2 gate 4/disk, 3 threat-aware, 4 urgency allocation only (no filters)',
+    apply: (o, v) => {
+      o.screenSplit = v >= 1;
+      o.screenSplitMin = v === 2 ? 4 : 0;
+      o.screenSplitRule = v >= 3 ? 'threat' : 'proportional';
+      if (v === 4) o.splitThreat = { minShare: 0, minN: 1, overlap: Infinity, horizon: Infinity, newContact: 0 };
+    }
+  },
+  splitFilter: {
+    label: 'threat-aware split filters as a bitmask: +1 size (≥ 4 and 20%), +2 horizon (due within 15 s), +4 overlap (within 6 s of the first); 0 = urgency split, 7 = threat-aware',
+    apply: (o, v) => {
+      o.screenSplit = true;
+      o.screenSplitMin = 0;
+      o.screenSplitRule = 'threat';
+      o.splitThreat = { minShare: v & 1 ? 0.2 : 0, minN: v & 1 ? 4 : 1, horizon: v & 2 ? 15 : Infinity, overlap: v & 4 ? 6 : Infinity, newContact: 0 };
+    }
+  },
+  splitHorizon: {
+    label: 'urgency split, cover only groups due within H s (≥ 1000 = no limit)',
+    apply: (o, v) => {
+      o.screenSplit = true;
+      o.screenSplitMin = 0;
+      o.screenSplitRule = 'threat';
+      o.splitThreat = { minShare: 0, minN: 1, overlap: Infinity, newContact: 0, ...(o.splitThreat || {}), horizon: v >= 1000 ? Infinity : v };
+    }
+  },
+  splitOverlap: {
+    label: 'urgency split, cover only groups due within W s of the first (≥ 1000 = no limit)',
+    apply: (o, v) => {
+      o.screenSplit = true;
+      o.screenSplitMin = 0;
+      o.screenSplitRule = 'threat';
+      o.splitThreat = { minShare: 0, minN: 1, horizon: Infinity, newContact: 0, ...(o.splitThreat || {}), overlap: v >= 1000 ? Infinity : v };
+    }
+  },
+  splitLate: {
+    label: 'late release: a later group also gets a disk once it is within L s of arriving (with the overlap filter; 0 = off)',
+    apply: (o, v) => {
+      o.screenSplit = true;
+      o.screenSplitMin = 0;
+      o.screenSplitRule = 'threat';
+      o.splitThreat = { minShare: 0, minN: 1, horizon: Infinity, overlap: Infinity, newContact: 0, ...(o.splitThreat || {}), late: v > 0 ? v : -Infinity };
+    }
+  },
+  splitNewContact: {
+    label: 'new contact: a group that appears more than G s after the first contact gets its own disk at once (G in s; default 4 for the threat-aware and value rules; 0 = off)',
+    apply: (o, v) => {
+      if (!o.screenSplit) {
+        o.screenSplit = true;
+        o.screenSplitMin = 0;
+        o.screenSplitRule = 'threat';
+      } o.splitThreat = { ...(o.splitThreat || {}), newContact: v > 0 ? v : 0 };
+    }
+  },
+  contactRange: {
+    label: 'new-contact timing: range within which locusts count as seen (m; default 2500, the clustering range)',
+    apply: (o, v) => { o.contactRange = v; }
+  },
+  trackRange: { label: 'wing sensor range for the threat axis and split clustering (m; default 2500)', apply: (o, v) => { o.trackRange = v; } },
+  sensorDelay: {
+    label: 'split-screen sensor: mean detection delay per locust after it comes within contact range (s, exponential; default 0 = instant)',
+    apply: (o, v) => { o.sensorDelay = v; }
+  },
+  splitMinN: {
+    label: 'urgency split, cover only groups of ≥ N locusts (size threshold)',
+    apply: (o, v) => {
+      o.screenSplit = true;
+      o.screenSplitMin = 0;
+      o.screenSplitRule = 'threat';
+      o.splitThreat = { minShare: 0, minN: v, overlap: Infinity, horizon: Infinity, newContact: 0 };
+    }
+  },
+  droneValue: {
+    label: 'value-of-drones split (policy selector: urgency, threat-aware, 2 s window, single): λ = pilot damage points per drone',
+    apply: (o, v) => { o.screenSplit = true; o.screenSplitMin = 0; o.screenSplitRule = 'value'; o.droneValue = v; }
+  },
+  valueBands: {
+    label: 'value-of-drones selector bands: 3 (default: urgency, threat-aware, single) or 4 (adds the 2 s window between threat-aware and single)',
+    apply: (o, v) => { o.droneValueModel = { ...(o.droneValueModel || {}), breaks: v >= 4 ? [6.5, 20.5, 36.5] : [6.5, 21] }; }
+  },
+  droneValueThreshold: {
+    label: 'value-of-drones per-group threshold rule (ablation): λ = pilot damage points per drone',
+    apply: (o, v) => { o.screenSplit = true; o.screenSplitMin = 0; o.screenSplitRule = 'valueThreshold'; o.droneValue = v; }
+  },
   splitCommit: { label: 'split commitment: a group keeps its disk once given one (0/1)', apply: (o, v) => { o.splitCommit = !!v; } },
   swarmSideShare: { label: 'share of locusts in the last (side) group, rest even (0 = even groups)', apply: (o, v) => { o.swarmSideShare = v; } },
   swarmMainShare: { label: 'share of locusts in the main group (0 = even groups)', apply: (o, v) => { o.swarmMainShare = v; } },
-  splitGate: { label: 'split gate: −1 single screen, 0 always split, N split only if every disk gets ≥ N drones', apply: (o, v) => { o.screenSplit = v >= 0; o.screenSplitMin = Math.max(0, v); } },
+  splitGate: {
+    label: 'split gate: −1 single screen, 0 always split, N split only if every disk gets ≥ N drones',
+    apply: (o, v) => { o.screenSplit = v >= 0; o.screenSplitMin = Math.max(0, v); }
+  },
   safety: { label: 'drone safety layer around leader (0/1)', apply: (o, v) => { o.safety = { ...(o.safety || {}), enabled: !!v }; } },
   safetyRadius: { label: 'safety keep-out radius (m)', apply: (o, v) => { o.safety = { ...(o.safety || {}), radius: v }; } },
   holdFire: { label: 'hold fire when leader near line of fire (0/1)', apply: (o, v) => { o.safety = { ...(o.safety || {}), holdFire: !!v }; } },
@@ -75,7 +166,10 @@ export const SWEEPABLE = {
   retaskDelay: { label: 're-tasking delay τ per drone and order change (s)', apply: (o, v) => { o.retaskDelay = v; } },
   adaptiveHold: { label: 'adaptive override hold from operator insistence (0/1)', apply: (o, v) => { o.adaptiveHold = !!v; } },
   retaskLead: { label: 'dead-time compensation: screen a swarm lead·τ m earlier (lead in m/s)', apply: (o, v) => { o.retaskLead = v; } },
-  overrideOperator: { label: 'simulated override operator: 0 none, 1 panicky, 2 random, 3 anticipatory', apply: (o, v) => { o.overrideOperator = ['none', 'panic', 'random', 'anticipate'][v] || 'none'; } },
+  overrideOperator: {
+    label: 'simulated override operator: 0 none, 1 panicky, 2 random, 3 anticipatory',
+    apply: (o, v) => { o.overrideOperator = ['none', 'panic', 'random', 'anticipate'][v] || 'none'; }
+  },
   swarmDelay: { label: 'swarm arrives this many s after the start (spawned relative to the leader then)', apply: (o, v) => { o.swarmDelay = v; } },
   shipCollisions: { label: 'ship–ship collisions (0/1)', apply: (o, v) => { o.shipCollisions = !!v; } },
 };
@@ -101,7 +195,10 @@ class OverrideOperator {
     world.events.on('shipDamaged', ({ ship }) => { if (ship === leader) this.hit = true; });
   }
   _exp() { return -Math.log(Math.max(1e-12, this.rng.next())) / this.rate; }
-  _lat() { const u1 = Math.max(1e-12, this.rng.next()), u2 = this.rng.next(); return this.latency * Math.exp(0.5 * Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2)); }
+  _lat() {
+    const u1 = Math.max(1e-12, this.rng.next()), u2 = this.rng.next();
+    return this.latency * Math.exp(0.5 * Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2));
+  }
   _press(cmds) {
     const k = this.attempts++, sq = this.squad, L = this.leader.position, t = this.world.time, key = cmds.join('+');
     // An arm applies to the whole override *episode*: override k and any repeat of the same
@@ -111,7 +208,10 @@ class OverrideOperator {
     if (this.episode && this.episode.key === key && t < this.episode.until) arm = this.episode.arm;
     else { arm = this.arms[k]; this.episode = arm !== undefined ? { key, until: t + 20, arm } : null; }
     const near = this.world.hostilesOf('blue').filter((h) => h.kind === 'locust' && h.position.distanceTo(L) < 2500).length;
-    this.log.push({ k, tick: this.world.tick, t: +this.world.time.toFixed(2), cmds, orderBefore: sq.order, locustsNear: near, hullBefore: +this.leader.hull.toFixed(1), arm: arm ?? null });
+    this.log.push({
+      k, tick: this.world.tick, t: +this.world.time.toFixed(2), cmds, orderBefore: sq.order,
+      locustsNear: near, hullBefore: +this.leader.hull.toFixed(1), arm: arm ?? null
+    });
     if (arm === 'suppress') { this.suppressed++; return; }
     for (const c of cmds) sq.command(c, null);
     this.log[this.log.length - 1].orderAfter = sq.order;
@@ -133,8 +233,13 @@ class OverrideOperator {
     } else if (this.type === 'anticipate') {
       const L = this.leader.position, loc = this.world.hostilesOf('blue').filter((h) => h.kind === 'locust');
       const near = loc.filter((h) => h.position.distanceTo(L) < this.early).length;
-      if (near >= 4 && sq.order !== 'screen') this.pending = { at: t + this._lat(), when: () => sq.order !== 'screen', cmds: () => (sq.order === 'defend' ? ['squadDefend'] : ['squadDefend', 'squadDefend']) };
-      else if (sq.order === 'screen' && !loc.some((h) => h.position.distanceTo(L) < this.early + 400) && this.world.hostilesOf('blue').length) this.pending = { at: t + this._lat(), when: () => sq.order === 'screen', cmds: () => ['squadAttack'] };
+      if (near >= 4 && sq.order !== 'screen') this.pending = {
+        at: t + this._lat(), when: () => sq.order !== 'screen',
+        cmds: () => (sq.order === 'defend' ? ['squadDefend'] : ['squadDefend', 'squadDefend'])
+      };
+      else if (sq.order === 'screen' && !loc.some((h) => h.position.distanceTo(L) < this.early + 400) && this.world.hostilesOf('blue').length) this.pending = {
+        at: t + this._lat(), when: () => sq.order === 'screen', cmds: () => ['squadAttack']
+      };
     }
   }
 }
@@ -146,7 +251,15 @@ class OverrideOperator {
  * every replayed order; null keeps the squad's own.
  */
 class ScriptedOperator {
-  constructor(world, squad, script, hold = null) { this.world = world; this.squad = squad; this.script = script; this.hold = hold; this.i = 0; this.overrides = 0; this.log = []; }
+  constructor(world, squad, script, hold = null) {
+    this.world = world;
+    this.squad = squad;
+    this.script = script;
+    this.hold = hold;
+    this.i = 0;
+    this.overrides = 0;
+    this.log = [];
+  }
   step() {
     const tk = this.world.tick, sq = this.squad;
     while (this.i < this.script.length && this.script[this.i].tick <= tk) {
@@ -198,7 +311,19 @@ class SimOperator {
   }
 }
 
-export function createTrial({ seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal', commsOver = null, droneGLimit = null, opLatency = 2.5, opAccept = 0.8, flak = CONFIG.drone.flak.enabled, raiderSkill = 0.6, leaderSkill = 0.6, screenRange = null, screenSpacing = null, screenHold = null, screenContractAfter = null, swarmAxes = 1, swarmSpread = 360, swarmStagger = 0, screenSplit = false, screenSplitMin = 0, screenSplitRule = 'proportional', splitThreat = null, droneValue = null, droneValueModel = null, splitCommit = null, swarmMainShare = 0, swarmSideShare = 0, swarmRange = null, contactRange = null, overrideHold = null, retaskDelay = null, retaskLead = null, adaptiveHold = null, overrideOperator = 'none', overrideArms = null, recordLeader = false, leaderControls = null, scriptedCommands = null, scriptedHold = null, swarmDelay = 0, safety = null, shipCollisions = CONFIG.collisions.ships, maxTime = 180, withAsteroids = true, world: hostWorld = null, withMesh = false }) {
+export function createTrial({
+  seed = 1, drones = 0, order = 'defend', formation = 'wedge', raiders = 6, locusts = 0, comms = 'ideal',
+  commsOver = null, droneGLimit = null, opLatency = 2.5, opAccept = 0.8, flak = CONFIG.drone.flak.enabled,
+  raiderSkill = 0.6, leaderSkill = 0.6, screenRange = null, screenSpacing = null, screenHold = null,
+  screenContractAfter = null, swarmAxes = 1, swarmSpread = 360, swarmStagger = 0, screenSplit = false,
+  screenSplitMin = 0, screenSplitRule = 'proportional', splitThreat = null, droneValue = null,
+  droneValueModel = null, splitCommit = null, swarmMainShare = 0, swarmSideShare = 0, swarmRange = null,
+  contactRange = null, trackRange = null, sensorDelay = null, overrideHold = null, retaskDelay = null,
+  retaskLead = null, adaptiveHold = null, overrideOperator = 'none', overrideArms = null, recordLeader = false,
+  leaderControls = null, scriptedCommands = null, scriptedHold = null, swarmDelay = 0, safety = null,
+  shipCollisions = CONFIG.collisions.ships, maxTime = 180, withAsteroids = true, world: hostWorld = null,
+  withMesh = false
+}) {
   // Headless by default; the game passes its own world (withMesh) to spectate a trial in 3D.
   let world;
   if (hostWorld) {
@@ -215,7 +340,10 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
   // open-loop replay of recorded controls (leaderControls), as for a human study replay.
   let leaderCtl = leaderControls ? new ReplayController({ controls: leaderControls }) : new FighterAI({ world, skill: leaderSkill, rngKey: 'leader' });
   if (recordLeader && !leaderControls) leaderCtl = new LeaderRecorder(leaderCtl);
-  const leader = new Ship({ world, team: 'blue', kind: 'leader', name: 'Leader', stats: CONFIG.player, mesh: withMesh ? createPlayerModel() : null, controller: leaderCtl, pilot: CONFIG.pilot });
+  const leader = new Ship({
+    world, team: 'blue', kind: 'leader', name: 'Leader', stats: CONFIG.player,
+    mesh: withMesh ? createPlayerModel() : null, controller: leaderCtl, pilot: CONFIG.pilot
+  });
   leader.object.position.set(0, 0, 800);
   leader.velocity.set(0, 0, -60);
   leader.weapons.push(new LaserCannons(CONFIG.player.lasers));
@@ -224,7 +352,11 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
   const squad = new Squad(world, leader, { comms });
   if (commsOver) squad.net.configure(commsOver);
   // 'auto' = original adaptive policy (defend vs swarms); 'autoScreen' = current default (screen vs swarms).
-  if (order === 'auto' || order === 'autoScreen') { squad.autonomy = 'adaptive'; squad.order = 'defend'; squad.swarmResponse = order === 'auto' ? 'defend' : 'screen'; }
+  if (order === 'auto' || order === 'autoScreen') {
+    squad.autonomy = 'adaptive';
+    squad.order = 'defend';
+    squad.swarmResponse = order === 'auto' ? 'defend' : 'screen';
+  }
   else if (order === 'consent' || order === 'veto') { squad.autonomy = order; squad.order = 'defend'; }
   else squad.order = order;
   const operator = (order === 'consent' || order === 'veto') ? new SimOperator(world, squad, { latency: opLatency, accept: opAccept }) : null;
@@ -240,6 +372,8 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
   squad.screenSplitRule = screenSplitRule;
   if (splitThreat) Object.assign(squad.splitThreat, splitThreat);
   if (contactRange) squad.contactRange = contactRange;
+  if (trackRange) squad.trackRange = trackRange;
+  if (sensorDelay) squad.sensorDelay = sensorDelay;
   if (droneValue !== null) squad.droneValue = droneValue;
   if (droneValueModel) Object.assign(squad.droneValueModel, droneValueModel);
   if (splitCommit !== null) squad.splitCommit = splitCommit;
@@ -289,9 +423,15 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
       // Unrotated groups use the original expression exactly (bit-identical to single-swarm trials).
       // swarmGroup: read-only tag for the per-group diagnostic (never read by the simulation).
       const tag = (sh) => { sh.swarmGroup = k; if (onTagged) onTagged(sh); return sh; };
-      const spawn = () => tag(world.addShip(createLocust(world, flock, { position: a === 0 ? lc.clone().add(jitter) : rel.clone().add(leader.position), lookAt: leader.position, index: i, withMesh })));
+      const spawn = () => tag(world.addShip(createLocust(
+        world, flock,
+        { position: a === 0 ? lc.clone().add(jitter) : rel.clone().add(leader.position), lookAt: leader.position, index: i, withMesh }
+      )));
       // Late swarm: spawn relative to where the leader is when it arrives.
-      if (swarmDelay > 0) pendingLocusts.push({ at: swarmDelay + k * Math.max(0, swarmStagger), spawn: () => tag(world.addShip(createLocust(world, flock, { position: rel.clone().add(leader.position), lookAt: leader.position, index: i, withMesh }))) });
+      if (swarmDelay > 0) pendingLocusts.push({ at: swarmDelay + k * Math.max(0, swarmStagger), spawn: () => tag(world.addShip(createLocust(
+        world, flock,
+        { position: rel.clone().add(leader.position), lookAt: leader.position, index: i, withMesh }
+      ))) });
       else if (k === 0 || swarmStagger <= 0) spawn(); else pendingLocusts.push({ at: k * swarmStagger, spawn });
     }
     pendingLocusts.sort((x, y) => x.at - y.at);
@@ -308,7 +448,15 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
     // first-seen, first-covered and arrival times, screening drones on its bearing, and how its locusts died.
     diag: { dmgRaider: 0, dmgOther: 0, groups: [] },
   };
-  const grp = (k) => { const G = m.diag.groups; while (G.length <= k) G.push({ n: 0, spawnT: null, seenT: null, coverT: null, arriveT: null, coverSeen: null, coverArrive: null, coverSum: 0, coverN: 0, dmg: 0, hits: 0, killedDrone: 0, killedLeader: 0, expended: 0, offAxis: null, travel: null }); return G[k]; };
+  const grp = (k) => {
+    const G = m.diag.groups;
+    while (G.length <= k) G.push({
+      n: 0, spawnT: null, seenT: null, coverT: null, arriveT: null, coverSeen: null, coverArrive: null,
+      coverSum: 0, coverN: 0, dmg: 0, hits: 0, killedDrone: 0, killedLeader: 0, expended: 0, offAxis: null,
+      travel: null
+    });
+    return G[k];
+  };
   const onSpawn = (ship) => { if (ship.swarmGroup === undefined) return; const g = grp(ship.swarmGroup); g.n++; if (g.spawnT === null) g.spawnT = world.time; };
   for (const s of world.ships) onSpawn(s);   // groups launched at t = 0
   onTagged = onSpawn;
@@ -333,7 +481,12 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
       m.raidersKilled++;
       if (m.firstKillTime === null) m.firstKillTime = world.time;
       if (source === leader) m.killsByLeader++; else if (source && source.kind === 'drone') m.killsByDrones++;
-      if (ship.swarmGroup !== undefined) { const g = grp(ship.swarmGroup); if (source === leader) g.killedLeader++; else if (source && source.kind === 'drone') g.killedDrone++; else g.expended++; }
+      if (ship.swarmGroup !== undefined) {
+        const g = grp(ship.swarmGroup);
+        if (source === leader) g.killedLeader++;
+        else if (source && source.kind === 'drone') g.killedDrone++;
+        else g.expended++;
+      }
     } else if (ship.kind === 'drone') m.dronesLost++;
   });
 
@@ -347,7 +500,11 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
     const R = squad.contactRange ?? 2500, live = squad.drones.filter((d) => d.alive);
     for (let k = 0; k < G.length; k++) {
       const g = G[k]; _c.set(0, 0, 0); let n = 0, dmin = Infinity;
-      for (const s of world.ships) if (s.alive && s.swarmGroup === k) { _c.add(s.position); n++; dmin = Math.min(dmin, s.position.distanceTo(leader.position)); }
+      for (const s of world.ships) if (s.alive && s.swarmGroup === k) {
+        _c.add(s.position);
+        n++;
+        dmin = Math.min(dmin, s.position.distanceTo(leader.position));
+      }
       if (!n) continue;
       _c.multiplyScalar(1 / n).sub(leader.position).normalize();
       let cov = 0;
@@ -379,7 +536,15 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
         // Wing order parameters, sampled at 1 Hz (read-only; no effect on the simulation).
         if (world.tick % CONFIG.simHz === 0 && squad.drones.length) {
           const op = orderParameters(squad.drones.filter((d) => d.alive));
-          if (op) { const w = m.wing; w.samples++; w.polarization += op.polarization; w.milling += op.milling; w.dispersion += op.dispersion; w.nnd += op.nnd; w.alive += op.n; }
+          if (op) {
+            const w = m.wing;
+            w.samples++;
+            w.polarization += op.polarization;
+            w.milling += op.milling;
+            w.dispersion += op.dispersion;
+            w.nnd += op.nnd;
+            w.alive += op.n;
+          }
         }
         if (world.tick % (CONFIG.simHz / 10) === 0) sampleGroups();
         if (!leader.alive) { m.outcome = 'loss'; done = true; }
@@ -392,7 +557,20 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
     result() {
       const ps = squad.proposalStats;
       const dc = squad.drones.map((d) => d.controller);
-      return { ...m, simVersion: SIM_VERSION.id, overrides: overrider ? overrider.overrides : 0, overrideLog: overrider ? overrider.log : [], leaderControls: recordLeader && leaderCtl.controls ? leaderCtl.controls : undefined, commands: squad.commandCount, orderChanges: squad.orderChanges, retasks: squad.retasks, orderTime: { ...squad.orderTime }, holdEnd: squad.holdNow, holdInsist: squad.holdStats.insist, holdNoise: squad.holdStats.noise, nearMisses: squad.nearMisses, safetyOverrides: dc.reduce((s, c) => s + (c.safetyOverrides || 0), 0), holdFires: dc.reduce((s, c) => s + (c.holdFires || 0), 0), autoDecisions: squad.autoDecisions, proposals: ps.proposed, approved: ps.accepted, vetoed: ps.vetoed, autoExecuted: ps.autoExecuted, expired: ps.expired, msgsSent: squad.net.sent, msgsLost: squad.net.lost, leaderHullEnd: Math.max(0, leader.hull), accuracyBlue: m.shots.blue ? m.hits.blue / m.shots.blue : 0, accuracyRed: m.shots.red ? m.hits.red / m.shots.red : 0 };
+      return {
+        ...m, simVersion: SIM_VERSION.id, overrides: overrider ? overrider.overrides : 0,
+        overrideLog: overrider ? overrider.log : [],
+        leaderControls: recordLeader && leaderCtl.controls ? leaderCtl.controls : undefined,
+        commands: squad.commandCount, orderChanges: squad.orderChanges, retasks: squad.retasks,
+        orderTime: { ...squad.orderTime }, holdEnd: squad.holdNow, holdInsist: squad.holdStats.insist,
+        holdNoise: squad.holdStats.noise, nearMisses: squad.nearMisses,
+        safetyOverrides: dc.reduce((s, c) => s + (c.safetyOverrides || 0), 0),
+        holdFires: dc.reduce((s, c) => s + (c.holdFires || 0), 0), autoDecisions: squad.autoDecisions,
+        proposals: ps.proposed, approved: ps.accepted, vetoed: ps.vetoed, autoExecuted: ps.autoExecuted,
+        expired: ps.expired, msgsSent: squad.net.sent, msgsLost: squad.net.lost,
+        leaderHullEnd: Math.max(0, leader.hull), accuracyBlue: m.shots.blue ? m.hits.blue / m.shots.blue : 0,
+        accuracyRed: m.shots.red ? m.hits.red / m.shots.red : 0
+      };
     },
   };
 }

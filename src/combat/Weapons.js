@@ -9,6 +9,10 @@ const _conv = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 const _vel = new THREE.Vector3();
 
+/**
+ * Alternating laser hardpoints converging `convergence` m ahead. Each shot costs energy; energy regenerates
+ * (at 35% of the rate while the trigger is held) and the guns fire only when cooled down and charged.
+ */
 export class LaserCannons {
   constructor(cfg) {
     this.cfg = cfg;
@@ -27,6 +31,7 @@ export class LaserCannons {
       this.fire(ship);
     }
   }
+  /** Fire the next hardpoint toward the convergence point, inheriting the ship's velocity. */
   fire(ship) {
     const c = this.cfg;
     const hp = this.hardpoints[this.next];

@@ -304,6 +304,29 @@ test('New-contact split: a group that appears mid-fight gets a disk at once; the
     ok(sq.splitThreat.newContact === 4, 'on by default with a 4 s grace period (FINDINGS §24)');
   }
 });
+test('Sensor picture: trackRange limits split clustering; sensorDelay hides a locust until its own delay has passed', () => {
+  const setup = () => {
+    const { w, mk } = miniWorld();
+    const L = mk('blue', 'leader', 0);
+    const ds = Array.from({ length: 12 }, (_, i) => mk('blue', 'drone', 10 + i));
+    const sq = new Squad(w, L); ds.forEach((d) => sq.add(d)); sq.screenSplit = true; sq.setOrder('screen');
+    // two groups of 10 in opposite directions, 1000 m and 3000 m out (proportional split rule)
+    for (const x of [1000, -3000]) for (let i = 0; i < 10; i++) mk('red', 'locust', x + Math.sign(x) * i * 5);
+    return { w, sq };
+  };
+  { const { sq } = setup(); ok(sq.trackRange === 2500 && sq.sensorDelay === 0, 'defaults: 2500 m, instant detection'); }
+  { const { w, sq } = setup(); sq._updateScreenSplit(w.hostilesOf('blue')); ok(sq.screenAxes.length === 0, 'the 3 km group is beyond 2500 m: one screen'); }
+  {
+    const { w, sq } = setup(); sq.trackRange = 4000; sq.contactRange = 4000;
+    sq._updateScreenSplit(w.hostilesOf('blue')); ok(sq.screenAxes.length === 2, 'trackRange 4000 m: both groups clustered');
+  }
+  {
+    const { w, sq } = setup(); sq.trackRange = 4000; sq.contactRange = 4000; sq.sensorDelay = 5;
+    sq._updateScreenSplit(w.hostilesOf('blue')); ok(sq.screenAxes.length === 0, 'sensorDelay 5 s: nothing detected at first sight');
+    w.time = 200; sq._updateScreenSplit(w.hostilesOf('blue')); ok(sq.screenAxes.length === 2, 'long after: every locust detected');
+  }
+});
+
 test('Value-of-drones selector, four bands: between threat-aware and single screen, split only for groups arriving within 2 s', () => {
   const setup = (groups, lam) => {
     const { w, mk } = miniWorld();

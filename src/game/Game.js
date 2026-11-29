@@ -45,6 +45,10 @@ const NATO = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', '
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _e = new THREE.Euler();
 
+/**
+ * The game: renderer, fixed-step simulation loop (60 Hz, simStep), modes (menu, playing, paused, replay,
+ * spectate, study break), runs and their recordings, and the wiring of world events to HUD, audio and voice.
+ */
 export class Game {
   constructor({ canvas, hudCanvas, overlay, params }) {
     this.params = params;
@@ -115,7 +119,10 @@ export class Game {
     this._wireEvents();
     window.addEventListener('resize', () => this.resize());
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.mode === 'playing') this.pause(); });
-    this.input.onGamepadChange = (kind, gp) => this.hud.message(kind === 'connected' ? `CONTROLLER CONNECTED: ${gp.id.slice(0, 40)}` : 'CONTROLLER DISCONNECTED', kind === 'connected' ? '#7dffc4' : '#ff5040', 3);
+    this.input.onGamepadChange = (kind, gp) => this.hud.message(
+      kind === 'connected' ? `CONTROLLER CONNECTED: ${gp.id.slice(0, 40)}` : 'CONTROLLER DISCONNECTED',
+      kind === 'connected' ? '#7dffc4' : '#ff5040', 3
+    );
     canvas.addEventListener('click', () => { if (this.mode === 'playing') this.input.requestPointerLock(); });
     window.addEventListener('keydown', (e) => {
       if (e.code === 'F9') { e.preventDefault(); this.telemetry.download(); }
@@ -144,8 +151,10 @@ export class Game {
     }
   }
 
+  /** Persist game settings (wing, autonomy, comms, bloom, voice, volume, difficulty) in localStorage. */
   saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings)); } catch { /* ignore */ } }
 
+  /** Match renderer, cameras and HUD to the window size. */
   resize() {
     const w = window.innerWidth, h = window.innerHeight;
     this.renderer.setSize(w, h, false);
@@ -159,6 +168,7 @@ export class Game {
   get difficulty() { return CONFIG.difficulty[this.difficultyId]; }
   get waves() { return this.scenario && this.scenario.kind === 'combat' ? this.scenario : { wave: 0 }; }
 
+  /** Choose the difficulty preset (CONFIG.difficulty) for later runs and save it. */
   setDifficulty(id) { this.difficultyId = id; this.settings.difficulty = id; this.saveSettings(); }
 
   /**
@@ -191,7 +201,10 @@ export class Game {
     w.rng.seed(run.seed);
     w.time = 0; w.tick = 0;
     // Full run header (seed + settings + simulation version) so a telemetry file alone can set the scenario up again.
-    this.telemetry.reset({ run: this.runIndex, baseSeed: this.baseSeed, ...run, replayOf: replay ? replay.header.createdAt : undefined, pageSimVersion: SIM_VERSION.id });
+    this.telemetry.reset({
+      run: this.runIndex, baseSeed: this.baseSeed, ...run,
+      replayOf: replay ? replay.header.createdAt : undefined, pageSimVersion: SIM_VERSION.id
+    });
     this.stats = { score: 0, kills: 0, shots: 0, hits: 0 };
     const school = opts.scenario === 'school';
     const diff = school ? CONFIG.difficulty.trainee : CONFIG.difficulty[run.difficulty] || this.difficulty;
@@ -202,7 +215,11 @@ export class Game {
     this.replay = replay;
     this.recording = replay ? null : new Recording(run);
     const pc = replay ? new ReplayController(replay) : new RecordingController(live, this.recording);
-    const player = new Ship({ world: w, team: 'blue', kind: 'player', name: 'You', stats: CONFIG.player, mesh: createPlayerModel(), controller: pc, pilot: { ...CONFIG.pilot, tolerance: school ? CONFIG.pilot.tolerance : diff.pilotTolerance } }); // school teaches real physiology
+    const player = new Ship({
+      world: w, team: 'blue', kind: 'player', name: 'You', stats: CONFIG.player, mesh: createPlayerModel(),
+      controller: pc,
+      pilot: { ...CONFIG.pilot, tolerance: school ? CONFIG.pilot.tolerance : diff.pilotTolerance }
+    }); // school teaches real physiology
     player.mesh.visible = false;
     player.shieldRegen *= diff.playerShieldRegen;
     player.object.position.set(0, 0, 800);
@@ -266,6 +283,7 @@ export class Game {
     this.hud.message(`seed ${opts.seed} · ${opts.drones} drones · ${opts.order} · ${opts.comms || 'ideal'} comms`, 'rgba(121,201,255,0.8)', 5);
   }
 
+  /** One frame while spectating a Swarm Lab trial: camera and view keys, then advance the trial at the replay speed. */
   _spectateFrame(dt) {
     const i = this.input, sp = this.spectate;
     if (i.justPressed('pause') && !this._spectateDone) { this.mode = 'spectatePaused'; this.menus.showSpectateMenu(); return; }
@@ -295,7 +313,10 @@ export class Game {
     if (sp.done) {
       this._spectateDone = true;
       const o = sp.outcome;
-      this.hud.message(o === 'win' ? 'TRIAL OUTCOME: WIN' : o === 'loss' ? 'TRIAL OUTCOME: LEADER LOST' : 'TRIAL OUTCOME: TIME', o === 'win' ? '#7dffc4' : '#ff5040', 6, true);
+      this.hud.message(
+        o === 'win' ? 'TRIAL OUTCOME: WIN' : o === 'loss' ? 'TRIAL OUTCOME: LEADER LOST' : 'TRIAL OUTCOME: TIME',
+        o === 'win' ? '#7dffc4' : '#ff5040', 6, true
+      );
       setTimeout(() => { if (this.mode === 'spectate') { this.mode = 'spectatePaused'; this.menus.showSpectateMenu(true); } }, 3000);
     }
   }
@@ -317,7 +338,10 @@ export class Game {
     const rec = this.replay, p = this.player, w = this.world;
     if (!rec || !p || !p.alive) return false;
     const rc = p.controller;
-    const nrec = new Recording({ ...rec.header, branchOf: rec.header.createdAt, branchTick: w.tick, createdAt: new Date().toISOString(), simVersion: SIM_VERSION.id });
+    const nrec = new Recording({
+      ...rec.header, branchOf: rec.header.createdAt, branchTick: w.tick, createdAt: new Date().toISOString(),
+      simVersion: SIM_VERSION.id
+    });
     nrec.controls = rec.controls.slice(0, rc.i);
     nrec.actions = rec.actions.filter((a) => a.tick < w.tick);
     const live = new PlayerController(this.input);
@@ -337,6 +361,7 @@ export class Game {
     return true;
   }
 
+  /** Download a recording as a replay file (the current run's, else the last one). */
   exportReplay(rec = this.recording || this.lastRecording) {
     if (!rec) return;
     if (rec.endTick === null && this.recording === rec) { rec.endTick = this.world.tick; rec.endHash = stateHash(this.world); }
@@ -346,6 +371,7 @@ export class Game {
     a.click();
   }
 
+  /** Pick a replay file from disk and play it back. */
   loadReplayFile() {
     const inp = document.createElement('input');
     inp.type = 'file'; inp.accept = '.json,application/json';
@@ -376,6 +402,7 @@ export class Game {
     }
   }
 
+  /** Pause the run (or a replay) and show the pause menu. */
   pause() {
     if (this.mode === 'replay') { this.mode = 'replayPaused'; this.menus.showReplayMenu(); return; }
     if (this.mode !== 'playing') return;
@@ -384,14 +411,20 @@ export class Game {
     this.menus.showPause();
   }
 
+  /** Close the menu and continue the paused run or replay. */
   resume() {
     this.menus.hide();
-    if (this.mode === 'replayPaused' || this.mode === 'replayEnd') { this.mode = this.mode === 'replayEnd' ? 'replayEnd' : 'replay'; this._last = performance.now(); return; }
+    if (this.mode === 'replayPaused' || this.mode === 'replayEnd') {
+      this.mode = this.mode === 'replayEnd' ? 'replayEnd' : 'replay';
+      this._last = performance.now();
+      return;
+    }
     this.mode = 'playing';
     this._last = performance.now();
     this.input.requestPointerLock();
   }
 
+  /** Abandon the current run, replay, study or spectated trial and return to the main menu. */
   toMainMenu() {
     if (this.recording) this.lastRecording = this.recording;
     this.study = null;
@@ -415,11 +448,13 @@ export class Game {
     if (this.recording && this.recording.endTick === null) { this.recording.endTick = this.world.tick; this._endHashPending = true; }
   }
 
+  /** After the tick in which a run ended (see _markEnd), store the end-state hash for replay verification. */
   _finishEnd() {
     if (this._endHashPending && this.recording) this.recording.endHash = stateHash(this.world);
     this._endHashPending = false;
   }
 
+  /** The player was destroyed: end the run (replays keep going to their recorded end). */
   gameOver() {
     this._markEnd();
     if (this.replay) return; // replays keep running to the recorded end
@@ -452,19 +487,25 @@ export class Game {
     return made;
   }
 
+  /** Create a raider (difficulty-scaled) aimed at the player and add it to the world. */
   spawnEnemy(position, skill, wave, index) {
     const d = this.scenario.difficulty || this.difficulty;
-    const ship = createRaider(this.world, { position, lookAt: this.player.position, skill, wave, index, d, name: `Raider ${NATO[(wave - 1) % NATO.length]}-${index + 1}` });
+    const ship = createRaider(this.world, {
+      position, lookAt: this.player.position, skill, wave, index, d,
+      name: `Raider ${NATO[(wave - 1) % NATO.length]}-${index + 1}`
+    });
     this.world.addShip(ship);
     return ship;
   }
 
+  /** Create a locust in `flock` and add it to the world. */
   spawnLocust(flock, position, index) {
     const ship = createLocust(this.world, flock, { position, lookAt: this.player.position, index });
     this.world.addShip(ship);
     return ship;
   }
 
+  /** Announce a new wave on the HUD and by voice. */
   onWaveStarted(wave, n, locusts = 0) {
     this.voice.say(locusts ? 'Warning. Swarm inbound.' : `Wave ${wave}. Bandits inbound.`, { priority: 2 });
     this.hud.message(`WAVE ${wave}`, '#ff5040', 3, true);
@@ -473,6 +514,7 @@ export class Game {
     this.audio.blip(440, 0.25, 0.15, 'triangle');
   }
 
+  /** A wave was cleared: score bonus, missiles rearmed, +30 hull, wing resupplied, announcements. */
   onWaveCleared(wave) {
     const p = this.player;
     this.stats.score += 250 * wave;
@@ -544,11 +586,17 @@ export class Game {
     ev.on('missileFired', () => this.audio.missileLaunch());
     ev.on('flakBurst', ({ position }) => {
       this.effects.flakBurst(position);
-      if (this.player) { const d = position.distanceTo(this.player.position); if (d < 900) this.audio.thump(Math.min(0.25, 60 / (d + 40)), this._panOf(position)); }
+      if (this.player) {
+        const d = position.distanceTo(this.player.position);
+        if (d < 900) this.audio.thump(Math.min(0.25, 60 / (d + 40)), this._panOf(position));
+      }
     });
     ev.on('missileTrail', ({ position }) => this.effects.trail(position, new THREE.Color(0.5, 0.45, 0.4), 2.2, 1.2));
     ev.on('missileDetonated', ({ position }) => this.effects.explosion(position, 0.7));
-    ev.on('missileLocked', ({ ship }) => { this.audio.blip(1300, 0.1, 0.1, 'square'); if (ship === this.player) this.voice.say('Lock', { cooldown: 2, priority: 1 }); });
+    ev.on('missileLocked', ({ ship }) => {
+      this.audio.blip(1300, 0.1, 0.1, 'square');
+      if (ship === this.player) this.voice.say('Lock', { cooldown: 2, priority: 1 });
+    });
     ev.on('missileNoLock', () => this.hud.message('NO MISSILE LOCK — hold target in reticle', '#ffc04d', 1.2));
     ev.on('missileEmpty', () => this.hud.message('MISSILES EMPTY', '#ff5040', 1.2));
     ev.on('shipCollided', ({ ship, speed }) => {
@@ -557,7 +605,11 @@ export class Game {
       if (speed > 20) this.hud.message('COLLISION', '#ff5040', 1.2);
     });
     ev.on('locustDetonated', ({ target }) => {
-      if (target === this.player) { this.shake = Math.min(1, this.shake + 0.6); this.cockpit.pulse(8); this.voice.say('Impact!', { key: 'impact', priority: 2, cooldown: 3 }); }
+      if (target === this.player) {
+        this.shake = Math.min(1, this.shake + 0.6);
+        this.cockpit.pulse(8);
+        this.voice.say('Impact!', { key: 'impact', priority: 2, cooldown: 3 });
+      }
     });
     ev.on('squadProposal', ({ command, mode }) => {
       const words = { attack: 'attack', defend: 'defend you', screen: 'screen', formUp: 'form up', recall: 'regroup' }[command];
@@ -565,13 +617,17 @@ export class Game {
       this.audio.blip(990, 0.08, 0.1, 'triangle');
     });
     ev.on('squadAuto', ({ command }) => {
-      this.hud.message(`WING (AUTO): ${command === 'attack' ? 'ATTACKING' : command === 'defend' ? 'DEFENDING YOU' : 'FORMING UP'}`, 'rgba(125,255,196,0.75)', 1.8);
+      this.hud.message(
+        `WING (AUTO): ${command === 'attack' ? 'ATTACKING' : command === 'defend' ? 'DEFENDING YOU' : 'FORMING UP'}`,
+        'rgba(125,255,196,0.75)', 1.8
+      );
     });
     ev.on('pilotGLOC', ({ ship }) => {
       if (ship === this.player) { this.hud.message('G-LOC', '#ff5040', 2, true); this.voice.cancel(); }
     });
   }
 
+  /** Stereo pan (−1 left … 1 right) of a world position as heard from the cockpit. */
   _panOf(pos) {
     if (!this.player) return 0;
     this.player.toLocal(_v4, pos);
@@ -587,6 +643,10 @@ export class Game {
     requestAnimationFrame(loop);
   }
 
+  /**
+   * Per animation frame: read input and menus, then advance the simulation in fixed 1/60 s steps for the
+   * real time elapsed (capped at 0.1 s), or play a replay or spectated trial, then update visuals and render.
+   */
   frame(now) {
     const dt = Math.min(0.1, Math.max(0, (now - this._last) / 1000));
     this._last = now;
@@ -628,6 +688,7 @@ export class Game {
     this.render();
   }
 
+  /** Turn this frame's button presses into recorded pilot actions (pause and the scope view are not recorded). */
   _handlePlayerButtons() {
     const i = this.input;
     if (i.justPressed('pause')) { this.pause(); return; }
@@ -642,6 +703,7 @@ export class Game {
     this.views.scope = this.views.scope === false ? 'control' : this.views.scope === 'control' ? 'swarm' : false;
   }
 
+  /** One frame of replay playback: camera and speed keys, then re-simulate recorded ticks at the replay speed. */
   _replayFrame(dt) {
     const i = this.input, rec = this.replay, w = this.world;
     if (i.justPressed('pause')) { this.pause(); return; }
@@ -697,13 +759,17 @@ export class Game {
     return out;
   }
 
+  /** At a replay's recorded end, compare the world's state hash with the recording's and report it. */
   _verifyReplay() {
     this._verified = true;
     const rec = this.replay;
     if (!rec.endHash) return;
     const h = stateHash(this.world);
     this.replayVerified = h === rec.endHash;
-    this.hud.message(this.replayVerified ? `REPLAY VERIFIED: deterministic (hash ${h})` : `REPLAY DIVERGED: ${h} ≠ ${rec.endHash}`, this.replayVerified ? '#7dffc4' : '#ff5040', 5);
+    this.hud.message(
+      this.replayVerified ? `REPLAY VERIFIED: deterministic (hash ${h})` : `REPLAY DIVERGED: ${h} ≠ ${rec.endHash}`,
+      this.replayVerified ? '#7dffc4' : '#ff5040', 5
+    );
   }
 
   /** Squad orders from the pilot (D-pad / 1-4). */
@@ -714,12 +780,19 @@ export class Game {
     }
     const ack = this.squad.command(cmd, this.targeting.target);
     this.hud.message(`WING: ${ack}`, '#7dffc4', 2);
-    const radio = { squadAttack: 'Wing copies. Engaging your target.', squadDefend: 'Copy. Covering you.', squadFormUp: `Forming ${this.squad.formation}.`, squadRecall: 'Copy. Weapons hold, regrouping.' }[cmd];
+    const radio = {
+      squadAttack: 'Wing copies. Engaging your target.', squadDefend: 'Copy. Covering you.',
+      squadFormUp: `Forming ${this.squad.formation}.`, squadRecall: 'Copy. Weapons hold, regrouping.'
+    }[cmd];
     if (radio) this.voice.say(radio, { key: 'wing', priority: 2, cooldown: 0.5, kind: 'radio' });
     this.audio.blip(1500, 0.05, 0.08, 'sine');
     setTimeout(() => this.audio.blip(1900, 0.05, 0.08, 'sine'), 70);
   }
 
+  /**
+   * One fixed simulation step (the only place the simulation advances): world, targeting and lock, scenario,
+   * wing, scope sampling, removal of destroyed ships, telemetry, the run's time limit, and the end-of-run hash.
+   */
   simStep(h) {
     const w = this.world;
     w.step(h);
@@ -798,9 +871,11 @@ export class Game {
     }
   }
 
+  /** Begin a study session for a participant (see research/Study.js), then show the first briefing. */
   startStudy(participant, protocol) { this.study = new Study(this, participant, protocol); this.menus.showStudyBrief(); }
   startStudyTrial() { this.startGame({ scenario: 'combat', overrides: this.study.runOverrides() }); }
 
+  /** Record commanded vs actual pitch rate, roll rate and speed, G, strain and saturation for the control-loop scope. */
   _sampleScope() {
     const p = this.player, f = p.flight, c = p.controls, fp = f.p;
     this.scope.push({
@@ -812,6 +887,7 @@ export class Game {
     });
   }
 
+  /** Record the wing's and the locusts' order parameters for the swarm scope. */
   _sampleSwarm() {
     const blue = this.world.ships.filter((s) => s.alive && s.kind === 'drone');
     const red = this.world.ships.filter((s) => s.alive && s.kind === 'locust');
@@ -825,6 +901,7 @@ export class Game {
     this.swarmNow = { blue: b, red: r };
   }
 
+  /** Tactical map data: every ship and missile relative to the player, heading up, auto-ranged to a round scale. */
   _tacMapData() {
     const p = this.player, w = this.world;
     // Auto-range to the farthest ship/missile, snapped to a nice scale.
@@ -833,7 +910,11 @@ export class Game {
     const range = [500, 750, 1000, 1500, 2000, 3000, 4000, 6000].find((r) => r >= far * 1.15) || 6000;
     const _a = new THREE.Vector3(), _b = new THREE.Vector3();
     const loc = (pos) => { p.toLocal(_a, pos); return { x: _a.x, y: _a.y, z: _a.z }; };
-    const heading = (s) => { p.toLocal(_a, _b.copy(s.position).addScaledVector(s.forward(_v4), 10)); const o = p.toLocal(_v3, s.position); return Math.atan2(_a.x - o.x, -(_a.z - o.z)); };
+    const heading = (s) => {
+      p.toLocal(_a, _b.copy(s.position).addScaledVector(s.forward(_v4), 10));
+      const o = p.toLocal(_v3, s.position);
+      return Math.atan2(_a.x - o.x, -(_a.z - o.z));
+    };
     const items = [{ x: 0, y: 0, z: 0, kind: 'player', team: 'blue', heading: 0 }];
     const links = [];
     const radio = [];
@@ -846,7 +927,10 @@ export class Game {
     for (const s of w.ships) {
       if (s === p || !s.alive) continue;
       const l = loc(s.position);
-      items.push({ ...l, kind: s.kind, team: s.team, heading: heading(s), selected: s === this.targeting.target, stale: !!(s.belief && this.squad && s.belief.version !== this.squad.version) });
+      items.push({
+        ...l, kind: s.kind, team: s.team, heading: heading(s), selected: s === this.targeting.target,
+        stale: !!(s.belief && this.squad && s.belief.version !== this.squad.version)
+      });
       const t = s.controller && s.controller.target;
       if (t && t.alive && (s.kind === 'drone' ? s.controller.mode === 'combat' : true)) links.push({ from: l, to: loc(t.position), team: s.team });
     }
@@ -856,7 +940,10 @@ export class Game {
     const obstacles = [];
     for (const o of w.obstacles) { const l = loc(o.position); if (Math.hypot(l.x, l.z) < range + o.radius) obstacles.push({ x: l.x, z: l.z, r: o.radius }); }
     const sq = this.squad && this.squad.status();
-    return { range, items, links, radio, slots, obstacles, order: sq && sq.label, formation: sq && sq.order === 'formUp' ? sq.formation : null, comms: sq && sq.comms };
+    return {
+      range, items, links, radio, slots, obstacles, order: sq && sq.label,
+      formation: sq && sq.order === 'formUp' ? sq.formation : null, comms: sq && sq.comms
+    };
   }
 
   // ----------------------------------------------------------------- visuals
@@ -981,7 +1068,9 @@ export class Game {
       const tunnel = document.getElementById('tunnel');
       if (tunnel) {
         const r = black ? 0 : 75 - grey * 50;
-        tunnel.style.background = `radial-gradient(circle at 50% 50%, rgba(0,0,0,0) ${r}%, rgba(${red > grey ? '90,0,0' : '0,0,0'},${Math.max(grey, red, black) * 0.97}) ${r + 18}%)`;
+        tunnel.style.background = `radial-gradient(circle at 50% 50%, rgba(0,0,0,0) ${r}%, rgba(${red > grey ? '90,0,0' : '0,0,0'},${Math.max(
+          grey, red, black
+        ) * 0.97}) ${r + 18}%)`;
         tunnel.style.opacity = grey > 0 || red > 0 || black ? '1' : '0';
       }
     }
@@ -1001,12 +1090,16 @@ export class Game {
     };
   }
 
+  /** Assemble the plain state object the HUD and cockpit displays draw from this frame. */
   _hudState(dt) {
     const p = this.player, w = this.world, cam = this.camera;
     const s = { mode: this.mode, time: w.time, contacts: [], fps: this._fps.value };
     if (this.spectate && this.mode.startsWith('spectate')) {
       s.mode = this.camMode === 'cockpit' ? 'playing' : 'external';
-      s.replayInfo = { label: 'SWARM LAB TRIAL', speed: this.replaySpeed, cam: this.camMode, t: w.time, T: this.spectate.maxTime, seed: w.rng.initialSeed, verified: null };
+      s.replayInfo = {
+        label: 'SWARM LAB TRIAL', speed: this.replaySpeed, cam: this.camMode, t: w.time,
+        T: this.spectate.maxTime, seed: w.rng.initialSeed, verified: null
+      };
     } else if (this.replay) {
       const rec = this.replay, end = rec.endTick ?? rec.controls.length;
       s.mode = this.camMode === 'cockpit' && this.mode === 'replay' ? 'playing' : 'external';
@@ -1040,7 +1133,10 @@ export class Game {
     s.pilot = p.pilot;
     s.squad = this.squad ? this.squad.status() : null;
     if (this.views.scope === 'swarm') s.swarmScope = this.swarmScope;
-    else if (this.views.scope) { s.scope = this.scope; s.scopeLim = { pitchRate: f.p.pitchRate, rollRate: f.p.rollRate, vMax: f.p.maxSpeed * f.p.boostMultiplier, tol: p.pilot ? p.pilot.p.tolerance : 9 }; }
+    else if (this.views.scope) {
+      s.scope = this.scope;
+      s.scopeLim = { pitchRate: f.p.pitchRate, rollRate: f.p.rollRate, vMax: f.p.maxSpeed * f.p.boostMultiplier, tol: p.pilot ? p.pilot.p.tolerance : 9 };
+    }
     if (this.views.map) s.tacMap = this._tacMapData();
     s.lesson = this.scenario && this.scenario.hudInfo ? this.scenario.hudInfo() : null;
     if (s.lesson && s.lesson.waypoint) {
@@ -1052,7 +1148,10 @@ export class Game {
     const tgt = this.targeting.target;
     for (const o of w.ships) {
       if (o === p || !o.alive) continue;
-      s.contacts.push({ team: o.team, kind: o.kind, distance: o.distanceTo(p), screen: this.hud.project(cam, o.position), selected: o === tgt, engaged: !!(o.controller && o.controller.mode === 'combat') });
+      s.contacts.push({
+        team: o.team, kind: o.kind, distance: o.distanceTo(p), screen: this.hud.project(cam, o.position),
+        selected: o === tgt, engaged: !!(o.controller && o.controller.mode === 'combat')
+      });
     }
     const incoming = w.projectiles.incomingFor(p);
     s.incoming = incoming.length;
@@ -1107,6 +1206,7 @@ export class Game {
     return s;
   }
 
+  /** Draw the frame (world, then cockpit over it, then bloom) through the post-processing composer. */
   render() {
     this.composer.render();
   }

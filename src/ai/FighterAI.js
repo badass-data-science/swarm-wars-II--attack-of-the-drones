@@ -68,10 +68,12 @@ export class FighterAI {
 
   setState(s) { this.state = s; this.stateTime = 0; }
 
+  /** When hit, sometimes start evading (more often for lower skill). */
   onDamaged(ship) {
     if (this.state !== 'evade' && this.rng.next() < 0.35 + 0.3 * (1 - this.skill)) this.setState('evade');
   }
 
+  /** This tick's controls from the current state (attack, breakoff, evade) and its transitions. */
   update(ship, dt) {
     const c = this.controls;
     c.firePrimary = false; c.fireSecondary = false; c.boost = false;
@@ -143,6 +145,7 @@ export class FighterAI {
     return c;
   }
 
+  /** Pick a random break-turn direction perpendicular to the nose. */
   _planBreak(ship) {
     ship.forward(_fwd);
     this.rng.unitVector(_a);

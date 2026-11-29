@@ -192,8 +192,29 @@ All results use paired seeds with common random numbers. Details are in §4.
     tracking range (`swarmRange` 2200/2600 = 3.0–3.5 km) G = 2 s misfired in
     simultaneous attacks (+8.3 ± 4.9 at 3.4–3.5 km); G = 4 s removed the
     harm but showed no gain there (pre-registered ΔJ(10) −0.8 [−2.2, +0.6]):
-    late waves are first seen 4.5–8 s after launch (detection-limited). On
-    by default with G = 4 s.
+    late waves are first seen 4.5–8 s after launch. On by default with
+    G = 4 s. See 24 for the follow-up: the "no gain" was most likely noise.
+24. **New contact is confirmed across the game's spawn range.** Pre-registered,
+    seeds 13001–13160, 1.8 / 2.2 / 2.6 km, staggered: ΔJ(10) −2.8 [−5.0,
+    −0.7], pilot saved/lost 29/14 (p = 0.032), +0.20 drones lost;
+    simultaneous identical in 2,871/2,880. Beyond the game's range (3.0–3.5
+    km, seeds 14001–14080) it also helps (−6.4, −3.7), so §4's null there was
+    most likely noise; a 4 km detection range adds nothing (interaction +3.4
+    [−1.8, +8.7], hypothesis not supported). A detection delay (mean 5 s) costs
+    +22 J in simultaneous attacks whatever the rule; with it the rule's no-harm
+    limit was narrowly not met (upper +2.01 vs +2; estimate −0.9).
+25. **Three attack directions defeat a single screen; the split restores
+    one-direction scaling.** §22 grid with 2 and 3 directions: against three,
+    single-screen pilot losses keep a floor (10% even with 24 drones vs 48
+    locusts) and N₅₀ ∝ M^0.84; the threat-aware split removes the floor,
+    gives M^0.71 and cuts J(10) by 13–44 from 8 drones up. Against two
+    directions it buys nothing. With a cost per drone fielded the best wing
+    is 12–16 drones either way.
+26. **The drones-per-disk gate of 4 is confirmed** against three directions
+    (pre-registered, 320 seeds per wing of 8 / 12 / 18): pilot saved/lost
+    89/25 vs the single screen (p ≈ 10⁻⁹), ΔJ(10) −8.7 [−13.6, −3.8], +1.1
+    drones; better J(10) than always splitting (−7.0) with half the drone
+    losses, except with 8 drones, where it rarely splits.
 
 ## 1. Purpose
 
@@ -314,6 +335,12 @@ That is a known pursuit pathology, and it was diagnosed from trial traces.
   Drones are allocated in proportion to cluster size (largest remainder, at
   least 1 each), and each cluster gets its own sunflower disk at R along its
   axis. With fewer than 2 clusters it reduces to the single screen.
+  *Sensor picture* (§4, game-range studies): hostiles beyond `Squad.trackRange`
+  (default 2500 m; previously fixed) are ignored by the threat axis and the
+  clustering. Optional detection delay `Squad.sensorDelay` = D (default 0):
+  locust i is detected D·Xᵢ s after it first comes within contactRange,
+  Xᵢ ~ Exp(1) drawn once from the 'sensor' stream; undetected locusts are
+  invisible to the split screen (clustering and first-seen times).
   *Gate* (`Squad.screenSplitMin` = N, default 0): after allocation, if any
   disk would get fewer than N drones, keep the single screen. Lab parameter
   `splitGate`: −1 single screen, 0 always split, N gated.
@@ -1586,6 +1613,41 @@ population 145.4, 145.0, 143.8, 142.8; one policy for all = always 20 s
   clustering and screening range (hard-coded in `_updateScreenSplit`) limits
   the rule when waves launch beyond it; consistent with the data, not yet
   tested. Game spawns (1.8–2.6 km) are almost all inside it.
+  (Superseded: see the game-range studies below; the gap was most likely
+  noise.)
+
+**Game-range studies (pre-registered in docs/PREREGISTRATION.md,
+2026-11-29; `analysis/game_range.py`, `analysis/multiaxis_scaling.py`,
+`analysis/gate_confirm.py`; FINDINGS §25–§27).** Threat-aware base,
+G = 4 s − off unless stated; ΔJ(10) with 95% CIs.
+- *A1, game spawn range* (seeds 13001–13160): staggered 1.8 km −0.2 [−3.8,
+  +3.3], 2.2 km −4.6 [−8.4, −0.8], 2.6 km −3.6 [−7.4, +0.2]; pooled
+  (primary) −2.8 [−5.0, −0.7], Δdamage −4.8, Δlost +0.20, pilot 29/14
+  (p = 0.032). Simultaneous +0.1 [−0.0, +0.1], identical 2,871/2,880.
+- *A2, detection range* (seeds 14001–14080, `trackRange` = `contactRange`):
+  3.0 km 2500 m −6.4 [−11.9, −1.0], 4000 m −2.8; 3.4 km 2500 m −3.7 [−8.0,
+  +0.5], 4000 m −0.5. Interaction (primary, staggered) +3.4 [−1.8, +8.7]:
+  not supported. 4000 m itself, rule off: staggered +1.7, simultaneous +4.2
+  [−0.1, +8.6].
+- *A3, simultaneous waves by distance* (rule off): pilot damage 44.0 / 44.6 /
+  38.2 / 25.1 / 36.9 at 1.8 / 2.2 / 2.6 / 3.0 / 3.4 km; arrival spread of
+  the three groups 11.6 → 18–21 s; drones on a group's bearing at arrival
+  8.1 → 10.4; raider damage 1 → 9.
+- *A4, sensor delay* (seeds 15001–15080, 2.2 km): simultaneous at D = 5 s
+  −0.9 [−3.8, +2.0] (primary no-harm limit +2: not met, upper +2.01), 198 of
+  480 fights changed; staggered −5.0 [−10.8, +0.7]. Delay itself, rule off,
+  simultaneous: D = 2 s +10.5 [+5.3, +15.7], D = 5 s +21.9 [+15.8, +28.1].
+- *B, multi-direction scaling* (§22 grid, seeds 6001–6080, 12,480 runs):
+  N₅₀ at 48 locusts 9.2 (1 direction), 9.9 / 10.0 (2, single / split),
+  15.6 / 10.6 (3); exponents 0.68, 0.62 / 0.66, 0.84 / 0.71. Split − single,
+  3 directions, ≥ 8 drones and ≥ 16 locusts: −8 to −44 (most CIs exclude 0);
+  2 directions: −4 to +16. J(10, c) optimum vs 48 locusts: 24 drones at
+  c = 0, 12–16 at c = 1–5, for every attack shape.
+- *C1, gate confirmation* (3 directions, 48 locusts, seeds 16001–16320):
+  gate 4 − single, pilot saved/lost 24/12, 36/10, 29/3 (8 / 12 / 18 drones),
+  pooled 89/25 (p ≈ 1 × 10⁻⁹; primary confirmed), ΔJ(10) −8.7 [−13.6,
+  −3.8], Δdamage −19.7, Δlost +1.11. Always split − single: 143/30, ΔJ(10)
+  −7.0 [−13.0, −1.1], Δlost +2.43.
 
 ## 5. Limitations
 
@@ -1626,8 +1688,9 @@ population 145.4, 145.0, 143.8, 142.8; one policy for all = always 20 s
 1b. ~~Screen geometry optimization~~: **done** (§4); default R raised from
    220 to 500 m. Two-stage deploy-then-contract: done, not
    supported (§4). Multi-axis attacks: done (§4); split screen
-   implemented (optional). Remaining: a split rule gated on drones per
-   cluster, and a point-defense firing rule. Original plan: sweep screen range (100–500 m) and disk
+   implemented (optional). Gated split: done (§4) and confirmed
+   (game-range studies, C1). Point-defense firing rule: superseded by the
+   flak gun, which leads its targets (1a). Original plan: sweep screen range (100–500 m) and disk
    density, and add a point-defense firing rule (lead with closing speed) to
    raise drone kill share while keeping survival.
 1c. ~~Value-of-drones model~~: **done** (§4). A λ selector among urgency
@@ -1645,11 +1708,11 @@ population 145.4, 145.0, 143.8, 142.8; one policy for all = always 20 s
    time-to-arrival release is too late (≈ 11 s warning). Next: a
    new-contact rule (a disk for groups that appear mid-fight).
 1g. ~~New-contact split~~: **done, positive, replicated** (§4); on by
-   default with G = 4 s; neutral when waves launch beyond tracking range
-   (3.0–3.5 km), which a per-group diagnostic traces to detection (§4).
-   Next: confirm across the game's 1.8–2.6 km (`swarmRange` 1000–1800), a
-   clustering/screening range parameter (2.5 vs 4 km), and a noisier sensor
-   model.
+   default with G = 4 s. ~~Game spawn range, detection range, sensor
+   delay~~: **done** (game-range studies): confirmed across 1.8–2.6 km; the
+   "neutral beyond tracking range" was noise; a longer detection range adds
+   nothing; detection delay is costly in itself. Next: re-check the grace
+   period G if the game ever models detection delay.
 2. ~~Order-switching cost~~: **done** (§4). Re-tasking dead time, dead-time
    compensation and override hold × operator type.
 2a. ~~Adaptive override hold~~: **done, negative** (§4). An
@@ -1657,9 +1720,9 @@ population 145.4, 145.0, 143.8, 142.8; one policy for all = always 20 s
    reliability from counterfactual branching, carried across engagements
    (see trust calibration).
 2b. ~~Trust calibration~~: **done** (§4). The counterfactual trust record is
-   accurate but did not transfer between seed sets. Next: explain the
-   heterogeneity between seed sets; pool across sets with shrinkage; human
-   operators via study replays.
+   accurate but did not transfer between seed sets. Heterogeneity between
+   seed sets: explained as sampling noise (§4, seed heterogeneity). Next:
+   human operators via study replays.
 2c. ~~Seed-set heterogeneity~~: **done** (§4). No structural cause: noise
    plus selection. Confirm grid-selected effects on fresh, pre-decided
    seed sets.
@@ -1674,8 +1737,9 @@ population 145.4, 145.0, 143.8, 142.8; one policy for all = always 20 s
    and Raw TLX.
 4. ~~Swarm-size scaling~~: **done** (§4). A sharp win-rate threshold
    N₅₀ ∝ M^0.68, saturation by 12–16 drones, no transition in wing
-   polarization. Next: the same map for multi-axis attacks with the split
-   screen, and with a cost of fielding each drone.
+   polarization. ~~Multi-axis map with the split screen and a fielding
+   cost~~: **done** (game-range studies, B). Next: a gate or value rule
+   chosen per cell from this map (where the split pays).
 5. ~~Trust calibration~~ (done in 2b–2e): log override events under adaptive autonomy and
    relate them to policy accuracy (whether the override improved the outcome
    counterfactually). **Implemented:** replays can be branched at any tick

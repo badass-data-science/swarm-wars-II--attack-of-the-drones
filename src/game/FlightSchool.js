@@ -25,9 +25,12 @@ class OrbitController {
   }
 }
 
+/** Mesh for a ring gate of the given radius (m). */
 function gateMesh(radius) {
   const g = new THREE.Group();
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, 1.6, 8, 48), new THREE.MeshBasicMaterial({ color: 0x33ddff, toneMapped: false, transparent: true, opacity: 0.9 }));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, 1.6, 8, 48), new THREE.MeshBasicMaterial({
+    color: 0x33ddff, toneMapped: false, transparent: true, opacity: 0.9
+  }));
   g.add(ring);
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
@@ -40,6 +43,7 @@ function gateMesh(radius) {
   return g;
 }
 
+/** The Flight School scenario: lessons with measurable completion checks, inside its own training area. */
 export class FlightSchool {
   constructor(game) {
     this.game = game;
@@ -49,6 +53,7 @@ export class FlightSchool {
     this.lessons = this._lessons();
   }
 
+  /** Begin the first lesson. */
   start() {
     const p = this.game.player;
     p.object.position.copy(START);
@@ -62,6 +67,7 @@ export class FlightSchool {
   /** Training area: warn beyond warnRadius of START (the student is returned beyond returnRadius). */
   get area() { return { center: START, radius: CONFIG.school.warnRadius, label: 'training area' }; }
 
+  /** Clean up the current lesson and start the next one (or finish the school). */
   next() {
     this._cleanup();
     this.lessonIndex++;
@@ -77,6 +83,7 @@ export class FlightSchool {
 
   skip() { if (this.lesson) this.next(); }
 
+  /** Run the current lesson's check; after it passes, wait briefly, then move on. */
   step(dt) {
     const L = this.lesson;
     if (!L) return;
@@ -102,9 +109,16 @@ export class FlightSchool {
   /** Info for the lesson panel and HUD waypoint. */
   hudInfo() {
     const L = this.lesson;
-    if (!L) return { title: 'Flight School complete', lines: ['You are qualified. Try Combat on Trainee difficulty next.', 'Press Pause (Start / Esc) for the menu.'], progress: 1, index: this.lessons.length, total: this.lessons.length };
+    if (!L) return {
+      title: 'Flight School complete',
+      lines: ['You are qualified. Try Combat on Trainee difficulty next.', 'Press Pause (Start / Esc) for the menu.'],
+      progress: 1, index: this.lessons.length, total: this.lessons.length
+    };
     const lines = typeof L.text === 'function' ? L.text.call(this, this.game.input.gamepad) : L.text;
-    return { title: L.title, lines, progress: this.progress, index: this.lessonIndex + 1, total: this.lessons.length, waypoint: this.data.waypoint || null, done: this.doneTimer >= 0 };
+    return {
+      title: L.title, lines, progress: this.progress, index: this.lessonIndex + 1, total: this.lessons.length,
+      waypoint: this.data.waypoint || null, done: this.doneTimer >= 0
+    };
   }
 
   _cleanup() {
@@ -117,9 +131,13 @@ export class FlightSchool {
 
   dispose() { this._cleanup(); this.lessonIndex = this.lessons.length; }
 
+  /** Add a target drone for a gunnery lesson (stationary unless a controller is given). */
   _spawnTarget(pos, controller = null, name = 'Target drone') {
     const w = this.game.world;
-    const ship = new Ship({ world: w, team: 'red', kind: 'target', name, stats: { ...CONFIG.enemy, shield: 0, hull: 30 }, mesh: createTargetModel(), controller });
+    const ship = new Ship({
+      world: w, team: 'red', kind: 'target', name, stats: { ...CONFIG.enemy, shield: 0, hull: 30 },
+      mesh: createTargetModel(), controller
+    });
     ship.object.position.copy(pos);
     ship.isShip = true;
     w.addShip(ship);
@@ -156,6 +174,7 @@ export class FlightSchool {
     return new THREE.Quaternion().setFromRotationMatrix(m);
   }
 
+  /** The lesson list: each has a title, instructions, setup and a completion check. */
   _lessons() {
     const pad = (gp, padText, kbText) => (gp ? padText : kbText);
     // Name of the control bound to an action, as printed on the connected controller.
@@ -304,7 +323,9 @@ export class FlightSchool {
           'Goal: destroy the 3 orange target drones. They are harmless.',
         ],
         setup() {
-          this.data.targets = [this._ahead(600, -80, 20), this._ahead(700, 90, -30), this._ahead(800, 0, 70)].map((pos, i) => this._spawnTarget(pos, null, `Target ${i + 1}`));
+          this.data.targets = [this._ahead(600, -80, 20), this._ahead(700, 90, -30), this._ahead(800, 0, 70)].map((pos, i) => this._spawnTarget(
+            pos, null, `Target ${i + 1}`
+          ));
         },
         check() { return this.data.targets.filter((t) => !t.alive).length / 3; },
       },

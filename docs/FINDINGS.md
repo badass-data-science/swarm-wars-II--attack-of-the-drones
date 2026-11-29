@@ -35,6 +35,9 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 | 25 | Against a single-direction swarm, the win rate has a sharp threshold in wing size, and the drones needed grow more slowly than the swarm (about locusts^0.68). By 12–16 drones the pilot is safe; more drones only shorten fights and save drones. Losses grow with the swarm, not the wing, and the wing's collective motion shows no transition | 42 cells × 80 paired seeds; one 4-drone step adds 60–82 win-rate points; losses ≈ 0.064 · locusts^1.13 · drones^−0.26 (±0.29) |
 | 26 | In staggered attacks, the timing filters that save drones let later waves through, and a late release (a disk once a later group is within 10 s of arriving) does not fix it: the wave appears only about 11 s out. Only a disk committed at first sight protects, and that costs drones in simultaneous attacks | Pre-registered test, 1,440 paired engagements: late release − timing only ΔJ(10) −1.0 [−3.0, +1.0]; staggered, timing only − urgency split Δdamage +10.4 [+5.5, +15.4] |
 | 27 | A new-contact rule fixes staggered attacks when waves appear inside tracking range: give a disk at once to any group that appears after the fight's first contact, and keep the timing filters for groups visible from the start. That is the lab default geometry (2.3–2.45 km from the pilot), inside the game's 1.8–2.6 km spawn range. When waves launch beyond tracking range (3.0–3.5 km) a 2 s grace period misfired, and with 4 s the rule is harmless but gains nothing: late waves are first seen 4.5–8 s after launch, so detection, not assignment, is the likely limit. It is now on by default (4 s) | Lab default: ΔJ(10) −4.9 [−9.0, −0.7], replicated −4.3 and −5.6; 3.0–3.5 km, pre-registered: −0.8 [−2.2, +0.6] |
+| 28 | The new-contact rule is confirmed across the game's spawn range (1.8–2.6 km): it cuts pilot damage and pilot losses against staggered attacks for a small drone cost and never changes fights where waves arrive together. Section 24's null beyond tracking range was most likely noise; a longer detection range adds nothing | Pre-registered: staggered ΔJ(10) −2.8 [−5.0, −0.7], pilots saved/lost 29/14 (p = 0.032); simultaneous identical in 2,871/2,880; detection-range interaction +3.4 [−1.8, +8.7] |
+| 29 | Against three attack directions a single screen leaves a floor of pilot losses that more drones barely lower, and the threshold wing size scales worse (N50 ∝ M^0.84); the split screen removes the floor and restores one-direction scaling (M^0.71), cutting J(10) by 13–44 points from 8 drones up. Against two directions it buys nothing. A cost per drone fielded puts the best wing at 12–16 drones either way | 12,480 paired engagements, 80 seeds per cell; most three-direction cells' CIs exclude 0 |
+| 30 | Confirmed: against three attack directions, splitting the screen only when every disk gets at least 4 drones saves pilots at every wing size, for about one drone per fight; it beats always splitting on J(10) with half the drone losses, except with a small wing | Pre-registered, 960 paired fights: pilots saved/lost 89/25 (p ≈ 10⁻⁹), ΔJ(10) −8.7 [−13.6, −3.8] |
 
 ## How the experiments were run
 
@@ -274,7 +277,7 @@ Section 9 was measured before ship collisions and the safety layer existed. With
 
 ### Interpretation
 
-Splitting buys pilot protection with drone losses and longer fights. A threshold on drones per disk doesn't change that price; it only decides, by wing size, whether to pay it. A better rule would look at the threat itself (how many directions, how close, how large each group is) or at how much the drones are worth, not just at how many there are. The split screen stays off by default. The most promising version (a gate of 4, against three or more directions) deserves a dedicated confirmation run with more seeds before anyone relies on it.
+Splitting buys pilot protection with drone losses and longer fights. A threshold on drones per disk doesn't change that price; it only decides, by wing size, whether to pay it. A better rule would look at the threat itself (how many directions, how close, how large each group is) or at how much the drones are worth, not just at how many there are. The split screen stays off by default. The most promising version (a gate of 4, against three or more directions) deserves a dedicated confirmation run with more seeds before anyone relies on it. **Update (section 27):** that confirmation run, pre-registered on 320 seeds per wing size, confirmed it strongly (pilots saved/lost 89/25, p ≈ 10⁻⁹).
 
 ## 12. Threat-aware split: split by urgency, not just by size
 
@@ -1055,6 +1058,8 @@ So with a 2 s grace period the rule misfires when waves launch beyond tracking r
 
 ### Diagnostic: why the gain vanishes when waves launch beyond tracking range
 
+> **Update (section 25).** A pre-registered follow-up on fresh seeds found the rule *does* help beyond tracking range (−6.4 and −3.7 at 3.0 and 3.4 km), and a longer detection range did not add a gain. The null below was most likely sampling noise, so the detection explanation is not supported. The measurements in this subsection are unchanged.
+
 To find out, I reran the same test fights (seeds 12001–12160; waves together and staggered 5, 10, 15 and 20 s; all three distances; rule on and off: 4,800 fights) with per-group logging added to the Swarm Lab. The logging only reads the simulation; the rerun reproduced the earlier results trial for trial. For each of the three locust groups it records when the group was launched, first seen (a locust within the wing's 2.5 km tracking range), first covered (at least 3 screening drones whose screen axis is within 45° of the group's bearing) and arrived (a locust within 300 m of the pilot), and how much pilot damage it did. The analysis is `analysis/staggered_diag.py`.
 
 I had three candidate explanations. The data rule out all three:
@@ -1080,6 +1085,165 @@ At the lab default a late wave launches inside tracking range, so the rule can g
 
 **What is in the game:** the new-contact release is now on by default for the threat-aware and value-of-drones rules, with G = 4 s (`Squad.splitThreat.newContact`). No harm was found in any geometry tested. It helps when a wave launches inside tracking range, which, after the correction above, is the lab default and so covers almost all of the game's spawn distances; it is neutral when waves launch beyond 3 km. The split screen itself is still off by default. The Swarm Lab's ablation options (`splitFilter`, `splitHorizon`, `splitOverlap`, `splitLate`, `splitMinN`, `splitRule` 4) set it to 0, so earlier experiments reproduce exactly; `splitRule` 3 (threat-aware) and `droneValue` now include it.
 
+## 25. New contact across the game's spawn range, and the detection question
+
+Section 24 showed the new-contact rule helping against staggered attacks at the lab's default geometry (about 2.3–2.45 km from the pilot), found no gain when waves launched 3.0–3.5 km out, and traced that to detection. Four questions were left: does the rule hold across the game's own spawn range (1.8–2.6 km), does a longer detection range bring the gain back farther out, why do waves arriving together hurt the pilot less farther out, and does the rule misfire when a sensor detects parts of a known wave late? The designs, seed sets and primary tests were committed before any run (`docs/PREREGISTRATION.md`, 2026-11-29). All runs use the threat-aware split, the ten scenarios of section 24, and compare new contact (G = 4 s) with the rule off on the same seeds. A new Swarm Lab option, `trackRange`, sets the wing's sensor range for the threat axis and the split screen's clustering (until now a fixed 2,500 m); its default reproduces every earlier trial exactly.
+
+### A1. Across the game's spawn range: the rule helps (pre-registered, confirmed)
+
+Seeds 13001–13160, 160 per cell, ΔJ(10) new contact − off (negative = the rule helps):
+
+| Distance from the pilot | Staggered | Simultaneous |
+|---|---|---|
+| 1.8 km | −0.2 [−3.8, +3.3] | 0.0 (identical in 960/960) |
+| 2.2 km | **−4.6 [−8.4, −0.8]** | 0.0 (identical in 960/960) |
+| 2.6 km | −3.6 [−7.4, +0.2]; pilots saved/lost 14/3 (p = 0.013) | +0.2 [−0.1, +0.4] (identical in 951/960) |
+
+- **Primary, pooled over the three distances: ΔJ(10) −2.8 [−5.0, −0.7]** (n = 1,920 staggered engagements). Pilot damage −4.8 [−6.9, −2.7]; the pilot survived 29 fights only with the rule and 14 only without it (p = 0.032). The price is 0.20 more drones lost per fight [+0.12, +0.28]. The hypothesis is confirmed.
+- **No harm when waves arrive together:** ΔJ(10) +0.1 [−0.0, +0.1], with 2,871 of 2,880 fights identical (the pre-registered no-harm limit was +2).
+- **The gain is largest where it should be:** short staggers (5 s: −4.2; 10 s: −4.1) and the middle and far end of the range. At 1.8 km there is no gain; a likely reason (untested) is that late waves launch so close that they fall inside the existing timing filters' window anyway.
+
+### A2. A longer detection range does not bring a gain back (pre-registered, not supported)
+
+Beyond the game's range (3.0–3.5 km from the pilot), seeds 14001–14080, track and contact range 2,500 vs 4,000 m:
+
+| Distance | Track range | Staggered: new contact − off | Simultaneous: new contact − off |
+|---|---|---|---|
+| 3.0 km | 2,500 m | **−6.4 [−11.9, −1.0]** | +1.2 [−0.9, +3.3] |
+| 3.0 km | 4,000 m | −2.8 [−8.9, +3.3] | 0.0 (identical) |
+| 3.4 km | 2,500 m | −3.7 [−8.0, +0.5] | −2.9 [−7.1, +1.2] |
+| 3.4 km | 4,000 m | −0.5 [−5.9, +4.9] | 0.0 (identical) |
+
+- **Primary: the interaction** (gain at 4,000 m minus gain at 2,500 m, staggered, pooled) was **+3.4 [−1.8, +8.7]**, not negative. A longer detection range does not restore the rule's gain; if anything the rule gains less with it, because a wave seen 4 km out is no longer "new" by the time it matters.
+- **On these fresh seeds the rule helps beyond the game's range too**, even with the normal 2,500 m range (−6.4 and −3.7). Section 24's null there (−0.4 and +0.1 on seeds 12001–12160) differs from these by 1.8 and 1.4 standard errors of the difference, within what chance produces across two seed sets (section 18). **So "the gain vanishes farther out" was most likely sampling noise**, and the detection explanation in section 24's diagnostic was an explanation for a gap that probably isn't real. The diagnostic's measurements stand (late waves there are first seen 4.5–8 s after launch), but they don't remove the rule's benefit.
+- **The 4,000 m range itself** made no clear difference with the rule off (staggered +1.7 [−6.2, +9.6]; simultaneous +4.2 [−0.1, +8.6]).
+
+### A3. Why waves launched together hurt less farther out (descriptive)
+
+From the per-group diagnostic of the rule-off fights, six simultaneous scenarios:
+
+| Distance | Fights | Pilot damage | From raiders | From locusts | Groups reaching the pilot | Spread of arrival times | Drones on the group's bearing at arrival | Pilot travel by then |
+|---|---|---|---|---|---|---|---|---|
+| 1.8 km | 960 | 44.0 | 1.1 | 42.8 | 58% | 11.6 s | 8.1 | 957 m |
+| 2.2 km | 960 | 44.6 | 1.0 | 43.5 | 55% | 18.0 s | 8.2 | 1,471 m |
+| 2.6 km | 960 | 38.2 | 2.6 | 35.5 | 56% | 21.2 s | 9.4 | 1,738 m |
+| 3.0 km | 480 | 25.1 | 4.0 | 21.1 | 59% | 18.5 s | 10.4 | 1,731 m |
+| 3.4 km | 480 | 36.9 | 8.7 | 28.2 | 58% | 18.7 s | 10.4 | 1,804 m |
+
+- **A wave launched together arrives spread out when it starts farther away.** The pilot keeps flying (chasing raiders) for longer before the locusts close in, so the three groups, launched at the same moment from three directions, reach the pilot 18–21 s apart instead of 12 s. The wing then meets them more nearly one at a time, with more drones on each group's bearing when it arrives (8 → 10).
+- **The damage trend is real but not clean.** Locust damage falls from about 43 to 21–36 points; raiders do more harm farther out (1 → 9 points), because the pilot spends longer near them. The 3.0 km value (25) is lower than the 3.4 km one (37), so this is a tendency, not a law.
+
+### A4. A noisier sensor: parts of a known wave detected late
+
+Section 24's concern was a misfire: if some locusts of a wave already in view are detected late, the rule might count them as a new wave and split the screen for them. A new, optional sensor model (`sensorDelay`; off by default) delays each locust's detection by a random time (exponential, mean 0, 2 or 5 s, drawn from its own random stream) after it comes within range. Seeds 15001–15080, 2.2 km, new contact − off:
+
+| Mean detection delay | Staggered | Simultaneous | Simultaneous fights the rule changes |
+|---|---|---|---|
+| 0 s | −1.3 [−7.6, +5.0] | 0.0 (identical) | 0 of 480 |
+| 2 s | 0.0 [−5.7, +5.7] | 0.0 [−1.3, +1.4] | 68 of 480 |
+| 5 s | −5.0 [−10.8, +0.7] | −0.9 [−3.8, +2.0] | 198 of 480 |
+
+- **Primary (no harm in simultaneous attacks at a 5 s delay, upper limit below +2): not met, by a hair.** The upper limit was +2.01. The estimate itself, −0.9, leans the other way, so the misfire happens (the rule changes 198 of 480 fights) but costs nothing measurable on average. The rule did not demonstrate harmlessness to the standard set in advance; it also showed no sign of harm.
+- **The sensor delay itself is what hurts.** With the rule off, a 2 s mean delay raised J(10) in simultaneous attacks by 10.5 [+5.3, +15.7] and a 5 s delay by 21.9 [+15.8, +28.1]: the wing screens late against what it cannot see. Staggered attacks were barely affected (−0.1 and −1.1).
+- **Consequence:** with a realistic, noisier sensor, the 4 s grace period is about the right size; a shorter one would misfire more. If the game ever models detection delay, re-check the grace period against it.
+
+### What it means
+
+- **The new-contact rule is confirmed where it matters:** across the game's spawn range it saves pilot damage and pilots against staggered attacks at a small drone cost, and it never changes a fight where the waves arrive together. It stays on by default.
+- **Section 24's "no gain beyond tracking range" should be read as "not shown on that seed set".** Pooled with A2, the rule helps a little there too.
+- **No change to the detection range is needed.** `trackRange` stays at 2,500 m; the option remains in the Swarm Lab.
+- **Sensor quality matters more than the rule.** Late detection costs 10–22 J(10) per fight when waves arrive together, whatever the rule; with late detection the rule's harmlessness was not demonstrated to the pre-set standard (upper limit +2.01 vs +2), though its estimate favours it.
+
+## 26. Scaling with several attack directions
+
+Section 22 mapped how the pilot's survival depends on wing size and swarm size for a swarm coming from one direction. This repeats that map (wings of 0–24 drones × swarms of 8–48 locusts, 2 raiders, the adaptive wing, 80 seeds per cell, the same seeds 6001–6080) for swarms split into two or three groups from different directions, under the single screen and under the threat-aware split (with new contact), and adds a cost for every drone fielded. 12,480 engagements; the design was fixed in advance and the analysis is descriptive (`analysis/multiaxis_scaling.py`).
+
+### Pilot lost, three directions
+
+| Drones \ locusts | 16 | 24 | 32 | 40 | 48 |
+|---|---|---|---|---|---|
+| 8, single screen | 0% | 0% | 6% | 11% | 20% |
+| 8, split | 0% | 0% | 0% | 2% | 5% |
+| 12, single screen | 0% | 0% | 2% | 9% | 16% |
+| 12, split | 0% | 0% | 0% | 4% | 5% |
+| 24, single screen | 0% | 0% | 1% | 4% | 10% |
+| 24, split | 0% | 0% | 0% | 0% | 1% |
+
+With one direction, 12 or more drones already keep pilot losses at 0–1% (section 22). **Against three directions a single screen leaves a floor of pilot losses that more drones barely lower** (still 10% with 24 drones against 48 locusts); the split screen removes it.
+
+### Split − single screen, ΔJ(10) per cell (negative = the split is better)
+
+| Drones \ locusts | 16 | 24 | 32 | 40 | 48 |
+|---|---|---|---|---|---|
+| 3 directions, 8 drones | −8 | **−23** | **−22** | **−22** | −19 |
+| 3 directions, 12 drones | **−13** | **−16** | **−28** | **−23** | **−44** |
+| 3 directions, 24 drones | **−12** | **−23** | **−29** | **−31** | **−39** |
+| 2 directions, 8 drones | +4 | +6 | **+16** | +1 | −3 |
+| 2 directions, 12–24 drones | −1 to +1 | 0 to +3 | −2 to +0 | −4 to +9 | 0 to +2 |
+
+Bold: 95% interval excludes zero. With 4 drones the split never forms (each disk needs 3 drones), and against 8 locusts the groups are too small to split for, so those cells are identical.
+
+- **Three directions: the split pays almost everywhere it can form.** From 8 drones and 16–24 locusts upward it cuts J(10) by 13–44 points, and the gain grows with the swarm. Pilot damage falls by half or more (24 drones vs 48 locusts: 59 → 18); drone losses rise only a little (+0.3 with 24 drones, up to +2.6 with 8).
+- **Two directions: the split buys nothing.** Every cell is within a few points of zero except one where it hurts (8 drones vs 32 locusts, +16). A single screen copes with two groups by swinging between them (as section 11 found).
+- **Where a disk passes its own threshold:** the split pays from the smallest wing that can form three disks (8 drones, about 3 per disk) and from groups of about 5 locusts (16 in all); below that the rule does not split, so a finer threshold cannot be resolved on this grid.
+
+### Thresholds and scaling
+
+Wing size for a 50% win rate, and the power law N50 ∝ M^b:
+
+| Attack | 8 | 16 | 24 | 32 | 40 | 48 locusts | b |
+|---|---|---|---|---|---|---|---|
+| 1 direction (section 22) | 2.7 | 3.3 | 5.3 | 6.3 | 6.9 | 9.2 | 0.68 |
+| 2 directions, single | 2.9 | 5.0 | 6.0 | 6.8 | 7.4 | 9.9 | 0.62 |
+| 2 directions, split | 2.9 | 5.0 | 6.2 | 6.9 | 8.6 | 10.0 | 0.66 |
+| 3 directions, single | 3.0 | 5.0 | 6.6 | 7.6 | 10.4 | 15.6 | 0.84 |
+| 3 directions, split | 3.0 | 4.6 | 6.2 | 7.0 | 9.9 | 10.6 | 0.71 |
+
+- **A three-way attack against a single screen scales worse:** 48 locusts need 15.6 drones instead of 9.2, and the exponent rises from 0.68 to 0.84. **The split restores nearly the one-direction scaling** (10.6 drones, exponent 0.71).
+
+### With a cost for every drone fielded
+
+J(10, c) = pilot damage + 10 · drones lost + c · drones fielded. The J-optimal wing size against 48 locusts:
+
+| Cost per drone fielded c | 1 direction | 3 directions, single | 3 directions, split |
+|---|---|---|---|
+| 0 | 24 (J 22) | 24 (J 91) | 24 (J 52) |
+| 1 | 20 (J 45) | 16 (J 113) | 16 (J 75) |
+| 2 | 12 (J 61) | 16 (J 129) | 16 (J 91) |
+| 5 | 12 (J 97) | 12 (J 176) | 12 (J 132) |
+
+- **Fielding costs pull the best wing down to 12–16 drones** whatever the attack, in line with section 22's saturation at 12–16.
+- **The split doesn't change how many drones to field; it lowers the cost of the fight** by 38–44 points of J at every price. Against three directions it is worth more than adding drones: against 48 locusts, 12 drones with the split (J(10) = 37 + 10 · 3.5 = 72) beat 24 drones without it (59 + 10 · 3.2 = 91).
+- **One oddity:** with no drones at all, three-way swarms kill the pilot less often than one-way swarms (66% vs 99% against 48 locusts), presumably because the groups arrive at slightly different times and the pilot can shoot some of them down. Not explored further.
+
+## 27. Confirming the drones-per-disk gate against three attack directions
+
+Section 11 left one result open: against three attack directions, a gate of 4 (split the screen only if every disk gets at least 4 drones) seemed to save pilots (12 fights saved vs 3 lost, p = 0.035), but that was the best of five gate values and uncorrected, so it needed "a dedicated confirmation run with more seeds". This is that run, pre-registered (`docs/PREREGISTRATION.md`): three attack directions, 48 locusts, 2 raiders, the adaptive wing, wings of 8, 12 and 18 drones, single screen vs always split vs gate 4, on 320 fresh seeds per wing size (16001–16320). The split rule is section 11's proportional one.
+
+Pilot damage / drones lost / wins / pilot lost:
+
+| Policy | 8 drones | 12 drones | 18 drones |
+|---|---|---|---|
+| Single screen | 130 / 2.8 / 21% / 26% | 92 / 2.4 / 55% / 16% | 66 / 2.4 / 69% / 11% |
+| Always split | 93 / 6.2 / 8% / 10% | 59 / 4.9 / 49% / 5% | 42 / 3.8 / 76% / 2% |
+| Gate 4 | 122 / 3.1 / 21% / 22% | 67 / 4.4 / 50% / 8% | 41 / 3.4 / 82% / 2% |
+
+Paired against the single screen (pilots saved / lost, exact sign test):
+
+| | 8 drones | 12 drones | 18 drones | Pooled |
+|---|---|---|---|---|
+| Gate 4: ΔJ(10) | −5.2 [−12.3, +1.9] | −5.5 [−14.9, +3.8] | **−15.4 [−24.4, −6.4]** | **−8.7 [−13.6, −3.8]** |
+| Gate 4: pilots saved / lost | 24 / 12 (p = 0.065) | 36 / 10 (p = 0.0002) | 29 / 3 (p < 0.0001) | **89 / 25 (p ≈ 10⁻⁹)** |
+| Always split: ΔJ(10) | −3.0 [−14.8, +8.7] | −8.1 [−17.9, +1.6] | −9.9 [−19.3, −0.6] | −7.0 [−13.0, −1.1] |
+| Always split: pilots saved / lost | 69 / 19 | 45 / 8 | 29 / 3 | 143 / 30 (p ≈ 10⁻¹⁸) |
+
+- **Primary result: confirmed, strongly.** With the gate of 4 the pilot survived 89 fights that the single screen lost, against 25 the other way (p ≈ 1 × 10⁻⁹), and pilot damage fell by 19.7 points [−24.8, −14.7] at a cost of 1.1 drones per fight.
+- **Splitting against three directions protects the pilot at every wing size.** With 320 seeds the effect section 11 could see only with 8 drones is clear everywhere: always splitting cut pilot damage by 24–37 points and pilot losses by more than half, at 1.4–3.4 more drones lost.
+- **The gate is the better bargain except with a small wing.** Pooled, gate 4 has a lower J(10) than always splitting (−8.7 vs −7.0) for less than half the drone losses (+1.1 vs +2.4). With 8 drones the gate rarely allows a split, so it keeps the drones but gives up most of the protection (pilot lost in 22% of fights vs 10% when always splitting). With 18 drones it does best of all (−15.4, and the most wins, 82%), probably because it falls back to one screen once losses leave fewer than 4 drones per disk.
+- **Wins don't tell the story.** With 8 and 12 drones splitting lowers the win rate (fights take longer with diluted fire); the gain is in pilot survival.
+
+**What changes:** section 11's tentative "gate of 4 against three or more directions" is now an established result. The split screen remains off by default in the game. The threat-aware and value-of-drones rules of sections 13–24 are the more refined successors, but the simple gate is a strong, easily explained baseline for any study that needs one.
+
 ## Other observations
 
 - **Crewed–uncrewed asymmetry.** Drones (20 g, 3.5 m radius) are rarely lost to raiders (≤ 0.4 per engagement) and score about 90% of raider kills, while the human pilot is limited to 9 g and can black out.
@@ -1097,6 +1261,6 @@ At the lab default a late wave launches inside tracking range, so the rule can g
 
 1. **Human trust study:** run a protocol with adaptive autonomy with 8–12 participants. Score their wing orders from the replays (`scripts/counterfactuals.sh`, `analysis/human_trust.py`), estimate the human open-loop bias by having some trials flown again with the orders disabled, and test whether a per-person hold chosen from early trials improves later ones.
 2. **Run the revealed drone-value study** with 8–12 participants: compare stated and revealed λ (does what people say match what they choose?), check whether choices drift toward their own experience, and add mid-fight policy switching.
-3. **New contact across the game's spawn range, and detection range:** confirm the rule at `swarmRange` 1000–1800 (1.8–2.6 km from the pilot, the game's actual range). The §24 diagnostic points to the wing's 2.5 km clustering and screening range as what removes the gain when waves launch 3.0–3.5 km out (first seen 4.5–8 s after launch); make that range a parameter and test 2.5 km against 4 km there, with and without new contact (pre-registered). Also open: why waves arriving together hurt less farther out, and a sensor model that detects parts of a known group late.
+3. **A split rule chosen from the multi-direction map:** section 26 shows where the split pays (three directions, 8+ drones, 16+ locusts) and where it does not (two directions). Test a rule that splits only in the cells where the map says it pays, against the gate of 4 (section 27) and the threat-aware split, pre-registered on fresh seeds. Also open: why the new-contact rule gains nothing at 1.8 km (section 25), and re-checking its 4 s grace period if the game ever models detection delay.
 4. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
-5. **Scaling with several attack directions:** repeat the section 22 map for two- and three-direction attacks with the split screen, and with a cost for fielding each drone, to find where each disk passes its own threshold.
+5. **Human studies need participants:** items 1, 2 and 4 are ready to run (protocols, replays and analysis scripts are built and tested) and are waiting for 8–12 participants each; a university human-factors partner could supply participants and ethics review.
