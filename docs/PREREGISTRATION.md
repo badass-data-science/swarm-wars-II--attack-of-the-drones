@@ -59,3 +59,9 @@ Queue: `.smoke/mrs/queue.sh`. Same conventions as above.
 - **Selection rule:** the candidate whose break-even into the single screen lies in [13, 20.75] and is closest to 16.75. If none qualifies, none is added.
 - **Replication:** the chosen attack's break-even on fresh seeds 18001–18160, with a bootstrap 95% interval.
 - **Effect on identification:** the parameter-recovery simulation (`analysis/revealed_lambda.py simulate`) with the old and the extended design; outcome: the median 95% interval width and coverage at true λ = 15.
+
+### S3b. Mid-fight policy switching with simulated pilots (§30)
+
+- **Design:** the six revealed-design attacks (D, C, E8, A24, E, A12) plus two staggered attacks (3 groups of 16, 12 drones, staggered 10 s and 20 s); the screen policy fixed at the start (`screenPolicy` urgency / threat-aware / single) × a simulated switcher (`switchOperator`): none; "new wave" (switch to covering every group when locusts appear mid-fight); "damage" (switch to covering every group once the pilot has taken 60 points); "erratic" (a random switch every 15 s on average). Seeds 19001–19080, 2 raiders, adaptive wing. Run from the `policy-switch` branch code.
+- **Primary:** ΔJ(10) "new wave" − none, pooled over the two staggered attacks and the threat-aware and single starting policies (where the switch can act). Hypothesis: negative.
+- **Secondary:** "damage" − none and "erratic" − none, pooled over all attacks and starting policies (hypothesis for erratic: positive, i.e. harmful); per attack and starting policy.
