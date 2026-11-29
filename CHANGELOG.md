@@ -5,6 +5,7 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 ## 2026-11-29
 
 ### Added
+- New-contact release for the split screen (`Squad.splitThreat.newContact`, Swarm Lab `splitNewContact`, off by default): the wing records when it first sees each locust, and a group that appears more than G s after the fight's first contact gets its own disk at once. Against staggered attacks it cut pilot damage by 6–7 points per fight and replicated on a second seed set; in simultaneous attacks it changes nothing (docs/FINDINGS.md section 24). `analysis/new_contact.py`.
 - Late release for the split screen (`Squad.splitThreat.late`, Swarm Lab `splitLate`, off by default): with the overlap filter on, a later group also gets its own disk once it is within L s of arriving. Tested against staggered attacks, it made no difference (docs/FINDINGS.md section 23); `analysis/staggered_split.py`.
 
 ## 2026-11-28

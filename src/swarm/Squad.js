@@ -114,6 +114,9 @@ export class Squad {
     this.nearMisses = 0;             // drones entering safety.nearMiss of the leader (rising edges)
     this._near = new Set();
     this.screenAxes = [];            // unit vectors, one per cluster (empty = single disk on threatAxis)
+    // New-contact tracking for the split (splitThreat.newContact): locust → time first seen within 2500 m,
+    // and the time of the fight's first contact (reset when no locust is in range).
+    this._firstSeen = new Map(); this._contactT0 = null;
     this._screenGroup = new Map();   // drone → { k: axis index, j: index within that disk }  // m, sunflower-disk spacing constant (slot i at radius spacing·√(i+½))
     // Adaptive policy's response to a close swarm. 'screen' chosen on evidence:
     // vs 32 locusts it cut leader losses 85% → 45% at no cost vs raiders (docs/RESEARCH_NOTES.md §4).
@@ -208,7 +211,8 @@ export class Squad {
    * n_k ≥ max(minN, minShare · N_locusts) and τ_k ≤ horizon. Split only across
    * significant clusters that arrive together (τ_k − τ_min ≤ overlap); later
    * waves and small decoy groups are left to the single screen's tracking. With T.late, a later wave
-   * still gets its own disk once τ_k ≤ late (late release, for staggered attacks).
+   * still gets its own disk once τ_k ≤ late (late release, for staggered attacks). With T.newContact, a
+   * group that appeared mid-fight (a new wave) gets a disk as soon as it is seen.
    * With T.commit, a cluster that already had a disk passes the filters.
    * Each disk gets minPerDisk drones, the rest ∝ urgency (largest remainder);
    * if the wing can't cover every disk, the least urgent cluster is dropped.
@@ -217,7 +221,9 @@ export class Squad {
   _threatSplit(cl, drones, nLocusts, T = this.splitThreat) {
     const N = drones.length;
     for (const c of cl) { c.tau = c.minD / Math.max(30, c.closing / c.n); c.wt = c.n / Math.max(1, c.tau); }
-    const kept = (c) => T.commit && c.covered; // committed: already has a disk, keeps it
+    // committed: already has a disk, keeps it. New contact (T.newContact > 0): a group most of whose locusts
+    // appeared after the fight began gets a disk at first sight, bypassing the size, horizon and overlap filters.
+    const kept = (c) => (T.commit && c.covered) || (T.newContact > 0 && 2 * c.nNew >= c.n);
     let use = cl.filter((c) => kept(c) || (c.n >= Math.max(T.minN, T.minShare * nLocusts) && c.tau <= T.horizon));
     // late (optional): a later group also qualifies once it is within `late` s of arriving (staggered attacks).
     if (use.length) { const t0 = Math.min(...use.map((c) => c.tau)); use = use.filter((c) => kept(c) || c.tau - t0 <= T.overlap || c.tau <= (T.late ?? -Infinity)); }
@@ -360,15 +366,22 @@ export class Squad {
       const d = h.position.distanceTo(L);
       if (d > 2500 || d < 1) continue;
       const u = h.position.clone().sub(L).divideScalar(d);
-      items.push({ u, w: 1 / d, d, closing: -h.velocity.clone().sub(this.leader.velocity).dot(u) });
+      if (!this._firstSeen.has(h)) this._firstSeen.set(h, this.world.time);
+      items.push({ u, w: 1 / d, d, closing: -h.velocity.clone().sub(this.leader.velocity).dot(u), seen: this._firstSeen.get(h) });
     }
+    for (const k of this._firstSeen.keys()) if (!k.alive) this._firstSeen.delete(k);
+    if (!items.length) this._contactT0 = null;
+    else if (this._contactT0 === null) this._contactT0 = Math.min(...items.map((it) => it.seen));
+    // A locust is a new contact if it was first seen more than newContact s after the fight's first contact.
+    const grace = this.splitThreat.newContact, t0 = this._contactT0;
+    for (const it of items) it.isNew = grace > 0 && it.seen > t0 + grace ? 1 : 0;
     items.sort((a, c) => c.w - a.w);
     const cl = [];
     for (const it of items) {
       let best = null, bc = -2;
       for (const c of cl) { const cd = c.u.dot(it.u) / c.u.length(); if (cd > bc) { bc = cd; best = c; } }
-      if (best && (bc > Math.SQRT1_2 || cl.length >= 3)) { best.u.addScaledVector(it.u, it.w); best.n++; best.minD = Math.min(best.minD, it.d); best.closing += it.closing; }
-      else cl.push({ u: it.u.clone().multiplyScalar(it.w), n: 1, minD: it.d, closing: it.closing });
+      if (best && (bc > Math.SQRT1_2 || cl.length >= 3)) { best.u.addScaledVector(it.u, it.w); best.n++; best.nNew += it.isNew; best.minD = Math.min(best.minD, it.d); best.closing += it.closing; }
+      else cl.push({ u: it.u.clone().multiplyScalar(it.w), n: 1, nNew: it.isNew, minD: it.d, closing: it.closing });
     }
     const drones = this.alive;
     if (cl.length < 2 || drones.length < 2) { this.screenAxes = []; return; }
