@@ -93,3 +93,31 @@ Queue: `.smoke/ooda/queue.sh`. Scenario unless stated: the late-swarm engagement
 - **Primary 1:** the feint hurts the wing: ΔJ(10) feint − none > 0 pooled over delays, commitment off.
 - **Primary 2 (H5):** commitment makes the feint costlier: [feint − none with commitment] − [feint − none without] > 0, pooled over delays.
 - **Secondary:** the feint's cost as a function of its decision delay (the enemy's loop period).
+
+## 2026-11-29 (fourth batch): design point E9, the map rule with 8 drones, a gap feint, decision criticality (FINDINGS §32)
+
+Queue: `.smoke/s4/queue.sh`. Same conventions as above.
+
+### S4a. Design point E9 for the revealed drone-value study
+
+- **Candidate:** the 24 + 12 + 12 attack from three directions against **9 drones** (between E8, break-even 12.75, and E10, ≈ 20), measured on the design seeds 1001–1040 and 2001–2040 (urgency = `splitRule` 4, threat-aware = 3, single = 0).
+- **Replication:** if its break-even into the single screen lies in [13, 20.75], re-measure on fresh seeds 24001–24160.
+- **Decision rule (stricter than S3a, after E10 landed on E's break-even):** add E9 to the protocol only if its break-even pooled over all 240 seeds, computed from the rounded values a participant would see, lies in **[14, 19.5]** (at least 1.25 from both neighbouring design points). If added, report the parameter-recovery simulation for the extended design (interval width and coverage at λ = 15).
+
+### S4b. The map rule with a small wing against three directions
+
+- **Design:** 3 simultaneous directions, 8 drones, 24 and 48 locusts, 2 raiders, adaptive wing; threat-aware (`splitRule` 3) vs map rule (5) vs **latched map rule** (6: the map gate is checked only until the split first forms in a fight); seeds 25001–25480 (480 per cell).
+- **Primary:** pilot-loss discordance threat-aware vs map rule, pooled over both swarm sizes. Hypothesis (from §28's 10/18 hint): the threat-aware split saves more pilots, exact two-sided p < 0.05.
+- **Secondary:** ΔJ(10) for each pair; latched map rule vs both.
+
+### S4c. A smarter feint: through the gap between disks
+
+- **Design:** as T4 (3 directions, 48 locusts, 12 drones, threat-aware split, no commitment), feint off vs through the weakest disk (`feintMode` 0) vs **through the gap between disks** (`feintMode` 1: a waypoint on the bisector of two disk axes farthest from every disk, 100 m beyond the disk range), enemy decision delay 0 and 3 s; seeds 26001–26160.
+- **Primary:** the gap feint hurts the wing: ΔJ(10) gap feint − none > 0, pooled over delays.
+- **Secondary:** gap − disk feint.
+
+### S4d. Decision criticality (H3)
+
+- **Design:** the late-swarm engagement (8 drones, 4 raiders, 32 locusts arriving 25 s in, τ = 0); for each seed the factual fight, then one re-run per automation decision k with only that decision held back 3 s (`?criticality=3`); seeds 27001–27200.
+- **Primary (H3):** the cost of delay is concentrated at the swarm response: mean ΔJ(10) for decisions whose new order is the screen, minus mean ΔJ(10) for all other decisions, > 0 (95% interval excluding 0; Welch-style, decisions as units).
+- **Secondary:** ΔJ(10) per decision type (from → to).
