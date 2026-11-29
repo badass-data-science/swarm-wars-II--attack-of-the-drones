@@ -5,6 +5,10 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 ## 2026-11-28
 
 ### Added
+- Swarm Lab options `splitFilter` (switch the threat-aware split's size, horizon and overlap filters on or off), `splitHorizon` and `splitOverlap` (split only for groups due within H s, or arriving within W s of the first). Used to show that the threat-aware rule saves drones by timing, not by group size, and that the overlap window works as a single price knob (docs/FINDINGS.md section 21); `analysis/split_timing.py`.
+- Swarm Lab trial rows now include the wing's mean order parameters (polarization, milling, dispersion, nearest-neighbour distance). Swarm-size scaling map, 0–24 drones against 8–48 locusts (docs/FINDINGS.md section 22); `analysis/swarm_scaling.py`.
+- Serious version of the introductory blog post (`blog-posts/serious-version-introductory-post.md`).
+- README section "Deploying with Apache (or any web server)": which files to copy, why HTTPS is needed for gamepads, optional MIME-type and caching settings, and what changes on a new site address.
 - Counterfactual study replays: `scripts/counterfactuals.sh` re-simulates each trial in study bundles with the participant's wing orders removed, or with every order held 5 s, keeping their recorded flying. `analysis/human_trust.py` turns the results into a per-participant trust record and suggested hold policy. Validated in the Swarm Lab (`?openLoop=1`), which showed the replays favour what actually happened by about 12–16 J unless corrected (docs/FINDINGS.md section 20).
 - Pooled trust calibration (docs/FINDINGS.md section 19): with 400 engagements per operator, a trust record that replays each engagement with all of an operator's overrides ignored or shortened picks a near-optimal hold policy; `analysis/trust_pooled.py`.
 - Swarm Lab options `seedStride` (use seeds spread far apart instead of consecutive ones) and `seedOrder=reverse` (run seeds in reverse order), and `analysis/seed_heterogeneity.py`, used to check that independent seed sets agree within chance (docs/FINDINGS.md section 18).
