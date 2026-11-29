@@ -1840,3 +1840,17 @@ on neglect benevolence in human–swarm control.
   [−12.0, +2.5], +1.0 s +10.2 [+1.1, +19.4], +2.1 s +16.1, +3.1 s +20.1; A = +14.7 [+0.7, +28.7].
   Interpretation: the cost of delay sets in when it exceeds the slack between "screen complete" and
   "swarm arrives" (≈ 1–2 s at τ = 0; none at τ = 2 s): a kinematic tempo threshold (H1).
+- *T3 (tracks, σ = 25 m; seeds 22001–22160; ΔJ(10) at T = 0 / 1 / 2 s):* (a) autoScreen − auto
+  −18.7 / −10.9 / −28.5 [−40.7, −16.2]; (b) splitRule 3 − 0, 3 directions −25.4 / −20.7 / −28.7
+  [−41.3, −16.2]; (c) new contact − off, staggered 5/10 s −2.3 / −4.1 / −7.9 [−14.4, −1.5]. Primary:
+  all three survive at T = 2 s.
+- *T4 (feint; 3 directions, 48 locusts, 12 drones; seeds 23001–23160; ΔJ(10) feint − none at decision
+  delay 0 / 3 / 6 s):* commitment off −34.4 / −20.5 / −5.0, on −35.0 / −38.7 / −3.5; pooled (primary 1,
+  commitment off) −20.0 [−25.4, −14.5]: reversed, the feint helps the wing (Δlost −0.98, Δdamage
+  −10.1). Primary 2 (commitment interaction) −5.8 [−12.1, +0.6]: not supported. The re-route is a detour
+  that costs the attacker transit time against a wing that re-evaluates every ≈ 0.5 s.
+
+### 7.4 Next
+
+A feint through the gap between disks or timed to re-tasking; a decision-criticality map shifting every
+automation decision (H3); the human-side hypotheses H7–H9 with participants.
