@@ -33,6 +33,7 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 | 23 | Study replays can score a person's wing orders: re-simulate each trial with their recorded flying and the orders removed or shortened. Because recorded flying cannot react, this makes any change look 12–16 J worse than it is. With that bias corrected from the Swarm Lab, the replay-based trust record picks hold policies as well as true counterfactuals do, and per-person choices from a few trials beat the default | Open-loop vs true counterfactual: r = 0.78 across cells, bias +12 to +16 J; corrected policy test J 136.1 vs 136.6 (true counterfactual) and 145.3 (default) |
 | 24 | The threat-aware split saves drones by not splitting for groups that arrive later, not by ignoring small groups. The window for "arriving together" works as a single price knob from urgency split to a single screen. A rule that sets it from the drone value matched the existing λ selector; its apparent advantage at λ = 30 did not replicate on a third seed set, so the game keeps the three-way selector | Timing only vs urgency split: −0.95 drones (training) and −1.08 [−1.33, −0.83] (fresh seeds), ΔJ(10) −6.9 [−12.2, −1.7]; four-band vs selector at λ = 30: −10.6 ± 6.8 (test), +3.5 ± 6.3 (third set) |
 | 25 | Against a single-direction swarm, the win rate has a sharp threshold in wing size, and the drones needed grow more slowly than the swarm (about locusts^0.68). By 12–16 drones the pilot is safe; more drones only shorten fights and save drones. Losses grow with the swarm, not the wing, and the wing's collective motion shows no transition | 42 cells × 80 paired seeds; one 4-drone step adds 60–82 win-rate points; losses ≈ 0.064 · locusts^1.13 · drones^−0.26 (±0.29) |
+| 26 | In staggered attacks, the timing filters that save drones let later waves through, and a late release (a disk once a later group is within 10 s of arriving) does not fix it: the wave appears only about 11 s out. Only a disk committed at first sight protects, and that costs drones in simultaneous attacks | Pre-registered test, 1,440 paired engagements: late release − timing only ΔJ(10) −1.0 [−3.0, +1.0]; staggered, timing only − urgency split Δdamage +10.4 [+5.5, +15.4] |
 
 ## How the experiments were run
 
@@ -926,6 +927,55 @@ Pilot damage (of 200) / drones lost:
 
 The analysis is in `analysis/swarm_scaling.py`.
 
+## 23. Staggered attacks: can a late release fix the timing filters' weak spot?
+
+Section 21 found that the threat-aware split saves drones by not giving a disk to groups that arrive well after the first, and that this costs protection when an attack comes in staggered waves. The obvious fix is a **late release**: keep the overlap window (a group gets a disk if it arrives within 6 s of the first), but also give a later group its own disk once it is within L seconds of arriving.
+
+### Design (fixed before running)
+
+- **Scenarios:** the seven of section 12 plus two more three-group attacks with 12 drones, staggered 5 s and 20 s, so the stagger runs 0, 5, 10 and 20 s.
+- **Training (seeds 4001–4080):** the overlap window at 6 s, no size filter, horizon H of 15, 25 or 40 s, and late release L of 0, 10, 15, 25 or 40 s (L no longer than H). L = 0 is timing only; L = H means every group within the horizon gets a disk (horizon only). Also the single screen, urgency split and threat-aware.
+- **Choice:** the setting with the lowest pooled J(10) = damage + 10 × drones lost.
+- **Test (fresh seeds 8001–8160, 160 per scenario, 1,440 paired engagements per policy):** the chosen setting against timing only, threat-aware, urgency split and the single screen. Primary outcome: ΔJ(10) of the chosen setting against timing only, pooled.
+
+The new setting is `splitLate` in the Swarm Lab. It reproduces timing only (L = 0) and horizon only (L = H) exactly, trial for trial. The analysis is in `analysis/staggered_split.py`.
+
+### Training: a release before arrival is too late
+
+The best setting was H = 25 s, L = 10 s, with J(10) 75.3 against 75.7 for timing only: a tie. Releasing a later group 10–15 s before it arrives did nothing for the 10 s stagger (pilot damage 50–57 with every such setting, against 32 with urgency split). Only a release as soon as the group is seen (L = H = 25 or 40 s) helped there (34–41 damage). But that also gives every group in a simultaneous attack its own disk early on, which cost about 0.9 drones per fight [0.65, 1.19].
+
+My explanation, an estimate from the scenario rather than a measurement: a later wave appears about 1.5–1.7 km from the pilot, and locusts accelerate at 60 m/s² to 165 m/s, so it arrives about 11 s after it first appears. A release 10 s before arrival comes a second or two after first sight, and moving a disk 500 m out takes longer than what is left. The warning time, not the rule, is the limit.
+
+### Test on fresh seeds: no difference
+
+| Policy | Pilot damage | Drones lost | J(10) |
+|---|---|---|---|
+| Single screen | 63.8 | 2.68 | 90.5 |
+| Urgency split | 39.7 | 4.14 | 81.1 |
+| Threat-aware | 44.3 | 3.42 | 78.5 |
+| Timing only | 43.5 | 3.34 | 76.9 |
+| Late release (H 25 s, L 10 s) | 42.0 | 3.40 | 75.9 |
+
+- **Primary result: late release made no difference.** Against timing only, pooled: ΔJ(10) −1.0 [−3.0, +1.0], Δdamage −1.5 [−3.4, +0.3], Δdrones lost +0.06 [−0.03, +0.14]. In the staggered scenarios alone: ΔJ(10) +0.6 [−2.4, +3.7].
+- **The weak spot is real.** In the three staggered scenarios, timing only let through +10.4 more damage than urgency split [+5.5, +15.4] and saved only 0.27 drones [0.08, 0.47]. At λ = 10 urgency split is the better policy for staggered attacks, ΔJ(10) +7.7 [+2.6, +12.9] in its favour.
+- **How the stagger matters (3 groups, 12 drones; damage / drones lost):**
+
+| Stagger | Single | Urgency split | Threat-aware | Timing only | Late release |
+|---|---|---|---|---|---|
+| 0 s | 100.9 / 2.45 | 47.6 / 4.61 | 50.2 / 3.67 | 49.4 / 3.62 | 45.7 / 3.77 |
+| 5 s | 39.2 / 2.82 | 17.4 / 3.62 | 37.7 / 3.42 | 36.3 / 3.51 | 38.7 / 3.69 |
+| 10 s | 53.6 / 2.84 | 37.2 / 3.53 | 53.2 / 2.88 | 52.0 / 2.80 | 47.8 / 2.70 |
+| 20 s | 47.1 / 2.80 | 51.3 / 2.87 | 47.0 / 2.87 | 49.0 / 2.90 | 51.6 / 2.92 |
+
+With waves 5–10 s apart, splitting for every group (urgency split) protects the pilot best, and every timing filter behaves like a single screen. With waves 20 s apart, splitting no longer helps: the single screen deals with one wave before the next arrives. (The 5 s row differs from the training seeds, where all policies were within 25–31 damage; single scenarios remain noisy at these sample sizes.)
+
+### What it means
+
+- **A time-to-arrival release cannot fix staggered attacks here,** because a later wave is first seen only about 11 s out. To matter, a disk has to be committed when the wave first appears.
+- **Committing at first sight works only if the rule can tell a new wave from a known, distant group.** Releasing every group within 25–40 s also splits simultaneous attacks early and costs about one drone per fight. A rule that gives a disk to groups that *appear* after the fight has started (a new contact), while keeping the overlap window for groups that were visible from the start, is the natural next test. It needs groups to keep their identity from one update to the next, which the split code does not track yet.
+- **Meanwhile, the λ choice decides it.** If staggered attacks are expected and drones are not scarce, urgency split is the better policy; the timing filters' drone savings come at the price of later waves.
+- **The default is unchanged.** Late release stays a Swarm Lab option (`splitLate`), off by default.
+
 ## Other observations
 
 - **Crewed–uncrewed asymmetry.** Drones (20 g, 3.5 m radius) are rarely lost to raiders (≤ 0.4 per engagement) and score about 90% of raider kills, while the human pilot is limited to 9 g and can black out.
@@ -943,6 +993,6 @@ The analysis is in `analysis/swarm_scaling.py`.
 
 1. **Human trust study:** run a protocol with adaptive autonomy with 8–12 participants. Score their wing orders from the replays (`scripts/counterfactuals.sh`, `analysis/human_trust.py`), estimate the human open-loop bias by having some trials flown again with the orders disabled, and test whether a per-person hold chosen from early trials improves later ones.
 2. **Run the revealed drone-value study** with 8–12 participants: compare stated and revealed λ (does what people say match what they choose?), check whether choices drift toward their own experience, and add mid-fight policy switching.
-3. **Staggered attacks and the split:** every rule that saves drones by not splitting for later groups lets more of a staggered attack through (section 21). Test a rule that splits for a later group once it comes within a fixed time to arrival, instead of comparing it with the first group's arrival.
+3. **New-contact split for staggered attacks:** give a disk to a group that appears after the fight has started, while keeping the overlap window for groups visible from the start (section 23). Needs persistent group identity in the split code.
 4. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
 5. **Scaling with several attack directions:** repeat the section 22 map for two- and three-direction attacks with the split screen, and with a cost for fielding each drone, to find where each disk passes its own threshold.

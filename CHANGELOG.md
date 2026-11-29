@@ -2,6 +2,11 @@
 
 All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfighter"), the cockpit combat game and human–swarm research testbed. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project has no numbered releases yet, so entries are grouped by date, newest first. Research results behind each change are in [docs/FINDINGS.md](docs/FINDINGS.md) and [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md).
 
+## 2026-11-29
+
+### Added
+- Late release for the split screen (`Squad.splitThreat.late`, Swarm Lab `splitLate`, off by default): with the overlap filter on, a later group also gets its own disk once it is within L s of arriving. Tested against staggered attacks, it made no difference (docs/FINDINGS.md section 23); `analysis/staggered_split.py`.
+
 ## 2026-11-28
 
 ### Added
