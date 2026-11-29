@@ -19,6 +19,19 @@ import json, math, os, statistics as st, sys
 from collections import defaultdict
 from collections.abc import Callable
 
+
+def read_json(path):
+    """Parse the JSON file at path (the file is closed afterwards)."""
+    with open(path) as fh:
+        return json.load(fh)
+
+
+def read_text(path):
+    """The text of the file at path (the file is closed afterwards)."""
+    with open(path) as fh:
+        return fh.read()
+
+
 SCEN = ['A8', 'A12', 'A18', 'E', 'C', 'D', 'S5', 'B', 'S20']
 LABEL = {
     'A8': '3 groups, 8 drones',
@@ -55,7 +68,7 @@ def load(d, prefix):
     c = defaultdict(dict)
     for f in sorted(os.listdir(d)):
         if f.startswith(prefix) and f.endswith('.json') and os.path.getsize(os.path.join(d, f)):
-            for r in json.load(open(os.path.join(d, f))):
+            for r in read_json(os.path.join(d, f)):
                 c[r['sweep']][r['seed']] = r
     return c
 
@@ -181,7 +194,7 @@ def test(d):
     if 'late release' not in P:
         print('test incomplete')
         return
-    ch = open(os.path.join(d, 'choice.txt')).read().split()
+    ch = read_text(os.path.join(d, 'choice.txt')).split()
     print(
         f"Pre-registered test, seeds 8001–8160: late release = H {ch[0]}, L {ch[1]} (chosen on training seeds); {len(P['late release']['A12'])} seeds per scenario"
     )

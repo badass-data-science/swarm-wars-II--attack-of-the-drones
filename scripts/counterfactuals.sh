@@ -15,7 +15,7 @@ echo "["
 first=1
 for b in "$@"; do
   name=$(basename "$b"); cp "$b" ".smoke/cf/$name"
-  out=$($CHROME --headless=new --no-sandbox --use-angle=swiftshader --enable-unsafe-swiftshader --window-size=800,450 --virtual-time-budget=600000 --dump-dom "http://127.0.0.1:$PORT/index.html?nobloom&counterfactuals=.smoke/cf/$name" 2>/dev/null | grep -o '<pre id="counterfactuals">[^<]*' | sed 's/<pre id="counterfactuals">//')
+  out=$($CHROME --headless=new --no-sandbox --use-angle=swiftshader --enable-unsafe-swiftshader --window-size=800,450 --virtual-time-budget=600000 --dump-dom "http://127.0.0.1:$PORT/index.html?nobloom&counterfactuals=$name" 2>/dev/null | grep -o '<pre id="counterfactuals">[^<]*' | sed 's/<pre id="counterfactuals">//')
   [ $first = 1 ] || echo ","; first=0
   echo "$out"
 done

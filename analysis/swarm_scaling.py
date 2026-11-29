@@ -18,12 +18,18 @@ import json, math, os, statistics as st, sys
 from collections import defaultdict
 
 
+def read_json(path):
+    """Parse the JSON file at path (the file is closed afterwards)."""
+    with open(path) as fh:
+        return json.load(fh)
+
+
 def load(d):
     """Scaling-grid rows (DIR/b_d*.json) as {(drones, locusts): {seed: row}}."""
     c = defaultdict(dict)  # (drones, locusts) → {seed: row}
     for f in sorted(os.listdir(d)):
         if f.startswith('b_d') and f.endswith('.json') and os.path.getsize(os.path.join(d, f)):
-            for r in json.load(open(os.path.join(d, f))):
+            for r in read_json(os.path.join(d, f)):
                 c[(r['drones'], r['sweep'])][r['seed']] = r
     return c
 

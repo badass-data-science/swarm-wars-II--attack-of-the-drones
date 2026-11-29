@@ -20,6 +20,19 @@ import json, math, os, statistics as st, sys
 from collections import defaultdict
 from collections.abc import Callable
 
+
+def read_json(path):
+    """Parse the JSON file at path (the file is closed afterwards)."""
+    with open(path) as fh:
+        return json.load(fh)
+
+
+def read_text(path):
+    """The text of the file at path (the file is closed afterwards)."""
+    with open(path) as fh:
+        return fh.read()
+
+
 SCEN = ['A8', 'A12', 'A18', 'E', 'C', 'D', 'S5', 'B', 'S15', 'S20']
 STAG = ('S5', 'B', 'S15', 'S20')
 SIMUL = ('A8', 'A12', 'A18', 'E', 'C', 'D')
@@ -31,7 +44,7 @@ def load(d, prefix):
     c = defaultdict(dict)
     for f in sorted(os.listdir(d)):
         if f.startswith(prefix) and f.endswith('.json') and os.path.getsize(os.path.join(d, f)):
-            for r in json.load(open(os.path.join(d, f))):
+            for r in read_json(os.path.join(d, f)):
                 c[r['sweep']][r['seed']] = r
     return c
 
@@ -277,7 +290,7 @@ def robust(d):
 
 def test2(d):
     """Test of the chosen variant on fresh seeds (12001–12160) at each spawn distance, plus the pre-registered primary result pooled over the two far distances."""
-    ch = open(os.path.join(d, 'choice.txt')).read().split()
+    ch = read_text(os.path.join(d, 'choice.txt')).split()
     G, Cr = int(ch[0]), int(ch[1])
     print(f"Test, seeds 12001–12160: new contact (G {G} s, contact range {Cr} m) − off, threat-aware base")
     for R in (1500, 2200, 2600):

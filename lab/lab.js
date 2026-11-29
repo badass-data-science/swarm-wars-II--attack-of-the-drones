@@ -271,6 +271,9 @@ function render(cells, d) {
   ctx.fillStyle = '#ffc04d'; ctx.fillText('win rate by condition (bars) with Wilson 95% CI', x0, y0 + H + 34);
 }
 
+/** Escape text for insertion into HTML. */
+const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
 /** The trials of one cell (same drone count, order, comms and sweep value). */
 const cellTrials = (c) => trials.filter((t) => t.cellDrones === c.drones && t.order === c.order && t.comms === c.comms && t.sweep === c.sweep);
 const cellName = (c) => `${c.drones} drones${c.drones ? ` ${c.order}/${c.comms}` : ''}${c.sweep !== null ? ` ${$('sweepParam').value}=${c.sweep}` : ''}`;
@@ -283,11 +286,11 @@ function renderPaired(cells) {
   const rows = cells.slice(1).map((c) => {
     const r = pairedCompare(A, cellTrials(c));
     const p = (x) => `${x < 0.001 ? '<0.001' : x.toFixed(3)}${x < 0.05 ? ' *' : ''}`;   // * marks p < 0.05
-    return `<tr><td>${cellName(c)}</td><td>${r.n}</td><td>${r.aOnlyWins} / ${r.bOnlyWins}</td><td>${p(r.pMcNemar)}</td>`
+    return `<tr><td>${esc(cellName(c))}</td><td>${r.n}</td><td>${r.aOnlyWins} / ${r.bOnlyWins}</td><td>${p(r.pMcNemar)}</td>`
       + `<td>${r.aOnlySurv} / ${r.bOnlySurv}</td><td>${p(r.pSurvival)}</td><td>${f(r.dTime)}</td><td>${f(r.dLeaderDamage)}</td></tr>`;
   });
   const div = document.createElement('div');
-  div.innerHTML = `<h3 style="color:#ffc04d;font-weight:normal;margin-top:18px">Paired comparisons vs baseline: ${cellName(cells[0])}</h3>
+  div.innerHTML = `<h3 style="color:#ffc04d;font-weight:normal;margin-top:18px">Paired comparisons vs baseline: ${esc(cellName(cells[0]))}</h3>
   <table><tr><th>condition</th><th>pairs</th><th>wins only base / only cond</th><th>McNemar p (wins)</th><th>survived only base / only cond</th><th>McNemar p (survival)</th><th>Δ time (s) [95% CI]</th><th>Δ leader damage [95% CI]</th></tr>${rows.join('')}</table>`;
   $('table').append(div);
   emitHidden('labpaired', cells.slice(1).map((c) => ({ cell: cellName(c), ...pairedCompare(A, cellTrials(c)) })));

@@ -19,6 +19,13 @@ import json, math, os, statistics as st, sys
 from collections import defaultdict
 from collections.abc import Callable
 
+
+def read_json(path):
+    """Parse the JSON file at path (the file is closed afterwards)."""
+    with open(path) as fh:
+        return json.load(fh)
+
+
 SCEN = ['A8', 'A12', 'A18', 'E', 'B', 'C', 'D']
 SCEN_LABEL = {
     'A8': '3 groups, 8 drones',
@@ -38,7 +45,7 @@ def load(d, prefix):
     c = defaultdict(dict)
     for f in sorted(os.listdir(d)):
         if f.startswith(prefix) and f.endswith('.json') and os.path.getsize(os.path.join(d, f)):
-            for r in json.load(open(os.path.join(d, f))):
+            for r in read_json(os.path.join(d, f)):
                 c[r['sweep']][r['seed']] = r
     return c
 
@@ -295,7 +302,7 @@ def test(d):
         for f in os.listdir(d):
             if f.startswith(f't_{s}_tim_w') and f.endswith('.json') and os.path.getsize(os.path.join(d, f)):
                 w = int(f.split('_w')[1].split('_')[0])
-                for r in json.load(open(os.path.join(d, f))):
+                for r in read_json(os.path.join(d, f)):
                     tim[(r['sweep'], w)].setdefault(s, {})[r['seed']] = r
     ok = [s for s in SCEN if all(k in fix[s] for k in (0, 3, 4))]
     print(f'A3. Test on fresh seeds (5001–5080): {len(ok)} scenarios')
@@ -336,10 +343,11 @@ def test(d):
         k = choice[lam]
         if k not in tim or not all(s in tim[k] for s in ok) or lam not in val[ok[0]]:
             continue
-        jt = lambda s, seed: J(tim[k][s][seed], lam)
-        jv = lambda s, seed: J(val[s][lam][seed], lam)
+        # J of each policy per (scenario, seed) at this λ; k and lam are bound now, not looked up later.
+        jt = lambda s, seed, k=k, lam=lam: J(tim[k][s][seed], lam)
+        jv = lambda s, seed, lam=lam: J(val[s][lam][seed], lam)
         jf = {
-            n: (lambda s, seed, kk=kk: J(fix[s][kk][seed], lam))
+            n: (lambda s, seed, kk=kk, lam=lam: J(fix[s][kk][seed], lam))
             for kk, n in ((4, 'urgency'), (3, 'threat'), (0, 'single'))
         }
         means = {n: st.mean(f(s, seed) for s, seed in units) for n, f in jf.items()}

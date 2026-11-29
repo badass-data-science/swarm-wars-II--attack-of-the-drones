@@ -22,6 +22,13 @@ CI is that interval.
 
 import json, math, os, random, statistics as st, sys
 
+
+def read_json(path):
+    """Parse the JSON file at path (the file is closed afterwards)."""
+    with open(path) as fh:
+        return json.load(fh)
+
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 POLICIES = ('urgency', 'threat', 'single')
 LAM = [x / 4 for x in range(0, 401)]  # λ grid 0–100
@@ -76,7 +83,7 @@ def breakeven(exp):
 
 def load_design(path=None):
     """Read the revealed-λ attack design (default: analysis/revealed_design.json)."""
-    return json.load(open(path or os.path.join(HERE, 'revealed_design.json')))
+    return read_json(path or os.path.join(HERE, 'revealed_design.json'))
 
 
 def cmd_design(path=None):
@@ -210,11 +217,10 @@ def cmd_simulate(path=None, reps=200, out=None):
             f"  {r['lam']:>6} {bs:>5} {r['choices']:>8}   {r['median']:6.1f} [{r['q25']:5.1f},{r['q75']:5.1f}]       {r['cover']:6.0%}        {r['band']:6.0%}       {r['width']:6.1f}     {r['open']:5.0%}"
         )
     if out:
-        json.dump(
-            [{**r, 'beta': None if r['beta'] == math.inf else r['beta']} for r in rows],
-            open(out, 'w'),
-            indent=1,
-        )
+        with open(out, 'w') as fh:
+            json.dump(
+                [{**r, 'beta': None if r['beta'] == math.inf else r['beta']} for r in rows], fh, indent=1
+            )
     return rows
 
 
@@ -222,7 +228,7 @@ def cmd_bundles(paths):
     """Revealed λ of each participant in revealed-drone-value study bundles, against their stated λ."""
     parts = {}
     for p in paths:
-        b = json.load(open(p))
+        b = read_json(p)
         if b.get('kind') != 'starfighter-study' or not b.get('protocol', {}).get('choosePolicy'):
             print(f'skip {p}: not a revealed-drone-value bundle')
             continue

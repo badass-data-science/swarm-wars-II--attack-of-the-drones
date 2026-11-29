@@ -38,11 +38,11 @@ try {
   if (params.has('comms')) game.settings.comms = params.get('comms');
   if (params.has('autostart') && !params.has('spectate'))
     game.startGame({ scenario: params.has('school') ? 'school' : 'combat', ...(params.has('wing') ? { wing: parseInt(params.get('wing'), 10) } : {}) });
-  // ?views=map,swarm,…: open the systems views (swarm / scope select the scope's mode).
+  // ?views=map,scope|swarm: open the systems views (scope / swarm select the scope's mode). Unknown names are ignored.
   if (params.has('views')) for (const v of params.get('views').split(',')) {
     if (v === 'swarm') game.views.scope = 'swarm';
     else if (v === 'scope') game.views.scope = 'control';
-    else game.views[v] = true;
+    else if (v === 'map') game.views.map = true;
   }
   // ?presim=N: fast-forward N simulated seconds (debug / screenshots).
   // ?presim=s while spectating: fast-forward s seconds of the trial before the first frame.
@@ -108,18 +108,31 @@ if (params.has('ui') && window.__game) {
 // ?devtest=name: run a scripted gameplay test from tests/devtests.js.
 if (params.has('devtest') && window.__game) {
   import('../tests/devtests.js').then((m) => {
-    let out;
-    Promise.resolve().then(() => m[params.get('devtest')](window.__game)).catch((e) => ({ error: String(e && e.stack || e) })).then((out) => {
-      const pre = document.createElement('pre'); pre.id = 'devtest'; pre.textContent = JSON.stringify(out); document.body.append(pre);
-    });
+    // Only the module's own exported test functions can be run.
+    const name = params.get('devtest');
+    /** @type {Map<string, (game: any) => any>} */
+    const tests = new Map(Object.entries(m).filter(([, v]) => typeof v === 'function'));
+    Promise.resolve()
+      .then(() => {
+        const fn = tests.get(name);
+        if (typeof fn !== 'function') throw new Error(`unknown devtest "${name}"`);
+        return fn(window.__game);
+      })
+      .catch((e) => ({ error: String(e && e.stack || e) }))
+      .then((out) => {
+        const pre = document.createElement('pre'); pre.id = 'devtest'; pre.textContent = JSON.stringify(out); document.body.append(pre);
+      });
   });
 }
 
-// ?counterfactuals=path/to/bundle.json: re-simulate every trial of a study bundle open-loop
+// ?counterfactuals=bundle.json: re-simulate every trial of a study bundle in .smoke/cf/ open-loop
 // (unchanged, wing orders removed, every order held 5 s) and write the results into the DOM
-// (scripts/counterfactuals.sh; analysis/human_trust.py).
+// (scripts/counterfactuals.sh copies the bundles there; analysis/human_trust.py reads the output).
+// Only a plain file name in .smoke/cf/ is accepted (a leading ".smoke/cf/" is allowed).
 if (params.has('counterfactuals') && window.__game) {
-  fetch(params.get('counterfactuals')).then((r) => r.json()).then((b) => {
+  const file = params.get('counterfactuals').replace(/^\.smoke\/cf\//, '');
+  (/^[\w.-]+\.json$/.test(file) && !file.startsWith('.') ? fetch(`.smoke/cf/${file}`) : Promise.reject(new Error('bundle must be a .json file name in .smoke/cf/')))
+    .then((r) => r.json()).then((b) => {
     const g = window.__game;
     const rows = b.trials.filter((t) => t.replay).map((t) => {
       const run = (o) => {

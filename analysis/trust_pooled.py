@@ -22,6 +22,13 @@ J = pilot damage + λ·drones lost (λ = 10).
 import json, math, os, random, statistics as st, sys
 from collections import defaultdict
 
+
+def read_json(path):
+    """Parse the JSON file at path (the file is closed afterwards)."""
+    with open(path) as fh:
+        return json.load(fh)
+
+
 OPS = {1: 'panicky', 2: 'erratic', 3: 'anticipatory'}
 ARMS = ('ignore', 5, 20)
 
@@ -38,7 +45,7 @@ def load_rows(d, prefix):
     rows = []
     for f in os.listdir(d):
         if f.startswith(prefix) and f.endswith('.json') and os.path.getsize(os.path.join(d, f)):
-            rows += json.load(open(os.path.join(d, f)))
+            rows += read_json(os.path.join(d, f))
     return rows
 
 

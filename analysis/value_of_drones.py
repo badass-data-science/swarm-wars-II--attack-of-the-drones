@@ -19,6 +19,19 @@ lam_<name>.json (droneValue sweep) and cal_m{4,8,12}.json (splitMinN 1,m+1).
 import json, math, os, sys
 from collections import defaultdict
 
+
+def read_json(path):
+    """Parse the JSON file at path (the file is closed afterwards)."""
+    with open(path) as fh:
+        return json.load(fh)
+
+
+def read_text(path):
+    """The text of the file at path (the file is closed afterwards)."""
+    with open(path) as fh:
+        return fh.read()
+
+
 T975 = {39: 2.023, 79: 1.990, 119: 1.980}
 
 
@@ -32,7 +45,7 @@ def tcrit(df):
 def load(path):
     """sweep value → {seed: row}"""
     cells = defaultdict(dict)
-    for r in json.load(open(path)):
+    for r in read_json(path):
         cells[r['sweep']][r['seed']] = r
     return cells
 
@@ -142,7 +155,11 @@ def calibrate(d):
 
 def frontier(d, lams):
     """Per scenario: J(λ) for the fixed policies and the λ-rule run at each λ."""
-    scen = [l.split() for l in open(os.path.join(d, 'scen.sh')) if l.strip() and not l.startswith('#')]
+    scen = [
+        l.split()
+        for l in read_text(os.path.join(d, 'scen.sh')).splitlines()
+        if l.strip() and not l.startswith('#')
+    ]
     names = {0: 'single', 3: 'threat-aware', 4: 'urgency split'}
     pooled = defaultdict(list)  # (rule λ, policy) → per-seed ΔJ pooled over scenarios
     regret = defaultdict(list)

@@ -18,6 +18,13 @@ J, and is scored on the test seeds. J = pilot damage + λ·drones lost (λ = 10)
 import json, math, os, random, sys
 from collections import defaultdict
 
+
+def read_json(path):
+    """Parse the JSON file at path (the file is closed afterwards)."""
+    with open(path) as fh:
+        return json.load(fh)
+
+
 OPS = {1: 'panicky', 2: 'erratic', 3: 'anticipatory'}
 ARMS = ('ignore', 5, 20)
 
@@ -36,7 +43,7 @@ def load_train(d, tau, op):
     fact, br = {}, defaultdict(dict)
     for f in os.listdir(d):
         if f.startswith(f'train_tau{tau}_op{op}_') and f.endswith('.json'):
-            for r in json.load(open(os.path.join(d, f))):
+            for r in read_json(os.path.join(d, f)):
                 if r['k'] == -1:
                     fact[r['seed']] = r
                 else:
@@ -48,7 +55,7 @@ def load_cells(path):
     """Rows of one trials file as {sweep value: {seed: row}} (empty if the file is missing)."""
     cells = defaultdict(dict)
     if os.path.exists(path):
-        for r in json.load(open(path)):
+        for r in read_json(path):
             cells[r['sweep']][r['seed']] = r
     return cells
 
@@ -58,7 +65,7 @@ def fixed_test(fd, tau, op):
     cells = defaultdict(dict)
     for f in os.listdir(fd):
         if f.endswith(f'_op{op}_tau{tau}.json') and not f.startswith('lead'):
-            for r in json.load(open(os.path.join(fd, f))):
+            for r in read_json(os.path.join(fd, f)):
                 cells[r['sweep']][r['seed']] = r
     return cells
 

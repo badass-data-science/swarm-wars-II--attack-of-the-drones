@@ -16,13 +16,20 @@ pilot-loss rate.
 
 import json, math, os, random, statistics as st, sys
 
+
+def read_json(path):
+    """Parse the JSON file at path (the file is closed afterwards)."""
+    with open(path) as fh:
+        return json.load(fh)
+
+
 J = lambda r: r['leaderDamage'] + 10 * r['dronesLost']
 
 
 def load(path):
     """Rows of one Swarm Lab trials file as {sweep value: {seed: row}}."""
     c = {}
-    for r in json.load(open(path)):
+    for r in read_json(path):
         c.setdefault(r['sweep'], {})[r['seed']] = r
     return c
 
@@ -158,7 +165,7 @@ def main(hd, td=None, fd=None, s3=None):
             c = {}
             for f in os.listdir(fd):
                 if f.endswith(f'_op{op}_tau0.json') and not f.startswith('lead'):
-                    for r in json.load(open(os.path.join(fd, f))):
+                    for r in read_json(os.path.join(fd, f)):
                         if r['sweep'] == 20:
                             c[r['seed']] = r
             return c
@@ -168,7 +175,7 @@ def main(hd, td=None, fd=None, s3=None):
             c = {}
             for f in os.listdir(s3):
                 if f.startswith(f'op{op}_'):
-                    for r in json.load(open(os.path.join(s3, f))):
+                    for r in read_json(os.path.join(s3, f)):
                         if r['sweep'] == 20:
                             c[r['seed']] = r
             return c
