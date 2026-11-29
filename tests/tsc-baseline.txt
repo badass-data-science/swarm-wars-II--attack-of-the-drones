@@ -59,7 +59,7 @@ src/game/Game.js: error TS2339: Property 'size' does not exist on type 'Squad'.
 src/game/Game.js: error TS2339: Property 'skip' does not exist on type 'Waves | FlightSchool'.
 src/game/Game.js: error TS2339: Property 'skip' does not exist on type 'Waves | FlightSchool'.
 src/game/Game.js: error TS2339: Property 'skip' does not exist on type 'Waves | FlightSchool'.
-src/game/Game.js: error TS2339: Property 'verified' does not exist on type '{ endTick: number; dropSquad: boolean; hold: any; reason: any; survived: boolean; time: number; score: number; kills: number; droneKills: any; accuracy: number; hullEnd: number; damageTaken: number; ... 11 more ...; control: { ...; }; }'.
+src/game/Game.js: error TS2339: Property 'verified' does not exist on type '{ endTick: number; dropSquad: boolean; hold: any; reason: any; survived: boolean; time: number; score: number; kills: number; droneKills: any; accuracy: number; hullEnd: number; damageTaken: number; ... 12 more ...; control: { ...; }; }'.
 src/game/Game.js: error TS2339: Property 'wave' does not exist on type 'Waves | FlightSchool | { wave: number; }'.
 src/game/Game.js: error TS2339: Property 'wave' does not exist on type 'Waves | FlightSchool | { wave: number; }'.
 src/game/Game.js: error TS2339: Property 'wave' does not exist on type 'Waves | FlightSchool | { wave: number; }'.

@@ -327,6 +327,16 @@ test('Map gate: with minGroups 3 the threat-aware rule splits against three dire
   ok(setup(three, 6, map) === 0, 'map gate: fewer than 8 drones → one screen');
 });
 
+test('Mid-fight policy switching: setScreenPolicy logs valid changes and ignores unknown or unchanged ones', () => {
+  const { w, mk } = miniWorld();
+  const sq = new Squad(w, mk('blue', 'leader', 0));
+  sq.screenPolicy = 'single';
+  w.time = 3;
+  ok(sq.setScreenPolicy('urgency') && sq.screenPolicy === 'urgency', 'switch applied');
+  ok(!sq.setScreenPolicy('urgency') && !sq.setScreenPolicy('bogus'), 'same or unknown policy ignored');
+  ok(sq.policyLog.length === 1 && sq.policyLog[0].from === 'single' && sq.policyLog[0].to === 'urgency' && sq.policyLog[0].t === 3, 'logged');
+});
+
 test('Sensor picture: trackRange limits split clustering; sensorDelay hides a locust until its own delay has passed', () => {
   const setup = () => {
     const { w, mk } = miniWorld();

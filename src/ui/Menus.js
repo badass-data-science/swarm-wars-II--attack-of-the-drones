@@ -5,7 +5,7 @@ import { analyze, buildDebrief } from './Debrief.js';
 import { COMMS_MODES } from '../swarm/Comms.js';
 import { AUTONOMY, AUTONOMY_LABEL } from '../swarm/Squad.js';
 import { DEFAULT_PROTOCOL, PROTOCOLS, TLX_SCALES, DRONE_VALUE_ITEM, SCREEN_POLICIES } from '../research/Study.js';
-import { bindingLabel, rawButtonLabel, controlsRows, padStyle } from '../input/labels.js';
+import { bindingLabel, rawButtonLabel, controlsRows, padStyle, actionLabel } from '../input/labels.js';
 import { TITLE, SUBTITLE, TEASER, STORY, BOOKS } from './story.js';
 import { SIM_VERSION } from '../research/version.js';
 const DA_EXAMPLE = { id: 'Logitech Dual Action (Vendor: 046d Product: c216)', mapping: 'standard' };
@@ -307,6 +307,11 @@ export class Menus {
   /** Revealed value-of-drones protocol: intel on the attack, then the operator picks a screen policy (that starts the trial). */
   _policyBrief(st, autoText) {
     const g = this.game, c = st.current, show = st.protocol.showExpected && c.expected;
+    // Policy-switching variant: name the control (the C key, or the bound controller button).
+    const key = st.protocol.policySwitch ? actionLabel(g.input, 'cyclePolicy', { long: true }) : null;
+    const bound = key && key !== '—';
+    const how = bound ? `${key} (or the C key)` : 'the C key (on a controller, bind "Next screen policy" in Controls & calibration)';
+    const switchHelp = st.protocol.policySwitch ? `<p>During the trial you can switch to the next screen policy with ${how}.</p>` : '';
     const pol = Object.fromEntries(SCREEN_POLICIES.map((p) => [p.id, p]));
     const rows = st.policyOrder
       .map((id) => `<tr><td><b>${pol[id].label}</b><div class="sub">${pol[id].hint}</div></td>${show ? `<td>${c.expected[id][0]}</td><td>${c.expected[id][1]}</td>` : ''}</tr>`)
@@ -314,7 +319,7 @@ export class Menus {
     const html = `<p><b>Intel:</b> ${c.intel}</p><p>${autoText}</p>
       <p>Choose how the wing screens you against the swarm.${show ? ' Expected results for this attack (averages from many simulated engagements):' : ''}</p>
       <table><tr><th>Screen</th>${show ? '<th>damage to you (of 200)</th><th>drones lost</th>' : ''}</tr>${rows}</table>
-      <p>The trial ends when the attack is cleared, after at most ${st.protocol.trialSeconds} seconds.</p>`;
+      <p>The trial ends when the attack is cleared, after at most ${st.protocol.trialSeconds} seconds.</p>${switchHelp}`;
     this._panel(`TRIAL ${st.index + 1} OF ${st.order.length}`, `Participant ${st.participant}`, [
       ...st.policyOrder.map((id) => [pol[id].label, () => { st.choosePolicy(id); g.startStudyTrial(); }]),
       ['Abort study (keeps data)', () => { st.download(); g.toMainMenu(); }],

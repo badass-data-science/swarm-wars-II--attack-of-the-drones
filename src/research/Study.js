@@ -80,7 +80,22 @@ export const REVEALED_PROTOCOL = {
   seedBase: 7000,
 };
 
-export const PROTOCOLS = { [DEFAULT_PROTOCOL.name]: DEFAULT_PROTOCOL, [LOA_PROTOCOL.name]: LOA_PROTOCOL, [REVEALED_PROTOCOL.name]: REVEALED_PROTOCOL };
+/**
+ * Variant of the revealed value-of-drones protocol in which the pilot may also switch the screen policy
+ * mid-fight (the cyclePolicy action, recorded and replayed like every pilot action). Each switch is logged
+ * in the trial result (policySwitches: { t, from, to }). FINDINGS §30.
+ */
+export const REVEALED_SWITCH_PROTOCOL = {
+  ...REVEALED_PROTOCOL,
+  name: 'revealed-drone-value-switch',
+  description: `${REVEALED_PROTOCOL.description} During each trial you may also switch the screen policy (next screen policy).`,
+  policySwitch: true,
+};
+
+export const PROTOCOLS = {
+  [DEFAULT_PROTOCOL.name]: DEFAULT_PROTOCOL, [LOA_PROTOCOL.name]: LOA_PROTOCOL, [REVEALED_PROTOCOL.name]: REVEALED_PROTOCOL,
+  [REVEALED_SWITCH_PROTOCOL.name]: REVEALED_SWITCH_PROTOCOL,
+};
 
 export const TLX_SCALES = [
   { id: 'mental', label: 'Mental demand', hint: 'How mentally demanding was the task?' },
@@ -126,6 +141,8 @@ export class Study {
       ...(c.swarm ? { swarm: c.swarm } : {}),
       ...(P.endAfterWave ? { endAfterWave: true } : {}),
       ...(P.choosePolicy && this.choice ? { screenPolicy: this.choice } : {}),
+      // Mid-fight switching (protocol variant): the pilot may cycle the screen policy during the trial.
+      ...(P.choosePolicy && P.policySwitch ? { policySwitch: true, policyOrder: this.policyOrder } : {}),
     };
   }
 
