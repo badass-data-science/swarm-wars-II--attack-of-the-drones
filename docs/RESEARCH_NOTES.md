@@ -1850,7 +1850,29 @@ on neglect benevolence in human–swarm control.
   −10.1). Primary 2 (commitment interaction) −5.8 [−12.1, +0.6]: not supported. The re-route is a detour
   that costs the attacker transit time against a wing that re-evaluates every ≈ 0.5 s.
 
-### 7.4 Next
+### 7.4 Follow-ups (FINDINGS §32; fourth 2026-11-29 batch)
 
-A feint through the gap between disks or timed to re-tasking; a decision-criticality map shifting every
-automation decision (H3); the human-side hypotheses H7–H9 with participants.
+- *Models:* `splitRule` 6, latched map rule (`splitThreat.latch`: the map gate is checked until it first
+  passes in a fight; reset when no locust is in contact range). `Squad.delayDecision` = {k, until}: the
+  adaptive policy's k-th decision (1-based, counted by `autoDecisions`) is not applied before `until`;
+  Swarm Lab `?criticality=s` re-runs each fight once per factual decision with until = t_k + s (s = 0
+  reproduces the fight; check.sh). Trial results log every automation decision {t, from, to}.
+  `feintMode` 1: the waypoint is on the bisector of the disk-axis pair whose bisector has the largest
+  minimum angle to all axes, at screen range + 100 m.
+- *S4a:* E9 (24/12/12, 9 drones), design seeds: urgency 68/6.0, threat 66/3.8, single 91/2.9; single
+  from λ = 28 → not in [13, 20.75], not replicated, protocol unchanged.
+- *S4b (3 directions, 8 drones, seeds 25001–25480, 960 fights per rule):* threat − map ΔJ(10) −0.1
+  [−3.9, +3.7], pilot 18/26 (p = 0.29; primary not supported); latched − threat −0.1 [−0.3, +0.1];
+  threat − map Δlost +0.17. 24 locusts −3.7 [−6.9, −0.4]; 48 locusts +3.6 [−3.3, +10.4].
+- *S4c (seeds 26001–26160):* gap feint − none −21.5 (0 s), −15.2 (3 s), pooled −18.4 [−25.5, −11.3]
+  (primary not supported); gap − disk +6.8 [−2.7, +16.4] (0 s), +9.5 [+1.7, +17.3] (3 s).
+- *S4d (seeds 27001–27200, 571 decisions, held 3 s):* defend→attack −24.2 [−41.5, −6.9] (n 200);
+  attack→screen +2.3 [−9.2, +13.8] (187); screen→attack +2.0 (90); defend→screen +61.1 [+26.0, +96.2]
+  (26); formUp→defend +80.6 [+28.3, +132.9] (16). Primary: →screen minus other +19.3 [+4.1, +34.5]
+  (confirmed). attack→screen pooled with T1's +3 s: +11.5 [+3.6, +19.4] (n 384).
+
+### 7.5 Next
+
+An attacker that changes plan without a detour (target switching inside the screen, arrival timed to the
+drones' transit); whether the opening attack decision is premature (S4d lead); the human-side hypotheses
+H7–H9 with participants.
