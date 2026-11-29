@@ -171,6 +171,30 @@ async function runTempo(d) {
   emitHidden('labtrials', rows);
 }
 
+/**
+ * ?criticality=3: decision criticality (FINDINGS §32). For every seed, run the factual engagement and list
+ * the automation's decisions; then re-run it once per decision k with only that decision held back by the
+ * given number of seconds (the automation then decides afresh). A hold of 0 s reproduces the factual run.
+ */
+async function runCriticality(d) {
+  const hold = parseFloat(q.get('criticality')) || 0;
+  const rows = [];
+  const t0w = performance.now();
+  for (const s of seedIdx(d.seeds)) {
+    const base = baseCase(d, s);
+    const f = await play(base);
+    rows.push({ seed: base.seed, k: 0, ...briefRow(f), decisions: f.decisions });
+    for (let k = 1; k <= f.decisions.length; k++) {
+      const dk = f.decisions[k - 1];
+      const r = await play({ ...base, delayDecision: { k, until: dk.t + hold } });
+      rows.push({ seed: base.seed, k, from: dk.from, to: dk.to, tk: dk.t, hold, ...briefRow(r) });
+    }
+    $('progress').textContent = `seed ${s}/${d.seeds}, ${rows.length} runs (${elapsed(t0w)})`;
+  }
+  $('progress').textContent += '  — done';
+  emitHidden('labtrials', rows);
+}
+
 /** Mean wing order parameters over the 1 Hz samples of a trial (null if the wing was never sampled). */
 function wingMeans(w) {
   if (!w.samples) return null;
@@ -224,6 +248,7 @@ async function run() {
   if (q.has('branchOverrides')) { await runBranches(d); return; }
   if (q.has('openLoop')) { await runOpenLoop(d); return; }
   if (q.has('tempoShift')) { await runTempo(d); return; }
+  if (q.has('criticality')) { await runCriticality(d); return; }
   trials = [];
   const cells = designCells(d);
   const total = cells.length * d.seeds;

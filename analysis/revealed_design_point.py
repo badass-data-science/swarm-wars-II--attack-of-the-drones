@@ -5,6 +5,8 @@
   python3 analysis/revealed_design_point.py choose DIR       print "name drones locusts set" of the chosen one (or "none")
   python3 analysis/revealed_design_point.py replicate DIR    break-even of the chosen attack on fresh seeds, bootstrap CI
 
+Candidates whose files are not in DIR are skipped, so the same script serves later batches (E9: .smoke/s4).
+
 DIR holds the Swarm Lab rows from .smoke/mrs/queue.sh: dp_<name>_b{1000,2000}.json (the design's seeds
 1001–1040 and 2001–2040) and rep_<name>_b*.json (seeds 18001–18160); sweep = splitRule (4 urgency,
 3 threat-aware, 0 single). Pre-registered in docs/PREREGISTRATION.md (2026-11-29, S3a): choose the
@@ -22,6 +24,7 @@ from collections.abc import Callable
 POLICY = {4: 'urgency', 3: 'threat', 0: 'single'}
 # name: (drones, locusts, Swarm Lab `set` string, condition fields for the design)
 CANDIDATES = {
+    'E9': (9, 48, 'swarmAxes:3,swarmMainShare:0.5', {'axes': 3, 'locusts': 48, 'mainShare': 0.5}),
     'E10': (10, 48, 'swarmAxes:3,swarmMainShare:0.5', {'axes': 3, 'locusts': 48, 'mainShare': 0.5}),
     'E40': (12, 40, 'swarmAxes:3,swarmMainShare:0.5', {'axes': 3, 'locusts': 40, 'mainShare': 0.5}),
     'A10': (10, 48, 'swarmAxes:3', {'axes': 3, 'locusts': 48}),
@@ -91,7 +94,10 @@ def candidates(d, quiet=False):
     if not quiet:
         print("Controls (must match analysis/revealed_design.json), seeds 1001–1040 and 2001–2040:")
     for n in CONTROLS:
-        e = rounded(expected(load(d, f'dp_{n}_')))
+        c = load(d, f'dp_{n}_')
+        if not all(c.get(k) for k in ('urgency', 'threat', 'single')):
+            continue   # controls not run in this directory
+        e = rounded(expected(c))
         if not quiet:
             print(describe(n, e) + f"    design file: {design.get(n)}  {'MATCH' if design.get(n) == e else 'DIFFERS'}")
     if not quiet:
