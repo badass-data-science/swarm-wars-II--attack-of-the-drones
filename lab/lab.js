@@ -201,6 +201,7 @@ function trialRow(t) {
     wing: wingMeans(t.wing),
     diag: diagRow(t.diag),
     ooda: q.has('ooda') ? t.ooda : undefined,   // OODA phase timestamps, on request (?ooda=1)
+    feintAt: t.feintAt ?? undefined,
   };
 }
 

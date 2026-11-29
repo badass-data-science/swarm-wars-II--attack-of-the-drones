@@ -337,6 +337,27 @@ test('Mid-fight policy switching: setScreenPolicy logs valid changes and ignores
   ok(sq.policyLog.length === 1 && sq.policyLog[0].from === 'single' && sq.policyLog[0].to === 'urgency' && sq.policyLog[0].t === 3, 'logged');
 });
 
+test('Track picture (OODA sensor model): scanned every trackPeriod s, extrapolated at constant velocity, new contacts invisible until the next scan', () => {
+  const { w, mk } = miniWorld();
+  const L = mk('blue', 'leader', 0);
+  const sq = new Squad(w, L);
+  sq.trackPeriod = 1;
+  const a = mk('red', 'locust', 1000); a.velocity.set(-100, 0, 0);
+  let pic = sq._picture(w.hostilesOf('blue'));
+  ok(pic.length === 1 && pic[0].position.x === 1000 && pic[0].ref === a, 'first scan at t = 0');
+  w.tick++; w.time = 0.5; a.object.position.x = 950;
+  const b = mk('red', 'locust', 1200);
+  pic = sq._picture(w.hostilesOf('blue'));
+  ok(pic.length === 1 && Math.abs(pic[0].position.x - 950) < 1e-9, 'between scans: track extrapolated (1000 − 100·0.5 = 950); new locust not yet seen');
+  w.tick++; w.time = 1.0;
+  pic = sq._picture(w.hostilesOf('blue'));
+  ok(pic.length === 2 && pic.some((t) => t.ref === b), 'next scan picks up the new locust');
+  a.destroy(null); w.tick++;
+  ok(sq._picture(w.hostilesOf('blue')).every((t) => t.ref !== a), 'tracks of destroyed ships are dropped');
+  const sq0 = new Squad(w, L);
+  ok(sq0._picture(w.hostilesOf('blue')).every((h) => h.kind), 'trackPeriod 0: the true ships themselves');
+});
+
 test('Sensor picture: trackRange limits split clustering; sensorDelay hides a locust until its own delay has passed', () => {
   const setup = () => {
     const { w, mk } = miniWorld();
