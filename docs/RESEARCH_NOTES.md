@@ -151,6 +151,23 @@ All results use paired seeds with common random numbers. Details are in §4.
     against 136.6 (closed loop), 135.7 (hindsight) and 145.3 (default).
     Simulated participants: a per-person hold chosen from 3–6 trials beat
     the default by 3–6 J; shrinkage toward the population hurt.
+20. **Timing, not group size, is what the threat-aware split prices.** In a
+    2³ ablation of its filters (7 scenarios, seeds 4001–4080, n = 560 paired),
+    the overlap filter (arrive within 6 s of the first group) saved 0.57
+    drones [0.40, 0.74] and the 15 s horizon 0.24 [0.15, 0.33]; the size
+    filter saved none (+0.01 [−0.11, +0.13]). Timing only vs urgency split:
+    −1.08 drones [−1.33, −0.83], ΔJ(10) −6.9 [−12.2, −1.7] on fresh seeds
+    (5001–5080). The overlap window W is a one-parameter price knob from
+    urgency split (W = ∞) to near single screen (W ≤ 2 s); a rule W(λ)
+    chosen on training seeds matched the three-way λ selector for λ ≤ 20 and
+    beat it at λ = 30 (ΔJ −10.6 [−17.3, −3.8]). An apparent harm of the size
+    filter on the training seeds (+4.2 J) did not replicate (+0.1).
+21. **Wing-size scaling has a sharp threshold, sublinear in swarm size.**
+    Against a single-axis swarm with flak, the 50% win point grows as
+    N₅₀ ∝ M^0.68; one 4-drone step adds 60–82 win-rate points. The wing is
+    saturated by 12–16 drones. Losses scale as M^1.13 N^−0.26 (±0.29), not
+    the Lanchester square law; wings at the threshold lose the most. Wing
+    polarization shows no transition (0.71–0.77 while screening).
 
 ## 1. Purpose
 
@@ -357,6 +374,11 @@ which may be stale.
 - Mean nearest-neighbour distance
 
 These are logged at 10 Hz in telemetry and plotted live (F3 twice).
+
+Swarm Lab trials also record the wing's means of these four quantities
+(surviving drones, sampled at 1 Hz; read-only, so outcomes are unchanged) in
+each per-trial row (`wing`). With few survivors, polarization is biased
+upward (the mean of n random unit vectors has length ≈ 1/√n).
 
 ### 2.10 Ship–ship collisions and the drone safety layer — `src/core/World.js`, `src/swarm/DroneController.js`
 
@@ -1341,6 +1363,81 @@ population 145.4, 145.0, 143.8, 142.8; one policy for all = always 20 s
   estimate its own (for example by having trials re-flown with orders
   disabled).
 
+### Timing-aware split (`analysis/split_timing.py`)
+
+- **Design (fixed before running).** The seven §12 scenarios (2 raiders,
+  48 locusts; 3 groups with 8 / 12 / 18 drones, uneven 50/25/25, staggered
+  10 s, main 70% + two small, 2 groups; 12 drones unless stated). A1: the
+  threat-aware rule's filters as a 2³ factorial (`splitFilter` bitmask:
+  size n ≥ max(4, 0.2 N), horizon τ ≤ 15 s, overlap τ − τ_min ≤ 6 s) plus
+  the single screen, seeds 4001–4080. A2: size filter off, horizon
+  H ∈ {5, 10, 15, 25, 40, ∞} × overlap W ∈ {2, 4, 6, 12, ∞}, same seeds;
+  per λ the cell with the lowest pooled J was chosen. A3: the chosen rules,
+  the λ selector, timing only and the fixed policies on seeds 5001–5080.
+  560 paired engagements per policy and seed set; 31,360 trials in all.
+- **A1, pooled damage / drones lost.** Single 69.9 / 2.6; urgency split
+  (no filters) 40.3 / 4.5; size 37.8 / 4.4; horizon 44.6 / 4.0; overlap
+  43.0 / 3.6; horizon + overlap 42.8 / 3.6; threat-aware 46.1 / 3.7.
+  Main effects (on − off, mean over the other two): size Δdamage +1.7
+  [−0.9, +4.3], Δlost +0.01 [−0.11, +0.13]; horizon +3.5 [+1.4, +5.6],
+  −0.24 [−0.33, −0.15] (break-even λ 14.5); overlap +1.9 [−1.5, +5.3],
+  −0.57 [−0.74, −0.40] (break-even 3.3). Horizon × overlap interaction on
+  drones lost +0.43 [+0.25, +0.62] (substitutes). The size filter saved
+  drones only in the main + small groups scenario (−0.65 for +8.2 damage);
+  overlap cost +14.5 [+6.2, +22.9] damage with staggered groups.
+- **A2.** Pooled damage / drones lost: W = 2 s 57.5–60.1 / 3.0; 4 s
+  50.9–52.1 / 3.3; 6 s 42.8–46.3 / 3.5–3.6; 12 s 42.9–44.5 / 3.6–4.1;
+  ∞ 38.2–44.6 / 3.6–4.5 (H ≥ 10 s). H = 5 s ≈ single screen (65 / 2.8)
+  for every W. Chosen: λ ≤ 5 → H 25, W ∞; λ 7.5–20 → H 15, W 6; λ 30 →
+  H ∞, W 2; λ 40 → H 5, W 4. Grid cells equal to A1 masks reproduced them
+  560/560 (four checks).
+- **A3, fresh seeds.** Fixed: single 71.7 / 2.62, threat-aware 42.5 /
+  3.49, urgency split 39.6 / 4.48. Timing only − urgency split: Δdamage
+  +3.9 [−1.0, +8.7], Δlost −1.08 [−1.33, −0.83], ΔJ(10) −6.9 [−12.2,
+  −1.7]; timing only − threat-aware: ΔJ(10) +0.1 [−3.6, +3.8]. Timing rule
+  − λ selector, ΔJ: λ 0 +0.5, 2.5 +0.5, 5 +0.6, 7.5 +0.3, 10 +0.1, 15 −0.4,
+  20 −0.8 (all CIs include 0), 30 −10.6 [−17.3, −3.8], 40 −2.9 [−10.6,
+  +4.8]. At λ = 30, also −7.5 [−14.7, −0.3] vs the best fixed policy.
+- **Interpretation.** The drone savings of the threat-aware rule come from
+  not splitting for later groups (overlap, and to a lesser degree horizon).
+  W is a monotone price knob, so a λ → W(λ) map can replace the three-way
+  selector; it gains only in the gap the selector jumps over (λ ≈ 21–40).
+  The training-seed estimate of the size filter's harm (+4.2 J) was not
+  confirmed, an instance of the selection effect of §4 (seed
+  heterogeneity).
+
+### Swarm-size scaling with flak (`analysis/swarm_scaling.py`)
+
+- **Design (fixed before running).** Auto-screen, 2 raiders, one attack
+  axis, flak on; wing N ∈ {0, 4, …, 24} × swarm M ∈ {8, 16, …, 48}; 80
+  paired seeds per cell (6001–6080), 3,360 trials.
+- **Threshold.** Win rate rises by 60–82 points in a single 4-drone step for
+  every M. The 50% point N₅₀ = 2.7, 3.3, 5.3, 6.3, 6.9, 9.2 for M = 8 … 48,
+  so N₅₀ ∝ M^0.68 (sublinear). At a fixed ratio N/M = 0.25: win 60% (4:16),
+  85% (8:32), 99% (12:48). Pilot damage vs N is sigmoidal for M ≥ 32
+  (an exponential fit D∞ + (D0 − D∞)e^(−N/N0) gives D∞ < 0); for M ≤ 24
+  half the avoidable damage is gone by about one drone.
+- **Saturation.** For N ≥ 12–16: pilot damage 0–9, pilot loss ≤ 1%, wins
+  95–100%; extra drones shorten engagements (M = 48: 148 s at N = 8, 64 s at
+  12, 30 s at 24).
+- **Loss law.** For N ≥ 12, M ≥ 16 (20 cells), log-log OLS on cell means:
+  L ≈ 0.064 · M^1.13 (±0.19) · N^−0.26 (±0.29). This is not the small-loss
+  Lanchester square law (L ∝ M²/N); losses scale with the swarm and barely
+  with the wing, like a fixed per-locust kill probability. Wings at the
+  threshold lose most: N = 8, M = 48 lost 5.4 (68%); N = 4, M ≥ 32 lost
+  87–94%.
+- **Price per drone.** With no cost of fielding a drone, J(λ) = D + λL is
+  minimised by N = 16–24 for every M and λ ∈ [0, 40].
+- **Order parameters.** Wing polarization ≈ 0.9 in short engagements
+  against M = 8 (formation) and 0.71–0.77 when screening, flat in N from 8
+  to 24; no order–disorder transition. N = 4 against M ≥ 32: 0.88–0.92, a
+  small-n artefact of few survivors.
+- **Interpretation.** Combat outcome has a sharp threshold in N whose
+  location grows sublinearly with M (economies of scale, plausibly flak
+  blast against denser swarms; untested). Above it, drones are nearly free
+  insurance. Experiments on human decision-making should sit near the
+  threshold (N = 4–8 for M = 24–48), where single decisions matter.
+
 ## 5. Limitations
 
 - Space flight has no aerodynamics, so turn performance is set by thruster
@@ -1387,10 +1484,14 @@ population 145.4, 145.0, 143.8, 142.8; one policy for all = always 20 s
 1c. ~~Value-of-drones model~~: **done** (§4). A λ selector among urgency
    split, threat-aware and single screen; per-group pricing did not help.
    Stated λ is collected in study mode. Remaining: revealed λ from operator
-   choices, and a timing-aware price.
+   choices, and a timing-aware price (done: see 1e).
 1d. ~~Revealed value of drones~~: **instrument done** (§2.11, §4). Next:
    run it with participants; add a design point between λ = 12.75 and 20.75;
    add mid-fight policy switching.
+1e. ~~Timing-aware split~~: **done** (§4). Timing filters, not size,
+   save the drones; the overlap window is a one-parameter price knob, and
+   W(λ) beat the λ selector at λ = 30. Next: decide whether the `value`
+   rule uses W = 2 s for λ ≈ 21–40; confirm on a third seed set.
 2. ~~Order-switching cost~~: **done** (§4). Re-tasking dead time, dead-time
    compensation and override hold × operator type.
 2a. ~~Adaptive override hold~~: **done, negative** (§4). An
@@ -1413,10 +1514,11 @@ population 145.4, 145.0, 143.8, 142.8; one policy for all = always 20 s
 3. **Human study pilot:** 8–12 participants on the built-in 2×2 protocol.
    Primary outcomes are survival and damage taken; secondary are commands/min
    and Raw TLX.
-4. **Swarm-size scaling:** drones 0–24 against locusts 8–48. Look for
-   diminishing returns or phase transitions in win rate and in the
-   polarization of the wing.
-5. **Trust calibration:** log override events under adaptive autonomy and
+4. ~~Swarm-size scaling~~: **done** (§4). A sharp win-rate threshold
+   N₅₀ ∝ M^0.68, saturation by 12–16 drones, no transition in wing
+   polarization. Next: the same map for multi-axis attacks with the split
+   screen, and with a cost of fielding each drone.
+5. ~~Trust calibration~~ (done in 2b–2e): log override events under adaptive autonomy and
    relate them to policy accuracy (whether the override improved the outcome
    counterfactually). **Implemented:** replays can be branched at any tick
    (`Game.branchFromReplay`). Fork at the override tick and fly, or script, the

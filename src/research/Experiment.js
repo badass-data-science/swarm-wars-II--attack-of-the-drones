@@ -15,6 +15,7 @@ import { SIM_VERSION } from './version.js';
 import { Environment } from '../world/Environment.js';
 import { createPlayerModel } from '../world/models.js';
 import { ReplayController } from './Replay.js';
+import { orderParameters } from '../swarm/metrics.js';
 
 let sharedObstacles = null;
 function obstacles(scene) {
@@ -52,6 +53,9 @@ export const SWEEPABLE = {
   swarmStagger: { label: 'swarm group arrival stagger (s)', apply: (o, v) => { o.swarmStagger = v; } },
   screenSplit: { label: 'split screen across threat axes (0/1)', apply: (o, v) => { o.screenSplit = !!v; } },
   splitRule: { label: 'split rule: 0 single, 1 always split, 2 gate 4/disk, 3 threat-aware, 4 urgency allocation only (no filters)', apply: (o, v) => { o.screenSplit = v >= 1; o.screenSplitMin = v === 2 ? 4 : 0; o.screenSplitRule = v >= 3 ? 'threat' : 'proportional'; if (v === 4) o.splitThreat = { minShare: 0, minN: 1, overlap: Infinity, horizon: Infinity }; } },
+  splitFilter: { label: 'threat-aware split filters as a bitmask: +1 size (≥ 4 and 20%), +2 horizon (due within 15 s), +4 overlap (within 6 s of the first); 0 = urgency split, 7 = threat-aware', apply: (o, v) => { o.screenSplit = true; o.screenSplitMin = 0; o.screenSplitRule = 'threat'; o.splitThreat = { minShare: v & 1 ? 0.2 : 0, minN: v & 1 ? 4 : 1, horizon: v & 2 ? 15 : Infinity, overlap: v & 4 ? 6 : Infinity }; } },
+  splitHorizon: { label: 'urgency split, cover only groups due within H s (≥ 1000 = no limit)', apply: (o, v) => { o.screenSplit = true; o.screenSplitMin = 0; o.screenSplitRule = 'threat'; o.splitThreat = { minShare: 0, minN: 1, overlap: Infinity, ...(o.splitThreat || {}), horizon: v >= 1000 ? Infinity : v }; } },
+  splitOverlap: { label: 'urgency split, cover only groups due within W s of the first (≥ 1000 = no limit)', apply: (o, v) => { o.screenSplit = true; o.screenSplitMin = 0; o.screenSplitRule = 'threat'; o.splitThreat = { minShare: 0, minN: 1, horizon: Infinity, ...(o.splitThreat || {}), overlap: v >= 1000 ? Infinity : v }; } },
   splitMinN: { label: 'urgency split, cover only groups of ≥ N locusts (size threshold)', apply: (o, v) => { o.screenSplit = true; o.screenSplitMin = 0; o.screenSplitRule = 'threat'; o.splitThreat = { minShare: 0, minN: v, overlap: Infinity, horizon: Infinity }; } },
   droneValue: { label: 'value-of-drones split (policy selector): λ = pilot damage points per drone', apply: (o, v) => { o.screenSplit = true; o.screenSplitMin = 0; o.screenSplitRule = 'value'; o.droneValue = v; } },
   droneValueThreshold: { label: 'value-of-drones per-group threshold rule (ablation): λ = pilot damage points per drone', apply: (o, v) => { o.screenSplit = true; o.screenSplitMin = 0; o.screenSplitRule = 'valueThreshold'; o.droneValue = v; } },
@@ -290,6 +294,7 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
     leaderDamage: 0, droneDamage: 0, glocs: 0, maxLeaderStrain: 0,
     shots: { blue: 0, red: 0 }, hits: { blue: 0, red: 0 }, firstKillTime: null,
     leaderDroneContacts: 0, maxContactSpeed: 0, leaderRammed: 0,
+    wing: { samples: 0, polarization: 0, milling: 0, dispersion: 0, nnd: 0, alive: 0 },
   };
   const ev = world.events;
   ev.on('laserFired', ({ ship }) => { m.shots[ship.team]++; });
@@ -323,6 +328,11 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
         squad.step(h);
         for (const s of [...world.ships]) if (!s.alive && s !== leader) world.removeShip(s);
         if (leader.pilot) m.maxLeaderStrain = Math.max(m.maxLeaderStrain, leader.pilot.strain);
+        // Wing order parameters, sampled at 1 Hz (read-only; no effect on the simulation).
+        if (world.tick % CONFIG.simHz === 0 && squad.drones.length) {
+          const op = orderParameters(squad.drones.filter((d) => d.alive));
+          if (op) { const w = m.wing; w.samples++; w.polarization += op.polarization; w.milling += op.milling; w.dispersion += op.dispersion; w.nnd += op.nnd; w.alive += op.n; }
+        }
         if (!leader.alive) { m.outcome = 'loss'; done = true; }
         else if (!world.hostilesOf('blue').length && !pendingLocusts.length) { m.outcome = 'win'; done = true; }
         else if (world.time >= maxTime) done = true;

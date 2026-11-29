@@ -59,6 +59,43 @@ guns → missiles → commanding the drone wing → G-force. Then try **Combat**
 
 No build step and no installs: Three.js r170 is vendored in `vendor/`.
 
+## Deploying with Apache (or any web server)
+
+The game is plain static files with no server-side code, so any web server can host it. All paths are relative, so it works at the site root or in a subfolder such as `/swarm-wars/`.
+
+**Copy only what the browser needs.** Do not point Apache at the repository itself: that would make `.git/`, `.smoke/` and any private folders downloadable.
+
+```bash
+sudo rsync -a --delete index.html styles.css src vendor lab /var/www/html/swarm-wars/
+```
+
+`lab/` is the Swarm Lab and is optional. Add `tests/` only if you want the `?devtest=` scripted tests to run on the server.
+
+**Use HTTPS unless you only play on the same machine.** Browsers give pages access to gamepads only in a secure context (`https://` or `localhost`). Over plain `http://` from another computer the game loads, but the controller is never detected. A free certificate from Let's Encrypt (`certbot --apache`) is enough.
+
+**Optional settings** (in the site config or a `.htaccess` file):
+
+```apache
+# Modules need a JavaScript MIME type; Apache's standard mime.types already has one.
+# Add this only if the browser console reports a MIME-type error for .js files.
+AddType text/javascript .js
+
+# While you update the deployed copy often: turn browser caching off, as scripts/serve.sh does.
+# Needs mod_headers (sudo a2enmod headers). Leave it out for a stable public site.
+<Directory /var/www/html/swarm-wars>
+    Header set Cache-Control "no-store, must-revalidate"
+</Directory>
+```
+
+(`<Directory>` belongs in the site config; in a `.htaccess` file use the `Header` line on its own.)
+
+**Things that behave differently on a new address:**
+- Key bindings, controller calibration and settings are stored by the browser per site address. Those saved on `http://127.0.0.1:8000` do not carry over, so set them up again once.
+- Study mode and the Swarm Lab run entirely in the browser. Study bundles are still downloaded by the participant's browser as JSON files; nothing is uploaded to the server.
+- After updating the files, players may need a hard reload (Ctrl+Shift+R) unless caching is off. The simulation version at the bottom of the main menu shows which version a tab is running.
+
+The headless tools (`scripts/check.sh`, `scripts/lab.sh`, `scripts/smoke.sh`) keep using their own local Python server and don't need Apache.
+
 ## Controls
 
 The layouts follow the conventions of flight sims and console fighter games
