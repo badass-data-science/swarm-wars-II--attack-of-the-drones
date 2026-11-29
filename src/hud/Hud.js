@@ -7,6 +7,7 @@ import { drawScope, drawTacMap, drawSwarmScope } from './SystemsViews.js';
 const C = { main: '#7dffc4', dim: 'rgba(125,255,196,0.35)', red: '#ff5040', amber: '#ffc04d', blue: '#79c9ff', white: '#e8fff5' };
 const _p = new THREE.Vector3();
 
+/** The 2D head-up display. draw(dt, state) redraws everything each frame from a plain state object. */
 export class Hud {
   constructor(canvas) {
     this.canvas = canvas;
@@ -19,6 +20,7 @@ export class Hud {
     this.resize();
   }
 
+  /** Match the canvas to the window (backing store scaled by the device pixel ratio, max 2). */
   resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.dpr = dpr;
@@ -27,6 +29,7 @@ export class Hud {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
+  /** Queue a centre-screen message for `duration` s (at most 4 shown). */
   message(text, color = C.main, duration = 2.5, big = false) {
     this.messages.push({ text, color, t: duration, d: duration, big });
     if (this.messages.length > 4) this.messages.shift();
@@ -39,6 +42,10 @@ export class Hud {
     return { x: (_p.x * 0.5 + 0.5) * this.w, y: (-_p.y * 0.5 + 0.5) * this.h, behind, ndcX: _p.x, ndcY: _p.y };
   }
 
+  /**
+   * Draw the HUD for one frame. s: HUD state from Game (mode, player, target, contacts, wing, lesson, replay…).
+   * Element sizes scale with the window (k = min(w, h) / 900 in the helpers below).
+   */
   draw(dt, s) {
     const ctx = this.ctx, w = this.w, h = this.h;
     this._hints = s.hints;
@@ -79,12 +86,14 @@ export class Hud {
     }
   }
 
+  /** Full-screen edge tint in `color` (damage and shield-hit flashes, the pulsing red warning). */
   _vignette(ctx, color) {
     const g = ctx.createRadialGradient(this.w / 2, this.h / 2, Math.min(this.w, this.h) * 0.3, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.7);
     g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, color);
     ctx.fillStyle = g; ctx.fillRect(0, 0, this.w, this.h);
   }
 
+  /** Gun reticle (the convergence boresight, offset by head look), shield and hull arcs, hit/kill markers. */
   _drawReticle(ctx, cx, cy, s, k) {
     // The reticle marks the gun convergence boresight, offset by head look.
     const r = s.boresight || { x: cx, y: cy, behind: false };
@@ -142,6 +151,7 @@ export class Hud {
     }
   }
 
+  /** Markers for the contacts on screen, including the wing's drones (chevrons, filled when engaged). */
   _drawContacts(ctx, s, k) {
     for (const c of s.contacts) {
       if (c.selected) continue;
@@ -169,6 +179,7 @@ export class Hud {
     }
   }
 
+  /** Target brackets with the target's hull bar, the missile-lock diamond and the lead indicator (where to shoot). */
   _drawTarget(ctx, s, k) {
     const t = s.target;
     if (!t) return;
@@ -230,6 +241,7 @@ export class Hud {
     ctx.textAlign = 'center'; ctx.fillText(label, x - Math.cos(a) * 28 * k, y - Math.sin(a) * 28 * k);
   }
 
+  /** Flight School waypoint marker. */
   _drawWaypoint(ctx, wp, k) {
     const p = wp.screen;
     const on = !p.behind && p.x > 0 && p.y > 0 && p.x < this.w && p.y < this.h;
@@ -241,6 +253,7 @@ export class Hud {
     ctx.fillText(fmtDistance(wp.distance), p.x, p.y + r + 12 * k);
   }
 
+  /** Split text into lines that fit `width` px in the current font. */
   _wrap(ctx, text, width) {
     const words = text.split(' '), out = [];
     let line = '';
@@ -252,6 +265,7 @@ export class Hud {
     return out;
   }
 
+  /** Flight School lesson panel: title, instructions and progress. */
   _drawLesson(ctx, L, k) {
     const fs = Math.round(13 * Math.max(1, k));
     const lh = fs * 1.35;
@@ -276,6 +290,7 @@ export class Hud {
     ctx.font = `${Math.round(13 * Math.max(1, k))}px monospace`;
   }
 
+  /** Replay banner: label, playback speed and time, with the camera and speed key hints. */
   _drawReplayBar(ctx, r, k) {
     const y = this.h - 26, x = 16, w = this.w - 32;
     ctx.fillStyle = 'rgba(2,10,16,0.7)'; ctx.fillRect(0, y - 22, this.w, 48);
@@ -304,7 +319,9 @@ export class Hud {
     ctx.fillStyle = q.order === 'attack' ? C.red : q.order === 'recall' ? C.amber : q.order === 'screen' ? C.blue : C.main;
     ctx.fillText(q.label + (q.order === 'formUp' ? ` (${q.formation})` : ''), x, y + 18 * k);
     ctx.fillStyle = C.dim;
-    const auto = q.autonomy === 'manual' ? '  MANUAL' : (q.override > 0 ? `  ${q.autonomy.toUpperCase()} in ${Math.ceil(q.override)}s` : `  ${q.autonomy.toUpperCase()}`);
+    // Autonomy level; while an operator order overrides the automation, the seconds until it resumes.
+    const auto = q.autonomy === 'manual' ? '  MANUAL'
+      : (q.override > 0 ? `  ${q.autonomy.toUpperCase()} in ${Math.ceil(q.override)}s` : `  ${q.autonomy.toUpperCase()}`);
     ctx.fillText(`engaged ${q.engaged}${auto}`, x, y + 36 * k);
     if (q.proposal) {
       const key = { attack: '↑', defend: '↓', screen: '↓', formUp: '←', recall: '→' }[q.proposal.order];
@@ -339,6 +356,7 @@ export class Hud {
     if (pl.redout > 0.05) { ctx.fillStyle = C.red; ctx.fillRect(x, y + 22 * k, w * Math.min(1, pl.redout), 3); }
   }
 
+  /** Flight data: speed tape (commanded vs actual) and throttle on the left, laser energy and boost on the right, G load. */
   _drawFlightData(ctx, cx, cy, s, k) {
     // Left: speed tape + throttle; right: altitude-equivalent = laser cap & boost.
     const x0 = cx - 260 * k, x1 = cx + 260 * k, top = cy - 150 * k, H = 180 * k;
@@ -372,6 +390,7 @@ export class Hud {
     if (s.slip) { ctx.fillStyle = C.amber; ctx.fillText('SLIP', x1, top + H + 52 * k); }
   }
 
+  /** Virtual stick indicator when flying with the mouse. */
   _drawMouseStick(ctx, cx, cy, s, k) {
     if (!s.mouse || !s.mouse.active) return;
     const R = 140 * k;
@@ -383,6 +402,7 @@ export class Hud {
     ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.stroke();
   }
 
+  /** Top bar: score, wave, kills and hostiles, frame rate, and the out-of-bounds and missile warnings. */
   _drawTopBar(ctx, s, k) {
     ctx.textAlign = 'left'; ctx.fillStyle = C.main;
     ctx.fillText(`SCORE ${s.score}`, 16, 20);
@@ -401,6 +421,7 @@ export class Hud {
     }
   }
 
+  /** Queued messages, fading out as their time runs down. */
   _drawMessages(ctx, dt, k) {
     let y = this.h * 0.16;
     ctx.textAlign = 'center';

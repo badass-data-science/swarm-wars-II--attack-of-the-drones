@@ -24,6 +24,10 @@ void main() {
   gl_FragColor = vec4(vColor.rgb * a * vColor.a, 1.0);
 }`;
 
+/**
+ * Pooled particle system (a ring buffer of MAX_PARTICLES points drawn additively) plus pooled shield
+ * bubbles and explosion lights. Purely cosmetic: never read by the simulation.
+ */
 export class Effects {
   constructor(scene) {
     this.scene = scene;
@@ -66,6 +70,7 @@ export class Effects {
     this._tmp = new THREE.Vector3();
   }
 
+  /** Spawn one particle at p with velocity v (m/s), color, size, lifetime (s) and size growth (per s). */
   emit(p, v, color, size, life, growth = 0) {
     const i = this.cursor;
     this.cursor = (this.cursor + 1) % MAX_PARTICLES;
@@ -76,6 +81,7 @@ export class Effects {
     this.baseSize[i] = size; this.growth[i] = growth;
   }
 
+  /** Fireball, debris sparks and a flash of light at `position`; scale grows all of them. */
   explosion(position, scale = 1) {
     const v = this._tmp;
     const c = new THREE.Color();
@@ -101,6 +107,7 @@ export class Effects {
     L.light.position.copy(position); L.t = 1; L.scale = scale;
   }
 
+  /** A burst of `count` short-lived sparks (e.g. a bolt hitting a hull). */
   sparks(position, color = 0xffcc88, count = 10) {
     const v = this._tmp, c = new THREE.Color(color);
     for (let i = 0; i < count; i++) {
@@ -122,14 +129,19 @@ export class Effects {
     for (let i = 0; i < 8; i++) { randDir(v).multiplyScalar(60 + Math.random() * 60); c.setRGB(1, 0.8, 0.5); this.emit(position, v, c, 0.8, 0.25); }
   }
 
+  /** One engine-trail particle that stays where it was emitted. */
   trail(position, color, size = 1.4, life = 0.4) {
     this.emit(position, this._tmp.set(0, 0, 0), color, size, life, -size / life * 0.5);
   }
 
+  /** Briefly show the shield bubble around a ship that was hit. */
   shieldFlash(ship, point) {
     let s = this.shields.find((x) => x.t <= 0);
     if (!s) {
-      const mat = new THREE.MeshBasicMaterial({ color: 0x66aaff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, wireframe: true });
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x66aaff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
+        depthWrite: false, toneMapped: false, wireframe: true,
+      });
       s = { mesh: new THREE.Mesh(this.shieldGeo, mat), t: 0, ship: null };
       this.scene.add(s.mesh);
       this.shields.push(s);
@@ -139,6 +151,7 @@ export class Effects {
     s.mesh.visible = true;
   }
 
+  /** Advance particles (drift with drag, grow, fade), shield bubbles and lights by dt s. */
   step(dt) {
     let active = 0;
     for (let i = 0; i < MAX_PARTICLES; i++) {
@@ -174,12 +187,14 @@ export class Effects {
     }
   }
 
+  /** Remove all particles and bubbles (new scenario). */
   clear() {
     this.life.fill(0);
     for (const s of this.shields) { s.t = 0; s.mesh.visible = false; }
   }
 }
 
+/** Set v to a uniformly random unit vector and return it. */
 function randDir(v) {
   const z = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - z * z);
   return v.set(r * Math.cos(a), r * Math.sin(a), z);

@@ -120,8 +120,12 @@ export class Study {
   runOverrides() {
     const c = this.current, P = this.protocol;
     return {
-      seed: P.seedBase + this.index, wing: c.wing || P.wing, difficulty: P.difficulty, autonomy: c.autonomy, comms: c.comms, timeLimit: P.trialSeconds, studyCondition: c.id, firstWave: P.firstWave || 1,
-      ...(c.swarm ? { swarm: c.swarm } : {}), ...(P.endAfterWave ? { endAfterWave: true } : {}), ...(P.choosePolicy && this.choice ? { screenPolicy: this.choice } : {}),
+      seed: P.seedBase + this.index, wing: c.wing || P.wing, difficulty: P.difficulty,
+      autonomy: c.autonomy, comms: c.comms, timeLimit: P.trialSeconds, studyCondition: c.id, firstWave: P.firstWave || 1,
+      // Optional per-protocol options: swarm shape, end when the wave is cleared, the chosen screen policy.
+      ...(c.swarm ? { swarm: c.swarm } : {}),
+      ...(P.endAfterWave ? { endAfterWave: true } : {}),
+      ...(P.choosePolicy && this.choice ? { screenPolicy: this.choice } : {}),
     };
   }
 
@@ -154,7 +158,13 @@ export class Study {
   }
 
   bundle() {
-    return { kind: 'starfighter-study', version: 1, simVersion: SIM_VERSION.id, protocol: this.protocol, participant: this.participant, order: this.order.map((i) => this.protocol.conditions[i].id), startedAt: this.startedAt, finishedAt: this.done ? new Date().toISOString() : null, trials: this.trials };
+    return {
+      kind: 'starfighter-study', version: 1, simVersion: SIM_VERSION.id,   // 'starfighter-study' kept for old files
+      protocol: this.protocol, participant: this.participant,
+      order: this.order.map((i) => this.protocol.conditions[i].id),
+      startedAt: this.startedAt, finishedAt: this.done ? new Date().toISOString() : null,
+      trials: this.trials,
+    };
   }
 
   _save() { try { localStorage.setItem(`starfighter.study.${this.participant}`, JSON.stringify(this.bundle())); } catch { /* quota: export manually */ } }

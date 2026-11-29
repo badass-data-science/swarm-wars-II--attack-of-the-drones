@@ -57,7 +57,8 @@ test('interceptTime stationary and moving', () => {
 });
 test('leadPoint leads a crossing target', () => {
   const out = new THREE.Vector3();
-  leadPoint(out, new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(0, 0, -500), new THREE.Vector3(50, 0, 0), 500, new THREE.Vector3(), new THREE.Vector3());
+  leadPoint(out, new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(0, 0, -500), new THREE.Vector3(50, 0, 0), 500,
+    new THREE.Vector3(), new THREE.Vector3());
   ok(out.x > 40 && out.x < 60, `lead x ${out.x}`);
 });
 test('PN: zero accel on collision course, lateral accel on crossing target', () => {
@@ -72,7 +73,11 @@ test('order parameters: aligned flock P=1; rotating ring M≈1', () => {
   const mk = (p, v) => ({ position: new THREE.Vector3(...p), velocity: new THREE.Vector3(...v) });
   const aligned = [mk([0, 0, 0], [1, 0, 0]), mk([10, 0, 0], [2, 0, 0]), mk([0, 10, 0], [5, 0, 0])];
   near(orderParameters(aligned).polarization, 1, 1e-9);
-  const ring = []; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; ring.push(mk([Math.cos(a) * 50, 0, Math.sin(a) * 50], [-Math.sin(a), 0, Math.cos(a)])); }
+  const ring = [];   // 12 agents on a circle of radius 50 m, each flying tangentially
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    ring.push(mk([Math.cos(a) * 50, 0, Math.sin(a) * 50], [-Math.sin(a), 0, Math.cos(a)]));
+  }
   const o = orderParameters(ring);
   near(o.milling, 1, 1e-9, 'milling'); near(o.polarization, 0, 1e-9, 'polarization'); near(o.dispersion, 50, 1e-9);
 });
@@ -93,7 +98,11 @@ test('Williams balanced Latin square (n=4)', () => {
 // ---------- swarm control
 function miniWorld(seed = 3) {
   const w = new World(new THREE.Scene(), seed);
-  const mk = (team, kind, x) => { const sh = new Ship({ world: w, team, kind, name: kind, stats: CONFIG.drone }); sh.object.position.set(x, 0, 0); w.addShip(sh); return sh; };
+  const mk = (team, kind, x) => {   // a ship of this team and kind at (x, 0, 0)
+    const sh = new Ship({ world: w, team, kind, name: kind, stats: CONFIG.drone });
+    sh.object.position.set(x, 0, 0); w.addShip(sh);
+    return sh;
+  };
   return { w, mk };
 }
 test('C2: latency delays delivery; range limits; relay hops', () => {
@@ -110,7 +119,10 @@ test('C2: latency delays delivery; range limits; relay hops', () => {
   ok(b.belief.version === 1, 'b reached by relay from a');
 });
 test('C2: loss draws from own stream (CRN) and is deterministic', () => {
-  const run = () => { const { w, mk } = miniWorld(9); const L = mk('blue', 'leader', 0); const ds = [1, 2, 3, 4, 5].map((i) => { const d = mk('blue', 'drone', i * 10); d.belief = { version: 0 }; return d; });
+  const run = () => {
+    const { w, mk } = miniWorld(9);
+    const L = mk('blue', 'leader', 0);
+    const ds = [1, 2, 3, 4, 5].map((i) => { const d = mk('blue', 'drone', i * 10); d.belief = { version: 0 }; return d; });
     const net = new CommsNet(w, 'ideal'); net.configure({ loss: 0.5, latency: 0, range: Infinity, relay: false });
     const before = w.rng.state; for (let v = 1; v <= 20; v++) net.broadcast(L, ds, { version: v });
     return { lost: net.lost, worldRngUntouched: w.rng.state === before }; };
@@ -170,7 +182,8 @@ test('Split screen: two opposite threat clusters get one disk each, drones split
   sq._updateScreenSplit(w.hostilesOf('blue'));
   ok(sq.screenAxes.length === 2, `axes ${sq.screenAxes.length}`);
   const xs = ds.map((d) => sq.slotFor(d, new THREE.Vector3()).x);
-  ok(xs.filter((x) => Math.abs(x - sq.screenRange) < 1).length === 3 && xs.filter((x) => Math.abs(x + sq.screenRange) < 1).length === 3, `slots ${xs.map((x) => x.toFixed(0))}`);
+  ok(xs.filter((x) => Math.abs(x - sq.screenRange) < 1).length === 3
+    && xs.filter((x) => Math.abs(x + sq.screenRange) < 1).length === 3, `slots ${xs.map((x) => x.toFixed(0))}`);
   sq.screenSplitMin = 4; sq._updateScreenSplit(w.hostilesOf('blue'));
   ok(sq.screenAxes.length === 0 && !sq._screenGroup.size, 'gate: 3 per disk < 4 → single disk');
   sq.screenSplitMin = 3; sq._updateScreenSplit(w.hostilesOf('blue'));
@@ -185,8 +198,10 @@ test('control labels match what is printed on the controller', () => {
   const stick = { id: 'Thrustmaster T.16000M', mapping: '' };
   const L = (gp, id) => bindingLabel(gp, defaultBindings(gp).buttons[id]);
   for (const gp of [da, daRaw]) {
-    ok(L(gp, 'fire') === 'button 2' && L(gp, 'missile') === 'button 3' && L(gp, 'targetNearest') === 'button 1' && L(gp, 'targetNext') === 'button 4', `${gp.mapping || 'raw'} face`);
-    ok(L(gp, 'yawLeft') === 'button 5' && L(gp, 'throttleUp') === 'button 8' && L(gp, 'toggleMap') === 'button 9' && L(gp, 'toggleAssist') === 'button 12', `${gp.mapping || 'raw'} shoulders`);
+    ok(L(gp, 'fire') === 'button 2' && L(gp, 'missile') === 'button 3'
+      && L(gp, 'targetNearest') === 'button 1' && L(gp, 'targetNext') === 'button 4', `${gp.mapping || 'raw'} face`);
+    ok(L(gp, 'yawLeft') === 'button 5' && L(gp, 'throttleUp') === 'button 8'
+      && L(gp, 'toggleMap') === 'button 9' && L(gp, 'toggleAssist') === 'button 12', `${gp.mapping || 'raw'} shoulders`);
     ok(L(gp, 'squadAttack') === 'D-pad ↑' && L(gp, 'squadFormUp') === 'D-pad ←' && L(gp, 'squadRecall') === 'D-pad →', `${gp.mapping || 'raw'} D-pad`);
   }
   ok(L(xb, 'fire') === 'A' && L(xb, 'yawLeft') === 'LB' && L(xb, 'throttleUp') === 'RT' && L(xb, 'squadDefend') === 'D-pad ↓', 'xbox');
@@ -231,7 +246,10 @@ test('Threat-aware split: ignores decoys and later waves, splits for big simulta
     const { w, mk } = miniWorld();
     const L = mk('blue', 'leader', 0);
     const ds = Array.from({ length: 12 }, (_, i) => mk('blue', 'drone', 10 + i));
-    for (const [x, n] of groups) for (let i = 0; i < n; i++) { const h = mk('red', 'locust', x + Math.sign(x) * i * 5); h.velocity.set(-Math.sign(x) * 120, 0, 0); }
+    // n locusts in a line from x outward, all flying toward the leader at 120 m/s
+    for (const [x, n] of groups) for (let i = 0; i < n; i++) {
+      const h = mk('red', 'locust', x + Math.sign(x) * i * 5); h.velocity.set(-Math.sign(x) * 120, 0, 0);
+    }
     const sq = new Squad(w, L); ds.forEach((d) => sq.add(d)); sq.screenSplit = true; sq.screenSplitRule = 'threat'; sq.setOrder('screen');
     sq._updateScreenSplit(w.hostilesOf('blue'));
     return sq;
@@ -240,16 +258,25 @@ test('Threat-aware split: ignores decoys and later waves, splits for big simulta
   const both = setup([[1200, 10], [-1300, 10]]);
   ok(both.screenAxes.length === 2 && both._screenGroup.size === 12, 'two big groups arriving together → split');
   ok(setup([[800, 10], [-2400, 10]]).screenAxes.length === 0, 'second group ~13 s later → single screen (serve in turn)');
-  { const sq = setup([[1200, 10], [-1300, 10]]); sq.screenSplitRule = 'proportional'; sq._updateScreenSplit(sq.world.hostilesOf('blue')); ok(sq.screenAxes.length === 2, 'proportional rule unchanged'); }
+  {
+    const sq = setup([[1200, 10], [-1300, 10]]); sq.screenSplitRule = 'proportional';
+    sq._updateScreenSplit(sq.world.hostilesOf('blue'));
+    ok(sq.screenAxes.length === 2, 'proportional rule unchanged');
+  }
 });
 test('Value-of-drones selector: λ picks urgency split, threat-aware or single screen at the measured breakpoints', () => {
   const { w, mk } = miniWorld();
   const L = mk('blue', 'leader', 0);
   const ds = Array.from({ length: 12 }, (_, i) => mk('blue', 'drone', 10 + i));
-  for (const [x, n] of [[1200, 16], [-1300, 3]]) for (let i = 0; i < n; i++) { const h = mk('red', 'locust', x + Math.sign(x) * i * 5); h.velocity.set(-Math.sign(x) * 120, 0, 0); }
+  for (const [x, n] of [[1200, 16], [-1300, 3]]) for (let i = 0; i < n; i++) {
+    const h = mk('red', 'locust', x + Math.sign(x) * i * 5); h.velocity.set(-Math.sign(x) * 120, 0, 0);
+  }
   const sq = new Squad(w, L); ds.forEach((d) => sq.add(d)); sq.screenSplit = true; sq.screenSplitRule = 'value'; sq.setOrder('screen');
   sq.droneValueModel = { ...sq.droneValueModel, breaks: [6.5, 21] };
-  const at = (lam) => { sq.droneValue = lam; sq.screenAxes = []; sq._updateScreenSplit(w.hostilesOf('blue')); return [sq.valuePolicy(), sq.screenAxes.length]; };
+  const at = (lam) => {   // [policy chosen, disks used] at drone value λ
+    sq.droneValue = lam; sq.screenAxes = []; sq._updateScreenSplit(w.hostilesOf('blue'));
+    return [sq.valuePolicy(), sq.screenAxes.length];
+  };
   const [p0, n0] = at(0); ok(p0 === 'urgency' && n0 === 2, 'λ = 0: urgency split covers the 3-locust decoy too');
   const [p1, n1] = at(10); ok(p1 === 'threat' && n1 === 0, 'λ = 10: threat-aware ignores the decoy → single disk');
   const [p2, n2] = at(30); ok(p2 === 'single' && n2 === 0, 'λ = 30: single screen');
@@ -259,7 +286,9 @@ test('New-contact split: a group that appears mid-fight gets a disk at once; the
     const { w, mk } = miniWorld();
     const L = mk('blue', 'leader', 0);
     const ds = Array.from({ length: 12 }, (_, i) => mk('blue', 'drone', 10 + i));
-    const group = (x, n) => { for (let i = 0; i < n; i++) { const h = mk('red', 'locust', x + Math.sign(x) * i * 5); h.velocity.set(-Math.sign(x) * 120, 0, 0); } };
+    const group = (x, n) => {
+      for (let i = 0; i < n; i++) { const h = mk('red', 'locust', x + Math.sign(x) * i * 5); h.velocity.set(-Math.sign(x) * 120, 0, 0); }
+    };
     const sq = new Squad(w, L); ds.forEach((d) => sq.add(d)); sq.screenSplit = true; sq.screenSplitRule = 'threat'; sq.setOrder('screen');
     sq.splitThreat = { ...sq.splitThreat, minShare: 0, minN: 1, horizon: 15, overlap: 6, newContact: 2 };
     group(800, 10);                                  // τ ≈ 6.7 s
@@ -270,14 +299,20 @@ test('New-contact split: a group that appears mid-fight gets a disk at once; the
   };
   ok(run(false) === 0, 'both groups visible from the start: the far one waits (single screen)');
   ok(run(true) === 2, 'the far group appears 5 s into the fight: new contact → its own disk');
-  { const { w, mk } = miniWorld(); const sq = new Squad(w, mk('blue', 'leader', 0)); ok(sq.splitThreat.newContact === 4, 'on by default with a 4 s grace period (FINDINGS §24)'); }
+  {
+    const { w, mk } = miniWorld(); const sq = new Squad(w, mk('blue', 'leader', 0));
+    ok(sq.splitThreat.newContact === 4, 'on by default with a 4 s grace period (FINDINGS §24)');
+  }
 });
 test('Value-of-drones selector, four bands: between threat-aware and single screen, split only for groups arriving within 2 s', () => {
   const setup = (groups, lam) => {
     const { w, mk } = miniWorld();
     const L = mk('blue', 'leader', 0);
     const ds = Array.from({ length: 12 }, (_, i) => mk('blue', 'drone', 10 + i));
-    for (const [x, n] of groups) for (let i = 0; i < n; i++) { const h = mk('red', 'locust', x + Math.sign(x) * i * 5); h.velocity.set(-Math.sign(x) * 120, 0, 0); }
+    // n locusts in a line from x outward, all flying toward the leader at 120 m/s
+    for (const [x, n] of groups) for (let i = 0; i < n; i++) {
+      const h = mk('red', 'locust', x + Math.sign(x) * i * 5); h.velocity.set(-Math.sign(x) * 120, 0, 0);
+    }
     const sq = new Squad(w, L); ds.forEach((d) => sq.add(d)); sq.screenSplit = true; sq.screenSplitRule = 'value'; sq.setOrder('screen');
     sq.droneValueModel = { ...sq.droneValueModel, breaks: [6.5, 18, 47], narrowOverlap: 2 }; sq.droneValue = lam;
     sq._updateScreenSplit(w.hostilesOf('blue'));
@@ -296,7 +331,10 @@ test('Value-of-drones threshold rule (ablation): threshold n* = (λ·c0 − a0)/
     const { w, mk } = miniWorld();
     const L = mk('blue', 'leader', 0);
     const ds = Array.from({ length: 12 }, (_, i) => mk('blue', 'drone', 10 + i));
-    for (const [x, n] of groups) for (let i = 0; i < n; i++) { const h = mk('red', 'locust', x + Math.sign(x) * i * 5); h.velocity.set(-Math.sign(x) * 120, 0, 0); }
+    // n locusts in a line from x outward, all flying toward the leader at 120 m/s
+    for (const [x, n] of groups) for (let i = 0; i < n; i++) {
+      const h = mk('red', 'locust', x + Math.sign(x) * i * 5); h.velocity.set(-Math.sign(x) * 120, 0, 0);
+    }
     const sq = new Squad(w, L); ds.forEach((d) => sq.add(d)); sq.screenSplit = true; sq.screenSplitRule = 'valueThreshold';
     sq.droneValueModel = { a0: 0, a: 1, c0: 1, c1: 0.1 }; sq.droneValue = lam; sq.setOrder('screen');
     sq._updateScreenSplit(w.hostilesOf('blue'));
@@ -371,7 +409,8 @@ test('default profiles: Dual Action raw, standard, flight stick', () => {
   const da = defaultBindings({ id: 'Logitech Dual Action (Vendor: 046d Product: c216)', mapping: '' });
   ok(da.buttons.fire.index === 1 && da.buttons.throttleUp.index === 7 && da.buttons.yawLeft.index === 4, 'dual action raw');
   const st = defaultBindings({ id: 'x', mapping: 'standard' });
-  ok(st.buttons.fire.index === 0 && st.axes.pitch.index === 1 && st.axes.lookX.index === 2 && st.buttons.toggleMap.index === 8 && st.buttons.toggleAssist.index === 11, 'standard');
+  ok(st.buttons.fire.index === 0 && st.axes.pitch.index === 1 && st.axes.lookX.index === 2
+    && st.buttons.toggleMap.index === 8 && st.buttons.toggleAssist.index === 11, 'standard');
   const js = defaultBindings({ id: 'Some HOTAS', mapping: '' });
   ok(js.buttons.fire.index === 0 && js.axes.throttle.index === 3 && js.axes.yaw.index === 2, 'stick');
 });
@@ -422,7 +461,10 @@ test('controls convention: +yaw turns nose right, +roll rolls right', () => {
   ok(new THREE.Vector3(1, 0, 0).applyQuaternion(o2.quaternion).y < -0.1, 'right wing down');
 });
 test('G-limiter caps total acceleration', () => {
-  const p = makeFlightParams({ mass: 1000, inertia: [1, 1, 1], maxSpeed: 1000, boostMultiplier: 1, accel: 200, retro: 200, lateral: 200, pitchRate: 1, yawRate: 1, rollRate: 1, angAccel: [1, 1, 1], gLimit: 5 });
+  const p = makeFlightParams({
+    mass: 1000, inertia: [1, 1, 1], maxSpeed: 1000, boostMultiplier: 1, accel: 200, retro: 200, lateral: 200,
+    pitchRate: 1, yawRate: 1, rollRate: 1, angAccel: [1, 1, 1], gLimit: 5,
+  });
   const fm = new FlightModel(p); const o = new THREE.Object3D();
   fm.velocity.set(300, 0, 0);
   fm.step(o, { ...zero, throttle: 1 }, 1 / 60);
