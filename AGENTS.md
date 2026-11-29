@@ -16,6 +16,8 @@ SI units, reproducibility and telemetry over arcade hacks.
   Never pipe it through `tail` (that masks failures).
 - **CI** (`.github/workflows/ci.yml`) runs the unit tests, then `scripts/check.sh`,
   on every push to `main` and every pull request. Keep it green.
+- **Lint** (`.github/workflows/lint.yml`): `uvx ruff@0.8.4 check .` must pass for
+  any Python change (bug rules only, `ruff.toml`; don't turn on style rules).
 - `scripts/serve.sh`: static server (no build step). ES modules plus an import map.
 - `scripts/test.sh`: headless unit tests (`tests/tests.js`). **Keep these passing.**
 - `scripts/smoke.sh [query] [outdir]`: headless boot. It prints the `?selftest` JSON

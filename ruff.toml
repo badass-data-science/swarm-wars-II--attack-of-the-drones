@@ -1,0 +1,10 @@
+# Ruff (https://docs.astral.sh/ruff/) for the stdlib analysis scripts and scripts/serve.py.
+# Bug-finding rules only: Pyflakes (F: undefined or unused names, f-string mistakes, …) and
+# syntax/IO errors (E9). Style rules stay off on purpose: the analysis scripts use a compact
+# one-statement-per-line-is-optional style (E701/E702/E731), and reformatting working
+# research code buys nothing. CI runs `ruff check` with the version pinned in .github/workflows/lint.yml.
+target-version = "py312"
+extend-exclude = ["brainstorming", "blog-posts", "vendor", ".smoke"]
+
+[lint]
+select = ["F", "E9"]

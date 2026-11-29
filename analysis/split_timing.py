@@ -150,7 +150,6 @@ def grid(d, quiet=False):
 
 def test(d):
     choice = grid(d, quiet=True)
-    T = {s: load(d, f't_{s}_') for s in SCEN}
     # t_<s>_fix: splitRule 0,3,4 (sweep 0/3/4); t_<s>_val: droneValue λ (sweep = λ); t_<s>_tim_<i>: chosen timing rules (sweep = H, label in file)
     fix = {s: load(d, f't_{s}_fix') for s in SCEN}; val = {s: load(d, f't_{s}_val') for s in SCEN}
     tim = defaultdict(dict)
@@ -163,7 +162,7 @@ def test(d):
     print(f'A3. Test on fresh seeds (5001–5080): {len(ok)} scenarios')
     if not ok: return
     units = [(s, seed) for s in ok for seed in sorted(fix[s][0])]
-    print(f"   fixed policies, pooled: " + '   '.join(f"{n} {st.mean(fix[s][k][seed]['leaderDamage'] for s, seed in units):.1f} / {st.mean(fix[s][k][seed]['dronesLost'] for s, seed in units):.2f}" for k, n in ((0, 'single'), (3, 'threat-aware'), (4, 'urgency split'))))
+    print("   fixed policies, pooled: " + '   '.join(f"{n} {st.mean(fix[s][k][seed]['leaderDamage'] for s, seed in units):.1f} / {st.mean(fix[s][k][seed]['dronesLost'] for s, seed in units):.2f}" for k, n in ((0, 'single'), (3, 'threat-aware'), (4, 'urgency split'))))
     flt = {s: load(d, f't_{s}_flt') for s in SCEN}
     if all(6 in flt[s] for s in ok):
         print('   Confirmation of A1 on fresh seeds (timing filters only = horizon 15 s + overlap 6 s, no size filter):')
