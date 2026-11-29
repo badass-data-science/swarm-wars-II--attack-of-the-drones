@@ -6,7 +6,7 @@ A **testbed for research on human–swarm interaction**, built as a cockpit-view
 
 *There was no Swarm Wars I. Our Heroine's Secret Lab™ skipped straight to the sequel, on the theory that sequels get bigger budgets.*
 
-The graphics aren't fancy--this is for science!
+The graphics aren't fancy—this is for science!
 
 ## The story so far
 
