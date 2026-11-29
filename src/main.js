@@ -110,7 +110,7 @@ if (params.has('devtest') && window.__game) {
   import('../tests/devtests.js').then((m) => {
     // Only the module's own exported test functions can be run.
     const name = params.get('devtest');
-    const fn = Object.prototype.hasOwnProperty.call(m, name) && typeof m[name] === 'function' ? m[name] : null;
+    const fn = new Map(Object.entries(m).filter(([, v]) => typeof v === 'function')).get(name) || null;
     Promise.resolve()
       .then(() => { if (!fn) throw new Error(`unknown devtest "${name}"`); return fn(window.__game); })
       .catch((e) => ({ error: String(e && e.stack || e) }))
@@ -120,12 +120,13 @@ if (params.has('devtest') && window.__game) {
   });
 }
 
-// ?counterfactuals=path/to/bundle.json: re-simulate every trial of a study bundle open-loop
+// ?counterfactuals=bundle.json: re-simulate every trial of a study bundle in .smoke/cf/ open-loop
 // (unchanged, wing orders removed, every order held 5 s) and write the results into the DOM
-// (scripts/counterfactuals.sh; analysis/human_trust.py). Only files served by this site can be loaded.
+// (scripts/counterfactuals.sh copies the bundles there; analysis/human_trust.py reads the output).
+// Only a plain file name in .smoke/cf/ is accepted (a leading ".smoke/cf/" is allowed).
 if (params.has('counterfactuals') && window.__game) {
-  const bundleURL = new URL(params.get('counterfactuals'), location.href);
-  (bundleURL.origin === location.origin ? fetch(`${bundleURL.pathname}${bundleURL.search}`) : Promise.reject(new Error('bundle must be on this site')))
+  const file = params.get('counterfactuals').replace(/^\.smoke\/cf\//, '');
+  (/^[\w.-]+\.json$/.test(file) && !file.startsWith('.') ? fetch(`.smoke/cf/${file}`) : Promise.reject(new Error('bundle must be a .json file name in .smoke/cf/')))
     .then((r) => r.json()).then((b) => {
     const g = window.__game;
     const rows = b.trials.filter((t) => t.replay).map((t) => {
