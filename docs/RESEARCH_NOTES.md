@@ -1553,6 +1553,11 @@ population 145.4, 145.0, 143.8, 142.8; one policy for all = always 20 s
   [−3.2, +3.4]; 1500 m simultaneous identical 960/960, staggered −5.6 [−9.5,
   −1.7] (Δdamage −7.3). Made the default (user decision): no harm found in
   any geometry, benefit shown only when waves appear inside tracking range.
+  Ruled out as the reason the staggered gain vanishes: more warning time for
+  the timing filters. With the rule off, staggered pilot damage rises with
+  spawn distance (15 s stagger: 38 at 1500 m, 71 at 2200 and 2600 m) while
+  simultaneous damage falls (43 → 27–28), and the share of fights the rule
+  changes is about the same at every distance.
 
 ## 5. Limitations
 

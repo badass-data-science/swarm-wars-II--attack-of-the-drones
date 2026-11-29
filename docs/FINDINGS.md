@@ -1033,7 +1033,16 @@ So with a 2 s grace period the rule misfires at game distances. I tested two fix
 
 - **The pre-registered primary result, pooled over 2.2 and 2.6 km, was a null: ΔJ(10) −0.8 [−2.2, +0.6].** The longer grace period removed the harm in simultaneous attacks, but at game distances the gain against staggered attacks also disappeared.
 - **At 1.5 km the benefit held a third time** (−5.6, pilot damage −7.3 [−11.1, −3.5]).
-- **Why staggered waves gain nothing at game distances is not yet known.** One possibility, untested: waves that appear farther out leave more time for the existing timing filters.
+- **Why staggered waves gain nothing at game distances is not yet known, but one explanation is ruled out.** It is not that waves appearing farther out leave the existing timing filters enough time. With the rule off, staggered attacks hurt the pilot *more* at game distances, while waves arriving together hurt less. And the rule changes about as many fights there as at 1.5 km, so it does fire. Same test seeds, threat-aware base, 160 fights per cell (pilot damage with the rule off; ΔJ(10), new contact − off):
+
+| Attack | 1.5 km: damage off | 1.5 km: ΔJ(10) | 2.2 km: damage off | 2.2 km: ΔJ(10) | 2.6 km: damage off | 2.6 km: ΔJ(10) |
+|---|---|---|---|---|---|---|
+| Together (12 drones) | 43 | 0.0 | 27 | −0.7 | 28 | −3.4 |
+| Staggered 5 s | 37 | −5.6 | 38 | −0.5 | 43 | +0.8 |
+| Staggered 10 s | 48 | −11.0 | 59 | −4.7 | 65 | −2.4 |
+| Staggered 15 s | 38 | −3.8 | 71 | +1.4 | 71 | +4.5 |
+| Staggered 20 s | 56 | −2.0 | 58 | +2.4 | 69 | −2.4 |
+
 
 **What is in the game:** the new-contact release is now on by default for the threat-aware and value-of-drones rules, with G = 4 s (`Squad.splitThreat.newContact`). No harm was found in any geometry tested, and it helps when a wave appears well inside tracking range. Its benefit at the game's own spawn distances is not demonstrated. The split screen itself is still off by default. The Swarm Lab's ablation options (`splitFilter`, `splitHorizon`, `splitOverlap`, `splitLate`, `splitMinN`, `splitRule` 4) set it to 0, so earlier experiments reproduce exactly; `splitRule` 3 (threat-aware) and `droneValue` now include it.
 
@@ -1054,6 +1063,6 @@ So with a 2 s grace period the rule misfires at game distances. I tested two fix
 
 1. **Human trust study:** run a protocol with adaptive autonomy with 8–12 participants. Score their wing orders from the replays (`scripts/counterfactuals.sh`, `analysis/human_trust.py`), estimate the human open-loop bias by having some trials flown again with the orders disabled, and test whether a per-person hold chosen from early trials improves later ones.
 2. **Run the revealed drone-value study** with 8–12 participants: compare stated and revealed λ (does what people say match what they choose?), check whether choices drift toward their own experience, and add mid-fight policy switching.
-3. **Staggered waves at game distances:** find out why the new-contact gain vanishes when waves appear 2.2–2.6 km out (more warning time for the timing filters?), and test the rule with a sensor model that detects parts of a known group late.
+3. **Staggered waves at game distances:** find out why the new-contact gain vanishes when waves appear 2.2–2.6 km out, and why staggered attacks hurt the pilot about twice as much there as waves arriving together (not more warning time for the timing filters; see §24), and test the rule with a sensor model that detects parts of a known group late.
 4. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
 5. **Scaling with several attack directions:** repeat the section 22 map for two- and three-direction attacks with the split screen, and with a cost for fielding each drone, to find where each disk passes its own threshold.
