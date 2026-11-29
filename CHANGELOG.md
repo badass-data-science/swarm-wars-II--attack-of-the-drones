@@ -5,6 +5,7 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 ## 2026-11-29
 
 ### Added
+- `scripts/serve.sh` and `scripts/serve.py` take `-p PORT` / `--port PORT` (default 8000; a bare port number still works) and `-h` / `--help`. An out-of-range port is rejected, and a port already in use gives a short message instead of a traceback. README.md documents the server options.
 - JavaScript quality checks in the Lint workflow: Biome 1.9.4 with bug-finding rules only (`biome.jsonc`), and TypeScript 5.6.3's checker on the plain JavaScript (`jsconfig.json`, `scripts/typecheck.sh`), which fails only on type errors not in the recorded baseline (`tests/tsc-baseline.txt`). CodeQL code scanning (`.github/workflows/codeql.yml`) for the JavaScript, Python and workflows. CodeQL, Biome and TypeScript badges in README.md.
 - Swarm Lab per-group diagnostic: trial rows (`LAB_TRIALS`) carry `diag`, pilot damage by source and, for each locust group, launch, first-seen, first-covered and arrival times and screening drones on its bearing. Read-only (results are unchanged). `analysis/staggered_diag.py` uses it to explain why the new-contact gain vanishes at the game's spawn distances (docs/FINDINGS.md section 24).
 - Lint workflow (`.github/workflows/lint.yml`): Ruff 0.8.4 over the Python code with bug-finding rules only (Pyflakes and syntax errors; `ruff.toml`), and mypy 1.13.0 at default strictness (`mypy.ini`), so annotated code is type-checked. Lint, Ruff and mypy badges in README.md.
