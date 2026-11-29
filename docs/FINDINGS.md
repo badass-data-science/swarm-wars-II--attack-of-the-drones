@@ -34,7 +34,7 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 | 24 | The threat-aware split saves drones by not splitting for groups that arrive later, not by ignoring small groups. The window for "arriving together" works as a single price knob from urgency split to a single screen. A rule that sets it from the drone value matched the existing λ selector; its apparent advantage at λ = 30 did not replicate on a third seed set, so the game keeps the three-way selector | Timing only vs urgency split: −0.95 drones (training) and −1.08 [−1.33, −0.83] (fresh seeds), ΔJ(10) −6.9 [−12.2, −1.7]; four-band vs selector at λ = 30: −10.6 ± 6.8 (test), +3.5 ± 6.3 (third set) |
 | 25 | Against a single-direction swarm, the win rate has a sharp threshold in wing size, and the drones needed grow more slowly than the swarm (about locusts^0.68). By 12–16 drones the pilot is safe; more drones only shorten fights and save drones. Losses grow with the swarm, not the wing, and the wing's collective motion shows no transition | 42 cells × 80 paired seeds; one 4-drone step adds 60–82 win-rate points; losses ≈ 0.064 · locusts^1.13 · drones^−0.26 (±0.29) |
 | 26 | In staggered attacks, the timing filters that save drones let later waves through, and a late release (a disk once a later group is within 10 s of arriving) does not fix it: the wave appears only about 11 s out. Only a disk committed at first sight protects, and that costs drones in simultaneous attacks | Pre-registered test, 1,440 paired engagements: late release − timing only ΔJ(10) −1.0 [−3.0, +1.0]; staggered, timing only − urgency split Δdamage +10.4 [+5.5, +15.4] |
-| 27 | A new-contact rule fixes staggered attacks: give a disk at once to any group that appears more than 2 s after the fight's first contact, and keep the timing filters for groups visible from the start. It matches urgency split's protection against staggered waves and is identical to timing only against simultaneous ones | Pre-registered: new contact − timing only, staggered, ΔJ(10) −4.9 [−9.0, −0.7], pilot saved/lost 13/2 (p = 0.007); replicated −4.3 [−8.1, −0.4]; simultaneous identical in 960/960 |
+| 27 | A new-contact rule fixes staggered attacks when waves appear inside tracking range: give a disk at once to any group that appears after the fight's first contact, and keep the timing filters for groups visible from the start. At the game's spawn distances a 2 s grace period misfired; with 4 s it is harmless there but shows no gain. It is now on by default (4 s) | Lab distance: ΔJ(10) −4.9 [−9.0, −0.7], replicated −4.3 and −5.6; game distances, pre-registered: −0.8 [−2.2, +0.6] |
 
 ## How the experiments were run
 
@@ -1012,7 +1012,30 @@ The rule is `splitNewContact` in the Swarm Lab. With G = 0 it reproduces timing 
 - **Price:** about 0.2 more drones lost per staggered attack, for 6–7 less pilot damage. That is worth it at any λ up to about 30.
 - **Caveat:** here a new wave is exactly a group that appears later. A real sensor that first detects part of a known group late (a gap in coverage, a group emerging from behind an obstacle) would also trigger it. The 50% rule limits that, but a noisier sensor model should test it.
 
-The rule stays a Swarm Lab option (`splitNewContact`, off by default), as the split screen itself is off by default in the game. Turning it on for the threat-aware and value-of-drones rules (`CONFIG` / `Squad.splitThreat.newContact = 2`) would change nothing in simultaneous attacks and help in staggered ones; that is a one-line change I have left for you to decide.
+### At the game's spawn distances, and the default
+
+Before making the rule the default, I checked it where the game actually spawns swarms: 1.8–2.6 km out, while the lab experiment above spawned them at 1.5 km. The wing tracks locusts within 2.5 km, so at game distances parts of a simultaneous wave can enter that range late as the pilot moves, and the rule counts them as new contacts. A new Swarm Lab option, `swarmRange`, sets the spawn distance. With the full threat-aware rule, all ten scenarios, and seeds 11001–11080 (ΔJ(10), new contact − off; negative = better):
+
+| Spawn distance | Simultaneous | Staggered |
+|---|---|---|
+| 2.2 km | +3.4 [−2.0, +8.8] | −4.6 [−10.4, +1.2] |
+| 2.6 km | **+8.3 [+3.4, +13.2]** (+0.5 drones lost) | −2.2 [−6.5, +2.2] |
+
+So with a 2 s grace period the rule misfires at game distances. I tested two fixes on the same seeds, fixed in advance: a longer grace period (G = 4 or 6 s) and a separate, longer range for first-seen times only (`contactRange` 4 km, so a whole wave is seen at once). The lowest pooled J(10) was G = 4 s with the normal 2.5 km range (69.3, against 71.0 with the rule off and 73.1 with G = 2 s). The 4 km contact range also removed the misfire exactly but gained less (70.1).
+
+**Test on fresh seeds (12001–12160), G = 4 s, threat-aware base (ΔJ(10), new contact − off):**
+
+| Spawn distance | Simultaneous | Staggered |
+|---|---|---|
+| 1.5 km (lab) | 0.0 (identical in 960/960) | **−5.6 [−9.5, −1.7]** |
+| 2.2 km | −0.5 [−2.4, +1.4] | −0.4 [−3.9, +3.1] |
+| 2.6 km | −1.9 [−4.8, +1.0] | +0.1 [−3.2, +3.4] |
+
+- **The pre-registered primary result, pooled over 2.2 and 2.6 km, was a null: ΔJ(10) −0.8 [−2.2, +0.6].** The longer grace period removed the harm in simultaneous attacks, but at game distances the gain against staggered attacks also disappeared.
+- **At 1.5 km the benefit held a third time** (−5.6, pilot damage −7.3 [−11.1, −3.5]).
+- **Why staggered waves gain nothing at game distances is not yet known.** One possibility, untested: waves that appear farther out leave more time for the existing timing filters.
+
+**What is in the game:** the new-contact release is now on by default for the threat-aware and value-of-drones rules, with G = 4 s (`Squad.splitThreat.newContact`). No harm was found in any geometry tested, and it helps when a wave appears well inside tracking range. Its benefit at the game's own spawn distances is not demonstrated. The split screen itself is still off by default. The Swarm Lab's ablation options (`splitFilter`, `splitHorizon`, `splitOverlap`, `splitLate`, `splitMinN`, `splitRule` 4) set it to 0, so earlier experiments reproduce exactly; `splitRule` 3 (threat-aware) and `droneValue` now include it.
 
 ## Other observations
 
@@ -1031,6 +1054,6 @@ The rule stays a Swarm Lab option (`splitNewContact`, off by default), as the sp
 
 1. **Human trust study:** run a protocol with adaptive autonomy with 8–12 participants. Score their wing orders from the replays (`scripts/counterfactuals.sh`, `analysis/human_trust.py`), estimate the human open-loop bias by having some trials flown again with the orders disabled, and test whether a per-person hold chosen from early trials improves later ones.
 2. **Run the revealed drone-value study** with 8–12 participants: compare stated and revealed λ (does what people say match what they choose?), check whether choices drift toward their own experience, and add mid-fight policy switching.
-3. **New contact by default, and a noisier sensor:** decide whether the threat-aware and value-of-drones rules should use the new-contact release (section 24), and test it with a sensor model that can detect part of a known group late.
+3. **Staggered waves at game distances:** find out why the new-contact gain vanishes when waves appear 2.2–2.6 km out (more warning time for the timing filters?), and test the rule with a sensor model that detects parts of a known group late.
 4. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
 5. **Scaling with several attack directions:** repeat the section 22 map for two- and three-direction attacks with the split screen, and with a cost for fielding each drone, to find where each disk passes its own threshold.

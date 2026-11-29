@@ -186,7 +186,11 @@ All results use paired seeds with common random numbers. Details are in §4.
     timing only ΔJ(10) −4.9 [−9.0, −0.7], Δdamage −7.2 [−11.1, −3.3], pilot
     saved/lost 13/2 (p = 0.007); replicated on 10001–10160: −4.3 [−8.1,
     −0.4]. Identical to timing only in 960/960 simultaneous engagements;
-    equal to urgency split in staggered ones (−0.8 [−2.5, +0.9]).
+    equal to urgency split in staggered ones (−0.8 [−2.5, +0.9]). At the
+    game's spawn distances (1.8–2.6 km; lab 1.5 km) G = 2 s misfired in
+    simultaneous attacks (+8.3 ± 4.9 at 2.6 km); G = 4 s removed the harm but
+    showed no gain there (pre-registered ΔJ(10) −0.8 [−2.2, +0.6]). On by
+    default with G = 4 s.
 
 ## 1. Purpose
 
@@ -318,7 +322,13 @@ That is a known pursuit pathology, and it was diagnosed from trial traces.
   clusters with τ_k − τ_min ≤ 6 s. Allocation: 3 drones per disk, the rest
   ∝ w_k (largest remainder); drop the least urgent cluster while the wing
   can't give each disk 3. Fewer than 2 clusters → single screen. Parameters
-  were fixed before the experiment. Lab parameter `splitRule`: 0 single,
+  were fixed before the experiment. *New contact* (default since §4's
+  new-contact follow-up, `splitThreat.newContact` = G = 4 s): each locust's
+  first-seen time within `Squad.contactRange` (2500 m) is recorded; with t0
+  the fight's first contact, a cluster with ≥ half of its locusts first seen
+  after t0 + G bypasses all three filters. Swarm Lab ablation knobs
+  (`splitFilter`, `splitHorizon`, `splitOverlap`, `splitLate`, `splitMinN`,
+  `splitRule` 4) set it to 0; `splitRule` 3 and the value rule use it. Lab parameter `splitRule`: 0 single,
   1 always split (∝ size), 2 gate 4, 3 threat-aware, 4 urgency allocation
   only (filters off). Scenario parameter `swarmMainShare` puts that share of
   the locusts in one main group and spreads the rest over the others.
@@ -1526,6 +1536,23 @@ population 145.4, 145.0, 143.8, 142.8; one policy for all = always 20 s
   known groups, so the rule takes urgency split's behaviour in staggered
   attacks and the timing filters' in simultaneous ones. Untested: a sensor
   that detects parts of a known group late.
+- **Follow-up: game spawn distances.** Swarm Lab `swarmRange` (spawn
+  distance; default 1500 m) and `Squad.contactRange` (first-seen tracking
+  range; default 2500 m, the clustering range). Check, threat-aware base,
+  seeds 11001–11080, G = 2 s − off, ΔJ(10): 2200 m simultaneous +3.4 [−2.0,
+  +8.8], staggered −4.6 [−10.4, +1.2]; 2600 m simultaneous +8.3 [+3.4,
+  +13.2] (Δlost +0.51), staggered −2.2 [−6.5, +2.2]. Parts of a
+  simultaneous wave enter the 2500 m range late as the pilot moves and are
+  classed as new. Pre-registered fix: G ∈ {2, 4, 6} × contactRange ∈
+  {2500, 4000}, same seeds; pooled J(10) off 71.0; G2/2500 73.1, G4/2500
+  69.3 (chosen), G6/2500 69.7, contactRange 4000: 70.1–70.2 (simultaneous
+  exactly unchanged, smaller staggered gain). Test, seeds 12001–12160,
+  G = 4 s − off: primary (2200 + 2600 m, all scenarios, n = 3200) ΔJ(10)
+  −0.8 [−2.2, +0.6]; 2200 m simultaneous −0.5 [−2.4, +1.4], staggered −0.4
+  [−3.9, +3.1]; 2600 m simultaneous −1.9 [−4.8, +1.0], staggered +0.1
+  [−3.2, +3.4]; 1500 m simultaneous identical 960/960, staggered −5.6 [−9.5,
+  −1.7] (Δdamage −7.3). Made the default (user decision): no harm found in
+  any geometry, benefit shown only when waves appear inside tracking range.
 
 ## 5. Limitations
 
@@ -1584,10 +1611,10 @@ population 145.4, 145.0, 143.8, 142.8; one policy for all = always 20 s
 1f. ~~Staggered attacks, late release~~: **done, negative** (§4). A
    time-to-arrival release is too late (≈ 11 s warning). Next: a
    new-contact rule (a disk for groups that appear mid-fight).
-1g. ~~New-contact split~~: **done, positive, replicated** (§4). Next:
-   decide whether it is on by default for the threat-aware and value
-   rules; test with a sensor model that detects parts of known groups
-   late.
+1g. ~~New-contact split~~: **done, positive, replicated** (§4); on by
+   default with G = 4 s after a follow-up at the game's spawn distances,
+   where it is neutral. Next: why staggered waves gain nothing when they
+   appear at 2.2–2.6 km, and a noisier sensor model.
 2. ~~Order-switching cost~~: **done** (§4). Re-tasking dead time, dead-time
    compensation and override hold × operator type.
 2a. ~~Adaptive override hold~~: **done, negative** (§4). An
