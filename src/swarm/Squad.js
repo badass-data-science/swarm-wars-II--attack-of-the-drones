@@ -96,7 +96,8 @@ export class Squad {
     // 'proportional' (drones ∝ group size, all groups) or 'threat' (see _threatSplit).
     this.screenSplitRule = 'proportional';
     // newContact: a group that appears more than 4 s after the fight's first contact gets its own disk at once
-    // (FINDINGS §24: helps against staggered waves, neutral at the game's spawn distances; 0 = off).
+    // (FINDINGS §24: helps against staggered waves launched inside tracking range, as at the game's spawn
+    // distances; neutral when they launch beyond it; 0 = off).
     this.splitThreat = { horizon: 15, overlap: 6, minShare: 0.2, minN: 4, minPerDisk: 3, newContact: 4 };
     // Value-of-drones rules. λ = pilot damage points one drone is worth (CONFIG.droneValue).
     // 'value': choose the split policy that minimizes E[pilot damage] + λ·E[drones lost] (breakpoints measured

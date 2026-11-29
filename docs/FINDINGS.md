@@ -34,7 +34,7 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 | 24 | The threat-aware split saves drones by not splitting for groups that arrive later, not by ignoring small groups. The window for "arriving together" works as a single price knob from urgency split to a single screen. A rule that sets it from the drone value matched the existing λ selector; its apparent advantage at λ = 30 did not replicate on a third seed set, so the game keeps the three-way selector | Timing only vs urgency split: −0.95 drones (training) and −1.08 [−1.33, −0.83] (fresh seeds), ΔJ(10) −6.9 [−12.2, −1.7]; four-band vs selector at λ = 30: −10.6 ± 6.8 (test), +3.5 ± 6.3 (third set) |
 | 25 | Against a single-direction swarm, the win rate has a sharp threshold in wing size, and the drones needed grow more slowly than the swarm (about locusts^0.68). By 12–16 drones the pilot is safe; more drones only shorten fights and save drones. Losses grow with the swarm, not the wing, and the wing's collective motion shows no transition | 42 cells × 80 paired seeds; one 4-drone step adds 60–82 win-rate points; losses ≈ 0.064 · locusts^1.13 · drones^−0.26 (±0.29) |
 | 26 | In staggered attacks, the timing filters that save drones let later waves through, and a late release (a disk once a later group is within 10 s of arriving) does not fix it: the wave appears only about 11 s out. Only a disk committed at first sight protects, and that costs drones in simultaneous attacks | Pre-registered test, 1,440 paired engagements: late release − timing only ΔJ(10) −1.0 [−3.0, +1.0]; staggered, timing only − urgency split Δdamage +10.4 [+5.5, +15.4] |
-| 27 | A new-contact rule fixes staggered attacks when waves appear inside tracking range: give a disk at once to any group that appears after the fight's first contact, and keep the timing filters for groups visible from the start. At the game's spawn distances a 2 s grace period misfired; with 4 s it is harmless there but shows no gain. It is now on by default (4 s) | Lab distance: ΔJ(10) −4.9 [−9.0, −0.7], replicated −4.3 and −5.6; game distances, pre-registered: −0.8 [−2.2, +0.6] |
+| 27 | A new-contact rule fixes staggered attacks when waves appear inside tracking range: give a disk at once to any group that appears after the fight's first contact, and keep the timing filters for groups visible from the start. That is the lab default geometry (2.3–2.45 km from the pilot), inside the game's 1.8–2.6 km spawn range. When waves launch beyond tracking range (3.0–3.5 km) a 2 s grace period misfired, and with 4 s the rule is harmless but gains nothing: late waves are first seen 4.5–8 s after launch, so detection, not assignment, is the likely limit. It is now on by default (4 s) | Lab default: ΔJ(10) −4.9 [−9.0, −0.7], replicated −4.3 and −5.6; 3.0–3.5 km, pre-registered: −0.8 [−2.2, +0.6] |
 
 ## How the experiments were run
 
@@ -1012,30 +1012,40 @@ The rule is `splitNewContact` in the Swarm Lab. With G = 0 it reproduces timing 
 - **Price:** about 0.2 more drones lost per staggered attack, for 6–7 less pilot damage. That is worth it at any λ up to about 30.
 - **Caveat:** here a new wave is exactly a group that appears later. A real sensor that first detects part of a known group late (a gap in coverage, a group emerging from behind an obstacle) would also trigger it. The 50% rule limits that, but a noisier sensor model should test it.
 
-### At the game's spawn distances, and the default
+### At longer spawn distances, and the default
 
-Before making the rule the default, I checked it where the game actually spawns swarms: 1.8–2.6 km out, while the lab experiment above spawned them at 1.5 km. The wing tracks locusts within 2.5 km, so at game distances parts of a simultaneous wave can enter that range late as the pilot moves, and the rule counts them as new contacts. A new Swarm Lab option, `swarmRange`, sets the spawn distance. With the full threat-aware rule, all ten scenarios, and seeds 11001–11080 (ΔJ(10), new contact − off; negative = better):
+> **Correction (2026-11-29).** An earlier version of this subsection called the Swarm Lab's `swarmRange` the swarm's distance from the pilot and treated 2.2 and 2.6 km as the game's spawn distances. It is not. `swarmRange` sets the swarm's position at z = −`swarmRange`, and the pilot starts at z = +800 m, 0–800 m to the side, so the swarm's actual distance from the pilot is about `swarmRange` + 800 m. §20 already used the true figure (2.3 km). The game spawns swarms 1.8–2.6 km from the pilot. So:
+>
+> | `swarmRange` | Distance from the pilot | Compared with the game (1.8–2.6 km) |
+> |---|---|---|
+> | 1500 (the lab default, all experiments above) | 2.3–2.45 km | inside the game's range, and inside the wing's 2.5 km tracking range |
+> | 2200 | 3.0–3.1 km | beyond the game's range and the tracking range |
+> | 2600 | 3.4–3.5 km | beyond the game's range and the tracking range |
+>
+> The data below are unchanged; only their reading changes. **The geometry where new contact helps (−4.9, −4.3, −5.6 in three seed sets) is a game-like distance. The null result and the 2 s misfire were at distances farther out than the game uses.** The tables now give the true distances.
 
-| Spawn distance | Simultaneous | Staggered |
+Before making the rule the default, I checked it with swarms launched farther out. The wing tracks locusts within 2.5 km, so when a wave launches beyond that, parts of a simultaneous wave can enter range late as the pilot moves, and the rule counts them as new contacts. A new Swarm Lab option, `swarmRange`, moves the swarm's launch point. With the full threat-aware rule, all ten scenarios, and seeds 11001–11080 (ΔJ(10), new contact − off; negative = better):
+
+| Distance from the pilot (`swarmRange`) | Simultaneous | Staggered |
 |---|---|---|
-| 2.2 km | +3.4 [−2.0, +8.8] | −4.6 [−10.4, +1.2] |
-| 2.6 km | **+8.3 [+3.4, +13.2]** (+0.5 drones lost) | −2.2 [−6.5, +2.2] |
+| 3.0–3.1 km (2200) | +3.4 [−2.0, +8.8] | −4.6 [−10.4, +1.2] |
+| 3.4–3.5 km (2600) | **+8.3 [+3.4, +13.2]** (+0.5 drones lost) | −2.2 [−6.5, +2.2] |
 
-So with a 2 s grace period the rule misfires at game distances. I tested two fixes on the same seeds, fixed in advance: a longer grace period (G = 4 or 6 s) and a separate, longer range for first-seen times only (`contactRange` 4 km, so a whole wave is seen at once). The lowest pooled J(10) was G = 4 s with the normal 2.5 km range (69.3, against 71.0 with the rule off and 73.1 with G = 2 s). The 4 km contact range also removed the misfire exactly but gained less (70.1).
+So with a 2 s grace period the rule misfires when waves launch beyond tracking range. I tested two fixes on the same seeds, fixed in advance: a longer grace period (G = 4 or 6 s) and a separate, longer range for first-seen times only (`contactRange` 4 km, so a whole wave is seen at once). The lowest pooled J(10) was G = 4 s with the normal 2.5 km range (69.3, against 71.0 with the rule off and 73.1 with G = 2 s). The 4 km contact range also removed the misfire exactly but gained less (70.1).
 
 **Test on fresh seeds (12001–12160), G = 4 s, threat-aware base (ΔJ(10), new contact − off):**
 
-| Spawn distance | Simultaneous | Staggered |
+| Distance from the pilot (`swarmRange`) | Simultaneous | Staggered |
 |---|---|---|
-| 1.5 km (lab) | 0.0 (identical in 960/960) | **−5.6 [−9.5, −1.7]** |
-| 2.2 km | −0.5 [−2.4, +1.4] | −0.4 [−3.9, +3.1] |
-| 2.6 km | −1.9 [−4.8, +1.0] | +0.1 [−3.2, +3.4] |
+| 2.3–2.45 km (1500, lab default) | 0.0 (identical in 960/960) | **−5.6 [−9.5, −1.7]** |
+| 3.0–3.1 km (2200) | −0.5 [−2.4, +1.4] | −0.4 [−3.9, +3.1] |
+| 3.4–3.5 km (2600) | −1.9 [−4.8, +1.0] | +0.1 [−3.2, +3.4] |
 
-- **The pre-registered primary result, pooled over 2.2 and 2.6 km, was a null: ΔJ(10) −0.8 [−2.2, +0.6].** The longer grace period removed the harm in simultaneous attacks, but at game distances the gain against staggered attacks also disappeared.
-- **At 1.5 km the benefit held a third time** (−5.6, pilot damage −7.3 [−11.1, −3.5]).
-- **Why staggered waves gain nothing at game distances is not yet known, but one explanation is ruled out.** It is not that waves appearing farther out leave the existing timing filters enough time. With the rule off, staggered attacks hurt the pilot *more* at game distances, while waves arriving together hurt less. And the rule changes about as many fights there as at 1.5 km, so it does fire. Same test seeds, threat-aware base, 160 fights per cell (pilot damage with the rule off; ΔJ(10), new contact − off):
+- **The pre-registered primary result, pooled over the two far distances, was a null: ΔJ(10) −0.8 [−2.2, +0.6].** The longer grace period removed the harm in simultaneous attacks, but beyond tracking range the gain against staggered attacks also disappeared.
+- **At the lab default (2.3–2.45 km, a game-like distance) the benefit held a third time** (−5.6, pilot damage −7.3 [−11.1, −3.5]).
+- **Why staggered waves gain nothing farther out: see the diagnostic below** (detection, most likely). One explanation is ruled out directly: it is not that waves appearing farther out leave the existing timing filters enough time. With the rule off, staggered attacks hurt the pilot *more* at the far distances, while waves arriving together hurt less. And the rule changes about as many fights there as at the lab default, so it does fire. Same test seeds, threat-aware base, 160 fights per cell (pilot damage with the rule off; ΔJ(10), new contact − off):
 
-| Attack | 1.5 km: damage off | 1.5 km: ΔJ(10) | 2.2 km: damage off | 2.2 km: ΔJ(10) | 2.6 km: damage off | 2.6 km: ΔJ(10) |
+| Attack | 2.3–2.45 km: damage off | ΔJ(10) | 3.0–3.1 km: damage off | ΔJ(10) | 3.4–3.5 km: damage off | ΔJ(10) |
 |---|---|---|---|---|---|---|
 | Together (12 drones) | 43 | 0.0 | 27 | −0.7 | 28 | −3.4 |
 | Staggered 5 s | 37 | −5.6 | 38 | −0.5 | 43 | +0.8 |
@@ -1043,8 +1053,32 @@ So with a 2 s grace period the rule misfires at game distances. I tested two fix
 | Staggered 15 s | 38 | −3.8 | 71 | +1.4 | 71 | +4.5 |
 | Staggered 20 s | 56 | −2.0 | 58 | +2.4 | 69 | −2.4 |
 
+### Diagnostic: why the gain vanishes when waves launch beyond tracking range
 
-**What is in the game:** the new-contact release is now on by default for the threat-aware and value-of-drones rules, with G = 4 s (`Squad.splitThreat.newContact`). No harm was found in any geometry tested, and it helps when a wave appears well inside tracking range. Its benefit at the game's own spawn distances is not demonstrated. The split screen itself is still off by default. The Swarm Lab's ablation options (`splitFilter`, `splitHorizon`, `splitOverlap`, `splitLate`, `splitMinN`, `splitRule` 4) set it to 0, so earlier experiments reproduce exactly; `splitRule` 3 (threat-aware) and `droneValue` now include it.
+To find out, I reran the same test fights (seeds 12001–12160; waves together and staggered 5, 10, 15 and 20 s; all three distances; rule on and off: 4,800 fights) with per-group logging added to the Swarm Lab. The logging only reads the simulation; the rerun reproduced the earlier results trial for trial. For each of the three locust groups it records when the group was launched, first seen (a locust within the wing's 2.5 km tracking range), first covered (at least 3 screening drones whose screen axis is within 45° of the group's bearing) and arrived (a locust within 300 m of the pilot), and how much pilot damage it did. The analysis is `analysis/staggered_diag.py`.
+
+I had three candidate explanations. The data rule out all three:
+
+- **"The late group appears before the first group reaches the pilot, so taking drones off the first group costs as much as it gains."** It is the other way round. At the far distances only 0–1% of late groups are first seen before the first group has arrived; at the lab default it is 7% (54% at 5 s stagger), and that is where the rule helps.
+- **"The new disk is too thin to stop the group."** With the rule on, a late group has 6–7 screening drones on its bearing while inbound, the same as with the rule off and the same at every distance.
+- **"The damage comes from somewhere the split screen can't reach."** Late groups do almost all the pilot damage at every distance; raiders do 2–8 points of 58–71. Late groups come from more than 90° off the first group's bearing about three times in four, but that is the attack's built-in geometry (three groups 120° apart) and is the same at every distance.
+
+**What does differ by distance is when a late wave is first seen:**
+
+| Distance from the pilot | Late groups in view at launch | Seen after launch | Warning: arrival − first seen (5 → 20 s stagger) | Rule's gain in cover lead time |
+|---|---|---|---|---|
+| 2.3–2.45 km | 100% | 0 s | 14.9 → 11.2 s | +0.7 to +1.3 s |
+| 3.0–3.1 km | 0% | 4.5–5.6 s | 14.8 → 10.4 s | +0.3 to +0.5 s (+2.2 s at 5 s stagger) |
+| 3.4–3.5 km | 0% | 6.6–7.8 s | 13.4 → 8.4 s | +0.2 to +0.6 s |
+
+At the lab default a late wave launches inside tracking range, so the rule can give it a disk at once. Farther out it launches beyond 2.5 km and is first seen only 4.5–8 s later. Even with the rule off, the wing covers a late group within about 3 s of first sight. So once the wave is seen there is little time left for the rule to win: it moves first cover earlier by a fraction of a second, against about a second at the lab default. The rule does not change how often a late group reaches the pilot (about half do, at every distance and with the rule on or off). Its gain at the lab default is less damage per group that gets through.
+
+- **Conclusion: beyond tracking range the limit is detection, not assignment.** The wing clusters and screens only locusts within 2.5 km (`Squad._updateScreenSplit`, hard-coded), so no assignment rule can act on a wave before it crosses that range. This is consistent with all the measurements but not proven. The time differences involved are small, and the coverage measure (45° around the group's bearing) is a proxy.
+- **This also partly explains why staggered attacks are worse farther out.** For longer staggers the warning from first sight shrinks with distance (20 s stagger: 11.2 s at 2.3–2.45 km, 8.4 s at 3.4–3.5 km). Why waves arriving together hurt *less* farther out is not explained by these data.
+- **For the game this mostly doesn't bite.** Game swarms spawn 1.8–2.6 km out, so almost all of them launch inside the 2.5 km tracking range, the regime where the rule helped three times. Only the farthest ~10% of game spawns (2.5–2.6 km) start just outside it.
+- **Next tests:** (1) confirm the rule across the game's actual range, `swarmRange` 1000–1800 (1.8–2.6 km from the pilot); (2) to test the detection explanation, make the clustering and screening range a parameter and compare 2.5 km with 4 km at the far distances, with and without new contact (pre-registered).
+
+**What is in the game:** the new-contact release is now on by default for the threat-aware and value-of-drones rules, with G = 4 s (`Squad.splitThreat.newContact`). No harm was found in any geometry tested. It helps when a wave launches inside tracking range, which, after the correction above, is the lab default and so covers almost all of the game's spawn distances; it is neutral when waves launch beyond 3 km. The split screen itself is still off by default. The Swarm Lab's ablation options (`splitFilter`, `splitHorizon`, `splitOverlap`, `splitLate`, `splitMinN`, `splitRule` 4) set it to 0, so earlier experiments reproduce exactly; `splitRule` 3 (threat-aware) and `droneValue` now include it.
 
 ## Other observations
 
@@ -1063,6 +1097,6 @@ So with a 2 s grace period the rule misfires at game distances. I tested two fix
 
 1. **Human trust study:** run a protocol with adaptive autonomy with 8–12 participants. Score their wing orders from the replays (`scripts/counterfactuals.sh`, `analysis/human_trust.py`), estimate the human open-loop bias by having some trials flown again with the orders disabled, and test whether a per-person hold chosen from early trials improves later ones.
 2. **Run the revealed drone-value study** with 8–12 participants: compare stated and revealed λ (does what people say match what they choose?), check whether choices drift toward their own experience, and add mid-fight policy switching.
-3. **Staggered waves at game distances:** find out why the new-contact gain vanishes when waves appear 2.2–2.6 km out, and why staggered attacks hurt the pilot about twice as much there as waves arriving together (not more warning time for the timing filters; see §24), and test the rule with a sensor model that detects parts of a known group late.
+3. **New contact across the game's spawn range, and detection range:** confirm the rule at `swarmRange` 1000–1800 (1.8–2.6 km from the pilot, the game's actual range). The §24 diagnostic points to the wing's 2.5 km clustering and screening range as what removes the gain when waves launch 3.0–3.5 km out (first seen 4.5–8 s after launch); make that range a parameter and test 2.5 km against 4 km there, with and without new contact (pre-registered). Also open: why waves arriving together hurt less farther out, and a sensor model that detects parts of a known group late.
 4. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
 5. **Scaling with several attack directions:** repeat the section 22 map for two- and three-direction attacks with the split screen, and with a cost for fielding each drone, to find where each disk passes its own threshold.
