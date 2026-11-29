@@ -110,7 +110,9 @@ if (params.has('devtest') && window.__game) {
   import('../tests/devtests.js').then((m) => {
     // Only the module's own exported test functions can be run.
     const name = params.get('devtest');
-    const fn = new Map(Object.entries(m).filter(([, v]) => typeof v === 'function')).get(name) || null;
+    /** @type {Map<string, (game: any) => any>} */
+    const tests = new Map(Object.entries(m).filter(([, v]) => typeof v === 'function'));
+    const fn = tests.get(name) || null;
     Promise.resolve()
       .then(() => { if (!fn) throw new Error(`unknown devtest "${name}"`); return fn(window.__game); })
       .catch((e) => ({ error: String(e && e.stack || e) }))
