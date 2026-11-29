@@ -236,6 +236,12 @@ export class Squad {
     // committed: already has a disk, keeps it. New contact (T.newContact > 0): a group most of whose locusts
     // appeared after the fight began gets a disk at first sight, bypassing the size, horizon and overlap filters.
     const kept = (c) => (T.commit && c.covered) || (T.newContact > 0 && 2 * c.nNew >= c.n);
+    // Map gate (optional; FINDINGS §28): split only against at least minGroups attack directions of
+    // significant size, and only with at least minDrones drones; otherwise keep one screen. Off by default.
+    if (T.minGroups > 2 || T.minDrones > 0) {
+      const sig = cl.filter((c) => c.n >= Math.max(T.minN, T.minShare * nLocusts)).length;
+      if (sig < (T.minGroups || 2) || N < (T.minDrones || 0)) { this.screenAxes = []; return; }
+    }
     let use = cl.filter((c) => kept(c) || (c.n >= Math.max(T.minN, T.minShare * nLocusts) && c.tau <= T.horizon));
     // late (optional): a later group also qualifies once it is within `late` s of arriving (staggered attacks).
     if (use.length) {

@@ -68,12 +68,13 @@ export const SWEEPABLE = {
   swarmStagger: { label: 'swarm group arrival stagger (s)', apply: (o, v) => { o.swarmStagger = v; } },
   screenSplit: { label: 'split screen across threat axes (0/1)', apply: (o, v) => { o.screenSplit = !!v; } },
   splitRule: {
-    label: 'split rule: 0 single, 1 always split, 2 gate 4/disk, 3 threat-aware, 4 urgency allocation only (no filters)',
+    label: 'split rule: 0 single, 1 always split, 2 gate 4/disk, 3 threat-aware, 4 urgency allocation only (no filters), 5 map rule (threat-aware only against ≥ 3 directions with ≥ 8 drones)',
     apply: (o, v) => {
       o.screenSplit = v >= 1;
       o.screenSplitMin = v === 2 ? 4 : 0;
       o.screenSplitRule = v >= 3 ? 'threat' : 'proportional';
       if (v === 4) o.splitThreat = { minShare: 0, minN: 1, overlap: Infinity, horizon: Infinity, newContact: 0 };
+      if (v === 5) o.splitThreat = { minGroups: 3, minDrones: 8 };
     }
   },
   splitFilter: {
