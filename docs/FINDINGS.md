@@ -35,6 +35,7 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 | 25 | Against a single-direction swarm, the win rate has a sharp threshold in wing size, and the drones needed grow more slowly than the swarm (about locusts^0.68). By 12–16 drones the pilot is safe; more drones only shorten fights and save drones. Losses grow with the swarm, not the wing, and the wing's collective motion shows no transition | 42 cells × 80 paired seeds; one 4-drone step adds 60–82 win-rate points; losses ≈ 0.064 · locusts^1.13 · drones^−0.26 (±0.29) |
 | 26 | In staggered attacks, the timing filters that save drones let later waves through, and a late release (a disk once a later group is within 10 s of arriving) does not fix it: the wave appears only about 11 s out. Only a disk committed at first sight protects, and that costs drones in simultaneous attacks | Pre-registered test, 1,440 paired engagements: late release − timing only ΔJ(10) −1.0 [−3.0, +1.0]; staggered, timing only − urgency split Δdamage +10.4 [+5.5, +15.4] |
 | 27 | A new-contact rule fixes staggered attacks when waves appear inside tracking range: give a disk at once to any group that appears after the fight's first contact, and keep the timing filters for groups visible from the start. That is the lab default geometry (2.3–2.45 km from the pilot), inside the game's 1.8–2.6 km spawn range. When waves launch beyond tracking range (3.0–3.5 km) a 2 s grace period misfired, and with 4 s the rule is harmless but gains nothing: late waves are first seen 4.5–8 s after launch, so detection, not assignment, is the likely limit. It is now on by default (4 s) | Lab default: ΔJ(10) −4.9 [−9.0, −0.7], replicated −4.3 and −5.6; 3.0–3.5 km, pre-registered: −0.8 [−2.2, +0.6] |
+| 28 | The new-contact rule is confirmed across the game's spawn range (1.8–2.6 km): it cuts pilot damage and pilot losses against staggered attacks for a small drone cost and never changes fights where waves arrive together. Section 24's null beyond tracking range was most likely noise; a longer detection range adds nothing | Pre-registered: staggered ΔJ(10) −2.8 [−5.0, −0.7], pilots saved/lost 29/14 (p = 0.032); simultaneous identical in 2,871/2,880; detection-range interaction +3.4 [−1.8, +8.7] |
 
 ## How the experiments were run
 
@@ -1055,6 +1056,8 @@ So with a 2 s grace period the rule misfires when waves launch beyond tracking r
 
 ### Diagnostic: why the gain vanishes when waves launch beyond tracking range
 
+> **Update (section 25).** A pre-registered follow-up on fresh seeds found the rule *does* help beyond tracking range (−6.4 and −3.7 at 3.0 and 3.4 km), and a longer detection range did not add a gain. The null below was most likely sampling noise, so the detection explanation is not supported. The measurements in this subsection are unchanged.
+
 To find out, I reran the same test fights (seeds 12001–12160; waves together and staggered 5, 10, 15 and 20 s; all three distances; rule on and off: 4,800 fights) with per-group logging added to the Swarm Lab. The logging only reads the simulation; the rerun reproduced the earlier results trial for trial. For each of the three locust groups it records when the group was launched, first seen (a locust within the wing's 2.5 km tracking range), first covered (at least 3 screening drones whose screen axis is within 45° of the group's bearing) and arrived (a locust within 300 m of the pilot), and how much pilot damage it did. The analysis is `analysis/staggered_diag.py`.
 
 I had three candidate explanations. The data rule out all three:
@@ -1079,6 +1082,60 @@ At the lab default a late wave launches inside tracking range, so the rule can g
 - **Next tests:** (1) confirm the rule across the game's actual range, `swarmRange` 1000–1800 (1.8–2.6 km from the pilot); (2) to test the detection explanation, make the clustering and screening range a parameter and compare 2.5 km with 4 km at the far distances, with and without new contact (pre-registered).
 
 **What is in the game:** the new-contact release is now on by default for the threat-aware and value-of-drones rules, with G = 4 s (`Squad.splitThreat.newContact`). No harm was found in any geometry tested. It helps when a wave launches inside tracking range, which, after the correction above, is the lab default and so covers almost all of the game's spawn distances; it is neutral when waves launch beyond 3 km. The split screen itself is still off by default. The Swarm Lab's ablation options (`splitFilter`, `splitHorizon`, `splitOverlap`, `splitLate`, `splitMinN`, `splitRule` 4) set it to 0, so earlier experiments reproduce exactly; `splitRule` 3 (threat-aware) and `droneValue` now include it.
+
+## 25. New contact across the game's spawn range, and the detection question
+
+Section 24 showed the new-contact rule helping against staggered attacks at the lab's default geometry (about 2.3–2.45 km from the pilot), found no gain when waves launched 3.0–3.5 km out, and traced that to detection. Three questions were left: does the rule hold across the game's own spawn range (1.8–2.6 km), does a longer detection range bring the gain back farther out, and why do waves arriving together hurt the pilot less farther out? The designs, seed sets and primary tests were committed before any run (`docs/PREREGISTRATION.md`, 2026-11-29). All runs use the threat-aware split, the ten scenarios of section 24, and compare new contact (G = 4 s) with the rule off on the same seeds. A new Swarm Lab option, `trackRange`, sets the wing's sensor range for the threat axis and the split screen's clustering (until now a fixed 2,500 m); its default reproduces every earlier trial exactly.
+
+### A1. Across the game's spawn range: the rule helps (pre-registered, confirmed)
+
+Seeds 13001–13160, 160 per cell, ΔJ(10) new contact − off (negative = the rule helps):
+
+| Distance from the pilot | Staggered | Simultaneous |
+|---|---|---|
+| 1.8 km | −0.2 [−3.8, +3.3] | 0.0 (identical in 960/960) |
+| 2.2 km | **−4.6 [−8.4, −0.8]** | 0.0 (identical in 960/960) |
+| 2.6 km | −3.6 [−7.4, +0.2]; pilots saved/lost 14/3 (p = 0.013) | +0.2 [−0.1, +0.4] (identical in 951/960) |
+
+- **Primary, pooled over the three distances: ΔJ(10) −2.8 [−5.0, −0.7]** (n = 1,920 staggered engagements). Pilot damage −4.8 [−6.9, −2.7]; the pilot survived 29 fights only with the rule and 14 only without it (p = 0.032). The price is 0.20 more drones lost per fight [+0.12, +0.28]. The hypothesis is confirmed.
+- **No harm when waves arrive together:** ΔJ(10) +0.1 [−0.0, +0.1], with 2,871 of 2,880 fights identical (the pre-registered no-harm limit was +2).
+- **The gain is largest where it should be:** short staggers (5 s: −4.2; 10 s: −4.1) and the middle and far end of the range. At 1.8 km there is no gain; a likely reason (untested) is that late waves launch so close that they fall inside the existing timing filters' window anyway.
+
+### A2. A longer detection range does not bring a gain back (pre-registered, not supported)
+
+Beyond the game's range (3.0–3.5 km from the pilot), seeds 14001–14080, track and contact range 2,500 vs 4,000 m:
+
+| Distance | Track range | Staggered: new contact − off | Simultaneous: new contact − off |
+|---|---|---|---|
+| 3.0 km | 2,500 m | **−6.4 [−11.9, −1.0]** | +1.2 [−0.9, +3.3] |
+| 3.0 km | 4,000 m | −2.8 [−8.9, +3.3] | 0.0 (identical) |
+| 3.4 km | 2,500 m | −3.7 [−8.0, +0.5] | −2.9 [−7.1, +1.2] |
+| 3.4 km | 4,000 m | −0.5 [−5.9, +4.9] | 0.0 (identical) |
+
+- **Primary: the interaction** (gain at 4,000 m minus gain at 2,500 m, staggered, pooled) was **+3.4 [−1.8, +8.7]**, not negative. A longer detection range does not restore the rule's gain; if anything the rule gains less with it, because a wave seen 4 km out is no longer "new" by the time it matters.
+- **On these fresh seeds the rule helps beyond the game's range too**, even with the normal 2,500 m range (−6.4 and −3.7). Section 24's null there (−0.4 and +0.1 on seeds 12001–12160) differs from these by 1.8 and 1.4 standard errors of the difference, within what chance produces across two seed sets (section 18). **So "the gain vanishes farther out" was most likely sampling noise**, and the detection explanation in section 24's diagnostic was an explanation for a gap that probably isn't real. The diagnostic's measurements stand (late waves there are first seen 4.5–8 s after launch), but they don't remove the rule's benefit.
+- **The 4,000 m range itself** made no clear difference with the rule off (staggered +1.7 [−6.2, +9.6]; simultaneous +4.2 [−0.1, +8.6]).
+
+### A3. Why waves launched together hurt less farther out (descriptive)
+
+From the per-group diagnostic of the rule-off fights, six simultaneous scenarios:
+
+| Distance | Fights | Pilot damage | From raiders | From locusts | Groups reaching the pilot | Spread of arrival times | Drones on the group's bearing at arrival | Pilot travel by then |
+|---|---|---|---|---|---|---|---|---|
+| 1.8 km | 960 | 44.0 | 1.1 | 42.8 | 58% | 11.6 s | 8.1 | 957 m |
+| 2.2 km | 960 | 44.6 | 1.0 | 43.5 | 55% | 18.0 s | 8.2 | 1,471 m |
+| 2.6 km | 960 | 38.2 | 2.6 | 35.5 | 56% | 21.2 s | 9.4 | 1,738 m |
+| 3.0 km | 480 | 25.1 | 4.0 | 21.1 | 59% | 18.5 s | 10.4 | 1,731 m |
+| 3.4 km | 480 | 36.9 | 8.7 | 28.2 | 58% | 18.7 s | 10.4 | 1,804 m |
+
+- **A wave launched together arrives spread out when it starts farther away.** The pilot keeps flying (chasing raiders) for longer before the locusts close in, so the three groups, launched at the same moment from three directions, reach the pilot 18–21 s apart instead of 12 s. The wing then meets them more nearly one at a time, with more drones on each group's bearing when it arrives (8 → 10).
+- **The damage trend is real but not clean.** Locust damage falls from about 43 to 21–36 points; raiders do more harm farther out (1 → 9 points), because the pilot spends longer near them. The 3.0 km value (25) is lower than the 3.4 km one (37), so this is a tendency, not a law.
+
+### What it means
+
+- **The new-contact rule is confirmed where it matters:** across the game's spawn range it saves pilot damage and pilots against staggered attacks at a small drone cost, and it never changes a fight where the waves arrive together. It stays on by default.
+- **Section 24's "no gain beyond tracking range" should be read as "not shown on that seed set".** Pooled with A2, the rule helps a little there too.
+- **No change to the detection range is needed.** `trackRange` stays at 2,500 m; the option remains in the Swarm Lab.
 
 ## Other observations
 
