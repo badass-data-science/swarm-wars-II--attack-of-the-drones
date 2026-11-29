@@ -1,0 +1,60 @@
+# Continuous integration: the same checks a contributor runs before committing (AGENTS.md).
+# No build step and no dependencies to install: the game is static ES modules with Three.js
+# vendored, the test harness is headless Chrome, and the analysis scripts are stdlib Python.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Unit tests and analysis scripts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Browser
+        run: |
+          for b in chromium chromium-browser google-chrome; do command -v $b && break; done
+          $(command -v chromium || command -v chromium-browser || command -v google-chrome) --version
+      - name: Unit tests (tests/tests.js, headless)
+        run: scripts/test.sh
+      - name: Analysis scripts compile (stdlib only)
+        run: python -m py_compile analysis/*.py
+
+  check:
+    name: Full suite (scripts/check.sh)
+    needs: unit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run scripts/check.sh
+        run: |
+          mkdir -p .smoke
+          set -o pipefail
+          scripts/check.sh 2>&1 | tee .smoke/check.log
+      - name: Upload logs and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-output
+          path: .smoke/
+          if-no-files-found: ignore
+          retention-days: 14

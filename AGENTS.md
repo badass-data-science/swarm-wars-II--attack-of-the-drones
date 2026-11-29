@@ -14,6 +14,12 @@ SI units, reproducibility and telemetry over arcade hacks.
   a Swarm Lab run. Gate commits on its exit code, as in
   `if scripts/check.sh > .smoke/check.log 2>&1; then git commit …; fi`.
   Never pipe it through `tail` (that masks failures).
+- **CI** (`.github/workflows/ci.yml`) runs the unit tests, then `scripts/check.sh`,
+  on every push to `main` and every pull request. Keep it green.
+- **Lint** (`.github/workflows/lint.yml`): `uvx ruff@0.8.4 check .` and
+  `uvx mypy@1.13.0` must pass for any Python change (Ruff: bug rules only,
+  `ruff.toml`; don't turn on style rules). Give new Python modules type hints
+  so mypy checks them (`mypy.ini`).
 - `scripts/serve.sh`: static server (no build step). ES modules plus an import map.
 - `scripts/test.sh`: headless unit tests (`tests/tests.js`). **Keep these passing.**
 - `scripts/smoke.sh [query] [outdir]`: headless boot. It prints the `?selftest` JSON

@@ -17,6 +17,7 @@ scenarios (5, 10, 15, 20 s). J(λ) = pilot damage + λ·drones lost.
 """
 import json, math, os, statistics as st, sys
 from collections import defaultdict
+from collections.abc import Callable
 
 SCEN = ['A8', 'A12', 'A18', 'E', 'C', 'D', 'S5', 'B', 'S15', 'S20']
 STAG = ('S5', 'B', 'S15', 'S20'); SIMUL = ('A8', 'A12', 'A18', 'E', 'C', 'D')
@@ -183,6 +184,7 @@ def test2(d):
 
 if __name__ == '__main__':
     a = sys.argv[1:]
-    if a and a[0] in ('choose', 'robust', 'test2'): {'choose': choose, 'robust': robust, 'test2': test2}[a[0]](*a[1:])
+    cmds: dict[str, Callable[..., object]] = {'choose': choose, 'robust': robust, 'test2': test2}
+    if a and a[0] in cmds: cmds[a[0]](*a[1:])
     elif a: main(a[0])
     else: print(__doc__)

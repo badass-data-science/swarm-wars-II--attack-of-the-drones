@@ -116,7 +116,7 @@ def lead(d, lam=10.0):
     J = lambda r: r['leaderDamage'] + lam * r['dronesLost']
     lost = lambda r: r['outcome'] == 'loss'
     base0 = next(iter(load(d, 0, 0).values()))
-    print(f'\nDead-time compensation (no operator): screen a swarm lead·τ m earlier. Baselines: same τ without lead, and τ = 0.')
+    print('\nDead-time compensation (no operator): screen a swarm lead·τ m earlier. Baselines: same τ without lead, and τ = 0.')
     print('   τ   lead m/s  trigger km   damage  lost  pilot lost  wins    ΔJ vs no lead [95% CI]   lost b/c (p)    ΔJ vs τ = 0 [95% CI]   lost b/c (p)')
     for tau in (2, 5):
         cells = {}
