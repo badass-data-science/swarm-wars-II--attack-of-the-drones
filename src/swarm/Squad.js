@@ -98,11 +98,13 @@ export class Squad {
     this.splitThreat = { horizon: 15, overlap: 6, minShare: 0.2, minN: 4, minPerDisk: 3 };
     // Value-of-drones rules. λ = pilot damage points one drone is worth (CONFIG.droneValue).
     // 'value': choose the split policy that minimizes E[pilot damage] + λ·E[drones lost] (breakpoints measured
-    // in the Swarm Lab): λ < breaks[0] urgency split, λ < breaks[1] threat-aware, else single screen.
+    // in the Swarm Lab): λ < breaks[0] urgency split, λ < breaks[1] threat-aware, λ < breaks[2] narrow
+    // (split only for groups arriving within narrowOverlap s of the first), else single screen. With two
+    // breaks there is no narrow band (the earlier three-way selector).
     // 'valueThreshold' (ablation): a group of n locusts gets a disk iff a0 + a·n ≥ λ·(c0 + c1·n) (_valueThreshold).
     this.droneValue = CONFIG.droneValue.lambda;
     this.droneValueModel = { ...CONFIG.droneValue };
-    // Operator's chosen split policy ('urgency' | 'threat' | 'single'); overrides λ in the 'value' rule (study mode).
+    // Operator's chosen split policy ('urgency' | 'threat' | 'narrow' | 'single'); overrides λ in the 'value' rule (study mode).
     this.screenPolicy = null;
     // Commitment: a group that already has a disk keeps it while it lasts, whatever its size now.
     // null = rule default ('valueThreshold' commits, others do not); true/false forces it (Swarm Lab: splitCommit).
@@ -238,11 +240,11 @@ export class Squad {
    * (never if a ≤ λ·c1). Large λ keeps one screen. a0 < 0: a small group is
    * better left to the neighbouring disks even when drones cost nothing.
    */
-  /** Value-of-drones policy selector: 'urgency' | 'threat' | 'single' for the current λ. */
+  /** Value-of-drones policy selector: 'urgency' | 'threat' | 'narrow' | 'single' for the current λ. */
   valuePolicy() {
     if (this.screenPolicy) return this.screenPolicy;
-    const [b1, b2] = this.droneValueModel.breaks, lam = Math.max(0, this.droneValue);
-    return lam < b1 ? 'urgency' : lam < b2 ? 'threat' : 'single';
+    const [b1, b2, b3 = b2] = this.droneValueModel.breaks, lam = Math.max(0, this.droneValue);
+    return lam < b1 ? 'urgency' : lam < b2 ? 'threat' : lam < b3 ? 'narrow' : 'single';
   }
 
   _valueThreshold() {
@@ -382,7 +384,11 @@ export class Squad {
     if (this.screenSplitRule === 'value') {
       const policy = this.valuePolicy();
       if (policy === 'single') { this.screenAxes = []; return; }
-      const T = policy === 'urgency' ? { ...this.splitThreat, minShare: 0, minN: 1, overlap: Infinity, horizon: Infinity } : this.splitThreat;
+      // urgency: every group; narrow: only groups arriving within narrowOverlap s of the first (timing only,
+      // no size filter or horizon; FINDINGS §21); threat: the threat-aware filters.
+      const T = policy === 'urgency' ? { ...this.splitThreat, minShare: 0, minN: 1, overlap: Infinity, horizon: Infinity }
+        : policy === 'narrow' ? { ...this.splitThreat, minShare: 0, minN: 1, horizon: Infinity, overlap: this.droneValueModel.narrowOverlap ?? 2 }
+        : this.splitThreat;
       this._threatSplit(cl, drones, items.length, { ...T, commit: this.splitCommit ?? false }); return;
     }
     if (this.screenSplitRule === 'valueThreshold') { this._threatSplit(cl, drones, items.length, { ...this.splitThreat, minShare: 0, minN: this._valueThreshold(), overlap: Infinity, horizon: Infinity, commit: this.splitCommit ?? true }); return; }

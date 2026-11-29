@@ -5,6 +5,7 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 ## 2026-11-28
 
 ### Added
+- Optional fourth band for the value-of-drones split rule: with `CONFIG.droneValue.breaks = [6.5, 20.5, 36.5]` (Swarm Lab `valueBands` = 4), the wing splits only for groups arriving within 2 s of the first (`narrowOverlap`) when λ is between threat-aware and the single screen. Off by default: its advantage at λ = 30 did not replicate on a third seed set (docs/FINDINGS.md section 21). `analysis/split_timing.py breaks` computes the break-even points.
 - Swarm Lab options `splitFilter` (switch the threat-aware split's size, horizon and overlap filters on or off), `splitHorizon` and `splitOverlap` (split only for groups due within H s, or arriving within W s of the first). Used to show that the threat-aware rule saves drones by timing, not by group size, and that the overlap window works as a single price knob (docs/FINDINGS.md section 21); `analysis/split_timing.py`.
 - Swarm Lab trial rows now include the wing's mean order parameters (polarization, milling, dispersion, nearest-neighbour distance). Swarm-size scaling map, 0–24 drones against 8–48 locusts (docs/FINDINGS.md section 22); `analysis/swarm_scaling.py`.
 - Serious version of the introductory blog post (`blog-posts/serious-version-introductory-post.md`).

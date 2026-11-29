@@ -31,7 +31,7 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 | 21 | The seeds are fine. Spread between blocks of seeds is what chance predicts, and results do not depend on run order or on how large the seed numbers are. The earlier conflict between seed sets was sampling noise in a heavy-tailed outcome, made worse by attention to extreme comparisons. Revised estimate: the anticipatory operator is roughly neutral (it was reported as harmful) | 31 fresh blocks, 1,240 seeds: Q = 35.4 on 30 df (p ≈ 0.23); ΔJ −3.6 [−7.8, +0.6]; a pre-registered low-vs-high seed test came out in the opposite direction |
 | 22 | With 400 engagements per operator, a trust record scored at the level of the operator's whole pattern of overrides is calibrated and picks the best hold policy for each operator. It matches the hindsight optimum and beats the 20 s default. Scoring overrides one at a time misjudges an operator who overrides often. Held 20 s, purposeful operators' orders measurably save the pilot | Calibration slope 1.02, correlation 0.89 (one at a time: 0.67, 0.56); test J 136.6 vs hindsight 135.7, default 145.3; panicky operator, pilot lost 28% → 12% at τ = 2 (p < 0.001) |
 | 23 | Study replays can score a person's wing orders: re-simulate each trial with their recorded flying and the orders removed or shortened. Because recorded flying cannot react, this makes any change look 12–16 J worse than it is. With that bias corrected from the Swarm Lab, the replay-based trust record picks hold policies as well as true counterfactuals do, and per-person choices from a few trials beat the default | Open-loop vs true counterfactual: r = 0.78 across cells, bias +12 to +16 J; corrected policy test J 136.1 vs 136.6 (true counterfactual) and 145.3 (default) |
-| 24 | The threat-aware split saves drones by not splitting for groups that arrive later, not by ignoring small groups. The window for "arriving together" works as a single price knob from urgency split to a single screen, and a rule that sets it from the drone value matched the λ selector up to λ = 20 and beat it at λ = 30 | Timing only vs urgency split: −0.95 drones (training) and −1.08 [−1.33, −0.83] (fresh seeds), ΔJ(10) −6.9 [−12.2, −1.7]; λ = 30: ΔJ −10.6 [−17.3, −3.8] vs the selector |
+| 24 | The threat-aware split saves drones by not splitting for groups that arrive later, not by ignoring small groups. The window for "arriving together" works as a single price knob from urgency split to a single screen. A rule that sets it from the drone value matched the existing λ selector; its apparent advantage at λ = 30 did not replicate on a third seed set, so the game keeps the three-way selector | Timing only vs urgency split: −0.95 drones (training) and −1.08 [−1.33, −0.83] (fresh seeds), ΔJ(10) −6.9 [−12.2, −1.7]; four-band vs selector at λ = 30: −10.6 ± 6.8 (test), +3.5 ± 6.3 (third set) |
 | 25 | Against a single-direction swarm, the win rate has a sharp threshold in wing size, and the drones needed grow more slowly than the swarm (about locusts^0.68). By 12–16 drones the pilot is safe; more drones only shorten fights and save drones. Losses grow with the swarm, not the wing, and the wing's collective motion shows no transition | 42 cells × 80 paired seeds; one 4-drone step adds 60–82 win-rate points; losses ≈ 0.064 · locusts^1.13 · drones^−0.26 (±0.29) |
 
 ## How the experiments were run
@@ -389,7 +389,7 @@ The reason is that drone losses don't depend much on *which* groups get a disk. 
 
 ### What is in the game
 
-The `value` split rule (`Squad.screenSplitRule = 'value'`, Swarm Lab `droneValue`) is the three-way selector: urgency split below λ = 6.5, threat-aware below λ = 21, and a single screen above. At each λ it reproduces the matching fixed policy exactly, trial for trial. The per-group rule stays available for comparison (`droneValueThreshold`, with `splitCommit` 0/1). The split screen is still off by default.
+The `value` split rule (`Squad.screenSplitRule = 'value'`, Swarm Lab `droneValue`) is the three-way selector: urgency split below λ = 6.5, threat-aware below λ = 21, and a single screen above. At each λ it reproduces the matching fixed policy exactly, trial for trial. An optional fourth band (a 2 s arrival window between threat-aware and the single screen) was tested in section 21 and is off by default. The per-group rule stays available for comparison (`droneValueThreshold`, with `splitCommit` 0/1). The split screen is still off by default.
 
 ### Asking the operators
 
@@ -850,16 +850,39 @@ I then ran everything that had been chosen on the training seeds on 80 fresh see
 (λ = 2.5, 7.5 and 15 were also tested and gave the same picture: +0.5, +0.3 and −0.4, none significant.)
 
 - **Up to λ = 20 the timing rule matches the selector.** There it chooses essentially the same policies (urgency split, then timing only, which equals threat-aware on fresh seeds), so nothing is gained.
-- **Between the threat-aware rule and a single screen, it does better.** The selector jumps from threat-aware straight to a single screen at λ ≈ 21. A narrow overlap window (2 s) sits between them, and at λ = 30 it beat the selector by 10.6 points. It also beat the best fixed policy there (threat-aware) by 7.5 [0.3, 14.7]. This is one significant difference out of nine λ values, but it survives a Bonferroni correction (p ≈ 0.002 before correction, about 0.02 after).
+- **Between the threat-aware rule and a single screen, it did better on these seeds** (but see the third seed set below). The selector jumps from threat-aware straight to a single screen at λ ≈ 21. A narrow overlap window (2 s) sits between them, and at λ = 30 it beat the selector by 10.6 points. It also beat the best fixed policy there (threat-aware) by 7.5 [0.3, 14.7]. This is one significant difference out of nine λ values, but it survives a Bonferroni correction (p ≈ 0.002 before correction, about 0.02 after).
 
 ### What it means
 
 - **The drones are saved by timing, not by group size.** Not splitting for a group that arrives well after the first is what saves about one drone per fight; ignoring small groups adds nothing on average. That answers the open question from section 13 and explains why the per-group size price failed there.
-- **Timing gives a one-knob price.** The overlap window W runs smoothly from urgency split (no window) through threat-aware (about 6 s) to nearly a single screen (2 s or less). A rule that sets W from λ matches the three-way selector where the selector already works and fills its gap between λ ≈ 20 and 40.
+- **Timing gives a one-knob price.** The overlap window W runs smoothly from urgency split (no window) through threat-aware (about 6 s) to nearly a single screen (2 s or less). A rule that sets W from λ matches the three-way selector where the selector already works. Whether it also improves on the selector between λ ≈ 20 and 40 is not settled: it did on one seed set and not on another (below).
 - **The cost of timing filters is staggered waves.** Every version that saves drones by not splitting for later groups lets more of a staggered attack through. An operator who expects staggered attacks should value drones lower, or override.
 - **Another training-seed effect shrank on fresh seeds.** The apparent harm of the size filter (+4.2) vanished. Fixing the seed sets in advance, as section 18 recommended, is what caught it.
 
-In the game, the λ selector stays as it is. The timing rule is available in the Swarm Lab (`splitFilter`, `splitHorizon`, `splitOverlap`). Making it the `value` rule's behaviour would mean replacing the 21–40 band of the selector with W = 2 s; that is a small, tested change, but I have left it for you to decide.
+### A third seed set: the gain at λ = 30 did not replicate
+
+Before putting the 2 s window into the game, I ran a confirmation on a third, pre-decided seed set (7001–7080, the same seven scenarios, 560 paired engagements): threat-aware, the 2 s window and a single screen. Break-even λ between them (`analysis/split_timing.py breaks`, 95% bootstrap intervals):
+
+| Seed set | Threat-aware → 2 s window | 2 s window → single | Threat-aware → single |
+|---|---|---|---|
+| 4001–4080 (training) | 16.9 [9.5, 27.3] | 30.0 [15.3, 55.0] | 21.8 [15.9, 29.1] |
+| 5001–5080 (test) | 18.4 [10.5, 29.1] | 77.3 [41.3, 447] | 33.5 [25.7, 45.1] |
+| 7001–7080 (third) | 27.5 [15.5, 50.6] | 22.0 [10.4, 38.4] | 24.9 [18.1, 33.2] |
+| Pooled | 20.3 [15.2, 26.3] | 36.6 [26.1, 53.6] | 26.3 [22.3, 31.1] |
+
+On the third set the window is never the best policy: going from threat-aware to the window costs more per drone saved than going on to a single screen, so the best choice jumps straight from threat-aware to single, as the existing selector does. Comparing a four-band rule (2 s window for λ between 20.5 and 36.5, the pooled break-even points) with the existing selector, at λ = 30 (negative = the four-band rule is better):
+
+| Seed set | Four-band − selector, ΔJ(30) |
+|---|---|
+| 4001–4080 (training) | 0.0 ± 7.1 |
+| 5001–5080 (test) | −10.6 ± 6.8 |
+| 7001–7080 (third) | +3.5 ± 6.3 |
+
+So the λ = 30 advantage was specific to one seed set. Averaged over all three it is about −2 (not significant), and the cleanest out-of-sample check went slightly the other way. This is the same lesson as sections 17–18: one significant comparison out of several, confirmed once, can still be sampling noise.
+
+### What is in the game
+
+The default stays the three-way selector (urgency split below λ = 6.5, threat-aware below 21, a single screen above). The four-band rule is in the code and tested but off: setting `CONFIG.droneValue.breaks` to `[6.5, 20.5, 36.5]` adds the 2 s window (`narrowOverlap`) between threat-aware and the single screen, and in the Swarm Lab `set=valueBands:4` does the same. Each band reproduces the matching fixed policy exactly, trial for trial. The timing knobs `splitFilter`, `splitHorizon` and `splitOverlap` stay in the Swarm Lab.
 
 ## 22. Swarm-size scaling: how many drones does a swarm take?
 
@@ -920,6 +943,6 @@ The analysis is in `analysis/swarm_scaling.py`.
 
 1. **Human trust study:** run a protocol with adaptive autonomy with 8–12 participants. Score their wing orders from the replays (`scripts/counterfactuals.sh`, `analysis/human_trust.py`), estimate the human open-loop bias by having some trials flown again with the orders disabled, and test whether a per-person hold chosen from early trials improves later ones.
 2. **Run the revealed drone-value study** with 8–12 participants: compare stated and revealed λ (does what people say match what they choose?), check whether choices drift toward their own experience, and add mid-fight policy switching.
-3. **Timing-priced split in the game:** decide whether the `value` rule should use the overlap window W = 2 s between λ ≈ 21 and 40 instead of jumping to a single screen (section 21), and if so confirm it on a third seed set and with staggered attacks, where timing filters cost the most.
+3. **Staggered attacks and the split:** every rule that saves drones by not splitting for later groups lets more of a staggered attack through (section 21). Test a rule that splits for a later group once it comes within a fixed time to arrival, instead of comparing it with the first group's arrival.
 4. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
 5. **Scaling with several attack directions:** repeat the section 22 map for two- and three-direction attacks with the split screen, and with a cost for fielding each drone, to find where each disk passes its own threshold.

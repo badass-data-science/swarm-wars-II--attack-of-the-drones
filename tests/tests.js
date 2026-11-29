@@ -254,6 +254,25 @@ test('Value-of-drones selector: λ picks urgency split, threat-aware or single s
   const [p1, n1] = at(10); ok(p1 === 'threat' && n1 === 0, 'λ = 10: threat-aware ignores the decoy → single disk');
   const [p2, n2] = at(30); ok(p2 === 'single' && n2 === 0, 'λ = 30: single screen');
 });
+test('Value-of-drones selector, four bands: between threat-aware and single screen, split only for groups arriving within 2 s', () => {
+  const setup = (groups, lam) => {
+    const { w, mk } = miniWorld();
+    const L = mk('blue', 'leader', 0);
+    const ds = Array.from({ length: 12 }, (_, i) => mk('blue', 'drone', 10 + i));
+    for (const [x, n] of groups) for (let i = 0; i < n; i++) { const h = mk('red', 'locust', x + Math.sign(x) * i * 5); h.velocity.set(-Math.sign(x) * 120, 0, 0); }
+    const sq = new Squad(w, L); ds.forEach((d) => sq.add(d)); sq.screenSplit = true; sq.screenSplitRule = 'value'; sq.setOrder('screen');
+    sq.droneValueModel = { ...sq.droneValueModel, breaks: [6.5, 18, 47], narrowOverlap: 2 }; sq.droneValue = lam;
+    sq._updateScreenSplit(w.hostilesOf('blue'));
+    return sq;
+  };
+  const together = [[1200, 10], [-1300, 10]], staggered = [[1200, 10], [-1700, 10]]; // τ ≈ 10 / 10.8 s and 10 / 14.2 s
+  ok(setup(together, 30).valuePolicy() === 'narrow', 'λ = 30 is in the narrow band');
+  ok(setup(together, 30).screenAxes.length === 2, 'narrow: groups arriving < 2 s apart → split');
+  ok(setup(staggered, 30).screenAxes.length === 0, 'narrow: second group ~4 s later → single screen');
+  ok(setup(staggered, 10).screenAxes.length === 2, 'threat-aware (λ = 10): ~4 s apart is within its 6 s window → split');
+  ok(setup(together, 50).valuePolicy() === 'single' && setup(together, 50).screenAxes.length === 0, 'λ = 50: single screen');
+  { const sq = setup(together, 30); sq.droneValueModel.breaks = [6.5, 21]; ok(sq.valuePolicy() === 'single', 'two breaks → the earlier three-way selector'); }
+});
 test('Value-of-drones threshold rule (ablation): threshold n* = (λ·c0 − a0)/(a − λ·c1); λ = 0 covers every group, large λ keeps one screen', () => {
   const setup = (groups, lam) => {
     const { w, mk } = miniWorld();
