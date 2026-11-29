@@ -15,6 +15,13 @@ arrival; the angle between its bearing at arrival and group 0's (offAxis); pilot
 import json, math, os, statistics as st, sys
 from collections import defaultdict
 
+
+def read_json(path):
+    """Parse the JSON file at path (the file is closed afterwards)."""
+    with open(path) as fh:
+        return json.load(fh)
+
+
 SCEN = [('A12', 0), ('S5', 5), ('B', 10), ('S15', 15), ('S20', 20)]
 SPAWN = (1500, 2200, 2600)
 LAM = 10
@@ -25,7 +32,7 @@ def load(d, R, s):
     c = defaultdict(dict)
     for f in sorted(os.listdir(d)):
         if f.startswith(f'd_r{R}_{s}_') and f.endswith('.json') and os.path.getsize(os.path.join(d, f)):
-            for r in json.load(open(os.path.join(d, f))):
+            for r in read_json(os.path.join(d, f)):
                 c[r['sweep']][r['seed']] = r
     return c
 

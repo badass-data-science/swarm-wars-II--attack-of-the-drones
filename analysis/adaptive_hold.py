@@ -12,6 +12,13 @@ J = pilot damage + λ × drones lost (λ = 10 by default).
 import json, math, os, sys
 from collections import defaultdict
 
+
+def read_json(path):
+    """Parse the JSON file at path (the file is closed afterwards)."""
+    with open(path) as fh:
+        return json.load(fh)
+
+
 OPS = {1: 'panicky', 2: 'erratic', 3: 'anticipatory'}
 TAUS = (0, 2, 5)
 HOLDS = (2.5, 5, 10, 20, 40)
@@ -37,7 +44,7 @@ def fixed(d, op, tau):
     cells = defaultdict(dict)
     for f in os.listdir(d):
         if f.endswith(f'_op{op}_tau{tau}.json') and not f.startswith('lead'):
-            for r in json.load(open(os.path.join(d, f))):
+            for r in read_json(os.path.join(d, f)):
                 cells[r['sweep']][r['seed']] = r
     return cells
 
@@ -47,7 +54,7 @@ def adaptive(d, op):
     cells = defaultdict(dict)
     for f in os.listdir(d):
         if f.startswith('ad_') and f.endswith(f'_op{op}.json'):
-            for r in json.load(open(os.path.join(d, f))):
+            for r in read_json(os.path.join(d, f)):
                 cells[r['sweep']][r['seed']] = r
     return cells
 

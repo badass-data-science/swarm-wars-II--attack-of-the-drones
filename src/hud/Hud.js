@@ -1,7 +1,7 @@
 // Head-up display drawn on a 2D canvas over the 3D view: reticle, lead pip,
 // target brackets, off-screen arrows, lock indicator, flight data, messages.
 import * as THREE from 'three';
-import { fmtDistance, fmtSpeed, fmtAccel, fmtG } from '../core/units.js';
+import { fmtDistance, fmtAccel, fmtG } from '../core/units.js';
 import { drawScope, drawTacMap, drawSwarmScope } from './SystemsViews.js';
 
 const C = { main: '#7dffc4', dim: 'rgba(125,255,196,0.35)', red: '#ff5040', amber: '#ffc04d', blue: '#79c9ff', white: '#e8fff5' };

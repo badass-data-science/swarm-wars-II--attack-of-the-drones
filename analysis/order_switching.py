@@ -15,6 +15,13 @@ combined cost J = damage + λ·drones lost (docs/FINDINGS.md §13).
 
 import json, math, os, sys
 
+
+def read_json(path):
+    """Parse the JSON file at path (the file is closed afterwards)."""
+    with open(path) as fh:
+        return json.load(fh)
+
+
 OPS = {0: 'none', 1: 'panicky', 2: 'random', 3: 'anticipatory'}
 T975 = {39: 2.023, 79: 1.990, 119: 1.980}
 
@@ -43,7 +50,7 @@ def load(d, op, tau):
         return None
     cells = {}
     for f in files:
-        for r in json.load(open(os.path.join(d, f))):
+        for r in read_json(os.path.join(d, f)):
             cells.setdefault(r['sweep'], {})[r['seed']] = r
     return cells
 
@@ -161,7 +168,7 @@ def lead(d, lam=10.0):
         cells = {}
         for f in os.listdir(d):
             if f.startswith('lead_') and f.endswith(f'_tau{tau}.json'):
-                for r in json.load(open(os.path.join(d, f))):
+                for r in read_json(os.path.join(d, f)):
                     cells.setdefault(r['sweep'], {})[r['seed']] = r
         nolead = next(iter(load(d, 0, tau).values()))
         for v in [0] + sorted(cells):
