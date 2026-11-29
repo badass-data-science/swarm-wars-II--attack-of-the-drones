@@ -140,6 +140,7 @@ button readouts.
 | Flight assist on/off | Button 12 (click right stick) | R3 | Button 6 | V |
 | Tactical map | Button 9 (middle, left) | Back | Button 12 | M |
 | Control-loop scope | — | — | — | F3 |
+| Next screen policy (policy-switching study only) | — (assign in Controls & calibration) | — (assign) | Button 13 | C |
 | Squad commands (drones) | D-pad (cross pad, upper left) | D-pad | Buttons 7–10 | 1–4 |
 | Pause | Button 10 (middle, right) | Start | Button 10 | Esc / P |
 
@@ -307,6 +308,9 @@ protocol for human–swarm interaction experiments:
     `python3 analysis/revealed_lambda.py bundles bundles/*.json` infers from
     the choices how many damage points each participant treats a drone as
     worth, and compares that with the value they state.
+  - `revealed-drone-value-switch`: the same, but during each trial you may
+    also switch to the next screen policy (C, or a controller button you
+    assign). Every switch is recorded in the replay and the trial result.
 - **Counterbalancing:** a balanced Latin square (Williams design) keyed to the
   participant number, so each condition appears once per position and each
   ordered pair of conditions occurs once (first-order carryover balance).

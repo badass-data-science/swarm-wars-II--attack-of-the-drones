@@ -215,6 +215,21 @@ All results use paired seeds with common random numbers. Details are in §4.
     89/25 vs the single screen (p ≈ 10⁻⁹), ΔJ(10) −8.7 [−13.6, −3.8], +1.1
     drones; better J(10) than always splitting (−7.0) with half the drone
     losses, except with 8 drones, where it rarely splits.
+27. **A split rule chosen from the scaling map is the best tested.** The map
+    rule (threat-aware only against ≥ 3 directions of significant size and
+    with ≥ 8 drones; `splitRule` 5) beat the threat-aware split against two
+    directions (ΔJ(10) −3.6 [97.5%: −6.7, −0.4], −0.46 drones) and the gate
+    of 4 overall (−10.5 [−13.6, −7.5]); against three it equals the
+    threat-aware split (−0.1 [−3.2, +3.1]). Pre-registered, 7,680 runs.
+28. **No mechanism for the missing new-contact gain at 1.8 km;** the three
+    distances are consistent with one gain (Cochran Q = 3.0, df 2, p = 0.22).
+29. **Revealed-λ groundwork.** E10 (24/12/12 vs 10 drones) qualified as a
+    design point (break-even 16.25) but did not replicate (25 [13.25, 44.25];
+    pooled 20.25 rounded); adding it narrows the λ = 15 interval only a
+    little, so the protocol is unchanged. Mid-fight policy switching is
+    built (protocol `revealed-drone-value-switch`); with simulated pilots,
+    switching on a new wave −3.6 [−8.5, +1.4] (primary, not met), erratic
+    switching +1.0 [−1.0, +3.1] (no harm).
 
 ## 1. Purpose
 
@@ -1616,6 +1631,32 @@ population 145.4, 145.0, 143.8, 142.8; one policy for all = always 20 s
   (Superseded: see the game-range studies below; the gap was most likely
   noise.)
 
+**Map-rule studies (pre-registered in docs/PREREGISTRATION.md, 2026-11-29
+second batch; `analysis/map_rule.py`, `analysis/revealed_design_point.py`,
+`analysis/policy_switch.py`; FINDINGS §28–§30).**
+- *Map gate* (model): `splitThreat.minGroups` = G and `minDrones` = M (both
+  off by default): before the threat-aware filters, if fewer than G clusters
+  have n_k ≥ max(minN, minShare·N_locusts) or the wing has fewer than M
+  drones, keep one screen. `splitRule` 5: G = 3, M = 8.
+- *S1* (2/3 directions × 8/12/24 drones × 24/48 locusts, seeds 17001–17160):
+  P1 map − threat-aware, 2 directions −3.6 [97.5%: −6.7, −0.4], Δdamage
+  +1.1, Δlost −0.46; P2 map − gate 4 −10.5 [−13.6, −7.5]. Against single,
+  2 directions: gate +8.0, threat +3.6, map 0.0; 3 directions: gate −8.6,
+  threat −21.6, map −21.7 (pilot 64/13). Map − threat, 3 directions −0.1
+  [−3.2, +3.1], Δlost −0.28, pilot 10/18 (p = 0.19).
+- *S3a* (design seeds 1001–1040, 2001–2040; controls E8 and E reproduce the
+  design file): single from λ = 16.25 (E10), 43.5 (E40), 30.25 (A10).
+  E10 on 18001–18160: 25 [13.25, 44.25]; pooled 240 seeds 21.75 (20.25
+  rounded). Recovery at λ = 15, 12 → 14 choices: interval width 8.2 → 7.5
+  (deterministic), 9.8 → 8.2 (β 0.3), 26 → 21 (β 0.1).
+- *S3b* (`switchOperator`: new wave / damage ≥ 60 / erratic 15 s; seeds
+  19001–19080; 8 attacks × 3 start policies): new wave − none, staggered,
+  threat/single start −3.6 [−8.5, +1.4] (primary, not met), Δdamage −5.4,
+  Δlost +0.18; all: new wave −0.6, damage −0.5, erratic +1.0 [−1.0, +3.1].
+- *Policy switching* (model): pilot action `cyclePolicy` (recorded and
+  replayed) → `Squad.setScreenPolicy`, logged as `policyLog` {t, from, to};
+  only in runs with `run.policySwitch` (protocol `revealed-drone-value-switch`).
+
 **Game-range studies (pre-registered in docs/PREREGISTRATION.md,
 2026-11-29; `analysis/game_range.py`, `analysis/multiaxis_scaling.py`,
 `analysis/gate_confirm.py`; FINDINGS §25–§27).** Threat-aware base,
@@ -1697,9 +1738,11 @@ G = 4 s − off unless stated; ΔJ(10) with 95% CIs.
    split, threat-aware and single screen; per-group pricing did not help.
    Stated λ is collected in study mode. Remaining: revealed λ from operator
    choices, and a timing-aware price (done: see 1e).
-1d. ~~Revealed value of drones~~: **instrument done** (§2.11, §4). Next:
-   run it with participants; add a design point between λ = 12.75 and 20.75;
-   add mid-fight policy switching.
+1d. ~~Revealed value of drones~~: **instrument done** (§2.11, §4). Design
+   point between λ = 12.75 and 20.75: searched, not reliably found (E10 did
+   not replicate); next candidate the 24/12/12 attack with 9 drones.
+   ~~Mid-fight policy switching~~: **done** (protocol variant, §4). Next: run
+   both protocols with participants.
 1e. ~~Timing-aware split~~: **done** (§4). Timing filters, not size,
    save the drones; the overlap window is a one-parameter price knob, and
    W(λ) beat the λ selector at λ = 30 on one seed set but not on a third,
