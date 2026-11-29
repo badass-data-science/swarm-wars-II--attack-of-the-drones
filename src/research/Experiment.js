@@ -50,7 +50,7 @@ export const SWEEPABLE = {
   screenContractAfter: { label: 'two-stage screen: contract after (s)', apply: (o, v) => { o.screenContractAfter = v; } },
   swarmAxes: { label: 'swarm attack axes (groups)', apply: (o, v) => { o.swarmAxes = v; } },
   swarmSpread: { label: 'swarm axes azimuth spread (deg)', apply: (o, v) => { o.swarmSpread = v; } },
-  swarmRange: { label: 'swarm spawn distance ahead of the leader (m; default 1500; the game spawns at 1800–2600)', apply: (o, v) => { o.swarmRange = v; } },
+  swarmRange: { label: 'swarm launch point z = −value (m; default 1500); distance from the leader ≈ value + 800 (the game spawns at 1800–2600 from the pilot)', apply: (o, v) => { o.swarmRange = v; } },
   swarmStagger: { label: 'swarm group arrival stagger (s)', apply: (o, v) => { o.swarmStagger = v; } },
   screenSplit: { label: 'split screen across threat axes (0/1)', apply: (o, v) => { o.screenSplit = !!v; } },
   splitRule: { label: 'split rule: 0 single, 1 always split, 2 gate 4/disk, 3 threat-aware, 4 urgency allocation only (no filters)', apply: (o, v) => { o.screenSplit = v >= 1; o.screenSplitMin = v === 2 ? 4 : 0; o.screenSplitRule = v >= 3 ? 'threat' : 'proportional'; if (v === 4) o.splitThreat = { minShare: 0, minN: 1, overlap: Infinity, horizon: Infinity, newContact: 0 }; } },
@@ -269,6 +269,7 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
   // (Δ = spread/K for a full circle, else spread/(K−1)), and it launches k·stagger s
   // late, at the same offset from the leader. RNG draws are identical for any K.
   const pendingLocusts = [];
+  let onTagged = null;   // set once the diagnostic exists (locusts launched at t = 0 are counted then)
   if (locusts) {
     const flock = new Flock(world);
     const lc = new THREE.Vector3(rng.range(-800, 800), rng.range(-300, 300), -(swarmRange || 1500));
@@ -286,9 +287,11 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
       const a = az0 + k * dAz;
       const rel = rel0.clone().applyAxisAngle(yAxis, a).add(jitter);
       // Unrotated groups use the original expression exactly (bit-identical to single-swarm trials).
-      const spawn = () => world.addShip(createLocust(world, flock, { position: a === 0 ? lc.clone().add(jitter) : rel.clone().add(leader.position), lookAt: leader.position, index: i, withMesh }));
+      // swarmGroup: read-only tag for the per-group diagnostic (never read by the simulation).
+      const tag = (sh) => { sh.swarmGroup = k; if (onTagged) onTagged(sh); return sh; };
+      const spawn = () => tag(world.addShip(createLocust(world, flock, { position: a === 0 ? lc.clone().add(jitter) : rel.clone().add(leader.position), lookAt: leader.position, index: i, withMesh })));
       // Late swarm: spawn relative to where the leader is when it arrives.
-      if (swarmDelay > 0) pendingLocusts.push({ at: swarmDelay + k * Math.max(0, swarmStagger), spawn: () => world.addShip(createLocust(world, flock, { position: rel.clone().add(leader.position), lookAt: leader.position, index: i, withMesh })) });
+      if (swarmDelay > 0) pendingLocusts.push({ at: swarmDelay + k * Math.max(0, swarmStagger), spawn: () => tag(world.addShip(createLocust(world, flock, { position: rel.clone().add(leader.position), lookAt: leader.position, index: i, withMesh }))) });
       else if (k === 0 || swarmStagger <= 0) spawn(); else pendingLocusts.push({ at: k * swarmStagger, spawn });
     }
     pendingLocusts.sort((x, y) => x.at - y.at);
@@ -301,11 +304,24 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
     shots: { blue: 0, red: 0 }, hits: { blue: 0, red: 0 }, firstKillTime: null,
     leaderDroneContacts: 0, maxContactSpeed: 0, leaderRammed: 0,
     wing: { samples: 0, polarization: 0, milling: 0, dispersion: 0, nnd: 0, alive: 0 },
+    // Per-group diagnostic (read-only): pilot damage by source, and for each locust group k its spawn,
+    // first-seen, first-covered and arrival times, screening drones on its bearing, and how its locusts died.
+    diag: { dmgRaider: 0, dmgOther: 0, groups: [] },
   };
+  const grp = (k) => { const G = m.diag.groups; while (G.length <= k) G.push({ n: 0, spawnT: null, seenT: null, coverT: null, arriveT: null, coverSeen: null, coverArrive: null, coverSum: 0, coverN: 0, dmg: 0, hits: 0, killedDrone: 0, killedLeader: 0, expended: 0, offAxis: null, travel: null }); return G[k]; };
+  const onSpawn = (ship) => { if (ship.swarmGroup === undefined) return; const g = grp(ship.swarmGroup); g.n++; if (g.spawnT === null) g.spawnT = world.time; };
+  for (const s of world.ships) onSpawn(s);   // groups launched at t = 0
+  onTagged = onSpawn;
   const ev = world.events;
   ev.on('laserFired', ({ ship }) => { m.shots[ship.team]++; });
   ev.on('boltHit', ({ bolt }) => { m.hits[bolt.team]++; });
-  ev.on('shipDamaged', ({ ship, amount }) => { if (ship === leader) m.leaderDamage += amount; else if (ship.kind === 'drone') m.droneDamage += amount; });
+  ev.on('shipDamaged', ({ ship, amount, source }) => {
+    if (ship === leader) {
+      m.leaderDamage += amount;
+      if (source && source.swarmGroup !== undefined) { const g = grp(source.swarmGroup); g.dmg += amount; g.hits++; }
+      else if (source && source.kind === 'raider') m.diag.dmgRaider += amount; else m.diag.dmgOther += amount;
+    } else if (ship.kind === 'drone') m.droneDamage += amount;
+  });
   ev.on('pilotGLOC', ({ ship }) => { if (ship === leader) m.glocs++; });
   ev.on('shipsCollided', ({ a, b, speed }) => {
     const other = a === leader ? b : b === leader ? a : null;
@@ -317,8 +333,34 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
       m.raidersKilled++;
       if (m.firstKillTime === null) m.firstKillTime = world.time;
       if (source === leader) m.killsByLeader++; else if (source && source.kind === 'drone') m.killsByDrones++;
+      if (ship.swarmGroup !== undefined) { const g = grp(ship.swarmGroup); if (source === leader) g.killedLeader++; else if (source && source.kind === 'drone') g.killedDrone++; else g.expended++; }
     } else if (ship.kind === 'drone') m.dronesLost++;
   });
+
+  // Diagnostic sampler (10 Hz, read-only). Bearing of group k = unit vector from the leader to its locusts' centroid.
+  // A drone covers group k if it is on a screen order and its screen axis is within 45° of that bearing.
+  // Seen: a locust within the contact range; arrived: a locust within 300 m of the leader.
+  const _c = new THREE.Vector3(), _ax = new THREE.Vector3(), cos45 = Math.SQRT1_2, start = leader.position.clone();
+  const firstAxis = [];
+  function sampleGroups() {
+    const G = m.diag.groups; if (!G.length) return;
+    const R = squad.contactRange ?? 2500, live = squad.drones.filter((d) => d.alive);
+    for (let k = 0; k < G.length; k++) {
+      const g = G[k]; _c.set(0, 0, 0); let n = 0, dmin = Infinity;
+      for (const s of world.ships) if (s.alive && s.swarmGroup === k) { _c.add(s.position); n++; dmin = Math.min(dmin, s.position.distanceTo(leader.position)); }
+      if (!n) continue;
+      _c.multiplyScalar(1 / n).sub(leader.position).normalize();
+      let cov = 0;
+      for (const d of live) if (squad.orderOf(d) === 'screen' && squad.facingFor(d, _ax).dot(_c) >= cos45) cov++;
+      if (g.seenT === null && dmin <= R) { g.seenT = world.time; g.coverSeen = cov; }
+      if (g.seenT !== null && g.arriveT === null) { g.coverSum += cov; g.coverN++; if (g.coverT === null && cov >= 3) g.coverT = world.time; }
+      if (g.arriveT === null && dmin <= 300) {
+        g.arriveT = world.time; g.coverArrive = cov; g.travel = +leader.position.distanceTo(start).toFixed(0);
+        firstAxis[k] = _c.clone();
+        if (firstAxis[0]) g.offAxis = +(Math.acos(Math.max(-1, Math.min(1, _c.dot(firstAxis[0])))) * 180 / Math.PI).toFixed(1);
+      }
+    }
+  }
 
   const h = 1 / CONFIG.simHz;
   let done = false;
@@ -339,6 +381,7 @@ export function createTrial({ seed = 1, drones = 0, order = 'defend', formation 
           const op = orderParameters(squad.drones.filter((d) => d.alive));
           if (op) { const w = m.wing; w.samples++; w.polarization += op.polarization; w.milling += op.milling; w.dispersion += op.dispersion; w.nnd += op.nnd; w.alive += op.n; }
         }
+        if (world.tick % (CONFIG.simHz / 10) === 0) sampleGroups();
         if (!leader.alive) { m.outcome = 'loss'; done = true; }
         else if (!world.hostilesOf('blue').length && !pendingLocusts.length) { m.outcome = 'win'; done = true; }
         else if (world.time >= maxTime) done = true;

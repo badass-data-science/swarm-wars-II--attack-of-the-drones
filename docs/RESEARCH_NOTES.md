@@ -186,11 +186,14 @@ All results use paired seeds with common random numbers. Details are in §4.
     timing only ΔJ(10) −4.9 [−9.0, −0.7], Δdamage −7.2 [−11.1, −3.3], pilot
     saved/lost 13/2 (p = 0.007); replicated on 10001–10160: −4.3 [−8.1,
     −0.4]. Identical to timing only in 960/960 simultaneous engagements;
-    equal to urgency split in staggered ones (−0.8 [−2.5, +0.9]). At the
-    game's spawn distances (1.8–2.6 km; lab 1.5 km) G = 2 s misfired in
-    simultaneous attacks (+8.3 ± 4.9 at 2.6 km); G = 4 s removed the harm but
-    showed no gain there (pre-registered ΔJ(10) −0.8 [−2.2, +0.6]). On by
-    default with G = 4 s.
+    equal to urgency split in staggered ones (−0.8 [−2.5, +0.9]). The lab
+    geometry (`swarmRange` 1500) puts swarms 2.3–2.45 km from the pilot,
+    inside the game's 1.8–2.6 km spawn range. With waves launched beyond
+    tracking range (`swarmRange` 2200/2600 = 3.0–3.5 km) G = 2 s misfired in
+    simultaneous attacks (+8.3 ± 4.9 at 3.4–3.5 km); G = 4 s removed the
+    harm but showed no gain there (pre-registered ΔJ(10) −0.8 [−2.2, +0.6]):
+    late waves are first seen 4.5–8 s after launch (detection-limited). On
+    by default with G = 4 s.
 
 ## 1. Purpose
 
@@ -1536,8 +1539,13 @@ population 145.4, 145.0, 143.8, 142.8; one policy for all = always 20 s
   known groups, so the rule takes urgency split's behaviour in staggered
   attacks and the timing filters' in simultaneous ones. Untested: a sensor
   that detects parts of a known group late.
-- **Follow-up: game spawn distances.** Swarm Lab `swarmRange` (spawn
-  distance; default 1500 m) and `Squad.contactRange` (first-seen tracking
+- **Follow-up: longer spawn distances.** Correction (2026-11-29): first
+  written up as "the game's spawn distances". `swarmRange` sets the swarm's
+  z = −swarmRange; the pilot starts at z = +800 m with the swarm 0–800 m to
+  the side, so the distance from the pilot is ≈ swarmRange + 800 m: 1500 →
+  2.3–2.45 km (inside the game's 1.8–2.6 km), 2200 → 3.0–3.1 km, 2600 →
+  3.4–3.5 km (both beyond the game's range and the 2500 m tracking range).
+  Numbers below are by `swarmRange`. Swarm Lab `swarmRange` and `Squad.contactRange` (first-seen tracking
   range; default 2500 m, the clustering range). Check, threat-aware base,
   seeds 11001–11080, G = 2 s − off, ΔJ(10): 2200 m simultaneous +3.4 [−2.0,
   +8.8], staggered −4.6 [−10.4, +1.2]; 2600 m simultaneous +8.3 [+3.4,
@@ -1552,7 +1560,32 @@ population 145.4, 145.0, 143.8, 142.8; one policy for all = always 20 s
   [−3.9, +3.1]; 2600 m simultaneous −1.9 [−4.8, +1.0], staggered +0.1
   [−3.2, +3.4]; 1500 m simultaneous identical 960/960, staggered −5.6 [−9.5,
   −1.7] (Δdamage −7.3). Made the default (user decision): no harm found in
-  any geometry, benefit shown only when waves appear inside tracking range.
+  any geometry, benefit shown when waves launch inside tracking range (the
+  lab default, a game-like distance).
+  Ruled out as the reason the staggered gain vanishes: more warning time for
+  the timing filters. With the rule off, staggered pilot damage rises with
+  spawn distance (15 s stagger: 38 at 1500 m, 71 at 2200 and 2600 m) while
+  simultaneous damage falls (43 → 27–28), and the share of fights the rule
+  changes is about the same at every distance.
+- **Diagnostic (per-group logging).** Swarm Lab trial rows carry `diag`
+  (read-only; reruns reproduce earlier rows exactly): pilot damage by source
+  (raiders, each locust group k) and, per group, launch, first-seen (a locust
+  ≤ 2500 m), first-covered (≥ 3 screening drones with axis within 45° of the
+  group's bearing) and arrival (a locust ≤ 300 m) times.
+  `analysis/staggered_diag.py`. Rerun of seeds 12001–12160, 4,800 fights.
+  Ruled out: late groups seen before group 0 arrives (0–1% at 2200/2600 m,
+  7% at 1500 m); thin disks (6–7 drones on a late group's bearing, on or
+  off, every distance); damage from elsewhere (raiders 2–8 of 58–71; arrival
+  directions are the 120° design and do not vary with distance). What
+  differs: late groups are in tracking range at launch at 1500 m (100%) and
+  never at 2200/2600 m (first seen 4.5–7.8 s after launch); warning from
+  first sight to arrival shrinks with distance for long staggers (20 s:
+  11.2 → 8.4 s); the rule's gain in cover lead time is +0.7–1.3 s at 1500 m
+  and +0.2–0.6 s at 2200/2600. The share of late groups reaching the
+  pilot (~50%) is unchanged by the rule. Interpretation: the 2500 m
+  clustering and screening range (hard-coded in `_updateScreenSplit`) limits
+  the rule when waves launch beyond it; consistent with the data, not yet
+  tested. Game spawns (1.8–2.6 km) are almost all inside it.
 
 ## 5. Limitations
 
@@ -1612,9 +1645,11 @@ population 145.4, 145.0, 143.8, 142.8; one policy for all = always 20 s
    time-to-arrival release is too late (≈ 11 s warning). Next: a
    new-contact rule (a disk for groups that appear mid-fight).
 1g. ~~New-contact split~~: **done, positive, replicated** (§4); on by
-   default with G = 4 s after a follow-up at the game's spawn distances,
-   where it is neutral. Next: why staggered waves gain nothing when they
-   appear at 2.2–2.6 km, and a noisier sensor model.
+   default with G = 4 s; neutral when waves launch beyond tracking range
+   (3.0–3.5 km), which a per-group diagnostic traces to detection (§4).
+   Next: confirm across the game's 1.8–2.6 km (`swarmRange` 1000–1800), a
+   clustering/screening range parameter (2.5 vs 4 km), and a noisier sensor
+   model.
 2. ~~Order-switching cost~~: **done** (§4). Re-tasking dead time, dead-time
    compensation and override hold × operator type.
 2a. ~~Adaptive override hold~~: **done, negative** (§4). An

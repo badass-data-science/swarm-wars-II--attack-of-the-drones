@@ -5,15 +5,19 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 ## 2026-11-29
 
 ### Added
+- Swarm Lab per-group diagnostic: trial rows (`LAB_TRIALS`) carry `diag`, pilot damage by source and, for each locust group, launch, first-seen, first-covered and arrival times and screening drones on its bearing. Read-only (results are unchanged). `analysis/staggered_diag.py` uses it to explain why the new-contact gain vanishes at the game's spawn distances (docs/FINDINGS.md section 24).
 - Lint workflow (`.github/workflows/lint.yml`): Ruff 0.8.4 over the Python code with bug-finding rules only (Pyflakes and syntax errors; `ruff.toml`), and mypy 1.13.0 at default strictness (`mypy.ini`), so annotated code is type-checked. Lint, Ruff and mypy badges in README.md.
 - Continuous integration (GitHub Actions, `.github/workflows/ci.yml`): unit tests and an analysis-script compile check, then the full `scripts/check.sh` suite, on every push to `main` and every pull request; logs and screenshots are kept as a build artifact. Status and project badges in README.md.
-- Swarm Lab options `swarmRange` (swarm spawn distance; default 1500 m) and `contactRange` (range for the new-contact first-seen times; default 2500 m).
+- Swarm Lab options `swarmRange` (moves the swarm's launch point to z = −swarmRange; default 1500 m, which is 2.3–2.45 km from the pilot because the pilot starts at z = +800 m) and `contactRange` (range for the new-contact first-seen times; default 2500 m).
 - New-contact release for the split screen (`Squad.splitThreat.newContact`, Swarm Lab `splitNewContact`, off by default): the wing records when it first sees each locust, and a group that appears more than G s after the fight's first contact gets its own disk at once. Against staggered attacks it cut pilot damage by 6–7 points per fight and replicated on a second seed set; in simultaneous attacks it changes nothing (docs/FINDINGS.md section 24). `analysis/new_contact.py`.
 - Late release for the split screen (`Squad.splitThreat.late`, Swarm Lab `splitLate`, off by default): with the overlap filter on, a later group also gets its own disk once it is within L s of arriving. Tested against staggered attacks, it made no difference (docs/FINDINGS.md section 23); `analysis/staggered_split.py`.
 
 ### Changed
 - Analysis scripts: removed an unused data load (`split_timing.py`) and two placeholder-free f-strings, found by Ruff; typed the command dispatch tables in `split_timing.py`, `staggered_split.py` and `new_contact.py` for mypy. Outputs unchanged.
-- The new-contact release is now on by default for the threat-aware and value-of-drones split rules, with a 4 s grace period (`Squad.splitThreat.newContact = 4`). At the game's spawn distances a 2 s grace period misfired in simultaneous attacks; 4 s removed that, with no measurable gain or loss there (docs/FINDINGS.md section 24). The split screen itself stays off by default. Swarm Lab ablation options set it to 0, so earlier experiments reproduce.
+- The new-contact release is now on by default for the threat-aware and value-of-drones split rules, with a 4 s grace period (`Squad.splitThreat.newContact = 4`). When waves launch beyond the 2.5 km tracking range (3.0–3.5 km from the pilot) a 2 s grace period misfired in simultaneous attacks; 4 s removed that, with no measurable gain or loss there. At the lab default (2.3–2.45 km, inside the game's 1.8–2.6 km spawn range) it helps against staggered attacks (docs/FINDINGS.md section 24). The split screen itself stays off by default. Swarm Lab ablation options set it to 0, so earlier experiments reproduce.
+
+### Fixed
+- docs/FINDINGS.md section 24 and RESEARCH_NOTES: the Swarm Lab `swarmRange` values 2200 and 2600 were described as the game's spawn distances. The swarm's distance from the pilot is about `swarmRange` + 800 m, so they are 3.0–3.5 km, beyond the game's 1.8–2.6 km, and the lab default (2.3–2.45 km) is inside it. Tables relabelled with true distances; conclusions corrected.
 
 ## 2026-11-28
 
