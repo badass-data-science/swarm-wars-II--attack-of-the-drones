@@ -31,10 +31,12 @@ export class DroneController extends FighterAI {
 
   selectTarget(ship) { return ship.squad ? ship.squad.targetFor(ship) : super.selectTarget(ship); }
 
+  /** Evasion on being hit applies only while dogfighting, not while holding a formation slot or screening. */
   onDamaged(ship) {
     if (this.mode === 'combat') super.onDamaged(ship);
   }
 
+  /** This tick's controls: the mission (formation or combat), then the safety layer around the leader. */
   update(ship, dt) {
     const c = this._mission(ship, dt);
     return ship.squad ? this._safety(ship, c) : c;
@@ -91,6 +93,7 @@ export class DroneController extends FighterAI {
     return c;
   }
 
+  /** Fight the assigned target when the squad gives one, else fly the formation or screen slot. */
   _mission(ship, dt) {
     const sq = ship.squad;
     const assigned = sq ? sq.targetFor(ship) : null;
@@ -108,6 +111,7 @@ export class DroneController extends FighterAI {
     return this._formation(ship, dt);
   }
 
+  /** Station-keeping on the drone's slot: PD control on position, boids-style separation from other drones. */
   _formation(ship, dt) {
     const c = this.controls;
     const sq = ship.squad;

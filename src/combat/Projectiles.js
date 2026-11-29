@@ -14,6 +14,11 @@ const _dir = new THREE.Vector3();
 const _desired = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 
+/**
+ * All projectiles in flight: a fixed pool of MAX_BOLTS laser bolts (reused round-robin), homing missiles and
+ * flak shells. step(dt) moves each one and tests it against ships and obstacles with a swept sphere (the
+ * segment travelled this tick against each target's radius), so fast bolts cannot tunnel through targets.
+ */
 export class ProjectileSystem {
   constructor(world) {
     this.world = world;
@@ -39,6 +44,7 @@ export class ProjectileSystem {
     this.missileGlowMat = new THREE.MeshBasicMaterial({ color: 0xffaa55, toneMapped: false });
   }
 
+  /** Shared additive material per (color, opacity), created on first use. */
   _mat(color, opacity) {
     const key = `${color}-${opacity}`;
     if (!this.materials.has(key)) {
@@ -50,6 +56,7 @@ export class ProjectileSystem {
     return this.materials.get(key);
   }
 
+  /** Fire a laser bolt: takes the next free pool slot (silently dropped if all 400 are in flight). */
   spawnBolt({ position, velocity, owner, team, damage, life, color }) {
     let b = null;
     for (let i = 0; i < MAX_BOLTS; i++) {
@@ -65,10 +72,12 @@ export class ProjectileSystem {
     b.mesh.quaternion.setFromUnitVectors(_z, _dir.copy(velocity).normalize());
   }
 
+  /** Fire a flak shell; it bursts within `fuse` m of a hostile or when its `life` (s) runs out. */
   spawnFlak({ position, velocity, owner, team, life, fuse, blast, damage }) {
     this.flak.push({ pos: position.clone(), vel: velocity.clone(), owner, team, life, fuse, blast, damage });
   }
 
+  /** Flak burst: damage to every hostile within `blast` m of its surface, falling linearly to 0 at the edge. */
   _detonateFlak(f) {
     const world = this.world;
     for (const s of world.ships) {
@@ -79,6 +88,7 @@ export class ProjectileSystem {
     world.events.emit('flakBurst', { position: f.pos.clone(), owner: f.owner });
   }
 
+  /** Launch a homing missile at `target`: ejected below and ahead of the owner with the owner's velocity. */
   spawnMissile({ position, owner, team, target }) {
     const g = new THREE.Group();
     g.add(new THREE.Mesh(this.missileGeo, this.missileMat));
@@ -91,6 +101,11 @@ export class ProjectileSystem {
     this.missiles.push({ mesh: g, pos: g.position, vel, owner, team, target, life: CONFIG.missile.life, trail: 0 });
   }
 
+  /**
+   * Advance all projectiles by dt s. Bolts: fly straight, hit the first ship (then obstacle) their path crosses.
+   * Flak: proximity fuse against hostiles, else the time fuse. Missiles: proportional navigation plus a small
+   * pursuit bias, lateral acceleration limited to turnRate·speed, proximity fuse `CONFIG.missile.fuse`.
+   */
   step(dt) {
     const world = this.world;
     for (const b of this.bolts) {
@@ -184,8 +199,10 @@ export class ProjectileSystem {
     }
   }
 
+  /** Return a bolt to the pool. */
   _kill(b) { b.active = false; b.mesh.visible = false; }
 
+  /** Remove every projectile (new scenario). */
   clear() {
     this._boltCursor = 0; // pool order affects collision order → reset for determinism
     for (const b of this.bolts) this._kill(b);

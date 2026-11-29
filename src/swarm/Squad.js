@@ -238,7 +238,10 @@ export class Squad {
     const kept = (c) => (T.commit && c.covered) || (T.newContact > 0 && 2 * c.nNew >= c.n);
     let use = cl.filter((c) => kept(c) || (c.n >= Math.max(T.minN, T.minShare * nLocusts) && c.tau <= T.horizon));
     // late (optional): a later group also qualifies once it is within `late` s of arriving (staggered attacks).
-    if (use.length) { const t0 = Math.min(...use.map((c) => c.tau)); use = use.filter((c) => kept(c) || c.tau - t0 <= T.overlap || c.tau <= (T.late ?? -Infinity)); }
+    if (use.length) {
+      const t0 = Math.min(...use.map((c) => c.tau));
+      use = use.filter((c) => kept(c) || c.tau - t0 <= T.overlap || c.tau <= (T.late ?? -Infinity));
+    }
     while (use.length >= 2 && N < T.minPerDisk * use.length) use = use.filter((c) => c !== use.reduce((a, b) => (b.wt < a.wt ? b : a)));
     if (use.length < 2) { this.screenAxes = []; return; }
     const spare = N - T.minPerDisk * use.length, W = use.reduce((s, c) => s + c.wt, 0);
@@ -418,7 +421,13 @@ export class Squad {
     for (const it of items) {
       let best = null, bc = -2;
       for (const c of cl) { const cd = c.u.dot(it.u) / c.u.length(); if (cd > bc) { bc = cd; best = c; } }
-      if (best && (bc > Math.SQRT1_2 || cl.length >= 3)) { best.u.addScaledVector(it.u, it.w); best.n++; best.nNew += it.isNew; best.minD = Math.min(best.minD, it.d); best.closing += it.closing; }
+      if (best && (bc > Math.SQRT1_2 || cl.length >= 3)) {
+        best.u.addScaledVector(it.u, it.w);
+        best.n++;
+        best.nNew += it.isNew;
+        best.minD = Math.min(best.minD, it.d);
+        best.closing += it.closing;
+      }
       else cl.push({ u: it.u.clone().multiplyScalar(it.w), n: 1, nNew: it.isNew, minD: it.d, closing: it.closing });
     }
     const drones = this.alive;
@@ -444,7 +453,16 @@ export class Squad {
         : this.splitThreat;
       this._threatSplit(cl, drones, items.length, { ...T, commit: this.splitCommit ?? false }); return;
     }
-    if (this.screenSplitRule === 'valueThreshold') { this._threatSplit(cl, drones, items.length, { ...this.splitThreat, minShare: 0, minN: this._valueThreshold(), overlap: Infinity, horizon: Infinity, newContact: 0, commit: this.splitCommit ?? true }); return; }
+    if (this.screenSplitRule === 'valueThreshold') {
+      this._threatSplit(
+        cl, drones, items.length,
+        {
+          ...this.splitThreat, minShare: 0, minN: this._valueThreshold(), overlap: Infinity,
+          horizon: Infinity, newContact: 0, commit: this.splitCommit ?? true
+        }
+      );
+      return;
+    }
     // Largest-remainder allocation proportional to cluster size, at least one drone each.
     const N = drones.length, tot = cl.reduce((s, c) => s + c.n, 0);
     const q = cl.map((c) => Math.max(1, Math.floor(N * c.n / tot)));
@@ -606,6 +624,9 @@ export class Squad {
     const alive = this.alive.length;
     return { alive, total: this.drones.length, order: this.order, label: ORDERS[this.order].label, formation: this.formation, engaged: this.assignments.size,
       autonomy: this.autonomy, override: this.overrideTimer, synced: this.synced, comms: this.net.mode, inflight: this.net.inflight.length,
-      proposal: this.proposal ? { order: this.proposal.order, label: ORDERS[this.proposal.order].label, remaining: Math.max(0, this.proposal.deadline - this.world.time) } : null };
+      proposal: this.proposal ? {
+        order: this.proposal.order, label: ORDERS[this.proposal.order].label,
+        remaining: Math.max(0, this.proposal.deadline - this.world.time)
+      } : null };
   }
 }

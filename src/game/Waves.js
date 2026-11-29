@@ -8,6 +8,7 @@ const _dir = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler();
 
+/** The combat scenario: waves of raiders, every third wave with a locust swarm, growing with the wave number. */
 export class Waves {
   constructor(game, difficulty) {
     this.game = game;
@@ -22,6 +23,7 @@ export class Waves {
   get area() { return { center: ORIGIN, radius: CONFIG.arenaRadius, label: 'combat area' }; }
   dispose() {}
 
+  /** Spawn pending (staggered) locust groups, then run the break → wave → cleared cycle. */
   step(dt) {
     const g = this.game, w = g.world;
     if (!g.player || !g.player.alive) return;
@@ -39,6 +41,7 @@ export class Waves {
     }
   }
 
+  /** Spawn the next wave 1.8–2.6 km ahead of the player within a random cone (CONFIG.waves). */
   spawnWave() {
     const g = this.game, rng = g.world.rng, cfg = CONFIG.waves;
     this.wave++;
