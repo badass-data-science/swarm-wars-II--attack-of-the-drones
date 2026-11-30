@@ -78,9 +78,11 @@ export class Squad {
     this.delayDecision = null; this._mapLatched = false;
     // Opening hold (FINDINGS §33): the adaptive automation's first decision, if it is an attack order, waits
     // this many s after it was first recommended (a screen order is never held). 0 = off.
-    this.openingHold = 0; this._openingT0 = null;
-    // openingHoldMode 1 (FINDINGS §34): hold only while no locust is in the picture within trackRange.
-    this.openingHoldMode = 0;
+    // Default since FINDINGS §34 (pre-registered, adopted by its decision rule): hold 6 s, mode 1, i.e. only
+    // while no locust is in the picture within trackRange. Before that it was 0 (off): Swarm Lab
+    // set=openingHold:0 reproduces earlier results.
+    this.openingHold = 6; this._openingT0 = null;
+    this.openingHoldMode = 1;
     // Tempo counters (FINDINGS §34), off by default. defendTriggerExtra: from defend, screen a swarm this many
     // m earlier. forwardEscort f: while the wing defends and ≥ 4 locusts are within trackRange, the first
     // ⌈f·N⌉ drones already take screen stations on the threat axis (the rest keep escorting).
@@ -649,12 +651,12 @@ export class Squad {
     const rec = this._recommend();
     if (!rec) return;
     if (this.autonomy === 'adaptive') {
+      // Opening hold: its clock starts when an attack is first recommended, even while decision 1 is held back.
+      const opening = this.openingHold > 0 && !this.autoDecisions && rec.order === 'attack' && !(this.openingHoldMode === 1 && this._swarmInSight());
+      if (opening && this._openingT0 === null) this._openingT0 = now;
       const dd = this.delayDecision;
       if (dd && this.autoDecisions + 1 === dd.k && now < dd.until - 0.01) return;   // decision k held back
-      if (this.openingHold > 0 && !this.autoDecisions && rec.order === 'attack' && !(this.openingHoldMode === 1 && this._swarmInSight())) {
-        if (this._openingT0 === null) this._openingT0 = now;
-        if (now < this._openingT0 + this.openingHold - 0.01) return;   // the opening attack waits
-      }
+      if (opening && now < this._openingT0 + this.openingHold - 0.01) return;   // the opening attack waits
       if (this.holdAdapt.enabled && this._opOrder && this.order === this._opOrder && rec.order !== this.order) this._reverted = { order: this.order, t: this.world.time };
       if (rec.order !== this.order) this._opOrder = null;
       if (rec.order === this.swarmResponse) this.screenAt = null;   // only the first swarm decision is shifted
