@@ -458,20 +458,24 @@ export function studyCounterfactual(game) {
 export function gameOpening(game) {
   const q = new URLSearchParams(location.search);
   const seeds = parseInt(q.get('seeds') || '2', 10), base = parseInt(q.get('seedBase') || '34000', 10);
-  const arms = (q.get('arms') || '0:0,6:1,6:2').split(',').map((a) => { const [h, m] = a.split(':').map(Number); return { h, m: m || 0 }; });
+  // arms h:mode[:lead]: opening hold h s in that mode, and optionally a dead-time compensation lead speed (m/s)
+  const arms = (q.get('arms') || '0:0,6:1,6:2').split(',').map((a) => { const [h, m, v] = a.split(':').map(Number); return { h, m: m || 0, v: v || 0 }; });
+  // comms (ideal | degraded | contested) and retask (re-tasking delay τ, s) apply to every arm (FINDINGS §37)
+  const comms = q.get('comms') || 'ideal', retask = parseFloat(q.get('retask') || '0');
   const W = parseInt(q.get('waves') || '3', 10), cap = parseFloat(q.get('cap') || '300');
   // trace=1: per-second samples [pilot damage so far, nearest raider m, mean drone distance m, raiders alive, wave,
   // drone hold-fire ticks so far],
   // raider kills and hold episodes, for tracing what a hold changes (FINDINGS §36)
   const trace = q.get('trace') === '1';
   if (q.has('difficulty')) game.setDifficulty(q.get('difficulty'));
-  game.settings.autonomy = 'adaptive'; game.settings.comms = 'ideal';
+  game.settings.autonomy = 'adaptive'; game.settings.comms = comms;
   const out = [];
   for (let i = 1; i <= seeds; i++) {
     for (const arm of arms) {
       game.startGame({ scenario: 'combat', wing: 8, overrides: { seed: base + i } });
       const w = game.world, sq = game.squad, p = game.player, sc = game.scenario;
       sq.openingHold = arm.h; sq.openingHoldMode = arm.m;
+      sq.retaskDelay = retask; sq.retaskLeadSpeed = arm.v;
       p.controller = new FighterAI({ world: w, skill: 0.6, rngKey: 'leader' });
       const dec = [];
       let last = sq.order, dmg = 0, holds = 0, wasHeld = false;
@@ -503,9 +507,9 @@ export function gameOpening(game) {
       }
       offA(); offD(); offK();
       out.push({
-        seed: base + i, h: arm.h, mode: arm.m, outcome: !p.alive ? 'loss' : sc.wave >= W && sc.state === 'break' ? 'cleared' : 'timeout',
+        seed: base + i, h: arm.h, mode: arm.m, lead: arm.v, outcome: !p.alive ? 'loss' : sc.wave >= W && sc.state === 'break' ? 'cleared' : 'timeout',
         time: +w.time.toFixed(2), leaderDamage: +dmg.toFixed(2), dronesLost: sq.drones.filter((d) => !d.alive).length,
-        wave: sc.wave, holds, decisions: dec, ...(trace ? { samples, kills, holdLog } : {}),
+        wave: sc.wave, holds, decisions: dec, retasks: sq.retasks, ...(trace ? { samples, kills, holdLog } : {}),
       });
     }
   }

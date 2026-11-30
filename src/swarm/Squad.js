@@ -85,6 +85,7 @@ export class Squad {
     // after a lull, as at the start of each of the game's waves).
     this.openingHold = 6; this._openingT0 = null;
     this.openingHoldMode = 1;
+    this.openingHoldRange = 1000; // m: mode 3 holds only while a raider is within this range (FINDINGS §37)
     // Tempo counters (FINDINGS §34), off by default. defendTriggerExtra: from defend, screen a swarm this many
     // m earlier. Caution: it raises the trigger only while defending, so the wing chatters between defend and
     // screen (FINDINGS §36); kept as is so §34–35 reproduce. For an earlier screen use retaskLeadSpeed. forwardEscort f: while the wing defends and ≥ 4 locusts are within trackRange, the first
@@ -636,6 +637,12 @@ export class Squad {
     return null;
   }
 
+  /** True if the automation's picture holds a raider (any non-locust hostile) within r m of the leader. */
+  _raiderWithin(r) {
+    const L = this.leader.position;
+    return this._picture(this.world.hostilesOf(this.leader.team)).some((h) => h.kind !== 'locust' && h.position.distanceTo(L) < r);
+  }
+
   /** True if the automation's picture holds at least `n` locusts within trackRange of the leader. */
   _swarmInSight(n = 1) {
     const L = this.leader.position;
@@ -671,8 +678,10 @@ export class Squad {
     if (!rec) return;
     if (this.autonomy === 'adaptive') {
       // Opening hold: its clock starts when an attack is first recommended, even while decision 1 is held back.
-      const fresh = !this.autoDecisions || (this.openingHoldMode === 2 && this.order === 'formUp');
-      const opening = this.openingHold > 0 && fresh && rec.order === 'attack' && !(this.openingHoldMode >= 1 && this._swarmInSight());
+      const fresh = !this.autoDecisions || (this.openingHoldMode >= 2 && this.order === 'formUp');
+      // mode 3: as mode 2, but only once the merge has begun (a raider within openingHoldRange)
+      const merged = this.openingHoldMode !== 3 || this._raiderWithin(this.openingHoldRange);
+      const opening = this.openingHold > 0 && fresh && merged && rec.order === 'attack' && !(this.openingHoldMode >= 1 && this._swarmInSight());
       if (opening && this._openingT0 === null) this._openingT0 = now;
       const dd = this.delayDecision;
       if (dd && this.autoDecisions + 1 === dd.k && now < dd.until - 0.01) return;   // decision k held back
