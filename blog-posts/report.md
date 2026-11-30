@@ -1,6 +1,16 @@
 # Swarm Wars II: A Research Testbed for Human Supervision of Drone Swarms — Full Report
 
-**Technical report.** Unclassified; all scenarios fictional; simulation results obtained with an AI proxy for the human operator. Covers the platform, the method and the findings through the seventh experimental batch (30 November 2026).
+**Technical report.** Unclassified; all scenarios fictional; simulation results obtained with an AI proxy for the human operator. Covers the platform, the method and the findings through the tenth experimental batch.
+
+| | |
+|---|---|
+| **Author** | [AUTHOR NAME] |
+| **Organization** | [ORGANIZATION] |
+| **Report number, version and date** | [REPORT NUMBER], [VERSION], [DATE] |
+| **Contact** | [CONTACT EMAIL] |
+| **Distribution** | [DISTRIBUTION STATEMENT] |
+| **Suggested citation** | [AUTHOR NAME]. *Swarm Wars II: A Research Testbed for Human Supervision of Drone Swarms — Full Report.* [ORGANIZATION] technical report [REPORT NUMBER], [DATE]. |
+| **Code license** | [LICENSE] |
 
 ## Executive Summary
 
@@ -16,7 +26,7 @@ The testbed combines five capabilities in one deterministic simulation:
 - **A human operator model.** A first-order G-tolerance model produces greyout and G-induced loss of consciousness, during which the pilot can neither fly nor command.
 - **A supervised drone wing.** Orders (attack, defend, form up, recall, screen), split screens against multi-direction attacks, a collision-avoidance safety layer, four levels of automation (manual, consent, veto, adaptive), and a command-and-control network with configurable range, latency, loss and mesh relay.
 - **The Swarm Lab.** A headless experiment engine that sweeps any registered parameter across paired seeds and performs counterfactual re-runs: the same engagement with one decision moved in time, one override removed or shortened, or each automation decision held back in turn.
-- **Study mode.** Counterbalanced human-participant protocols with fixed seeds, workload ratings, objective workload indices and complete, verifiable replays.
+- **Study mode.** Counterbalanced protocols for human-participant experiments, with fixed seeds, workload ratings, objective workload indices and complete, verifiable replays; such experiments remain an avenue for future investigation.
 
 Every engagement replays bit for bit, every agent draws on its own random stream, every result carries a fingerprint of the simulation source code, and continuous integration enforces tests, linting and static type checking on every change.
 
@@ -30,9 +40,9 @@ Every engagement replays bit for bit, every agent draws on its own random stream
 - **Override value depends on the operator, and counterfactual scoring measures it.** A trust record built from counterfactual re-runs picks per-operator override holds that match the hindsight optimum and beat the default.
 - **Decision tempo has a kinematic threshold.** A three-second delay of the swarm response costs about 10 points pooled across 786 engagements; acting earlier gains nothing. Reactions to a new threat from a quiet posture carry most of the cost of delay.
 - **Adversary adaptation can backfire.** Mid-course feints help the defender by 18–20 points; only an attacker that changes its plan before the defender observes it gains (+10.4 points), and it gains through timing: the half that splits off arrives as a late second wave from between two screen disks.
-- **The evidence changed the automation, and a transfer check bounded the change.** A pre-registered six-second hold on the automation's opening attack order, applied while no swarm is in sight, cut cost by 27.7 points and now serves as the default. In the game's own wave cycle the rule never acts, and a variant applied to every wave cost 15.3 points, because any hold leaves the drones behind a merge that the raiders time on their own schedule. Follow-up tests excluded raider number and skill as the reason. They traced most of the difference to the wing's posture while it waits: it escorts the pilot in the lab and sits in formation in the game. A laboratory finding needs a check in the full scenario before it generalizes.
+- **The evidence changed the automation, and a transfer check bounded the change.** A pre-registered six-second hold on the automation's opening attack order, applied while no swarm is in sight, cut cost by 27.7 points and now serves as the default. In the game's own wave cycle the rule never acts, and a variant applied to every wave cost 15.3 points, because any hold leaves the drones behind a merge that the raiders time on their own schedule. Follow-up tests excluded raider number and skill as the reason and traced the difference to how a fight begins. The hold repairs an expensive opening, with raiders already closing in when the wing first acts, provided the wing escorts the pilot while it waits; the game's waves never open that way. A laboratory finding needs a check in the full scenario before it generalizes.
 - **A late wing needs a consistent lead.** With degraded links and a 2 s re-tasking delay, a forward escort tied to the drones' current tasks could not act at all. Dead-time compensation acts on the order instead: it raises the screen trigger by the distance the swarm closes during the delay. In a pre-registered test it cut the engagement cost by 95.5 points and pilot losses from 53% to 12%. In the game's own waves it cut cost by 17.6 points, and the automation now applies it by default whenever a re-tasking delay exists.
-- **An order-dependent threshold made the automation chatter.** An "earlier trigger" tested in two earlier batches applied only under one order. It made the wing switch back and forth up to 200 times per engagement, so its small reported gains measured the chattering, not an earlier screen. This report corrects both results. A later audit of all decision logs found milder chatter in the swarm trigger itself, in 6–12% of three-direction engagements; hysteresis removes it.
+- **An order-dependent threshold made the automation chatter.** An "earlier trigger" tested in two earlier batches applied only under one order. It made the wing switch back and forth up to 200 times per engagement, so its small reported gains measured the chattering, not an earlier screen. This report corrects both results. A later audit of all decision logs found milder chatter in the swarm trigger itself, in 3–12% of three-direction engagements. Hysteresis removes it; a pre-registered non-inferiority test over 2,000 engagements bounded its cost below three points, and the automation now uses it by default.
 - **A geometric detector counters the early split.** A rule that gives a disk to any bearing cluster appearing off every known axis cut the cost of an attacker's early split by 4.6 points on 960 fresh engagements, without false alarms in ordinary attacks. It now forms part of the default threat-aware split.
 
 ### Recommendations
@@ -383,7 +393,18 @@ Mechanism logs located the gain: the pilot's damage from raiders fell from 35.9 
 - **A merge already under way.** A hold that applies only while a raider lies within 1 km never started in 400 game runs. In the lab it erased the gain (+32.3 and +35.1 points against the default), because the lab's gain comes from holding while the raiders approach from afar.
 - **The wing's posture during the hold.** In the lab the wing starts in its escort order, so it escorts the pilot while the hold runs; in the game a per-wave hold leaves it in formation. A per-wave hold that orders the escort while it runs cut the per-wave hold's cost by 13.0 [−24.9, −1.1] points. It still did not beat attacking at once (+8.8 [−2.2, +19.7] against no hold), so the default did not change (Figure 13).
 
-Posture therefore explains most of the harm, and the rest lies in how a fight begins, which the program has not yet traced. That includes the wing's starting order and the pilot's heading and speed.
+Posture therefore explains most of the harm. The tenth batch traced the rest to how a fight begins. Two new laboratory options made the lab's opening game-like: a starting order of form up instead of defend, and raiders that appear 3 s after the start, once the wing has formed up, rather than at the start. A pre-registered test crossed both factors against three raiders of the game's first-wave skill, on 400 seeds per cell:
+
+| Start, raider arrival | No-hold cost J(10) | Hold in formation | Hold escorting |
+|---|---|---|---|
+| Escorting, raiders at the start (the lab's default) | 33.0 | −21.9 [−26.9, −17.0] | −21.9 (the wing already escorts) |
+| In formation, raiders at the start | 33.0 | +6.3 [+0.0, +12.6] | −21.8 [−26.9, −16.8] |
+| Escorting, raiders 3 s in (the wing forms up first) | 7.0 | +12.0 [+8.8, +15.1] | −1.5 [−3.6, +0.5] |
+| In formation, raiders 3 s in (the game's sequence) | 6.0 | +13.2 [+10.2, +16.1] | −0.3 [−2.1, +1.4] |
+
+The primary hypothesis held: starting in formation worsened the hold's effect by 14.7 [+10.2, +19.3] points. With raiders inbound from the start, the posture during the hold decides its sign: escorting gains 22 points, and waiting in formation loses 6. The opening decides whether a hold can help at all. When the raiders appear after the wing has formed up, the engagement costs only 6–7 points even without a hold, an escort hold has nothing to win, and a hold in formation still costs 12–13 points. The game results match this pattern: a hold in formation hurts, and an escort hold breaks about even.
+
+The account of the opening hold therefore closes as follows. The hold repairs an expensive opening that exists only when raiders already close in at the moment the wing first acts; the game's waves never present that opening. The default hold remains, because it helps where that opening occurs and never acts where it does not. Why that opening costs so much without a hold remains untraced; the leading candidate concerns where the drones start relative to the pilot while the raiders close in.
 
 ![Figure 12. Share of game runs with pilot damage in each second after the first attack recommendation.](images/fig-merge.png)
 
@@ -413,7 +434,9 @@ A follow-up made the wing late on purpose, with degraded links and a 2 s re-task
 
 The cause lies in the swarm trigger itself. The wing screens while four or more locusts lie within 1.8 km and attacks otherwise, so a count that hovers near four, or a gap between staggered groups, flips the order back and forth. The dead-time lead did not chatter (0.5%) because it applies under every order.
 
-A pre-registered fix added hysteresis: once screening, the wing keeps screening while any locust lies within the trigger range plus 300 m. On 200 fresh engagements per scenario, it removed the chatter in all four scenarios tested and cut decisions per engagement by about a quarter (Figure 15). Its effect on cost ranged from −1.9 to +0.8 points, none significant. The pre-registered primary, however, required the pooled three-direction cost difference to stay below +3 points at the upper end of its interval, and it reached +4.0 (estimate +0.2), driven by the heavy tails of the staggered scenario. By the decision rule the fix remains off until a larger non-inferiority test bounds its cost.
+A pre-registered fix added hysteresis: once screening, the wing keeps screening while any locust lies within the trigger range plus 300 m. On 200 fresh engagements per scenario, it removed the chatter in all four scenarios tested and cut decisions per engagement by about a quarter (Figure 15). Its effect on cost ranged from −1.9 to +0.8 points, none significant. The pre-registered primary, however, required the pooled three-direction cost difference to stay below +3 points at the upper end of its interval, and it reached +4.0 (estimate +0.2), driven by the heavy tails of the staggered scenario. By the decision rule the fix remained off pending a larger test.
+
+The tenth batch ran that test on fresh seeds: 1,000 engagements in each three-direction scenario and 400 in each of the other two. Chatter fell from 3.0% and 9.5% of engagements to none, and decisions per engagement fell by a quarter. The pooled three-direction cost difference came to −1.6 [−3.4, +0.3] points over 2,000 engagements, inside the 3-point margin, and the other scenarios showed no cost (+0.3 and −0.0). Drone losses fell slightly (−0.07 per engagement). By the pre-registered decision rule the automation now uses the hysteresis by default. HYSTERESIS_GAME_CHECK
 
 ![Figure 15. Share of engagements in which the automation chatters, with and without hysteresis on the swarm trigger.](images/fig-chatter.png)
 
@@ -423,7 +446,7 @@ A pre-registered fix added hysteresis: once screening, the wing keeps screening 
 
 - **Shared randomness manufactured an effect.** A single shared random stream made communications conditions appear to differ (90% against 50% wins). Per-agent streams eliminated the difference. Any new stochastic component now receives its own stream.
 - **Replication failures carry information.** Several leads failed to replicate on fresh seeds: an apparent advantage of a four-band drone-value rule at λ = 30, a 24-point gain from a 3 s opening hold, an apparent harm from the anticipatory operator, and the size of the early-split effect. The program reports each failure and revises its estimates.
-- **Laboratory geometry may not transfer.** The opening hold, confirmed in the Swarm Lab's engagements, never acted in the game's wave cycle and hurt when extended to every wave. Adopted rules now receive a check in the game's full scenario, flown by the AI pilot.
+- **Laboratory structure may not transfer.** The opening hold, confirmed in the Swarm Lab's engagements, never acted in the game's wave cycle and hurt when extended to every wave, because the two open differently. Adopted rules now receive a check in the game's full scenario, flown by the AI pilot.
 - **Premises need the same scrutiny as results.** An explanation of the lab–game difference in the opening hold rested on the belief that the lab's raiders start in contact. Reading the scenario code showed that they start 2.6 km away. The program corrected the explanation and tested alternatives before proposing any rule.
 - **Decision logs catch flawed arms.** Counting order changes and re-tasks exposed an experimental arm that made the automation chatter, two batches after it first ran. The program corrected the affected findings in place and now reports these counts with every comparison of automation rules.
 - **Small samples mislead trust policies.** A trust policy chosen from 80 training engagements did no better than ignoring the simulated operators; with 400 engagements per operator, the same method became calibrated.
@@ -448,6 +471,7 @@ A pre-registered fix added hysteresis: once screening, the wing keeps screening 
 - **Invest in speed where the threat's kinematics demand it.** Faster decisions pay only up to a threshold set by the threat's closing geometry. Beyond it, speed has no value.
 - **Map criticality before optimizing tempo.** Most decisions tolerate delay; reactions to a new threat from a quiet posture do not. Sensing, communications and automation investments should target those transitions.
 - **Compensate known dead time with a consistent lead.** Where links or re-tasking slow the wing, triggering the protective response earlier by the closing speed times the delay recovered half the engagement cost in the laboratory and 17.6 points in the game's waves. The lead must apply under every order; a lead that applies under only one order makes the automation oscillate.
+- **Give every order threshold hysteresis.** A threshold that the situation can hover around reverses orders repeatedly. Making the protective posture harder to leave than to enter removed the oscillation at no measurable cost.
 - **Expect adaptive adversaries to pay for re-planning.** Against a fast-cycling defender, mid-course deception cost the attacker. The dangerous adversary acts before the defender observes.
 
 ### 5.4 For test and evaluation
@@ -477,9 +501,9 @@ The testbed exists to study the structure of human–swarm supervision problems.
 - **Pre-registration arrived partway through.** The early findings (orders, screening, flak, screen depth, the safety layer and the first split-screen studies) predate the pre-registration file. Large effect sizes and later replications support most of them, but they lack a registered analysis plan.
 - **Choice of cost metric.** J(10) values one drone at ten pilot damage points. Any ranking that rests on the trade-off between pilot risk and attrition can change with that weight. The report gives break-even values where it can.
 - **Mechanism claims.** Where the report explains why an effect occurs (for example, why the opening hold reduces raider damage, or why the early split hurts), it relies on aggregate diagnostics rather than full traces of every agent. Such explanations remain hypotheses until tested directly, and the report marks them accordingly.
-- **Scenario structure.** The Swarm Lab's engagements begin with the wing escorting and the first decision an attack, while the game's waves begin with the wing in formation after a lull. A premise about lab geometry stated in an earlier draft of this analysis (raiders in contact) proved false on inspection. The opening hold showed that a rule can help in one structure and do nothing or harm in the other, so findings from one structure need a check in the other before they generalize.
+- **Scenario structure.** The Swarm Lab's default engagements open with raiders already inbound while the wing escorts the pilot; the game's waves open after the wing has formed up. The opening hold showed that a rule can help in one structure and do nothing, or harm, in the other, so findings from one structure need a check in the other before they generalize.
 - **Errors in experimental arms.** One counter, tested in two batches, contained a design flaw: its trigger depended on the current order. The flaw surfaced only when a later study ran a consistent version. The program corrected both findings. Separately, an explanation of the opening hold's lab–game difference rested on a false premise about the lab's geometry until a later check exposed it. Other arms and explanations may contain defects that no later study has yet exposed.
-- **Evolving defaults.** The platform adopted several findings as defaults over time (flak, screen depth, the safety layer, the new-contact rule, the opening hold, the new-axis detector, dead-time compensation). Each result ran under the defaults of its day; the provenance fingerprint and explicit settings reproduce it, but comparisons across sections require care.
+- **Evolving defaults.** The platform adopted several findings as defaults over time (flak, screen depth, the safety layer, the new-contact rule, the opening hold, the new-axis detector, dead-time compensation, swarm-trigger hysteresis). Each result ran under the defaults of its day; the provenance fingerprint and explicit settings reproduce it, but comparisons across sections require care.
 
 ### 6.3 External validity: from simulation to people and systems
 
@@ -491,8 +515,8 @@ The testbed exists to study the structure of human–swarm supervision problems.
 ## 7. Future Work
 
 - **Human-participant studies.** Studies with human participants remain an avenue for future investigation. They would test whether human operators reproduce the simulated operators' behavior, which value they place on a drone, and the human side of the decision loop: orientation shaped by values, workload as a drag on the loop, and G-LOC as a loop breaker.
-- **The opening hold in operational context.** Trace the rest of the lab–game difference, which lies in how a fight begins: the wing's starting order and the pilot's heading and speed.
-- **Hysteresis on the swarm trigger.** Run a larger non-inferiority test, about 1,000 staggered engagements, to decide whether to adopt the fix that removes the remaining chatter.
+- **The cost of the laboratory's opening.** Trace why an engagement that opens with raiders already inbound costs five times as much without a hold as one that opens after the wing forms up.
+- **Broader scenarios and validation.** Extend the scenarios to multiple crewed aircraft, heterogeneous drones and mission objectives beyond survival, and calibrate selected results against established combat models or live data, with an independent team reproducing key findings.
 - **Richer tasking and learned policies.** Per-drone targets and sectors should make communications matter more; optimized policies may outperform hand-written rules.
 
 ## Appendix A. Glossary

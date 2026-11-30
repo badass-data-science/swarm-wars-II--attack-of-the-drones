@@ -2002,7 +2002,21 @@ on neglect benevolence in human–swarm control.
   scenarios; ΔJ(10) +0.8, −0.3, −1.9, −0.1; pooled three-axis +0.2 [−3.5, +4.0], non-inferiority margin
   +3 not met; H stays 0.
 
-### 7.10 Next
+### 7.10 Follow-ups (FINDINGS §38; tenth batch, 2026-11-30)
 
-How the fight begins as the remaining lab–game difference for the hold; a larger non-inferiority test of
-swarm-trigger hysteresis; the human-side hypotheses H7–H9 with participants.
+- *Models:* Swarm Lab `startOrder` (0 defend, 1 formUp: the adaptive wing's initial order) and
+  `raiderDelay` d (raiders spawned at t = d at their original offset from the leader; same RNG draws).
+  Default `Squad.swarmExit` = 300 m (was 0): in screen, swarmNow also while ≥ 1 locust within
+  R_trig + 300 m. `set=swarmExit:0` reproduces earlier results.
+- *S10a (3 raiders, skill 0.37, 8 drones, seeds 46001–46400):* hold 6 s − none, mode 2 / mode 4 —
+  defend, d 0: −21.9 / −21.9; formUp, d 0: +6.3 / −21.8; defend, d 3: +12.0 / −1.5; formUp, d 3: +13.2 /
+  −0.3. No-hold J(10) 33.0 (d 0), 7.0 / 6.0 (d 3). Start-order contrast +14.7 [+10.2, +19.3] (confirmed);
+  delay +20.4 [+15.8, +24.9]; interaction −27.0 [−36.1, −17.9].
+- *S10b (three-axis seeds 47001–48000; others 47001–47400):* chattering 3.0 → 0%, 9.5 → 0%, 0.5 → 0%,
+  2.0 → 0%; ΔJ(10) −0.3, −2.9, +0.3, −0.0; pooled three-axis −1.6 [−3.4, +0.3] (non-inferiority met);
+  adopted.
+
+### 7.11 Next
+
+Why the lab's default opening is costly without a hold; the human-side hypotheses H7–H9, an avenue for
+future investigation with participants.

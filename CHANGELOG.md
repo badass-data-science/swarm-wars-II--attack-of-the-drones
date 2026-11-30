@@ -5,12 +5,14 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 ## 2026-11-30
 
 ### Changed
+- Swarm-trigger hysteresis is on by default (`Squad.swarmExit` 300 m). Once screening, the wing keeps screening while any locust lies within the trigger range plus 300 m, which removes rapid attack–screen switching against multi-direction attacks. Non-inferiority was confirmed over 2,000 fights (docs/FINDINGS.md section 38). Swarm Lab `set=swarmExit:0` reproduces earlier results.
 - The threat-aware and value split rules now use the new-axis detector by default. A bearing cluster that appears more than 45° from every cluster present at the wing's first split gets its own disk, and these rules allow 4 bearing clusters instead of 3. Swarm Lab `set=splitNewAxis:0,maxAxes:3` reproduces earlier results. The game's split screen is off by default; the revealed drone-value protocol's value rule uses the detector. Pre-registered and replicated in docs/FINDINGS.md section 37.
 - Dead-time compensation is on by default (`CONFIG.retask.leadSpeed` 230 m/s). It acts only when a re-tasking delay is set, which is off by default, so default runs are unchanged. Confirmed in the lab (section 36) and in the game's waves (section 37). `set=retaskLead:0` reproduces earlier results with a delay.
 - The wing's adaptive automation now holds its opening attack order 6 s while no locust swarm is in sight (`Squad.openingHold` 6, `openingHoldMode` 1). It acts when the wing's first decision in an engagement is an attack (Swarm Lab, study trials); in the game's normal wave cycle the wing forms up first and the hold never comes into play (docs/FINDINGS.md section 35). Pre-registered and confirmed in docs/FINDINGS.md section 34 (−27.7 damage-plus-drones points in the late-swarm fight, −32.7 against raiders alone; fights that open with a swarm in sight are unchanged). Swarm Lab `set=openingHold:0` reproduces earlier results exactly.
 - Type checking: all 141 recorded TypeScript errors in the JavaScript were fixed (JSDoc types; `src/globals.d.ts` declares the debug hooks on `window`), so `tests/tsc-baseline.txt` is empty and any type error now fails the Lint workflow. Behaviour unchanged (syntax trees identical except two equivalent edits; Swarm Lab outputs byte-identical).
 
 ### Added
+- Follow-up studies in docs/FINDINGS.md section 38 (pre-registered): how a fight begins explains the opening hold's lab–game difference, and hysteresis on the swarm trigger is non-inferior and was adopted. Swarm Lab `startOrder` and `raiderDelay`; `gameOpening` `exit`; `analysis/followups_s10.py`. `blog-posts/build_pdf.sh` renders the white paper and report to PDF (pandoc + XeLaTeX).
 - Follow-up studies in docs/FINDINGS.md section 37 (pre-registered):
   - **Lab–game hold bridge:** raider number and skill do not explain the reversal.
   - **Range-keyed hold (mode 3):** never acts in the game and loses the lab gain.
