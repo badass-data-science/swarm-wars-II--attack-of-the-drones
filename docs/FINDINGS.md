@@ -59,6 +59,12 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 | 49 | Holding each wave's attack hurts in the game because the hold puts the drones behind the merge. Raiders reach the pilot 5–8 s after the attack call whatever the wing does, and even a 2 s hold costs as much as 6 s | Descriptive, 1,600 game runs: pilot damage in the 30 s after the first hold in 283/400 runs against 43/400 with no hold; 2 / 4 / 6 s hold − none +13.6 / +14.3 / +15.3 |
 | 50 | A detector that gives a disk to a bearing cluster appearing off every known axis finds the early split's late half in 71% of fights and does no harm elsewhere, but its gain is not significant; it stays off | Pre-registered primary failed: ΔJ(10) −4.1 [−9.8, +1.7]; against 4 axes alone, Δdamage −4.4 [−8.5, −0.2]; misfire checks −1.1, −0.2 |
 | 51 | For a late wing (degraded comms, 2 s re-tasking), triggering the screen earlier by v·τ at every order (dead-time compensation) halves the engagement cost; the effect saturates at the locusts' boost speed | Pre-registered, confirmed: v = 230 m/s ΔJ(10) −95.5 [−103.2, −87.8], pilots saved/lost 177/13; v = 115 −50.0; v = 350 −93.4 |
+| 52 | The opening hold helps in the lab whatever the raiders' number or skill; the game's reversal is not about force ratio. Section 35–36's "raiders start in contact" explanation was wrong: lab raiders start about 2.6 km away | Raiders only, hold 6 s − none: −22.1 to −40.7 in all four cells (3 or 6 raiders × skill 0.37 or 0.6) |
+| 53 | Holding only once a raider is within 1 km (mode 3) never acts in the game and loses the lab gain | Game identical 400/400; lab mode 3 − mode 1 +32.3 (late swarm), +35.1 (raiders only) |
+| 54 | Escorting the pilot during a per-wave hold (mode 4) removes most of the hold's harm in the game but still does not beat no hold; the default is unchanged | Mode 4 − mode 2 −13.0 [−24.9, −1.1]; mode 4 − none +8.8 [−2.2, +19.7] (primary failed) |
+| 55 | The new-axis detector replicates against the early split without misfires; adopted for the threat-aware and value split rules | Pre-registered, confirmed: ΔJ(10) −4.6 [−7.7, −1.5] (960 fights); pooled with section 36 −4.5 [−7.2, −1.8] |
+| 56 | Dead-time compensation also works in the game's own waves with degraded comms and a 2 s re-tasking delay; adopted (230 m/s, acts only with a delay) | Pre-registered, confirmed: ΔJ(10) −17.6 [−23.7, −11.5], pilots saved/lost 22/4 (p = 0.0005) |
+| 57 | Chatter audit: the swarm trigger chatters between attack and screen against three-direction attacks with raiders (6–12% of fights); hysteresis removes it at no measurable cost, but the pre-registered non-inferiority margin was not met, so it stays off | Chattering fights 6.0% → 0%, 7.0% → 0%; pooled ΔJ(10) +0.2 [−3.5, +4.0] (margin +3) |
 
 ## How the experiments were run
 
@@ -543,7 +549,7 @@ A re-tasking delay raises c, so it should push toward longer holds. The data agr
 
 ### What it means
 
-- **For design:** if drones need time to re-task, the automation should trigger earlier by that time × the threat's closing speed. The trigger lead is in the code (`CONFIG.retask.leadSpeed`, off by default); re-tasking delays are off by default too.
+- **For design:** if drones need time to re-task, the automation should trigger earlier by that time × the threat's closing speed. The trigger lead is in the code (`CONFIG.retask.leadSpeed`, on at 230 m/s since section 37); re-tasking delays are off by default, so it acts only when one is set.
 - **For the hold time:** no single value suits every operator. 20 s (the current default) is right for operators whose orders have a purpose; erratic overrides need short holds. That argues for a hold that adapts to how reliable the operator's overrides have been, which links directly to the trust-calibration experiment.
 - **Caveats:** the three operators are simple caricatures, the scenario has one swarm phase, and many cells were compared. The pre-planned questions (effect of τ, hold slope per operator, lead compensation) are the ones to rely on.
 
@@ -1612,8 +1618,8 @@ A new devtest (`gameOpening`) runs the game's own combat scenario (`Waves.js`, n
 | 6 s, mode 1 (section 34's default) | 78.9 | 8.5% | 52.2% | 0 |
 | 6 s, mode 2 (also each attack after a form-up) | 94.2 | 8.8% | 44.0% | 2.0 |
 
-- **The adopted default never acts in the game:** identical to no hold in 400 of 400 runs. The game starts with no hostile in sight, so the automation's first decision is form up, and the hold applies only to a first decision that is an attack. Section 34's gain holds for engagements that open with raiders in contact, as in the Swarm Lab and the study protocols, not for the game's wave cycle.
-- **Primary: not confirmed, reversed.** Holding every attack that follows a form-up cost the wing +15.3 [+3.9, +26.7] (pilot damage +14.2, wave 3 cleared 8 points less often). By the pre-registered rule the default stays mode 1. In the game, raiders spawn 1.8–2.6 km away rather than in contact, so a hold mostly delays the drones' attack; why it helps in the lab but hurts here was not traced.
+- **The adopted default never acts in the game:** identical to no hold in 400 of 400 runs. The game starts with no hostile in sight, so the automation's first decision is form up, and the hold applies only to a first decision that is an attack. Section 34's gain holds where the fight's first decision is an attack, as in the Swarm Lab and the study protocols, not in the game's wave cycle. *Corrected in section 37: an earlier version said the lab's raiders open "in contact". In fact they start about 2.6 km away, as in the game.*
+- **Primary: not confirmed, reversed.** Holding every attack that follows a form-up cost the wing +15.3 [+3.9, +26.7] (pilot damage +14.2, wave 3 cleared 8 points less often). By the pre-registered rule the default stays mode 1. In the game, raiders spawn 1.8–2.6 km away, so a hold mostly delays the drones' attack. Sections 36 and 37 trace why the hold helps in the lab but hurts here.
 - **A lesson about transfer:** a rule confirmed in the lab's engagement geometry can be inert or harmful in the full scenario. Checking adopted rules in the game's own scenario is now part of the method (`?devtest=gameOpening`).
 
 ### S7b. How the early split hurts: a late, thinly covered half (descriptive)
@@ -1663,7 +1669,11 @@ Section 35's game harness, now with a per-second trace (`?devtest=gameOpening&tr
 - **P3 (the excess accrues after the hold): confirmed.** The extra damage arrives 5–10 s after the hold begins, in the merge: +13.9 [+10.6, +17.2] in the 30 s after a 2 s hold, and nothing later (+0.2 [−10.7, +11.0]). Only the 6 s hold adds damage during the hold itself (+3.7).
 - **P4 (cost rises with hold length): not confirmed.** The dose-response is flat: a 2 s hold costs as much as a 6 s one.
 - **Mechanism:** the raiders' approach does not depend on the wing. In every arm the nearest raider passes the pilot about 8 s after the attack call: 2.1 km, 1.3 km at 3 s, 0.55 km at 6 s, and 0.17 km at 8 s. Without a hold the drones are in attack mode when the raiders arrive. Only 43 runs take pilot damage in that window, and drones kill 2.0 raiders in the first 10 s. With a hold the drones are still in formation, or only just turning, when the raiders reach gun range. Pilot damage then occurs in about 280 runs, the drones kill 1.1–1.8 raiders in the first 10 s, and their shots are withheld because the pilot is in the line of fire. This is five times as often after a 2 s hold (31 ticks in the first 12 s against 6). Any hold that ends after the raiders reach gun range at about 5 s costs the same, which explains the flat dose-response.
-- **Why the lab differs:** in the Swarm Lab's raider fights the raiders start in contact, so the merge has already begun and the hold keeps the drones near the pilot as close escorts (section 34). In the game they start 1.8–2.6 km out, so the hold only delays the wing's entry into a merge that comes on the raiders' schedule. **Implication:** the hold's value depends on whether the merge has begun when the attack is first recommended. A rule based on raider range, holding only once raiders are inside gun range, would follow from this trace. It has not been tested, and none is proposed until it is.
+- **Why the lab differs (corrected in section 37):** this section first said that the lab's raiders start in contact. That is wrong: they start about 2.6 km from the pilot, much as in the game. Section 37 found two things:
+  - raider number and skill do not explain the difference;
+  - what the wing does during the hold explains part of it. In the lab the wing starts in defend and escorts the pilot while the hold runs; in the game it sits in form-up.
+
+  A range-keyed hold, which the original explanation suggested, never acted in the game and lost the lab gain (section 37).
 
 ### S8b. A detector for the early split's late half: it fires, but its gain is not significant
 
@@ -1696,6 +1706,102 @@ Section 35's late wing: swarm only, degraded comms, re-tasking delay τ = 2 s. D
 - **It exposes a flaw in sections 34 and 35.** The "earlier trigger" there (`defendTriggerExtra` 700) raised the trigger only while the order was defend. The automation screened at 2500 m and returned to defend once screening (trigger back to 1800 m), then screened again, until the swarm came inside 1800 m. That made 157 order changes and 735 re-tasks per fight in section 35, and about 200 order changes in section 34, against about 3 with no counter. A trigger with this asymmetry inverts hysteresis and makes the automation chatter. The same 700 m applied at every order gains −93.4, not −4.1.
 - **Design lesson:** a counter to a slow loop must act on the order and be consistent across orders. Trigger thresholds that differ by order need hysteresis in the stable direction: harder to leave the screen than to enter it. Otherwise the automation switches orders faster than the drones can re-task. Section 15 found the cost of the opposite case, screening early with no delay: +18 to +23. The lead belongs only where there is a delay to make up for, which v·τ does by construction.
 
+## 37. Follow-ups: what makes the hold help, a range-keyed hold, the new-axis detector replicated, dead-time compensation in the game, and a chatter audit
+
+Pre-registered in `docs/PREREGISTRATION.md` (ninth batch and its addendum, 2026-11-30) before any of these seeds were run; `analysis/followups_s9.py`. J(10) = pilot damage + 10 · drones lost; negative differences favour the first-named arm. Two rules became defaults (S9b, S9c). Three were not adopted (S9a, S9e, S9f).
+
+**A correction found while planning.** Sections 35 and 36 explained the opening hold's lab gain by the raiders "starting in contact" in the Swarm Lab. They do not: the lab places the pilot at z = 800 m and the raiders about 1.8 km beyond, roughly 2.6 km apart, which is comparable to the game's 1.8–2.6 km. Both sections now carry a correction.
+
+### S9a. Neither force ratio nor skill explains the lab–game difference, and a range-keyed hold fails
+
+**Part 1 (Swarm Lab, raiders only, 8 drones, seeds 39001–39200 per cell).** The game's wave 1 has 3 raiders at skill 0.37; the lab uses 4–6 at 0.6.
+
+| Raiders, skill | No-hold J(10) | Hold 6 s − none |
+|---|---|---|
+| 3, 0.37 (as the game's wave 1) | 29.6 | −22.1 [−28.0, −16.2] |
+| 3, 0.6 | 37.0 | −25.7 [−32.9, −18.5] |
+| 6, 0.37 | 56.0 | −35.9 [−44.0, −27.8] |
+| 6, 0.6 | 68.9 | −40.7 [−50.4, −31.0] |
+
+- **The prediction failed.** The hold helps in every cell, including the one that matches the game's wave 1. It helps more against more raiders (main effect −14.4 [−22.3, −6.6]), and skill hardly matters (−4.2 [−12.1, +3.6]; interaction −1.2).
+
+**Part 2: the range-keyed hold** (`openingHoldMode` 3: as mode 2, but only while a raider lies within 1000 m).
+
+- **Game (seeds 42001–42400):** identical to mode 1 and to no hold in 400 of 400 runs, with no hold ever starting. When the attack is recommended at a wave's start, the raiders are still far out. **Primary: not confirmed** (ΔJ = 0).
+- **Swarm Lab (seeds 42401–42600):** mode 3 − mode 1 **+32.3** [+14.7, +49.8] in the late swarm and **+35.1** [+26.0, +44.2] against raiders only. Mode 3 removes the lab gain, because the lab gain comes from holding while the raiders approach from 2.6 km. The decision rule keeps mode 1.
+
+### S9e (addendum). The wing's posture during the hold explains part of the difference
+
+At the lab's first decision the wing is in defend, its starting order, so it escorts the pilot while the hold runs. In the game a per-wave hold (mode 2) follows a form-up, so the wing sits in formation. Mode 4 times the hold as mode 2 but orders defend while the hold runs. Game seeds 43001–43400:
+
+| Arm | J(10) | Pilot lost | Wave 3 cleared |
+|---|---|---|---|
+| No hold | 71.9 | 9.5% | 55.2% |
+| 6 s, mode 2 (form-up during the hold) | 93.6 | 9.2% | 47.2% |
+| 6 s, mode 4 (escort during the hold) | 80.6 | 7.8% | 53.5% |
+
+- **Escorting removes most of the harm:** mode 4 − mode 2 **−13.0** [−24.9, −1.1]. This replicates the per-wave hold's cost (mode 2 − none +21.7 [+10.2, +33.3]; +15.3 in section 35).
+- **But it does not make the hold pay in the game. Primary not confirmed:** mode 4 − no hold +8.8 [−2.2, +19.7]. In the lab, mode 4 is identical to mode 1 (200 of 200 in both checks), as expected. The default stays mode 1.
+- **Interpretation:** what the wing does while it waits matters as much as the wait itself. A wing in formation trails the merge (section 36). An escorting wing meets it near the pilot and recovers most of the loss, but in the game's waves attacking at once remains at least as good. The rest of the lab–game difference is not raider number or skill (S9a) and was not traced. The candidates are how the fight begins: the lab starts with the wing in defend and the pilot flying at 60 m/s toward the raiders, while the game's waves begin after a lull, with the pilot manoeuvring.
+
+### S9b. The new-axis detector replicates and is adopted
+
+Section 36's detector (a bearing cluster more than 45° from every cluster present at the first split, nearest locust beyond 1000 m, with 4 axes) against the early split on fresh seeds 38001–38960.
+
+- **Primary: confirmed.** ΔJ(10) **−4.6 [−7.7, −1.5]** (960 fights; pilot damage −5.8 [−8.8, −2.8]). The rule fired in 705 of 960 fights. Pooled with section 36 (1,280 fights): −4.5 [−7.2, −1.8].
+- **No misfires:** no feint −1.3 [−4.4, +1.8]; staggered 5 s +0.1 [−1.7, +1.9]. Both upper limits lie below +3.
+- **Adopted by the decision rule:**
+  - `Squad.splitThreat.newAxis` = 45, and the split allows 4 bearing clusters (`Squad.axesCap`) for the threat-aware and value rules; the proportional split keeps 3.
+  - Swarm Lab `set=splitNewAxis:0,maxAxes:3` reproduces earlier results exactly (checked against the saved outputs; only the spectate links differ).
+  - The game's split screen is off by default, so the normal game is unchanged. The revealed drone-value protocol's value rule now uses the detector.
+
+### S9c. Dead-time compensation works in the game's own waves and is adopted
+
+The game's combat scenario (`?devtest=gameOpening`) with degraded comms and τ = 2 s, from the start to wave 3 (the first swarm wave), default hold. Seeds 40001–40400.
+
+| Lead speed | J(10) | Pilot lost | Wave 3 cleared |
+|---|---|---|---|
+| 0 | 130.0 | 16.8% | 40.2% |
+| 230 m/s | 112.4 | 12.2% | 46.0% |
+
+- **Primary: confirmed.** ΔJ(10) **−17.6 [−23.7, −11.5]**, pilots saved/lost 22/4 (p = 0.0005). The gain is smaller than in the lab's swarm-only fight (−95.5, section 36) because the game's waves are mostly raiders, where the swarm trigger does not act.
+- **Adopted by the decision rule:** `CONFIG.retask.leadSpeed` = 230 m/s. It moves the trigger by 230 m/s × τ and so acts only when a re-tasking delay is set. Re-tasking delays are off by default, so default runs are unchanged. `set=retaskLead:0` reproduces earlier results with a delay.
+
+### S9d. Chatter audit: the swarm trigger chatters against three-direction attacks
+
+Decision logs (`?mech=1`) under default settings, seeds 41001–41200. A flip-flop is a decision a → b followed by b → a within 5 s; a fight chatters if it has three or more flip-flops.
+
+| Scenario | Decisions per fight | Flip-flops per fight | Chattering fights | Main transition |
+|---|---|---|---|---|
+| Late swarm | 2.8 | 0.04 | 0.0% | attack ↔ screen |
+| Swarm only | 3.9 | 0.12 | 1.5% | defend ↔ screen |
+| Raiders only | 1.0 | 0 | 0% | — |
+| **Three axes, 2 raiders** | 3.8 | 0.34 | **5.5%** | attack ↔ screen |
+| **Three axes staggered 5 s** | 5.6 | 2.11 | **11.5%** | attack ↔ screen |
+| Late swarm, degraded comms | 2.7 | 0.11 | 1.5% | attack ↔ screen |
+| Late swarm, 2 s tracks | 3.6 | 0.15 | 1.5% | attack ↔ screen |
+| Degraded, τ 2 s, lead 230 | 2.6 | 0.03 | 0.5% | attack ↔ screen |
+| Game waves (three sets, 2,000 runs) | 7.3–7.7 | 0.6–0.7 | 0–0.5% | attack ↔ form up |
+
+- **The swarm trigger is the chattering threshold.** The wing screens while 4 or more locusts lie within the trigger range and attacks the raiders otherwise. When a group's count hovers around 4 near the trigger range, or one staggered wave is spent before the next arrives, the wing switches back and forth.
+- **Dead-time compensation does not chatter:** its lead applies at every order.
+- **In the game,** attack ↔ form-up flip-flops are frequent, but mostly single: raiders leave the picture between waves or after a kill.
+
+### S9f (addendum). Hysteresis removes the chatter, but its cost is not bounded tightly enough to adopt
+
+Rule (`swarmExit` H = 300 m): while screening, the wing keeps screening as long as any locust lies within trigger + 300 m. Seeds 44001–44200.
+
+| Scenario | Chattering fights, H 0 → 300 | ΔJ(10) H 300 − H 0 |
+|---|---|---|
+| Three axes | 6.0% → 0% | +0.8 [−0.8, +2.5] |
+| Three axes staggered | 7.0% → 0% | −0.3 [−7.7, +7.0] |
+| Late swarm | 1.5% → 0% | −1.9 [−4.7, +1.0] |
+| Swarm only | 3.0% → 0% | −0.1 [−0.7, +0.5] |
+
+- **Hysteresis removes chatter everywhere,** and decisions per fight fall by about a quarter. No scenario shows a measurable cost.
+- **Primary (non-inferiority, pooled three-axis): not met.** ΔJ(10) +0.2 [−3.5, +4.0]; the upper limit exceeds the +3 margin because the staggered scenario's outcomes are heavy-tailed. By the decision rule H stays 0.
+- **Interpretation:** the fix works mechanically and shows no harm, but 400 fights cannot bound its cost within 3 points. A larger non-inferiority test, about 1,000 fights in the staggered scenario, would settle it. Chatter costs the automation orders and radio traffic rather than measurable outcomes here. With slower re-tasking it would cost more (section 36).
+
 ## Other observations
 
 - **Crewed–uncrewed asymmetry.** Drones (20 g, 3.5 m radius) are rarely lost to raiders (≤ 0.4 per engagement) and score about 90% of raider kills, while the human pilot is limited to 9 g and can black out.
@@ -1713,15 +1819,15 @@ Section 35's late wing: swarm only, degraded comms, re-tasking delay τ = 2 s. D
 
 1. **Human trust study:** run a protocol with adaptive autonomy with 8–12 participants. Score their wing orders from the replays (`scripts/counterfactuals.sh`, `analysis/human_trust.py`), estimate the human open-loop bias by having some trials flown again with the orders disabled, and test whether a per-person hold chosen from early trials improves later ones.
 2. **Run the revealed drone-value study** with 8–12 participants: compare stated and revealed λ (does what people say match what they choose?), check whether choices drift toward their own experience, and add mid-fight policy switching.
-3. **The opening hold (sections 34–36):**
-   - It helps in engagements that open with raiders in contact and does nothing in the game's wave cycle.
-   - Holding each wave's attack hurts because the drones trail the raiders' merge (section 36). A hold that starts only once raiders are inside gun range is the candidate rule; it is untested.
+3. **The opening hold (sections 34–37):**
+   - It helps in the lab, where the fight's first decision is an attack and the wing escorts the pilot while it waits. In the game's wave cycle it does nothing (mode 1) or harms (mode 2).
+   - Escorting during a per-wave hold recovers most of the harm, but not enough to beat attacking at once.
+   - Trace the rest of the lab–game difference: how the fight begins (the wing's starting order, the pilot's heading and speed).
    - Test the hold with human pilots, who may expect an early attack.
    - A revealed drone-value design point in the λ 12.75–20.75 gap would need several hundred seeds per policy, or a different instrument (section 32).
-4. **Boyd Cycle follow-ups (sections 31–36):**
-   - The new-axis detector finds the early split's late half without misfires, but its gain (−4.1) was not significant. A larger replication would settle it.
-   - Dead-time compensation is the counter for a late wing. Check it in the game's own waves with degraded comms, the transfer test section 35 made part of the method.
-   - Audit every order-dependent threshold for chattering.
+4. **Boyd Cycle follow-ups (sections 31–37):**
+   - The new-axis detector and dead-time compensation are now defaults.
+   - Swarm-trigger hysteresis removes the chatter found in three-direction attacks; a larger non-inferiority test (about 1,000 staggered fights) would decide whether to adopt it.
    - With participants, the human-side hypotheses: orientation and values, workload, and G-LOC as a loop breaker (H7–H9).
 5. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
 6. **Human studies need participants:** items 1, 2 and 5 are ready to run (protocols, replays and analysis scripts are built and tested) and are waiting for 8–12 participants each; a university human-factors partner could supply participants and ethics review.
