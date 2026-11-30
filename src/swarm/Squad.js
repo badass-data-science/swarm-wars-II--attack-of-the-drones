@@ -124,6 +124,7 @@ export class Squad {
     // breaks there is no narrow band (the earlier three-way selector).
     // 'valueThreshold' (ablation): a group of n locusts gets a disk iff a0 + a·n ≥ λ·(c0 + c1·n) (_valueThreshold).
     this.droneValue = CONFIG.droneValue.lambda;
+    /** @type {{lambda?: number, breaks?: number[], narrowOverlap?: number, a0: number, a: number, c0: number, c1: number}} */
     this.droneValueModel = { ...CONFIG.droneValue };
     // Operator's chosen split policy ('urgency' | 'threat' | 'narrow' | 'single'); overrides λ in the 'value' rule (study mode).
     this.screenPolicy = null;
@@ -474,6 +475,7 @@ export class Squad {
     this._screenGroup.clear();
     if (!this.screenSplit || this.order !== 'screen') { this.screenAxes = []; return; }
     const L = this.leader.position;
+    /** @type {{u: THREE.Vector3, w: number, d: number, closing: number, h: any, seen?: number, isNew?: number}[]} */
     const items = [];
     for (const h of hostiles) {
       if (h.kind !== 'locust') continue;
@@ -500,6 +502,7 @@ export class Squad {
     const grace = this.splitThreat.newContact, t0 = this._contactT0;
     for (const it of items) it.isNew = grace > 0 && it.seen > t0 + grace ? 1 : 0;
     items.sort((a, c) => c.w - a.w);
+    /** @type {{u: THREE.Vector3, n: number, nNew: number, minD: number, closing: number, covered?: boolean, az?: number}[]} bearing clusters */
     const cl = [];
     for (const it of items) {
       let best = null, bc = -2;

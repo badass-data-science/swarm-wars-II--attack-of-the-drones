@@ -37,8 +37,9 @@ export function limitG(ship, c) {
 export class FighterAI {
   /**
    * @param {object} opts
-   * @param {World} opts.world
-   * @param {number} opts.skill 0..1, affects aim error, reaction and fire discipline
+   * @param {import('../core/World.js').World} opts.world
+   * @param {number} [opts.skill] 0..1, affects aim error, reaction and fire discipline
+   * @param {string|null} [opts.rngKey] key of this pilot's random stream (world.stream)
    */
   constructor({ world, skill = 0.5, rngKey = null }) {
     this.world = world;

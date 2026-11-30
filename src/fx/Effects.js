@@ -60,6 +60,7 @@ export class Effects {
     this.shieldGeo = new THREE.SphereGeometry(1, 20, 14);
     this.shields = [];
     // Explosion lights (pooled)
+    /** @type {{light: THREE.PointLight, t: number, scale?: number}[]} */
     this.lights = [];
     for (let i = 0; i < 4; i++) {
       const l = new THREE.PointLight(0xffaa66, 0, 400, 1.5);

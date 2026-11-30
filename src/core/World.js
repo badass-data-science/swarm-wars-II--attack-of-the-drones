@@ -58,7 +58,7 @@ export class World {
     this.tick++;
     for (const s of this.ships) s.step(dt);
     this.projectiles.step(dt);
-    this._collideObstacles(dt);
+    this._collideObstacles();
     if (this.shipCollisions) this._collideShips();
   }
 

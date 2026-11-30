@@ -207,8 +207,14 @@ export const SWEEPABLE = {
  *                screening (hysteresis, so it cannot alternate at the boundary).
  */
 class OverrideOperator {
+  /**
+   * @param {any} world
+   * @param {any} squad
+   * @param {any} leader
+   * @param {{type?: string, latency?: number, rate?: number, early?: number, arms?: any}} [opts]
+   */
   constructor(world, squad, leader, { type, latency = 1.5, rate = 1 / 15, early = 2600, arms = null } = {}) {
-    Object.assign(this, { world, squad, leader, type, latency, rate, early });
+    this.world = world; this.squad = squad; this.leader = leader; this.type = type; this.latency = latency; this.rate = rate; this.early = early;
     this.rng = world.stream('overrideOperator'); this.pending = null; this.hit = false; this.overrides = 0;
     // Counterfactual arms for trust calibration: { k: 'suppress' | hold s } for the episode starting at attempt k.
     this.arms = arms || {}; this.attempts = 0; this.suppressed = 0; this.log = []; this.episode = null;
@@ -483,6 +489,7 @@ export function createTrial({
 
   // Leader controller: the AI pilot; optionally recorded (recordLeader) or replaced by an
   // open-loop replay of recorded controls (leaderControls), as for a human study replay.
+  /** @type {FighterAI | ReplayController | LeaderRecorder} */
   let leaderCtl = leaderControls ? new ReplayController({ controls: leaderControls }) : new FighterAI({ world, skill: leaderSkill, rngKey: 'leader' });
   if (recordLeader && !leaderControls) leaderCtl = new LeaderRecorder(leaderCtl);
   const leader = new Ship({
@@ -746,7 +753,7 @@ export function createTrial({
       return {
         ...m, simVersion: SIM_VERSION.id, overrides: overrider ? overrider.overrides : 0,
         overrideLog: overrider ? overrider.log : [],
-        leaderControls: recordLeader && leaderCtl.controls ? leaderCtl.controls : undefined,
+        leaderControls: recordLeader && /** @type {LeaderRecorder} */ (leaderCtl).controls ? /** @type {LeaderRecorder} */ (leaderCtl).controls : undefined,
         commands: squad.commandCount, orderChanges: squad.orderChanges, retasks: squad.retasks,
         orderTime: { ...squad.orderTime }, holdEnd: squad.holdNow, holdInsist: squad.holdStats.insist,
         holdNoise: squad.holdStats.noise, nearMisses: squad.nearMisses,
@@ -835,6 +842,6 @@ export function pairedCompare(A, B) {
     dContacts: pairedDiff(pairs.map(([x]) => x.leaderDroneContacts || 0), pairs.map(([, y]) => y.leaderDroneContacts || 0)),
     dNearMisses: pairedDiff(pairs.map(([x]) => x.nearMisses || 0), pairs.map(([, y]) => y.nearMisses || 0)),
     dDronesLost: pairedDiff(pairs.map(([x]) => x.dronesLost), pairs.map(([, y]) => y.dronesLost)),
-    dWins: pairs.reduce((a, [x, y]) => a + (y.outcome === 'win') - (x.outcome === 'win'), 0),
+    dWins: pairs.reduce((a, [x, y]) => a + Number(y.outcome === 'win') - Number(x.outcome === 'win'), 0),
   };
 }

@@ -5,6 +5,7 @@
 // The design comes from the form, prefilled from the URL query (see README "Swarm Lab").
 import { createTrial, summarize, SWEEPABLE, pairedCompare } from '../src/research/Experiment.js';
 
+/** @type {(id: string) => any} the page element with this id (form fields, buttons, canvas, tables) */
 const $ = (id) => document.getElementById(id);
 const q = new URLSearchParams(location.search);
 
@@ -22,6 +23,7 @@ for (const k of FORM_KEYS) if (q.has(k)) $(k).value = q.get(k);
 let trials = [];   // results of the current run, one per (cell, seed)
 
 // ?set=key:value,...: hold SWEEPABLE parameters fixed for every cell (applied before the sweep).
+/** @type {[string, any][]} ?set=key:value pairs held fixed in every cell */
 const FIXED = (q.get('set') || '')
   .split(',')
   .map((kv) => kv.split(':'))

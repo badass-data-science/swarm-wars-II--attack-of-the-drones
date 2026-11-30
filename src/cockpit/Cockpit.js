@@ -84,6 +84,7 @@ export class Cockpit {
 
     // Warning lights along the lip.
     this.lights = {};
+    /** @type {[string, number, number][]} name, x, colour */
     const lightDefs = [['lock', -0.25, 0xff3322], ['incoming', -0.08, 0xffaa22], ['shield', 0.08, 0x33aaff], ['assist', 0.25, 0x33ff88]];
     for (const [name, x, color] of lightDefs) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.018, 0.02), new THREE.MeshBasicMaterial({ color: 0x111111, toneMapped: false }));

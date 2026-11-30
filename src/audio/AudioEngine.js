@@ -9,7 +9,7 @@ export class AudioEngine {
   /** Must be called from a user gesture. */
   start() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
-    const AC = window.AudioContext || window.webkitAudioContext;
+    const AC = window.AudioContext || /** @type {any} */ (window).webkitAudioContext;
     if (!AC) { this.enabled = false; return; }
     const ctx = (this.ctx = new AC());
     this.master = ctx.createGain(); this.master.gain.value = this.volume; this.master.connect(ctx.destination);

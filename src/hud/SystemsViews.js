@@ -11,7 +11,10 @@ export class ScopeBuffer {
   clear() { this.data.length = 0; }
 }
 
-/** Plot data[i][key] as a line in the box (x, y, w, h), scaled from [lo, hi]; newest sample on the right. */
+/**
+ * Plot data[i][key] as a line in the box (x, y, w, h), scaled from [lo, hi]; newest sample on the right.
+ * @param {boolean|string} [dashed] truthy for a dashed line
+ */
 function trace(ctx, data, key, x, y, w, h, lo, hi, color, dashed = false) {
   if (data.length < 2) return;
   ctx.strokeStyle = color; ctx.setLineDash(dashed ? [4, 3] : []);
@@ -33,11 +36,16 @@ function shade(ctx, data, key, x, y, w, h, color) {
 }
 
 /**
- * @param buf ScopeBuffer with samples {pc, pa, rc, ra, vc, va, g, strain, tsat, lsat}
- * @param lim {pitchRate, rollRate, vMax, tol}
+ * @param {any} ctx canvas 2D context
+ * @param {number} x
+ * @param {number} y
+ * @param {number} w
+ * @param {ScopeBuffer} buf samples {pc, pa, rc, ra, vc, va, g, strain, tsat, lsat}
+ * @param {{pitchRate: number, rollRate: number, vMax: number, tol: number}} lim
  */
 export function drawScope(ctx, x, y, w, buf, lim) {
   const rowH = 62, pad = 18, data = buf.data;
+  /** @type {{title: string, lo: number, hi: number, keys: [string, string, boolean?][], sat?: string, tol?: number}[]} */
   const rows = [
     { title: 'PITCH RATE  cmd ┄  actual ─  (rad/s)', lo: -lim.pitchRate, hi: lim.pitchRate, keys: [['pc', C.amber, true], ['pa', C.main]], sat: 'tsat' },
     { title: 'ROLL RATE  cmd ┄  actual ─  (rad/s)', lo: -lim.rollRate, hi: lim.rollRate, keys: [['rc', C.amber, true], ['ra', C.main]], sat: 'tsat' },

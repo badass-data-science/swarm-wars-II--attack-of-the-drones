@@ -139,7 +139,7 @@ export class FlightSchool {
       mesh: createTargetModel(), controller
     });
     ship.object.position.copy(pos);
-    ship.isShip = true;
+    /** @type {any} */ (ship).isShip = true;
     w.addShip(ship);
     this.objects.push(ship);
     return ship;
