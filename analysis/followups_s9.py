@@ -6,6 +6,8 @@ a chatter audit.
   python3 analysis/followups_s9.py s9b DIR    new-axis replication (and pooled with S8b if DIR/../s8 exists)
   python3 analysis/followups_s9.py s9c DIR    dead-time compensation in the game's waves (degraded comms, τ = 2 s)
   python3 analysis/followups_s9.py s9d DIR    chatter audit of the automation's decision logs
+  python3 analysis/followups_s9.py s9e DIR    escort during the hold (mode 4) in the game; Swarm Lab checks
+  python3 analysis/followups_s9.py s9f DIR    swarm-trigger hysteresis (swarmExit 300 m) against chatter
   python3 analysis/followups_s9.py all DIR
 
 DIR is .smoke/s9. Pre-registered in docs/PREREGISTRATION.md (ninth batch, 2026-11-30); results in FINDINGS
@@ -231,9 +233,60 @@ def s9d(d: str) -> None:
     audit('game, degraded, τ 2 s (S9c)', rows(d, 's9c_game_'))
 
 
+def s9e(d: str) -> None:
+    """Escort during the hold (mode 4) in the game's waves; Swarm Lab checks."""
+    G: dict[tuple[float, int], dict[Any, Row]] = defaultdict(dict)
+    for r in rows(d, 's9e_game_'):
+        G[(r['h'], r['mode'])][r['seed']] = r
+    none, m2, m4 = G.get((0, 0), {}), G.get((6, 2), {}), G.get((6, 4), {})
+    print("S9e. Escort during the hold (mode 4) in the game's waves; seeds 43001–43400")
+    for name, arm_rows in (('no hold', none), ('6 s, mode 2', m2), ('6 s, mode 4 (escort)', m4)):
+        if arm_rows:
+            rs = list(arm_rows.values())
+            print(f"   {name:<22} J(10) {st.mean(J(r) for r in rs):6.1f}  pilot lost {st.mean(lost(r) for r in rs):5.1%}"
+                  f"  cleared {st.mean(r['outcome'] == 'cleared' for r in rs):5.1%}  holds per run {st.mean(r['holds'] for r in rs):.2f}  (n {len(rs)})")
+    prim = compare('mode 4 − no hold (PRIMARY)', m4, none)
+    compare('mode 4 − mode 2', m4, m2)
+    compare('mode 2 − no hold', m2, none)
+    ok = []
+    print("  Swarm Lab checks (seeds 43401–43600), mode 4 − mode 1:")
+    for k, name in (('late', 'late swarm'), ('raid', 'raiders only')):
+        C = by_sweep(rows(d, f's9e_lab_{k}_'))
+        dj = compare(name, C.get(4, {}), C.get(1, {}))
+        ok.append(dj is not None and (dj[2] < 3 or all(x == 0 for x in dj)))
+    if prim:
+        print(f"  PRIMARY (pre-registered): {fmt(prim)} → {'confirmed' if prim[2] < 0 else 'not confirmed'}")
+        print(f"  DECISION RULE: {'ADOPT mode 4' if prim[2] < 0 and all(ok) else 'keep mode 1'}")
+
+
+def s9f(d: str) -> None:
+    """Swarm-trigger hysteresis H = 300 m vs 0: ΔJ(10) per scenario, pooled three-axis primary, chatter before/after."""
+    print("S9f. Swarm-trigger hysteresis (swarmExit 300 m); seeds 44001–44200")
+    pooledA: dict[Any, Row] = {}
+    pooledB: dict[Any, Row] = {}
+    chat_ok, ok = [], []
+    for k, name in (('axes', 'three axes'), ('stag', 'three axes staggered'), ('late', 'late swarm'), ('swarm', 'swarm only')):
+        C = by_sweep(rows(d, f's9f_{k}_'))
+        A, B = C.get(300, {}), C.get(0, {})
+        audit(f'{name}, H 0', list(B.values()))
+        audit(f'{name}, H 300', list(A.values()))
+        dj = compare(f'{name}: H 300 − H 0', A, B)
+        if k in ('axes', 'stag'):
+            pooledA.update({(k, s): r for s, r in A.items()})
+            pooledB.update({(k, s): r for s, r in B.items()})
+            chat_ok.append(bool(A) and sum(len(flipflops(r.get('decisions') or [])) >= 3 for r in A.values()) / len(A) < 0.05)
+        else:
+            ok.append(dj is not None and dj[2] < 3)
+    prim = compare('pooled three-axis (PRIMARY, non-inferiority)', pooledA, pooledB)
+    if prim:
+        print(f"  PRIMARY (pre-registered, upper < +3): {fmt(prim)} → {'met' if prim[2] < 3 else 'not met'}")
+        print(f"  DECISION RULE: {'ADOPT swarmExit 300' if prim[2] < 3 and all(chat_ok) and all(ok) else 'keep 0'}")
+
+
 if __name__ == '__main__':
     args = sys.argv[1:]
-    cmds = {'s9a': [s9a], 's9b': [s9b], 's9c': [s9c], 's9d': [s9d], 'all': [s9a, s9b, s9c, s9d]}
+    cmds = {'s9a': [s9a], 's9b': [s9b], 's9c': [s9c], 's9d': [s9d], 's9e': [s9e], 's9f': [s9f],
+            'all': [s9a, s9b, s9c, s9d, s9e, s9f]}
     if len(args) == 2 and args[0] in cmds:
         for fn in cmds[args[0]]:
             fn(args[1])
