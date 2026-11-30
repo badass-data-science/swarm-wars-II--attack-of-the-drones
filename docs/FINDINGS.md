@@ -53,6 +53,9 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 | 43 | Holding the automation's opening attack order 6 s, while no swarm is in sight, cuts the pilot's damage from raiders by about four fifths; adopted as the default | Pre-registered, confirmed: ΔJ(10) −27.7 [−39.6, −15.8] (late swarm), −32.7 [−41.9, −23.5] (raiders only); fights that open with a swarm in sight unchanged |
 | 44 | Neither four bearing axes nor a two-drone reserve counters the early split, and the early split's own cost is smaller on fresh seeds (+6.3) except when the split half aims at a point nearer the pilot (+15.1) | Pre-registered primary failed: interaction −0.3 [−6.1, +5.4] |
 | 45 | Leaving the escort for the screen 3 s late is very costly against a swarm alone (+129), but screening earlier from the escort gains little, because the wing is not late to begin with | Forward escort −5.5 [−12.2, +1.1] (primary failed); earlier trigger −6.8 [−13.4, −0.1] |
+| 46 | The 6 s opening hold never acts in the game's own waves (the wing forms up first), and extending it to every attack after a form-up hurts; a rule confirmed in the lab's geometry did not transfer | Pre-registered: mode 1 identical to no hold in 400/400 game runs; mode 2 − mode 1 ΔJ(10) +15.3 [+3.9, +26.7] (primary reversed) |
+| 47 | The early split hurts by timing: the re-routed half arrives 13 s after the rest, from between two disks, with fewer drones on its bearing, and does the most damage per locust | +10.4 [+3.8, +17.0] over 320 fights; the halves together +5.3 [+0.1, +10.6] pilot damage (descriptive) |
+| 48 | When the wing is late (degraded comms, 2 s re-tasking), a forward escort cannot act at all, while an earlier screen trigger still helps a little | Forward escort −0.0 [−0.2, +0.1] (primary failed); earlier trigger −4.1 [−7.6, −0.6], pilots 75/49 (p = 0.024) |
 
 ## How the experiments were run
 
@@ -1591,6 +1594,50 @@ Section 33's early split (half of the last group re-routes at once via a bisecto
 - **But the counters attack a cost the wing does not pay.** The automation already screens in time; being earlier than that buys little, as section 31's T1 found (advancing the screen order gained nothing). In the late swarm with raiders the forward escort is out in only 57 of 400 fights and, where the screen replaced defend, leans harmful (+17.8, not significant).
 - **In Boyd's terms:** tempo has a threshold. The loop must close before the threat's kinematics require it, and beyond that, speed has no value. The forward escort is a faster loop for a defender that is already fast enough.
 
+## 35. Follow-ups: the opening hold in the game's own waves, how the early split hurts, and counters where the wing is late
+
+Pre-registered in `docs/PREREGISTRATION.md` (seventh batch, 2026-11-30) before any seed was run; `analysis/followups_s7.py`. J(10) = pilot damage + 10 · drones lost; negative differences favour the first-named arm. None of the pre-registered primaries was confirmed; the first study changes how section 34's adoption should be read.
+
+### S7a. The opening hold does not act in the game, and extending it to every wave hurts
+
+A new devtest (`gameOpening`) runs the game's own combat scenario (`Waves.js`, normal difficulty, 8 drones, adaptive wing, ideal comms) with the player's ship flown by the Swarm Lab's AI pilot, from the start until wave 3 (the first swarm wave) is cleared, the pilot dies, or 300 s. Seeds 34001–34400:
+
+| Wing | J(10) | Pilot lost | Wave 3 cleared | Holds per run |
+|---|---|---|---|---|
+| No hold | 78.9 | 8.5% | 52.2% | 0 |
+| 6 s, mode 1 (section 34's default) | 78.9 | 8.5% | 52.2% | 0 |
+| 6 s, mode 2 (also each attack after a form-up) | 94.2 | 8.8% | 44.0% | 2.0 |
+
+- **The adopted default never acts in the game:** identical to no hold in 400 of 400 runs. The game starts with no hostile in sight, so the automation's first decision is form up, and the hold applies only to a first decision that is an attack. Section 34's gain holds for engagements that open with raiders in contact, as in the Swarm Lab and the study protocols, not for the game's wave cycle.
+- **Primary: not confirmed, reversed.** Holding every attack that follows a form-up cost the wing +15.3 [+3.9, +26.7] (pilot damage +14.2, wave 3 cleared 8 points less often). By the pre-registered rule the default stays mode 1. In the game, raiders spawn 1.8–2.6 km away rather than in contact, so a hold mostly delays the drones' attack; why it helps in the lab but hurts here was not traced.
+- **A lesson about transfer:** a rule confirmed in the lab's engagement geometry can be inert or harmful in the full scenario. Checking adopted rules in the game's own scenario is now part of the method (`?devtest=gameOpening`).
+
+### S7b. How the early split hurts: a late, thinly covered half (descriptive)
+
+Sections 33–34's early split (half of the last group re-routes at once via the bisector to its neighbour) traced group by group, with the re-routing half tagged as its own group. Seeds 30001–30160 and 32001–32160 (320 fights); split − none ΔJ(10) **+10.4 [+3.8, +17.0]**, all in pilot damage, which settles the effect's size across the two seed sets.
+
+| Group (16 locusts each, 8 for the halves) | Pilot damage | Drones covering it while inbound | At arrival | Arrives (s) | Killed by drones |
+|---|---|---|---|---|---|
+| No split: last group (whole) | 17.6 | 6.1 | 8.7 | 19.4 | 8.7 |
+| Split: half that stayed | 9.3 | 5.4 | 5.8 | 18.6 | 4.6 |
+| Split: half that re-routed | **13.6** | **4.3** | 5.8 | **32.1** | **3.4** |
+
+- **The re-routed half arrives 13 s after everything else**, from a bearing between two disks (87° off the first group's axis instead of 113°), with fewer screening drones on its bearing while inbound (4.3 against 5.4–6.1 for the others). Its 8 locusts do 13.6 points of damage, more per locust than any other group; only 3.4 of them fall to drones.
+- **The last group's two halves together do 5.3 [+0.1, +10.6] more damage than the whole group did**, and the other two groups also do somewhat more (+1.9 and +3.5): the split draws drones away.
+- **Interpretation:** the early split hurts mainly through timing. It turns one attack into two waves, and the second arrives after the screen has spent itself on the first, from a direction the disks do not face. This matches the staggered-attack results (sections 24–28), where late waves were the screen's weak point; a counter should treat the re-routed half as a new contact rather than add axes or reserves, which section 34 found useless.
+
+### S7c. Counters where the wing is late: the forward escort cannot act, the earlier trigger helps a little
+
+Section 34's swarm-only engagement made late by degraded comms (1.2 km, 0.6 s latency, 15% loss) and a 2 s re-tasking delay. Seeds 35001–35400. With no counter, J(10) 198.2 and the pilot lost in 60% of fights; the screen reached station in only 22 fights, and in each of them after the first locust arrived (median 4.9 s late).
+
+| Counter − none | ΔJ(10) | Pilots saved/lost |
+|---|---|---|
+| **Forward escort (primary)** | **−0.0 [−0.2, +0.1]** | 0/0 |
+| Earlier trigger (+700 m from defend) | −4.1 [−7.6, −0.6] | 75/49 (p = 0.024) |
+
+- **Primary: not confirmed, and for a structural reason.** The forward escort was switched on in all 400 fights but moved no drone: it applies to drones executing defend, and with a 2 s re-tasking delay the wing's defend phase (about 2.3 s from detection to the screen order) ends before any drone has finished re-tasking from form up. A counter built on the current task cannot act when tasks lag.
+- **The earlier trigger helps where the wing is late:** −4.1 points and 26 more pilots saved than lost, against −6.8 when the wing was on time (section 34). It acts on the order, not on the drones' current task, so it survives the delay. The gain is small next to the cost of lateness itself.
+
 ## Other observations
 
 - **Crewed–uncrewed asymmetry.** Drones (20 g, 3.5 m radius) are rarely lost to raiders (≤ 0.4 per engagement) and score about 90% of raider kills, while the human pilot is limited to 9 g and can black out.
@@ -1608,7 +1655,7 @@ Section 33's early split (half of the last group re-routes at once via a bisecto
 
 1. **Human trust study:** run a protocol with adaptive autonomy with 8–12 participants. Score their wing orders from the replays (`scripts/counterfactuals.sh`, `analysis/human_trust.py`), estimate the human open-loop bias by having some trials flown again with the orders disabled, and test whether a per-person hold chosen from early trials improves later ones.
 2. **Run the revealed drone-value study** with 8–12 participants: compare stated and revealed λ (does what people say match what they choose?), check whether choices drift toward their own experience, and add mid-fight policy switching.
-3. **The opening hold in the game (section 34):** the 6 s hold is now the default; check it against the game's own wave structure (Waves.js: raiders first, swarms later) and with the human pilot, where the wing's early attack may be what players expect. A revealed drone-value design point in the λ 12.75–20.75 gap would need several hundred seeds per policy, or a different instrument (section 32).
-4. **Boyd Cycle follow-ups (sections 31–34):** the early split is a modest threat (about +10 pooled) that neither four axes nor a reserve counters; trace how it hurts (which disk the split half passes) before designing another counter. The tempo work suggests a general rule worth testing: a counter helps only where the wing is late, so look for scenarios where it is (degraded comms, re-tasking delay τ > 0). With participants, the human-side hypotheses (orientation and values, workload, G-LOC as a loop breaker; H7–H9).
+3. **The opening hold (sections 34–35):** it helps in engagements that open with raiders in contact and does nothing in the game's wave cycle; trace why holding each wave's attack hurts in the game (raiders 1.8–2.6 km out) before any further rule, and test the hold with human pilots, who may expect an early attack. A revealed drone-value design point in the λ 12.75–20.75 gap would need several hundred seeds per policy, or a different instrument (section 32).
+4. **Boyd Cycle follow-ups (sections 31–35):** the early split hurts through a late second wave from between two disks; test the new-contact rule's timing (or a short grace) against it, since the re-routed half is in effect a staggered wave. Counters for a late wing should act on orders, not on the drones' current tasks. With participants, the human-side hypotheses (orientation and values, workload, G-LOC as a loop breaker; H7–H9).
 5. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
 6. **Human studies need participants:** items 1, 2 and 5 are ready to run (protocols, replays and analysis scripts are built and tested) and are waiting for 8–12 participants each; a university human-factors partner could supply participants and ethics review.
