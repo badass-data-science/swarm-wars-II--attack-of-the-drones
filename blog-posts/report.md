@@ -37,7 +37,7 @@ Every engagement replays bit for bit, every agent draws on its own random stream
 
 ### Recommendations
 
-The testbed stands ready for (1) human-participant studies, for which protocols, replays and analysis scripts already exist; (2) partner-supplied scenarios run in the open platform; (3) concept screening of automation and counter-swarm doctrine ahead of live test; and (4) professional education in decision science and human–autonomy teaming.
+The testbed stands ready for (1) partner-supplied scenarios run in the open platform; (2) concept screening of automation and counter-swarm doctrine ahead of live test; and (3) professional education in decision science and human–autonomy teaming. Studies with human participants remain an avenue for future investigation.
 
 ## 1. Introduction
 
@@ -483,15 +483,15 @@ The testbed exists to study the structure of human–swarm supervision problems.
 
 ### 6.3 External validity: from simulation to people and systems
 
-- **No human data yet.** Every finding uses an AI pilot that flies competently but does not plan strategically, tire, hesitate, misread displays or learn the automation's habits. Human operators may produce different outcomes and different interactions with automation. The human-participant studies that would test this have not yet run for want of participants.
+- **No human data yet.** Every finding uses an AI pilot that flies competently but does not plan strategically, tire, hesitate, misread displays or learn the automation's habits. Human operators may produce different outcomes and different interactions with automation. Studies with human participants, which would test this, remain an avenue for future investigation.
 - **Simulated operators.** The trust, override and policy-switching results rely on simulated operator types with fixed behaviors and reaction-time distributions. Real operators mix these behaviors, adapt within a session and differ from one another.
 - **No calibration against real data.** The platform has not been calibrated against live trials, operational data or established combat models, and no independent team has yet reproduced its results. Its code and analyses have not undergone external peer review.
 - **Numerical portability.** Results replicate exactly within one browser engine. Floating-point behavior can differ across engines, so cross-engine replay remains unverified, and studies must record the browser version.
 
 ## 7. Future Work
 
-- **Human-participant studies.** Protocols, replays and analysis scripts exist for the trust study, the revealed drone-value study and the 2×2 autonomy-by-communications study; each needs 8–12 participants and ethics review. The human-side hypotheses of the Boyd Cycle work — orientation shaped by values, workload as a drag on the loop, and G-LOC as a loop breaker — also await participants.
-- **The opening hold in operational context.** Trace the rest of the lab–game difference, which lies in how a fight begins: the wing's starting order and the pilot's heading and speed. Test the hold with human pilots, who may expect an early attack.
+- **Human-participant studies.** Studies with human participants remain an avenue for future investigation. They would test whether human operators reproduce the simulated operators' behavior, which value they place on a drone, and the human side of the decision loop: orientation shaped by values, workload as a drag on the loop, and G-LOC as a loop breaker.
+- **The opening hold in operational context.** Trace the rest of the lab–game difference, which lies in how a fight begins: the wing's starting order and the pilot's heading and speed.
 - **Hysteresis on the swarm trigger.** Run a larger non-inferiority test, about 1,000 staggered engagements, to decide whether to adopt the fix that removes the remaining chatter.
 - **Richer tasking and learned policies.** Per-drone targets and sectors should make communications matter more; optimized policies may outperform hand-written rules.
 

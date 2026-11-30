@@ -18,7 +18,7 @@ The platform has already produced a body of quantitative, pre-registered finding
 - **Adversary adaptation can backfire.** An enemy that re-plans mid-course (a feint) loses more time than it gains against an automated wing that re-evaluates every half second. Only an enemy that changes its plan before the defender observes it gains an advantage, and it does so through timing: the half of a group that splits off early arrives as a late second wave from a bearing the screen does not face.
 - **Simulation evidence changed the automation, and a transfer check bounded the change.** A pre-registered test showed that holding the wing's opening attack order for six seconds while no swarm is in sight cut pilot damage from raiders by roughly four fifths, and the testbed adopted the rule. A follow-up run in the game's own wave structure then showed that the rule never acts there, because the wing forms up before the first wave, and that extending it to every wave hurts. A trace located the harm: in the game the raiders reach the pilot on their own schedule, and any hold leaves the drones behind that merge. Checking a laboratory finding in the full scenario now forms part of the method.
 
-The testbed runs in a web browser, requires no installation or licenses, and publishes its code openly. It suits early-stage concept exploration, the design of human-in-the-loop experiments, the evaluation of automation policies before live test, and education in decision science. This paper describes the platform, its method, its principal findings, and the forms of collaboration it supports.
+The testbed runs in a web browser, requires no installation or licenses, and publishes its code openly. It suits early-stage concept exploration, the evaluation of automation policies before live test, and education in decision science. This paper describes the platform, its method, its principal findings, and the forms of collaboration it supports.
 
 ## 1. The Problem: One Human, Many Machines, Under Load
 
@@ -175,7 +175,7 @@ The testbed operationalizes the OODA loop with phase timestamps and counterfactu
 ## 5. What the Testbed Offers Defense Organizations
 
 - **Concept screening before live test.** Program offices and laboratories can evaluate automation policies, screening doctrines and wing sizes across thousands of matched engagements in hours, then design live and human-in-the-loop trials around the regions that matter.
-- **Human–autonomy teaming experiments.** Human-factors groups can run counterbalanced studies of automation level, communications quality and workload with built-in protocols, replays and analysis scripts.
+- **A foundation for human–autonomy teaming research.** The platform's study mode provides counterbalanced protocols, workload measures and verified replays. Studies with human participants remain an avenue for future investigation.
 - **Trust and override analytics.** The counterfactual method scores individual operator overrides and recommends per-operator hold policies.
 - **Value elicitation.** The revealed drone-value protocol measures the exchange rate operators actually apply between pilot risk and attrition, and compares it with the rate they state.
 - **Tempo mapping.** For any scenario, the criticality mode identifies which decisions reward speed and which do not, which informs where to invest in faster sensing, communications or automation.
@@ -198,7 +198,7 @@ Readers should weigh the findings against the limits of both the platform and th
 
 ### 6.2 Limits of the research
 
-- **No human data yet.** Every finding uses an AI pilot as a proxy for the human operator. The AI pilot flies competently but does not plan strategically, tire, hesitate or misread the display. Human operators may fly, command and adapt differently, and the human-participant studies that would test this have not yet run.
+- **No human data yet.** Every finding uses an AI pilot as a proxy for the human operator. The AI pilot flies competently but does not plan strategically, tire, hesitate or misread the display. Human operators may fly, command and adapt differently. Studies with human participants, which would test this, remain an avenue for future investigation.
 - **Simulated operators stand in for human judgment.** The trust, override and policy-switching results rely on simulated operator types (panicky, erratic, anticipatory) with fixed reaction-time distributions. Real operators mix these behaviors and learn.
 - **A single cost metric with a chosen weight.** Most comparisons use J(10), which values one drone at ten pilot damage points. Conclusions that depend on the trade-off between pilot risk and attrition change with that weight; the program reports break-even values where it can, but a different weight can reverse a ranking.
 - **Modest and heavy-tailed samples.** Typical studies use 160–400 paired engagements per comparison. Outcomes have heavy tails, so effects smaller than about ten points carry wide intervals, and several leads failed to replicate on fresh seeds.
@@ -210,14 +210,14 @@ Readers should weigh the findings against the limits of both the platform and th
 
 ## 7. Roadmap and Collaboration
 
-The next phase centers on human participants. Study protocols, replays and analysis scripts already exist for the trust study, the revealed drone-value study and the 2×2 autonomy-by-communications study; each awaits 8–12 participants and ethics review, which a university human-factors partner could supply. Further simulation work will:
+Studies with human participants remain an avenue for future investigation. They would test whether operators behave as the simulated operators and the AI pilot do. Further simulation work will:
 
 - trace the rest of the lab–game difference in the opening hold, which lies in how a fight begins;
 - run a larger non-inferiority test of hysteresis on the swarm trigger;
 - add richer per-drone tasking, which should increase sensitivity to communications;
 - explore learned or optimized automation policies.
 
-The project welcomes collaboration in several forms: running a partner's scenario in the open testbed, co-authoring studies, supplying participants for human-in-the-loop experiments, or sponsoring specific research questions. The platform remains unclassified and open; collaborators retain full control of any proprietary inputs, which the project does not need and does not request.
+The project welcomes collaboration in several forms: running a partner's scenario in the open testbed, co-authoring studies, or sponsoring specific research questions. The platform remains unclassified and open; collaborators retain full control of any proprietary inputs, which the project does not need and does not request.
 
 ## Code and Documentation
 
