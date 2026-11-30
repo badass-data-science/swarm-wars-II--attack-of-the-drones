@@ -412,6 +412,9 @@ That is a known pursuit pathology, and it was diagnosed from trial traces.
   defend; changed on evidence, see §4). A raider the
   pilot has designated → attack it. Raiders no more numerous than the drones
   → attack. Otherwise → defend.
+  Opening hold (default since FINDINGS §34): the policy's first decision, if
+  it is an attack, waits 6 s after it is first recommended, unless a locust is
+  within track range (2500 m); `openingHold` 0 restores the earlier behaviour.
 - **Override:** an operator order suppresses autonomy for 20 s (management by
   exception).
 
@@ -1893,9 +1896,34 @@ on neglect benevolence in human–swarm control.
   [−9.2, +8.3] (n 338), replacing defend +41.0 [+18.0, +64.0] (n 54). Pooled with T1 and S4d's first
   screen decisions: +10.2 [+4.4, +16.0] (n 786).
 
-### 7.6 Next
+### 7.6 Follow-ups (FINDINGS §34; sixth batch, 2026-11-30)
 
-Confirm a 6 s opening hold, or one only when no swarm is in sight, and measure why it helps; counters to
-the early split (re-clustering on a new bearing, new contact, a reserve disk); whether pre-positioning
-part of the escort removes the tempo cost of leaving defend for the screen; the human-side hypotheses
-H7–H9 with participants.
+- *Models:* `openingHoldMode` 1: the opening hold applies only while `_swarmInSight()` (≥ 1 locust in the
+  picture within trackRange) is false; its clock t_rec starts before a `delayDecision` hold is checked.
+  **Default now h = 6 s, mode 1.** `maxAxes` (default 3): bearing clusters beyond it merge into the
+  nearest. `screenReserve` R: while the screen is split, the last R alive drones (if ≥ 2 others remain)
+  hold a sunflower disk at `reserveRange` 200 m on the threat axis (k = −1). `forwardEscort` f: while the
+  order is defend and ≥ 4 locusts are within trackRange, the first ⌈f·N⌉ drones whose task is defend act
+  as screens (slot on the threat-axis disk at screenRange, screen targeting, `orderOf` = screen).
+  `defendTriggerExtra` Δ: from defend the swarm trigger is 1800 m + Δ. `splitEarlyAt` (feintMode 3
+  waypoint fraction, default 0.6). Diagnostics with `?mech=1`: `raiderDeaths` {t, d, drone},
+  `forwardUpdates`, the decision log.
+- *S6a (seeds 31001–31400):* h = 6 − 0 ΔJ(10) −27.7 [−39.6, −15.8] (confirmed); mode 0 ≡ mode 1 here
+  (40/40). G1 −32.7 [−41.9, −23.5]; G2, G3 mode 1 identical to no hold (200/200 each); mode 0 +2.0, +4.4.
+  Adopted. Mechanism (late swarm, h 0 → 6): pilot damage from raiders 35.9 → 7.3; raiders killed before
+  25 s 2.46 → 1.71; drone share of raider kills 73% → 62%; median first raider kill 5.8 → 6.5 s. G1:
+  median drone kill distance from the pilot 574 → 812 m.
+- *S6b (seeds 32001–32160):* split − none: 3 axes +6.3 [−1.5, +14.2]; 4 axes +6.0; reserve 2 −1.1.
+  Interactions: 4 axes −0.3 [−6.1, +5.4] (primary not confirmed), reserve −7.5 [−19.1, +4.1]. Counter
+  cost without split: 4 axes +1.8, reserve +8.4 [+0.3, +16.5]. Split at 0.3: +15.1 [+5.9, +24.4]; 0.8:
+  +9.6.
+- *S6c:* C1 (swarm only, seeds 33001–33400): forward escort −5.5 [−12.2, +1.1] (primary not confirmed),
+  earlier trigger −6.8 [−13.4, −0.1]; first screen +3 s − 0 +128.9 [+117.6, +140.3], pilots 2 saved / 87
+  lost (seeds 33001–33200). C2 (late swarm with raiders, seeds 33401–33800): forward escort +2.0, trigger
+  +0.4; screens replacing defend (51): +17.8 [−1.0, +36.7], +6.7.
+
+### 7.7 Next
+
+The opening hold against the game's own waves and with human pilots; how the early split hurts before
+another counter; counters only where the wing is late (degraded comms, τ > 0); the human-side
+hypotheses H7–H9 with participants.
