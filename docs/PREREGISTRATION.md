@@ -341,3 +341,45 @@ S9a tests which difference matters, and §35–36 will be corrected from its res
   - the primary holds;
   - the share of chattering fights falls below 5% in both three-axis scenarios;
   - the upper limits for late swarm and swarm only lie below +3.
+
+## 2026-11-30 (tenth batch): how the fight begins, and a larger test of swarm-trigger hysteresis (FINDINGS §38)
+
+Queue: `.smoke/s10/queue.sh`. Same conventions as above. Written before any of these seeds were run. Development seeds 46901–46902 were used to check the new lab options and are excluded.
+
+### S10a. How the fight begins: the wing's starting posture and the raiders' arrival
+
+- **Background:** section 37 excluded raider number and skill. Escorting during the hold recovered most of the per-wave hold's harm in the game, but not all of it. Two differences in how a fight begins remain:
+  - **Starting posture.** The lab's adaptive wing starts in defend. When raiders are present at t = 0, its first decision is an attack, so the hold is spent escorting. In the game the wing forms up first.
+  - **Raider arrival.** The lab's raiders exist from t = 0. The game's waves appear about 3 s in, after the wing has formed up and while the pilot flies on.
+- **New Swarm Lab options:**
+  - `startOrder` 1 starts the adaptive wing in form-up.
+  - `raiderDelay` d spawns the raiders d s in, at the same offset from the leader, with the same random draws.
+  - With `raiderDelay` 3 the lab reproduces the game's sequence: form up, then attack when the raiders appear.
+- **Design:** raiders only, 8 drones, 3 raiders at skill 0.37 (the game's wave 1). A 2 × 2 of start order (defend, form up) × raider delay (0, 3 s), with three hold arms:
+  - no hold;
+  - a 6 s mode-2 hold;
+  - a 6 s mode-4 hold (escort during the hold).
+
+  Seeds 46001–46400 in every cell.
+- **Primary:** the hold effect (mode 2 − none) is larger, that is worse, when the wing starts in form-up than in defend, pooled over the raider delays. The interaction must be > 0 with its 95% interval excluding 0.
+- **Secondary:**
+  - the hold effect in each of the four cells;
+  - whether the form-up, 3 s delay cell reproduces the game's sign (hold − none > 0);
+  - mode 4 − none in each cell;
+  - the raider-delay main effect and interaction.
+- No decision rule: this traces a mechanism.
+
+### S10b. Swarm-trigger hysteresis: a larger non-inferiority test
+
+- **Design:** as section 37's S9f (H = 0 vs H = 300 m) on fresh seeds.
+  - Three axes and three axes staggered 5 s: seeds 47001–48000 each (1,000 fights per scenario).
+  - Late swarm and swarm only: seeds 47001–47400 each.
+- **Primary (non-inferiority):** ΔJ(10) H 300 − H 0, pooled over the two three-axis scenarios (2,000 pairs). The upper end of its 95% interval must lie below +3.
+- **Secondary:**
+  - chattering fights per scenario;
+  - ΔJ(10) per scenario;
+  - the pooled estimate with S9f.
+- **Decision rule:** make `swarmExit` 300 m the default if:
+  - the primary holds;
+  - chattering fights stay below 5% with H = 300 in both three-axis scenarios;
+  - the upper limits in the late-swarm and swarm-only scenarios lie below +3.
