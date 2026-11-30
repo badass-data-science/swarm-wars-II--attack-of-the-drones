@@ -460,6 +460,10 @@ export function gameOpening(game) {
   const seeds = parseInt(q.get('seeds') || '2', 10), base = parseInt(q.get('seedBase') || '34000', 10);
   const arms = (q.get('arms') || '0:0,6:1,6:2').split(',').map((a) => { const [h, m] = a.split(':').map(Number); return { h, m: m || 0 }; });
   const W = parseInt(q.get('waves') || '3', 10), cap = parseFloat(q.get('cap') || '300');
+  // trace=1: per-second samples [pilot damage so far, nearest raider m, mean drone distance m, raiders alive, wave,
+  // drone hold-fire ticks so far],
+  // raider kills and hold episodes, for tracing what a hold changes (FINDINGS §36)
+  const trace = q.get('trace') === '1';
   if (q.has('difficulty')) game.setDifficulty(q.get('difficulty'));
   game.settings.autonomy = 'adaptive'; game.settings.comms = 'ideal';
   const out = [];
@@ -473,17 +477,35 @@ export function gameOpening(game) {
       let last = sq.order, dmg = 0, holds = 0, wasHeld = false;
       const offA = w.events.on('squadAuto', ({ command }) => { dec.push({ t: +w.time.toFixed(2), from: last, to: command }); last = command; });
       const offD = w.events.on('shipDamaged', ({ ship, amount }) => { if (ship === p) dmg += amount; });
+      /** @type {any[]} */ const samples = [];
+      /** @type {any[]} */ const kills = [];
+      /** @type {any[]} */ const holdLog = [];
+      const raiders = () => w.hostilesOf(p.team).filter((h) => h.alive && h.kind !== 'locust');
+      const near = () => { const r = raiders(); return r.length ? Math.round(Math.min(...r.map((h) => h.position.distanceTo(p.position)))) : null; };
+      const offK = trace ? w.events.on('shipDestroyed', ({ ship, source }) => {
+        if (ship.team === p.team || ship.kind === 'locust') return;
+        const by = source === p ? 'pilot' : source && sq.drones.includes(source) ? 'drone' : 'other';
+        kills.push({ t: +w.time.toFixed(2), by, r: Math.round(ship.position.distanceTo(p.position)) });
+      }) : () => {};
+      let nextSample = 0;
       while (p.alive && w.time < cap && !(sc.wave >= W && sc.state === 'break')) {
         game.simStep(1 / 60);
         const held = sq._openingT0 !== null;
-        if (held && !wasHeld) holds++;
+        if (held && !wasHeld) { holds++; if (trace) holdLog.push({ t0: +w.time.toFixed(2), r0: near(), wave: sc.wave }); }
+        if (!held && wasHeld && trace) { const h = holdLog[holdLog.length - 1]; h.t1 = +w.time.toFixed(2); h.r1 = near(); }
         wasHeld = held;
+        if (trace && w.time >= nextSample) {
+          nextSample += 1;
+          const a = sq.drones.filter((d) => d.alive);
+          const hf = sq.drones.reduce((s, d) => s + ((/** @type {any} */ (d.controller))?.holdFires || 0), 0);
+          samples.push([+dmg.toFixed(1), near(), a.length ? Math.round(a.reduce((s, d) => s + d.position.distanceTo(p.position), 0) / a.length) : null, raiders().length, sc.wave, hf]);
+        }
       }
-      offA(); offD();
+      offA(); offD(); offK();
       out.push({
         seed: base + i, h: arm.h, mode: arm.m, outcome: !p.alive ? 'loss' : sc.wave >= W && sc.state === 'break' ? 'cleared' : 'timeout',
         time: +w.time.toFixed(2), leaderDamage: +dmg.toFixed(2), dronesLost: sq.drones.filter((d) => !d.alive).length,
-        wave: sc.wave, holds, decisions: dec,
+        wave: sc.wave, holds, decisions: dec, ...(trace ? { samples, kills, holdLog } : {}),
       });
     }
   }

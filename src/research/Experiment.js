@@ -124,6 +124,16 @@ export const SWEEPABLE = {
       } o.splitThreat = { ...(o.splitThreat || {}), newContact: v > 0 ? v : 0 };
     }
   },
+  splitNewAxis: {
+    label: 'new axis: a bearing cluster more than θ° from every cluster at the first split counts as a new contact (θ in °; 0 = off)',
+    apply: (o, v) => {
+      if (!o.screenSplit) {
+        o.screenSplit = true;
+        o.screenSplitMin = 0;
+        o.screenSplitRule = 'threat';
+      } o.splitThreat = { ...(o.splitThreat || {}), newAxis: v > 0 ? v : 0 };
+    }
+  },
   contactRange: {
     label: 'new-contact timing: range within which locusts count as seen (m; default 2500, the clustering range)',
     apply: (o, v) => { o.contactRange = v; }
@@ -760,7 +770,7 @@ export function createTrial({
         ...m, simVersion: SIM_VERSION.id, overrides: overrider ? overrider.overrides : 0,
         overrideLog: overrider ? overrider.log : [],
         leaderControls: recordLeader && /** @type {LeaderRecorder} */ (leaderCtl).controls ? /** @type {LeaderRecorder} */ (leaderCtl).controls : undefined,
-        commands: squad.commandCount, orderChanges: squad.orderChanges, retasks: squad.retasks,
+        commands: squad.commandCount, orderChanges: squad.orderChanges, retasks: squad.retasks, ...(squad.newAxisUpdates ? { newAxisUpdates: squad.newAxisUpdates } : {}),
         orderTime: { ...squad.orderTime }, holdEnd: squad.holdNow, holdInsist: squad.holdStats.insist,
         holdNoise: squad.holdStats.noise, nearMisses: squad.nearMisses,
         safetyOverrides: dc.reduce((s, c) => s + (c.safetyOverrides || 0), 0),

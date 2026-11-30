@@ -120,7 +120,9 @@ export class Squad {
     // newContact: a group that appears more than 4 s after the fight's first contact gets its own disk at once
     // (FINDINGS §24: helps against staggered waves launched inside tracking range, as at the game's spawn
     // distances; neutral when they launch beyond it; 0 = off).
-    this.splitThreat = { horizon: 15, overlap: 6, minShare: 0.2, minN: 4, minPerDisk: 3, newContact: 4 };
+    // newAxis: a bearing cluster more than this many degrees from every cluster present when the wing first split
+    // counts as a new contact (a group that changed direction mid-fight; FINDINGS §36; 0 = off).
+    this.splitThreat = { horizon: 15, overlap: 6, minShare: 0.2, minN: 4, minPerDisk: 3, newContact: 4, newAxis: 0 };
     // Value-of-drones rules. λ = pilot damage points one drone is worth (CONFIG.droneValue).
     // 'value': choose the split policy that minimizes E[pilot damage] + λ·E[drones lost] (breakpoints measured
     // in the Swarm Lab): λ < breaks[0] urgency split, λ < breaks[1] threat-aware, λ < breaks[2] narrow
@@ -144,6 +146,9 @@ export class Squad {
     // New-contact tracking for the split (splitThreat.newContact): locust → time first seen within 2500 m,
     // and the time of the fight's first contact (reset when no locust is in range).
     this._firstSeen = new Map(); this._contactT0 = null;
+    this._knownAxes = null;     // newAxis rule: cluster axes at the fight's first split (reset with _contactT0)
+    this.newAxisUpdates = 0;    // diagnostic: split updates in which a cluster counted as a new axis
+    this.newAxisRange = 1000;   // m: only clusters whose nearest locust is farther out can count as a new axis
     this.contactRange = 2500; // m, range within which locusts count as contacts for new-contact timing
     // The wing's sensor picture: hostiles beyond trackRange are ignored by the threat axis and the split
     // screen's clustering (was a fixed 2500 m; FINDINGS §25 varies it).
@@ -265,7 +270,7 @@ export class Squad {
     for (const c of cl) { c.tau = c.minD / Math.max(30, c.closing / c.n); c.wt = c.n / Math.max(1, c.tau); }
     // committed: already has a disk, keeps it. New contact (T.newContact > 0): a group most of whose locusts
     // appeared after the fight began gets a disk at first sight, bypassing the size, horizon and overlap filters.
-    const kept = (c) => (T.commit && c.covered) || (T.newContact > 0 && 2 * c.nNew >= c.n);
+    const kept = (c) => (T.commit && c.covered) || ((T.newContact > 0 || T.newAxis > 0) && 2 * c.nNew >= c.n);
     // Map gate (optional; FINDINGS §28): split only against at least minGroups attack directions of
     // significant size, and only with at least minDrones drones; otherwise keep one screen. Off by default.
     // With T.latch, the gate is checked only until it first passes in a fight (FINDINGS §32): after that the
@@ -500,7 +505,7 @@ export class Squad {
     for (const it of items) it.seen = this._firstSeen.get(it.h) ?? this.world.time;
     for (const k of this._firstSeen.keys()) if (!k.alive) this._firstSeen.delete(k);
     for (const k of this._sensor.keys()) if (!k.alive) this._sensor.delete(k);
-    if (!nContacts) { this._contactT0 = null; this._mapLatched = false; }
+    if (!nContacts) { this._contactT0 = null; this._mapLatched = false; this._knownAxes = null; }
     else if (this._contactT0 === null) this._contactT0 = minSeen;
     // A locust is a new contact if it was first seen more than newContact s after the fight's first contact.
     const grace = this.splitThreat.newContact, t0 = this._contactT0;
@@ -533,6 +538,17 @@ export class Squad {
       c.covered = !!p; // matches an axis that had a disk at the last update
       c.az = Math.atan2(c.u.x, -c.u.z); // stable ordering so drones keep their disk
     }
+    // New axis (optional): remember the clusters at the fight's first split; a later cluster more than newAxis°
+    // from all of them, still inbound (nearest locust beyond newAxisRange), is a new contact (all its locusts count as new).
+    if (this.splitThreat.newAxis > 0) {
+      if (!this._knownAxes) this._knownAxes = cl.map((c) => c.u.clone());
+      else {
+        const cosA = Math.cos(this.splitThreat.newAxis * Math.PI / 180);
+        let any = false;
+        for (const c of cl) if (c.minD > this.newAxisRange && this._knownAxes.every((a) => a.dot(c.u) < cosA)) { c.nNew = c.n; any = true; }
+        if (any) this.newAxisUpdates++;
+      }
+    }
     cl.sort((a, c) => a.az - c.az);
     if (this.screenSplitRule === 'threat') { this._threatSplit(cl, drones, items.length, { ...this.splitThreat, commit: this.splitCommit ?? false }); return; }
     if (this.screenSplitRule === 'value') {
@@ -550,7 +566,7 @@ export class Squad {
         cl, drones, items.length,
         {
           ...this.splitThreat, minShare: 0, minN: this._valueThreshold(), overlap: Infinity,
-          horizon: Infinity, newContact: 0, commit: this.splitCommit ?? true
+          horizon: Infinity, newContact: 0, newAxis: 0, commit: this.splitCommit ?? true
         }
       );
       return;

@@ -231,6 +231,7 @@ function trialRow(t) {
     raiderDeaths: q.has('mech') ? t.raiderDeaths : undefined,   // where raiders died, on request (?mech=1)
     forwardUpdates: q.has('mech') ? t.forwardUpdates : undefined,
     decisions: q.has('mech') ? t.decisions : undefined,
+    newAxisUpdates: t.newAxisUpdates ?? undefined,   // split updates with a new-axis contact (FINDINGS §36)
   };
 }
 
