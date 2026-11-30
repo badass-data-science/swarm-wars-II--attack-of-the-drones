@@ -175,7 +175,7 @@ export const SWEEPABLE = {
   trackPeriod: { label: 'automation sensor: track scan period (s; 0 = perfect, current picture)', apply: (o, v) => { o.trackPeriod = v; } },
   trackNoise: { label: 'automation sensor: track position noise per axis (m, Gaussian; with trackPeriod)', apply: (o, v) => { o.trackNoise = v; } },
   openingHoldMode: { label: 'opening hold mode: 0 always, 1 only while no locust is within track range (default 1), 2 as 1 and also each attack after a form-up', apply: (o, v) => { o.openingHoldMode = v; } },
-  defendTriggerExtra: { label: 'tempo counter: from defend, screen a swarm this many m earlier (0 = off)', apply: (o, v) => { o.defendTriggerExtra = v; } },
+  defendTriggerExtra: { label: 'tempo counter: from defend, screen a swarm this many m earlier (0 = off; chatters between defend and screen, FINDINGS §36)', apply: (o, v) => { o.defendTriggerExtra = v; } },
   forwardEscort: { label: 'forward escort: share of defending drones that take screen stations once a swarm is in sight (0 = off)', apply: (o, v) => { o.forwardEscort = v; } },
   maxAxes: { label: 'split screen: most bearing clusters (default 3)', apply: (o, v) => { o.maxAxes = v; } },
   screenReserve: { label: 'split screen: drones kept out of a split as a reserve disk 200 m out (0 = off)', apply: (o, v) => { o.screenReserve = v; } },

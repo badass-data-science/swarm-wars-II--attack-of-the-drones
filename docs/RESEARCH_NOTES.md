@@ -1922,7 +1922,9 @@ on neglect benevolence in human–swarm control.
 - *S6c:* C1 (swarm only, seeds 33001–33400): forward escort −5.5 [−12.2, +1.1] (primary not confirmed),
   earlier trigger −6.8 [−13.4, −0.1]; first screen +3 s − 0 +128.9 [+117.6, +140.3], pilots 2 saved / 87
   lost (seeds 33001–33200). C2 (late swarm with raiders, seeds 33401–33800): forward escort +2.0, trigger
-  +0.4; screens replacing defend (51): +17.8 [−1.0, +36.7], +6.7.
+  +0.4; screens replacing defend (51): +17.8 [−1.0, +36.7], +6.7. *Flawed arm (§7.8):* the defend-only
+  trigger chatters (order changes ≈ 200 per fight in C1, 76 in C2, vs ≈ 3), so −6.8 does not measure an
+  earlier screen.
 
 ### 7.7 Follow-ups (FINDINGS §35; seventh batch, 2026-11-30)
 
@@ -1943,9 +1945,39 @@ on neglect benevolence in human–swarm control.
 - *S7c (degraded comms, τ = 2 s, swarm only, seeds 35001–35400):* none J(10) 198.2, pilot lost 60%, on
   station in 22 fights (median 4.9 s after first arrival). Forward escort −0.0 [−0.2, +0.1] (active in
   400/400 but no drone's task was defend: defend phase ≈ 2.3 s < τ). Earlier trigger −4.1 [−7.6, −0.6],
-  pilots 75/49 (p = 0.024).
+  pilots 75/49 (p = 0.024); flawed arm (chatter: 157 order changes, 735 re-tasks per fight; §7.8).
 
-### 7.8 Next
+### 7.8 Follow-ups (FINDINGS §36; eighth batch, 2026-11-30)
 
-Why a per-wave hold hurts in the game; the new-contact rule against the early split's late half; counters
-that act on orders rather than drone tasks; the human-side hypotheses H7–H9 with participants.
+- *Models:* new-axis contact (`splitThreat.newAxis` θ, Swarm Lab `splitNewAxis`; off by default). At the
+  first split update of a contact (≥ 2 clusters) the cluster axes A₀ are stored (reset with t₀). A later
+  cluster c with u_c·a < cos θ for all a ∈ A₀ and nearest locust r > `newAxisRange` (1000 m) has
+  nNew = n, so the threat-aware filters keep it. Diagnostic `newAxisUpdates`. `gameOpening&trace=1`:
+  per-second [cumulative pilot damage, nearest raider m, mean drone–pilot m, raiders alive, wave, drone
+  hold-fire ticks], raider kills {t, by, r}, hold episodes {t0, t1, r0, r1, wave}.
+- *S8a (game, seeds 34001–34400, mode-2 holds):* ΔJ(10) − none: 2 s +13.6 [+2.7, +24.6], 4 s +14.3,
+  6 s +15.3 (flat). Raider closure during the hold 529 / 1138 / 1601 m. First hold at wave 1 in 400/400;
+  pilot damage in the 30 s after it in 283/400 runs (none: 43/400), arriving 5–10 s after the hold starts
+  (+13.9 [+10.6, +17.2] for 2 s); later damage unchanged. Nearest raider vs time after the attack call
+  (s 0, 3, 6, 8): 2098, 1285, 551, 167 m in every arm. Drone raider kills in the first 10 s 1.99 / 1.79 /
+  1.64 / 1.10; drone hold-fire ticks in the first 12 s 6 / 31 / 18 / 11. Mechanism: the merge is on the
+  raiders' schedule (≈ 5–8 s); a hold puts the drones behind it.
+- *S8b (seeds 36101–36420, early split, 12 drones):* new axis 45° + maxAxes 4 − default −4.1 [−9.8, +1.7]
+  (primary not confirmed); − maxAxes 4 alone Δdamage −4.4 [−8.5, −0.2]; fired in 228/320. Misfire: no
+  feint −1.1 [−3.6, +1.5], staggered 5 s −0.2 [−2.3, +1.8]. New contact G 0 ≡ G 4 (80/80). Per-locust
+  detectors (bearing drift, heading off the leader) misfired on development seeds: lead angles reach
+  the detour's ≈ 37°.
+- *S8c (degraded comms, τ = 2 s, swarm only, seeds 37001–37400):* trigger 1800 + v·τ. v = 115 / 230 / 350:
+  ΔJ(10) −50.0 / −95.5 [−103.2, −87.8] (primary confirmed) / −93.4; pilot lost 53% → 12%. First swarm
+  decision is the screen (25.35 s) instead of defend → screen (27.4 s); delivered 26.6 vs 28.2 s;
+  locust arrival 32 s.
+- *Chatter:* a trigger R(order) with R(defend) > R(screen) makes defend → screen → defend cycle while
+  R(screen) < r < R(defend). The stable direction is R(screen) ≤ R(enter) (hysteresis that makes the
+  screen harder to leave). `defendTriggerExtra` has the unstable direction; it is kept unchanged so that
+  §34–35 reproduce.
+
+### 7.9 Next
+
+A hold that begins only once raiders are inside gun range; a larger replication of the new-axis detector;
+dead-time compensation in the game's own waves with degraded comms; an audit of order-dependent
+thresholds for chatter; the human-side hypotheses H7–H9 with participants.

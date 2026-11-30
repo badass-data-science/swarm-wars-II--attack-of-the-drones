@@ -86,7 +86,8 @@ export class Squad {
     this.openingHold = 6; this._openingT0 = null;
     this.openingHoldMode = 1;
     // Tempo counters (FINDINGS §34), off by default. defendTriggerExtra: from defend, screen a swarm this many
-    // m earlier. forwardEscort f: while the wing defends and ≥ 4 locusts are within trackRange, the first
+    // m earlier. Caution: it raises the trigger only while defending, so the wing chatters between defend and
+    // screen (FINDINGS §36); kept as is so §34–35 reproduce. For an earlier screen use retaskLeadSpeed. forwardEscort f: while the wing defends and ≥ 4 locusts are within trackRange, the first
     // ⌈f·N⌉ drones already take screen stations on the threat axis (the rest keep escorting).
     this.defendTriggerExtra = 0; this.forwardEscort = 0; this._forward = new Map(); this.forwardUpdates = 0;
     // Split-screen counters (FINDINGS §34): at most maxAxes bearing clusters (was fixed at 3); screenReserve R
