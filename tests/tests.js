@@ -331,6 +331,7 @@ test('New-axis split: a small group that turns up mid-fight off every known axis
   ok(sq.axesCap === 3, 'proportional split: at most 3 clusters');
   sq.screenSplitRule = 'threat'; ok(sq.axesCap === 4, 'threat-aware split: 4 clusters by default');
   sq.maxAxes = 3; ok(sq.axesCap === 3, 'an explicit maxAxes overrides the default');
+  ok(sq.swarmExit === 300, 'swarm-trigger hysteresis on by default at 300 m (FINDINGS §38)');
 });
 test('Map gate: with minGroups 3 the threat-aware rule splits against three directions but not two; minDrones keeps small wings on one screen', () => {
   const setup = (angles, drones = 12, T = {}) => {

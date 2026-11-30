@@ -65,6 +65,8 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 | 55 | The new-axis detector replicates against the early split without misfires; adopted for the threat-aware and value split rules | Pre-registered, confirmed: ΔJ(10) −4.6 [−7.7, −1.5] (960 fights); pooled with section 36 −4.5 [−7.2, −1.8] |
 | 56 | Dead-time compensation also works in the game's own waves with degraded comms and a 2 s re-tasking delay; adopted (230 m/s, acts only with a delay) | Pre-registered, confirmed: ΔJ(10) −17.6 [−23.7, −11.5], pilots saved/lost 22/4 (p = 0.0005) |
 | 57 | Chatter audit: the swarm trigger chatters between attack and screen against three-direction attacks with raiders (6–12% of fights); hysteresis removes it at no measurable cost, but the pre-registered non-inferiority margin was not met, so it stays off | Chattering fights 6.0% → 0%, 7.0% → 0%; pooled ΔJ(10) +0.2 [−3.5, +4.0] (margin +3) |
+| 58 | The opening hold's lab gain comes from how the lab's fights begin. With raiders present from the start, a hold spent escorting helps (−22) and one spent in formation hurts (+6). When the raiders appear after the wing has formed up, as in the game, the opening is already cheap: an escort hold does nothing and a formation hold hurts | Pre-registered, confirmed: hold effect form up − defend start +14.7 [+10.2, +19.3]; game-like opening, escort hold −0.3 [−2.1, +1.4] |
+| 59 | Swarm-trigger hysteresis is non-inferior at scale and removes the chatter; adopted (300 m) | Pre-registered, met: pooled three-axis ΔJ(10) −1.6 [−3.4, +0.3] (2,000 fights); chattering fights 3.0% → 0%, 9.5% → 0% |
 
 ## How the experiments were run
 
@@ -1802,6 +1804,48 @@ Rule (`swarmExit` H = 300 m): while screening, the wing keeps screening as long 
 - **Primary (non-inferiority, pooled three-axis): not met.** ΔJ(10) +0.2 [−3.5, +4.0]; the upper limit exceeds the +3 margin because the staggered scenario's outcomes are heavy-tailed. By the decision rule H stays 0.
 - **Interpretation:** the fix works mechanically and shows no harm, but 400 fights cannot bound its cost within 3 points. A larger non-inferiority test, about 1,000 fights in the staggered scenario, would settle it. Chatter costs the automation orders and radio traffic rather than measurable outcomes here. With slower re-tasking it would cost more (section 36).
 
+## 38. Follow-ups: how the fight begins, and swarm-trigger hysteresis at scale
+
+Pre-registered in `docs/PREREGISTRATION.md` (tenth batch, 2026-11-30) before any of these seeds were run; `analysis/followups_s10.py`. J(10) = pilot damage + 10 · drones lost; negative differences favour the first-named arm. Both primaries were confirmed; hysteresis became a default.
+
+### S10a. How the fight begins explains the rest of the lab–game difference
+
+New Swarm Lab options:
+- `startOrder` 1 starts the adaptive wing in form-up instead of defend.
+- `raiderDelay` d spawns the raiders d s in, at the same offset from the pilot, with the same random draws.
+
+With a 3 s delay the lab follows the game's sequence: form up first, then attack when the raiders appear.
+
+The design is raiders only: 8 drones against 3 raiders at skill 0.37 (the game's wave 1). Seeds 46001–46400 in every cell. The table gives each 6 s hold's effect against no hold (ΔJ(10)):
+
+| Start, raider arrival | No-hold J(10) | Hold in formation (mode 2) | Hold escorting (mode 4) |
+|---|---|---|---|
+| Defend, at the start (the lab's default) | 33.0 | **−21.9** [−26.9, −17.0] | −21.9 (identical: the wing already escorts) |
+| Form up, at the start | 33.0 | **+6.3** [+0.0, +12.6] | **−21.8** [−26.9, −16.8] |
+| Defend, 3 s in (forms up first) | 7.0 | +12.0 [+8.8, +15.1] | −1.5 [−3.6, +0.5] |
+| Form up, 3 s in (the game's sequence) | 6.0 | **+13.2** [+10.2, +16.1] | −0.3 [−2.1, +1.4] |
+
+- **Primary: confirmed.** Starting in form-up makes the hold worse by **+14.7 [+10.2, +19.3]**, pooled over raider arrival. With raiders present from the start, the wing's posture during the hold turns a 22-point gain into a 6-point loss, and ordering an escort restores the full gain.
+- **The opening decides whether a hold can help at all.** When the raiders appear after the wing has formed up, the fight is cheap with no hold (J(10) 6–7, against 33 when they are present from the start). The escort hold then has nothing to win (−1.5, −0.3), and a hold in formation still costs 12–13. The raider-delay main effect on the hold is +20.4 [+15.8, +24.9], and the interaction with start order is −27.0 [−36.1, −17.9].
+- **This matches the game:** a formation hold hurts (sections 35–37) and an escort hold is about even (+8.8 [−2.2, +19.7], section 37).
+- **Account of sections 34–37:** the 6 s hold repairs an expensive opening that exists only when raiders are present at the moment the wing first acts. The game's waves never open that way. Why that opening is so costly without a hold (J(10) 33 against 6–7) was not traced. The leading candidate is where the drones begin relative to the pilot when the raiders are already inbound.
+
+### S10b. Swarm-trigger hysteresis at scale: non-inferior, adopted
+
+As section 37's S9f (`swarmExit` H = 300 m against 0) on fresh seeds. The three-axis scenarios used 1,000 fights each (47001–48000); the late swarm and swarm only used 400 each (47001–47400).
+
+| Scenario | Chattering fights, H 0 → 300 | Decisions per fight | ΔJ(10) H 300 − H 0 |
+|---|---|---|---|
+| Three axes | 3.0% → 0% | 3.6 → 2.7 | −0.3 [−1.1, +0.5] |
+| Three axes staggered | 9.5% → 0% | 5.5 → 3.9 | −2.9 [−6.5, +0.8] |
+| Late swarm | 0.5% → 0% | 2.9 → 2.5 | +0.3 [−0.9, +1.5] |
+| Swarm only | 2.0% → 0% | 3.9 → 3.0 | −0.0 [−0.5, +0.4] |
+
+- **Primary (non-inferiority): met.** Pooled over the two three-axis scenarios, ΔJ(10) is **−1.6 [−3.4, +0.3]** (2,000 fights); the upper limit lies below +3. Pooled with section 37: −1.3 [−3.0, +0.4] (2,400 fights). Drone losses fall slightly (−0.07 [−0.15, −0.00]).
+- **Adopted by the decision rule:** `Squad.swarmExit` = 300 m. Once screening, the wing keeps screening while any locust lies within the trigger range + 300 m. Swarm Lab `set=swarmExit:0` reproduces earlier results.
+- **Remaining flip-flops in the staggered scenario** (1.1 per fight, none chattering) are real gaps between waves that last longer than the hysteresis covers.
+- **Game check (after adoption, descriptive; seeds 48001–48400, to wave 3 or 300 s, 6 s mode-1 hold):** H 300 − H 0 ΔJ(10) +0.9 [−0.1, +1.9]. Pilot losses were unchanged (10.5% against 10.7%), and no run chattered with either setting (flip-flops 0.67 against 0.65 per run). The first swarm wave was cleared within 300 s slightly less often (52.2% against 56.5%), consistent with the wing screening longer before returning to the raiders. The game check was not part of the pre-registered decision rule.
+
 ## Other observations
 
 - **Crewed–uncrewed asymmetry.** Drones (20 g, 3.5 m radius) are rarely lost to raiders (≤ 0.4 per engagement) and score about 90% of raider kills, while the human pilot is limited to 9 g and can black out.
@@ -1819,15 +1863,7 @@ Rule (`swarmExit` H = 300 m): while screening, the wing keeps screening as long 
 
 1. **Human trust study:** run a protocol with adaptive autonomy with 8–12 participants. Score their wing orders from the replays (`scripts/counterfactuals.sh`, `analysis/human_trust.py`), estimate the human open-loop bias by having some trials flown again with the orders disabled, and test whether a per-person hold chosen from early trials improves later ones.
 2. **Run the revealed drone-value study** with 8–12 participants: compare stated and revealed λ (does what people say match what they choose?), check whether choices drift toward their own experience, and add mid-fight policy switching.
-3. **The opening hold (sections 34–37):**
-   - It helps in the lab, where the fight's first decision is an attack and the wing escorts the pilot while it waits. In the game's wave cycle it does nothing (mode 1) or harms (mode 2).
-   - Escorting during a per-wave hold recovers most of the harm, but not enough to beat attacking at once.
-   - Trace the rest of the lab–game difference: how the fight begins (the wing's starting order, the pilot's heading and speed).
-   - Test the hold with human pilots, who may expect an early attack.
-   - A revealed drone-value design point in the λ 12.75–20.75 gap would need several hundred seeds per policy, or a different instrument (section 32).
-4. **Boyd Cycle follow-ups (sections 31–37):**
-   - The new-axis detector and dead-time compensation are now defaults.
-   - Swarm-trigger hysteresis removes the chatter found in three-direction attacks; a larger non-inferiority test (about 1,000 staggered fights) would decide whether to adopt it.
-   - With participants, the human-side hypotheses: orientation and values, workload, and G-LOC as a loop breaker (H7–H9).
+3. **The opening hold (sections 34–38):** it repairs an expensive opening (raiders inbound when the wing first acts), provided the wing escorts during the hold, and the game's waves never open that way. Trace why that opening is expensive. A revealed drone-value design point in the λ 12.75–20.75 gap would need several hundred seeds per policy, or a different instrument (section 32).
+4. **Boyd Cycle follow-ups (sections 31–38):** the new-axis detector, dead-time compensation and swarm-trigger hysteresis are now defaults. The human-side hypotheses (H7–H9) are an avenue for future investigation with participants.
 5. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
 6. **Human studies need participants:** items 1, 2 and 5 are ready to run (protocols, replays and analysis scripts are built and tested) and are waiting for 8–12 participants each; a university human-factors partner could supply participants and ethics review.
