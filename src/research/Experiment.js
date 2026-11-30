@@ -164,7 +164,8 @@ export const SWEEPABLE = {
   },
   trackPeriod: { label: 'automation sensor: track scan period (s; 0 = perfect, current picture)', apply: (o, v) => { o.trackPeriod = v; } },
   trackNoise: { label: 'automation sensor: track position noise per axis (m, Gaussian; with trackPeriod)', apply: (o, v) => { o.trackNoise = v; } },
-  feintMode: { label: 'feint route: 0 through the weakest disk, 1 through the gap between disks', apply: (o, v) => { o.feintMode = v; } },
+  openingHold: { label: 'opening hold: the automation\'s first attack order waits this many s (0 = off)', apply: (o, v) => { o.openingHold = v; } },
+  feintMode: { label: 'feint: 0 re-route through the weakest disk, 1 through the gap, 2 attack the screen (target drones), 3 split early (half via a gap, at once)', apply: (o, v) => { o.feintMode = v; } },
   feint: { label: 'orienting enemy: the last locust group re-routes through the weakest disk this many s after the split forms (< 0 = off)', apply: (o, v) => { o.feint = v; } },
   splitCommit: { label: 'split commitment: a group keeps its disk once given one (0/1)', apply: (o, v) => { o.splitCommit = !!v; } },
   swarmSideShare: { label: 'share of locusts in the last (side) group, rest even (0 = even groups)', apply: (o, v) => { o.swarmSideShare = v; } },
@@ -320,7 +321,9 @@ class PolicySwitcher {
  * An orienting enemy (FINDINGS §31): locust group `group` observes the wing and, `delay` s after the wing's
  * split screen has formed (two or more disks), re-routes every one of its locusts through the weakest other
  * disk (the one with the fewest drones, not on the group's own bearing): each flies to a point 300 m beyond
- * that disk, then resumes its attack. It decides once.
+ * that disk, then resumes its attack. It decides once. Modes (FINDINGS §32–33): 0 that route; 1 through the gap
+ * between disks instead; 2 attack the screen (no new route: the group's locusts target the nearest drone);
+ * 3 split early (at once, half the group re-routes; see _splitEarly).
  */
 class FeintPlanner {
   constructor(world, squad, leader, group, delay, mode = 0) {
@@ -330,6 +333,7 @@ class FeintPlanner {
   step() {
     if (this.firedAt !== null) return;
     const sq = this.squad, t = this.world.time;
+    if (this.mode === 3) { this._splitEarly(t); return; }
     if (sq.screenAxes.length >= 2) { if (this.since === null) this.since = t; } else this.since = null;
     if (this.since === null || t - this.since < this.delay) return;
     const mine = this.world.ships.filter((s) => s.alive && s.swarmGroup === this.group);
@@ -337,6 +341,12 @@ class FeintPlanner {
     const c = new THREE.Vector3();
     for (const s of mine) c.add(s.position);
     c.multiplyScalar(1 / mine.length).sub(this.leader.position).normalize();   // the group's own bearing
+    if (this.mode === 2) {
+      // Attack the screen: no change of route; every locust of the group now targets the nearest drone.
+      for (const s of mine) if (s.controller) { s.controller.preyDrones = true; s.controller.retarget = 0; }
+      this.firedAt = +t.toFixed(2);
+      return;
+    }
     if (this.mode === 1) {
       // Gap feint: aim for the bisector of two disk axes that lies farthest from every disk, just outside them.
       const axes = sq.screenAxes.map((u) => u.clone().normalize());
@@ -366,6 +376,38 @@ class FeintPlanner {
     const u = sq.screenAxes[k].clone().normalize(), R = sq.screenRangeNow() + 300;
     const via = () => this._via.copy(this.leader.position).addScaledVector(u, R);
     for (const s of mine) if (s.controller) s.controller.via = via;
+    this.firedAt = +t.toFixed(2);
+  }
+
+  /**
+   * Early split (mode 3): as soon as the group is in the fight, before the wing has seen it, every second
+   * locust of it re-routes via a point on the bisector of its own bearing and the nearest other group's,
+   * at 0.6 of its distance from the pilot; the group thus arrives as two. The decision delay is ignored.
+   */
+  _splitEarly(t) {
+    const L = this.leader.position;
+    const centroid = (g) => {
+      const c = new THREE.Vector3();
+      const m = this.world.ships.filter((s) => s.alive && s.swarmGroup === g);
+      for (const s of m) c.add(s.position);
+      return m.length ? { m, c: c.multiplyScalar(1 / m.length) } : null;
+    };
+    const own = centroid(this.group);
+    if (!own) return;
+    const u = own.c.clone().sub(L).normalize(), R = 0.6 * own.c.distanceTo(L);
+    let best = null;
+    for (let g = 0; g < this.group; g++) {
+      const o = centroid(g);
+      if (!o) continue;
+      const v = o.c.clone().sub(L).normalize();
+      if (!best || v.dot(u) > best.dot(u)) best = v;
+    }
+    if (!best) return;
+    const b = u.clone().add(best);
+    if (b.lengthSq() < 0.01) return;
+    b.normalize();
+    const via = () => this._via.copy(this.leader.position).addScaledVector(b, R);
+    own.m.forEach((s, i) => { if (i % 2 && s.controller) s.controller.via = via; });
     this.firedAt = +t.toFixed(2);
   }
 }
@@ -415,7 +457,7 @@ export function createTrial({
   screenContractAfter = null, swarmAxes = 1, swarmSpread = 360, swarmStagger = 0, screenSplit = false,
   screenSplitMin = 0, screenSplitRule = 'proportional', splitThreat = null, droneValue = null,
   droneValueModel = null, splitCommit = null, swarmMainShare = 0, swarmSideShare = 0, swarmRange = null,
-  contactRange = null, trackRange = null, sensorDelay = null, screenPolicy = null, switchOperator = 0, screenAt = null, delayDecision = null, trackPeriod = 0, trackNoise = 0, feint = null, feintMode = 0, overrideHold = null, retaskDelay = null,
+  contactRange = null, trackRange = null, sensorDelay = null, screenPolicy = null, switchOperator = 0, screenAt = null, delayDecision = null, openingHold = 0, trackPeriod = 0, trackNoise = 0, feint = null, feintMode = 0, overrideHold = null, retaskDelay = null,
   retaskLead = null, adaptiveHold = null, overrideOperator = 'none', overrideArms = null, recordLeader = false,
   leaderControls = null, scriptedCommands = null, scriptedHold = null, swarmDelay = 0, safety = null,
   shipCollisions = CONFIG.collisions.ships, maxTime = 180, withAsteroids = true, world: hostWorld = null,
@@ -475,6 +517,7 @@ export function createTrial({
   if (screenPolicy) { squad.screenSplit = true; squad.screenSplitRule = 'value'; squad.screenPolicy = screenPolicy; }
   if (screenAt !== null) squad.screenAt = screenAt;
   if (delayDecision) squad.delayDecision = delayDecision;
+  if (openingHold > 0) squad.openingHold = openingHold;
   if (trackPeriod > 0) { squad.trackPeriod = trackPeriod; squad.trackNoise = trackNoise || 0; }
   const feinter = feint !== null && feint >= 0 && locusts && swarmAxes > 1 ? new FeintPlanner(world, squad, leader, Math.round(swarmAxes) - 1, feint, feintMode) : null;
   const switcher = screenPolicy && switchOperator ? new PolicySwitcher(world, squad, () => m.leaderDamage, switchOperator) : null;

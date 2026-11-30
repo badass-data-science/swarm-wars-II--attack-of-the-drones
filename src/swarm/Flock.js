@@ -38,12 +38,15 @@ export class LocustController {
     this.retarget = 0;
     this.state = 'swarm';
     this.via = null;   // optional mid-course waypoint (a feint, FINDINGS §31): () → Vector3, or null
+    this.preyDrones = false;   // attack the screen (FINDINGS §33): target the nearest drone instead of the pilot
   }
 
   _pickTarget(ship) {
     let best = null, bd = Infinity;
+    const drones = this.preyDrones && this.world.ships.some((s) => s.alive && s.team !== ship.team && s.kind === 'drone');
     for (const s of this.world.ships) {
       if (!s.alive || s.team === ship.team) continue;
+      if (drones && s.kind !== 'drone') continue;   // drones only, while any are left
       // Prefer crewed ships (the "high-value" target): distance penalty for drones.
       const d = s.position.distanceTo(ship.position) * (s.kind === 'drone' ? 1.6 : 1);
       if (d < bd) { bd = d; best = s; }

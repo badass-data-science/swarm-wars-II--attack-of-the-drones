@@ -1871,8 +1871,31 @@ on neglect benevolence in human–swarm control.
   (26); formUp→defend +80.6 [+28.3, +132.9] (16). Primary: →screen minus other +19.3 [+4.1, +34.5]
   (confirmed). attack→screen pooled with T1's +3 s: +11.5 [+3.6, +19.4] (n 384).
 
-### 7.5 Next
+### 7.5 Follow-ups (FINDINGS §33; fifth 2026-11-29 batch)
 
-An attacker that changes plan without a detour (target switching inside the screen, arrival timed to the
-drones' transit); whether the opening attack decision is premature (S4d lead); the human-side hypotheses
+- *Models:* `Squad.openingHold` h (default 0): while `autoDecisions` = 0 and the recommendation is
+  attack, the decision is not applied before t_rec + h, t_rec the first time attack was recommended;
+  h = 3 equals `delayDecision` {k: 1, until: t_1 + 3} (check.sh). `LocustController.preyDrones`: target
+  choice restricted to drones while any is alive (no 1.6 distance penalty). `feintMode` 2: at the feint
+  time the last group sets preyDrones and retargets at once (no waypoint). `feintMode` 3: at the first
+  step with the group alive, every second locust gets the waypoint leader + 0.6 d · b̂, b̂ the normalised
+  sum of its bearing and the nearest other group's bearing, d its centroid distance (decision delay
+  ignored). `?tempoShift` factual rows now carry the decision log.
+- *S5a (late swarm, seeds 28001–28400):* h − 0: +5.6 (1 s), +0.9 (2 s), −8.4 [−20.4, +3.5] (3 s,
+  primary not confirmed), −16.0 [−27.3, −4.6] (4 s), −28.0 [−40.1, −15.9] (6 s), −26.6 [−38.9, −14.3]
+  (8 s); gains are in pilot damage. Seeds 28401–28600, 3 s: raiders only −23.6 [−33.0, −14.2]; swarm at
+  start −4.9 [−11.0, +1.3]; three directions +4.9 [−5.0, +14.8] → default stays 0 (decision rule).
+- *S5b (seeds 30001–30160):* attack the screen − none −10.3 [−19.4, −1.1] (0 s), +0.6 (3 s), pooled
+  −4.8 [−10.6, +0.9] (primary not supported; Δdamage −8.4, Δlost +0.35); split early − none +14.5
+  [+3.9, +25.1] (Δdamage +13.9).
+- *S5c (seeds 29001–29400, 392 fights):* +3 s − 0 ΔJ(10) +5.3 [−3.1, +13.6] (primary not confirmed);
+  Δdamage +11.3 [+2.5, +20.0], Δlost −0.60, pilot 17 saved / 44 lost (p = 0.0007). Replacing attack −0.4
+  [−9.2, +8.3] (n 338), replacing defend +41.0 [+18.0, +64.0] (n 54). Pooled with T1 and S4d's first
+  screen decisions: +10.2 [+4.4, +16.0] (n 786).
+
+### 7.6 Next
+
+Confirm a 6 s opening hold, or one only when no swarm is in sight, and measure why it helps; counters to
+the early split (re-clustering on a new bearing, new contact, a reserve disk); whether pre-positioning
+part of the escort removes the tempo cost of leaving defend for the screen; the human-side hypotheses
 H7–H9 with participants.

@@ -159,7 +159,7 @@ async function runTempo(d) {
     const base = baseCase(d, s);
     const f = await play(base);
     const t0 = f.ooda && f.ooda.order;
-    rows.push({ seed: base.seed, dt: null, t0, ...briefRow(f), ooda: f.ooda });
+    rows.push({ seed: base.seed, dt: null, t0, ...briefRow(f), ooda: f.ooda, decisions: f.decisions });
     if (t0 === null || t0 === undefined) continue;
     for (const dt of shifts) {
       const r = await play({ ...base, screenAt: Math.max(0, t0 + dt) });
