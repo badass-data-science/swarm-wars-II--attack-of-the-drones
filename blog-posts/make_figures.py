@@ -191,7 +191,7 @@ def transfer():
     d1 = [J(m1[s]) - J(none[s]) for s in m1]
     items.append(('Game waves: 6 s, default (never acts)', 0.0, 0.0, 0.0) if not any(d1) else ('Game waves: default', *ci(d1)))
     items.append(('Game waves: 6 s on every wave (mode 2)', *ci([J(m2[s]) - J(none[s]) for s in m2])))
-    forest('fig-hold-transfer.png', 'The opening hold helps where raiders open in contact, not in the game’s waves', items,
+    forest('fig-hold-transfer.png', 'The opening hold helps when the first decision is an attack, not in the game’s waves', items,
            'ΔJ(10) vs no hold (lower = better)',
            'Swarm Lab seeds 31001–31600; game runs (AI pilot, to wave 3 or 300 s) seeds 34001–34400; 95% intervals.',
            highlight=lambda lab, m: m > 0)
@@ -307,5 +307,59 @@ def dead_time():
     save(fig, 'fig-dead-time.png')
 
 
+def hold_posture():
+    S9 = os.path.join(REPO, '.smoke/s9')
+    items = []
+    for R, K, lab in ((3, '0.37', 'Lab: 3 raiders, skill 0.37 (as game wave 1)'), (3, '0.6', 'Lab: 3 raiders, skill 0.6'),
+                      (6, '0.37', 'Lab: 6 raiders, skill 0.37'), (6, '0.6', 'Lab: 6 raiders, skill 0.6')):
+        C = defaultdict(dict)
+        for r in rows(S9, f's9a_bridge_r{R}_k{K}_'):
+            C[r['sweep']][r['seed']] = r
+        items.append((lab, *ci([J(C[6][s]) - J(C[0][s]) for s in C[6] if s in C[0]])))
+    G = defaultdict(dict)
+    for r in rows(S9, 's9e_game_'):
+        G[(r['h'], r['mode'])][r['seed']] = r
+    none = G[(0, 0)]
+    items.append(('Game: per-wave hold, wing in formation', *ci([J(G[(6, 2)][s]) - J(none[s]) for s in G[(6, 2)]])))
+    items.append(('Game: per-wave hold, wing escorting', *ci([J(G[(6, 4)][s]) - J(none[s]) for s in G[(6, 4)]])))
+    items.append(('Game: hold only with a raider within 1 km', 0.0, 0.0, 0.0))
+    forest('fig-hold-posture.png', 'The hold helps in the lab at any raider strength; in the game the wing’s posture matters', items,
+           'ΔJ(10) of a 6 s hold vs no hold (lower = better)',
+           'Lab: raiders only, 8 drones, 200 seeds per cell (39001–39200). Game: AI pilot to wave 3, 400 seeds (43001–43400; range-keyed 42001–42400). 95% intervals. Section 37.',
+           highlight=lambda lab, m: m > 0, figsize=(7.8, 3.9))
+
+
+def chatter():
+    S9 = os.path.join(REPO, '.smoke/s9')
+
+    def chat(rs):
+        n = 0
+        for r in rs:
+            d = r.get('decisions') or []
+            ff = sum(1 for x, y in zip(d, d[1:]) if y['from'] == x['to'] and y['to'] == x['from'] and y['t'] - x['t'] <= 5)
+            n += ff >= 3
+        return 100 * n / len(rs)
+    data = []
+    for k, lab in (('stag', 'Three directions, staggered'), ('axes', 'Three directions, simultaneous'), ('swarm', 'Swarm only'), ('late', 'Late swarm with raiders')):
+        C = defaultdict(list)
+        for r in rows(S9, f's9f_{k}_'):
+            C[r['sweep']].append(r)
+        data.append((lab, chat(C[0]), chat(C[300])))
+    fig, ax = plt.subplots(figsize=(7.2, 2.9))
+    for i, (lab, a, b) in enumerate(data):
+        y = len(data) - 1 - i
+        ax.plot([b, a], [y, y], color='#c8c8c8', lw=2, zorder=1)
+        ax.scatter([a], [y], s=60, color=ORANGE, zorder=3, edgecolor=SURF, linewidth=1.5)
+        ax.scatter([b], [y], s=60, color=BLUE, zorder=3, edgecolor=SURF, linewidth=1.5)
+        ax.text(a + 0.25, y, f'{a:.1f}% no hysteresis', va='center', fontsize=8.4)
+        ax.text(b - 0.25, y, f'{b:.0f}% with', va='center', ha='right', fontsize=8.4)
+    ax.set_yticks(range(len(data))); ax.set_yticklabels([d[0] for d in data][::-1], color=INK)
+    ax.grid(axis='y', visible=False)
+    ax.set_xlim(-3, 12); ax.set_xticks([0, 2, 4, 6, 8, 10]); ax.set_xlabel('Fights that chatter (≥ 3 order reversals within 5 s), %')
+    ax.set_title('Hysteresis on the swarm trigger removes the chatter')
+    fig.text(0.01, -0.12, '200 paired fights per scenario (seeds 44001–44200); hysteresis: keep screening while any locust is within the trigger + 300 m. Section 37.', fontsize=7.8, color=INK2)
+    save(fig, 'fig-chatter.png')
+
+
 if __name__ == '__main__':
-    architecture(); tempo(); criticality(); opening(); transfer(); adversary(); early_split(); flak(); merge(); dead_time()
+    architecture(); tempo(); criticality(); opening(); transfer(); adversary(); early_split(); flak(); merge(); dead_time(); hold_posture(); chatter()
