@@ -203,6 +203,8 @@ export const SWEEPABLE = {
     label: 'simulated override operator: 0 none, 1 panicky, 2 random, 3 anticipatory',
     apply: (o, v) => { o.overrideOperator = ['none', 'panic', 'random', 'anticipate'][v] || 'none'; }
   },
+  startOrder: { label: 'adaptive wing\'s starting order: 0 defend (default), 1 form up (as at the start of a game wave)', apply: (o, v) => { o.startOrder = v; } },
+  raiderDelay: { label: 'raiders arrive this many s after the start (spawned relative to the leader then; 0 = at the start)', apply: (o, v) => { o.raiderDelay = v; } },
   swarmDelay: { label: 'swarm arrives this many s after the start (spawned relative to the leader then)', apply: (o, v) => { o.swarmDelay = v; } },
   shipCollisions: { label: 'ship–ship collisions (0/1)', apply: (o, v) => { o.shipCollisions = !!v; } },
 };
@@ -485,7 +487,7 @@ export function createTrial({
   droneValueModel = null, splitCommit = null, swarmMainShare = 0, swarmSideShare = 0, swarmRange = null,
   contactRange = null, trackRange = null, sensorDelay = null, screenPolicy = null, switchOperator = 0, screenAt = null, delayDecision = null, openingHold = null, openingHoldMode = null, openingHoldRange = null, swarmExit = 0, defendTriggerExtra = 0, forwardEscort = 0, maxAxes = null, screenReserve = 0, splitEarlyAt = 0.6, trackPeriod = 0, trackNoise = 0, feint = null, feintMode = 0, overrideHold = null, retaskDelay = null,
   retaskLead = null, adaptiveHold = null, overrideOperator = 'none', overrideArms = null, recordLeader = false,
-  leaderControls = null, scriptedCommands = null, scriptedHold = null, swarmDelay = 0, safety = null,
+  leaderControls = null, scriptedCommands = null, scriptedHold = null, swarmDelay = 0, raiderDelay = 0, startOrder = 0, safety = null,
   shipCollisions = CONFIG.collisions.ships, maxTime = 180, withAsteroids = true, world: hostWorld = null,
   withMesh = false
 }) {
@@ -520,7 +522,7 @@ export function createTrial({
   // 'auto' = original adaptive policy (defend vs swarms); 'autoScreen' = current default (screen vs swarms).
   if (order === 'auto' || order === 'autoScreen') {
     squad.autonomy = 'adaptive';
-    squad.order = 'defend';
+    squad.order = startOrder === 1 ? 'formUp' : 'defend';   // startOrder (FINDINGS §38): form up, as at a game wave's start
     squad.swarmResponse = order === 'auto' ? 'defend' : 'screen';
   }
   else if (order === 'consent' || order === 'veto') { squad.autonomy = order; squad.order = 'defend'; }
@@ -573,9 +575,13 @@ export function createTrial({
   }
 
   const center = new THREE.Vector3(rng.range(-600, 600), rng.range(-300, 300), -1800);
+  const pendingRaiders = [];   // raiderDelay > 0: spawned later at the same offset from the leader (same RNG draws)
   for (let i = 0; i < raiders; i++) {
     const pos = rng.unitVector(_v).multiplyScalar(rng.range(60, 350)).add(center).clone();
-    world.addShip(createRaider(world, { position: pos, lookAt: leader.position, skill: raiderSkill, index: i, withMesh }));
+    if (raiderDelay > 0) {
+      const rel = pos.clone().sub(leader.position);
+      pendingRaiders.push({ at: raiderDelay, spawn: () => world.addShip(createRaider(world, { position: rel.clone().add(leader.position), lookAt: leader.position, skill: raiderSkill, index: i, withMesh })) });
+    } else world.addShip(createRaider(world, { position: pos, lookAt: leader.position, skill: raiderSkill, index: i, withMesh }));
   }
 
   // Locust swarm. Multi-axis attacks: locust i joins group i % swarmAxes; group k's
@@ -616,6 +622,7 @@ export function createTrial({
     }
     pendingLocusts.sort((x, y) => x.at - y.at);
   }
+  if (pendingRaiders.length) { pendingLocusts.push(...pendingRaiders); pendingLocusts.sort((x, y) => x.at - y.at); }   // one pending-spawn queue
 
   const m = {
     seed, drones, order, formation, raiders, locusts, comms, raiderSkill, leaderSkill,
