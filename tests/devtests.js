@@ -3,6 +3,7 @@
 // (InputManager axes/buttons + Game._act), steering with the AI steering law.
 import * as THREE from 'three';
 import { steerToward } from '../src/ai/steering.js';
+import { FighterAI } from '../src/ai/FighterAI.js';
 import { leadPoint } from '../src/combat/ballistics.js';
 import { emptyControls } from '../src/entities/Ship.js';
 import { PROTOCOLS } from '../src/research/Study.js';
@@ -446,4 +447,46 @@ export function studyCounterfactual(game) {
   const reproduces = trials.every((t) => t.same.verified === true && t.same.damage === t.stored.damage && t.same.dronesLost === t.stored.dronesLost);
   const dropChanges = trials.some((t) => t.drop.damage !== t.stored.damage || t.drop.dronesLost !== t.stored.dronesLost);
   return { trials, reproduces, dropChanges, ok: reproduces && dropChanges && trials.every((t) => t.commands > 0) };
+}
+
+/**
+ * The opening hold in the game's own waves (FINDINGS §35): the combat scenario (Waves.js) with an adaptive
+ * wing of 8 drones and the player's ship flown by the AI pilot (FighterAI, skill 0.6, as the Swarm Lab
+ * leader), until wave `waves` is cleared, the pilot dies, or `cap` s. URL: seeds, seedBase, arms (h:mode,…),
+ * waves, cap, difficulty (the game's preset). Returns one row per seed and arm.
+ */
+export function gameOpening(game) {
+  const q = new URLSearchParams(location.search);
+  const seeds = parseInt(q.get('seeds') || '2', 10), base = parseInt(q.get('seedBase') || '34000', 10);
+  const arms = (q.get('arms') || '0:0,6:1,6:2').split(',').map((a) => { const [h, m] = a.split(':').map(Number); return { h, m: m || 0 }; });
+  const W = parseInt(q.get('waves') || '3', 10), cap = parseFloat(q.get('cap') || '300');
+  if (q.has('difficulty')) game.setDifficulty(q.get('difficulty'));
+  game.settings.autonomy = 'adaptive'; game.settings.comms = 'ideal';
+  const out = [];
+  for (let i = 1; i <= seeds; i++) {
+    for (const arm of arms) {
+      game.startGame({ scenario: 'combat', wing: 8, overrides: { seed: base + i } });
+      const w = game.world, sq = game.squad, p = game.player, sc = game.scenario;
+      sq.openingHold = arm.h; sq.openingHoldMode = arm.m;
+      p.controller = new FighterAI({ world: w, skill: 0.6, rngKey: 'leader' });
+      const dec = [];
+      let last = sq.order, dmg = 0, holds = 0, wasHeld = false;
+      const offA = w.events.on('squadAuto', ({ command }) => { dec.push({ t: +w.time.toFixed(2), from: last, to: command }); last = command; });
+      const offD = w.events.on('shipDamaged', ({ ship, amount }) => { if (ship === p) dmg += amount; });
+      while (p.alive && w.time < cap && !(sc.wave >= W && sc.state === 'break')) {
+        game.simStep(1 / 60);
+        const held = sq._openingT0 !== null;
+        if (held && !wasHeld) holds++;
+        wasHeld = held;
+      }
+      offA(); offD();
+      out.push({
+        seed: base + i, h: arm.h, mode: arm.m, outcome: !p.alive ? 'loss' : sc.wave >= W && sc.state === 'break' ? 'cleared' : 'timeout',
+        time: +w.time.toFixed(2), leaderDamage: +dmg.toFixed(2), dronesLost: sq.drones.filter((d) => !d.alive).length,
+        wave: sc.wave, holds, decisions: dec,
+      });
+    }
+  }
+  game.mode = 'menu';
+  return out;
 }
