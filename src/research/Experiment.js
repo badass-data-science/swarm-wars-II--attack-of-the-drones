@@ -164,7 +164,13 @@ export const SWEEPABLE = {
   },
   trackPeriod: { label: 'automation sensor: track scan period (s; 0 = perfect, current picture)', apply: (o, v) => { o.trackPeriod = v; } },
   trackNoise: { label: 'automation sensor: track position noise per axis (m, Gaussian; with trackPeriod)', apply: (o, v) => { o.trackNoise = v; } },
-  openingHold: { label: 'opening hold: the automation\'s first attack order waits this many s (0 = off)', apply: (o, v) => { o.openingHold = v; } },
+  openingHoldMode: { label: 'opening hold mode: 0 always, 1 only while no locust is within track range (default 1)', apply: (o, v) => { o.openingHoldMode = v; } },
+  defendTriggerExtra: { label: 'tempo counter: from defend, screen a swarm this many m earlier (0 = off)', apply: (o, v) => { o.defendTriggerExtra = v; } },
+  forwardEscort: { label: 'forward escort: share of defending drones that take screen stations once a swarm is in sight (0 = off)', apply: (o, v) => { o.forwardEscort = v; } },
+  maxAxes: { label: 'split screen: most bearing clusters (default 3)', apply: (o, v) => { o.maxAxes = v; } },
+  screenReserve: { label: 'split screen: drones kept out of a split as a reserve disk 200 m out (0 = off)', apply: (o, v) => { o.screenReserve = v; } },
+  splitEarlyAt: { label: 'early-split feint (feintMode 3): waypoint at this fraction of the group\'s distance (default 0.6)', apply: (o, v) => { o.splitEarlyAt = v; } },
+  openingHold: { label: 'opening hold: the automation\'s first attack order waits this many s (default 6 since FINDINGS §34; 0 = off, as before)', apply: (o, v) => { o.openingHold = v; } },
   feintMode: { label: 'feint: 0 re-route through the weakest disk, 1 through the gap, 2 attack the screen (target drones), 3 split early (half via a gap, at once)', apply: (o, v) => { o.feintMode = v; } },
   feint: { label: 'orienting enemy: the last locust group re-routes through the weakest disk this many s after the split forms (< 0 = off)', apply: (o, v) => { o.feint = v; } },
   splitCommit: { label: 'split commitment: a group keeps its disk once given one (0/1)', apply: (o, v) => { o.splitCommit = !!v; } },
@@ -201,8 +207,14 @@ export const SWEEPABLE = {
  *                screening (hysteresis, so it cannot alternate at the boundary).
  */
 class OverrideOperator {
+  /**
+   * @param {any} world
+   * @param {any} squad
+   * @param {any} leader
+   * @param {{type?: string, latency?: number, rate?: number, early?: number, arms?: any}} [opts]
+   */
   constructor(world, squad, leader, { type, latency = 1.5, rate = 1 / 15, early = 2600, arms = null } = {}) {
-    Object.assign(this, { world, squad, leader, type, latency, rate, early });
+    this.world = world; this.squad = squad; this.leader = leader; this.type = type; this.latency = latency; this.rate = rate; this.early = early;
     this.rng = world.stream('overrideOperator'); this.pending = null; this.hit = false; this.overrides = 0;
     // Counterfactual arms for trust calibration: { k: 'suppress' | hold s } for the episode starting at attempt k.
     this.arms = arms || {}; this.attempts = 0; this.suppressed = 0; this.log = []; this.episode = null;
@@ -326,8 +338,8 @@ class PolicySwitcher {
  * 3 split early (at once, half the group re-routes; see _splitEarly).
  */
 class FeintPlanner {
-  constructor(world, squad, leader, group, delay, mode = 0) {
-    this.world = world; this.squad = squad; this.leader = leader; this.group = group; this.delay = delay; this.mode = mode;
+  constructor(world, squad, leader, group, delay, mode = 0, earlyAt = 0.6) {
+    this.world = world; this.squad = squad; this.leader = leader; this.group = group; this.delay = delay; this.mode = mode; this.earlyAt = earlyAt;
     this.since = null; this.firedAt = null; this._via = new THREE.Vector3();
   }
   step() {
@@ -382,7 +394,7 @@ class FeintPlanner {
   /**
    * Early split (mode 3): as soon as the group is in the fight, before the wing has seen it, every second
    * locust of it re-routes via a point on the bisector of its own bearing and the nearest other group's,
-   * at 0.6 of its distance from the pilot; the group thus arrives as two. The decision delay is ignored.
+   * at earlyAt (default 0.6) of its distance from the pilot; the group thus arrives as two. The decision delay is ignored.
    */
   _splitEarly(t) {
     const L = this.leader.position;
@@ -394,7 +406,7 @@ class FeintPlanner {
     };
     const own = centroid(this.group);
     if (!own) return;
-    const u = own.c.clone().sub(L).normalize(), R = 0.6 * own.c.distanceTo(L);
+    const u = own.c.clone().sub(L).normalize(), R = this.earlyAt * own.c.distanceTo(L);
     let best = null;
     for (let g = 0; g < this.group; g++) {
       const o = centroid(g);
@@ -457,7 +469,7 @@ export function createTrial({
   screenContractAfter = null, swarmAxes = 1, swarmSpread = 360, swarmStagger = 0, screenSplit = false,
   screenSplitMin = 0, screenSplitRule = 'proportional', splitThreat = null, droneValue = null,
   droneValueModel = null, splitCommit = null, swarmMainShare = 0, swarmSideShare = 0, swarmRange = null,
-  contactRange = null, trackRange = null, sensorDelay = null, screenPolicy = null, switchOperator = 0, screenAt = null, delayDecision = null, openingHold = 0, trackPeriod = 0, trackNoise = 0, feint = null, feintMode = 0, overrideHold = null, retaskDelay = null,
+  contactRange = null, trackRange = null, sensorDelay = null, screenPolicy = null, switchOperator = 0, screenAt = null, delayDecision = null, openingHold = null, openingHoldMode = null, defendTriggerExtra = 0, forwardEscort = 0, maxAxes = 3, screenReserve = 0, splitEarlyAt = 0.6, trackPeriod = 0, trackNoise = 0, feint = null, feintMode = 0, overrideHold = null, retaskDelay = null,
   retaskLead = null, adaptiveHold = null, overrideOperator = 'none', overrideArms = null, recordLeader = false,
   leaderControls = null, scriptedCommands = null, scriptedHold = null, swarmDelay = 0, safety = null,
   shipCollisions = CONFIG.collisions.ships, maxTime = 180, withAsteroids = true, world: hostWorld = null,
@@ -477,6 +489,7 @@ export function createTrial({
 
   // Leader controller: the AI pilot; optionally recorded (recordLeader) or replaced by an
   // open-loop replay of recorded controls (leaderControls), as for a human study replay.
+  /** @type {FighterAI | ReplayController | LeaderRecorder} */
   let leaderCtl = leaderControls ? new ReplayController({ controls: leaderControls }) : new FighterAI({ world, skill: leaderSkill, rngKey: 'leader' });
   if (recordLeader && !leaderControls) leaderCtl = new LeaderRecorder(leaderCtl);
   const leader = new Ship({
@@ -517,9 +530,12 @@ export function createTrial({
   if (screenPolicy) { squad.screenSplit = true; squad.screenSplitRule = 'value'; squad.screenPolicy = screenPolicy; }
   if (screenAt !== null) squad.screenAt = screenAt;
   if (delayDecision) squad.delayDecision = delayDecision;
-  if (openingHold > 0) squad.openingHold = openingHold;
+  if (openingHold !== null) squad.openingHold = openingHold;
+  if (openingHoldMode !== null) squad.openingHoldMode = openingHoldMode;
+  squad.defendTriggerExtra = defendTriggerExtra; squad.forwardEscort = forwardEscort;
+  squad.maxAxes = maxAxes; squad.screenReserve = screenReserve;
   if (trackPeriod > 0) { squad.trackPeriod = trackPeriod; squad.trackNoise = trackNoise || 0; }
-  const feinter = feint !== null && feint >= 0 && locusts && swarmAxes > 1 ? new FeintPlanner(world, squad, leader, Math.round(swarmAxes) - 1, feint, feintMode) : null;
+  const feinter = feint !== null && feint >= 0 && locusts && swarmAxes > 1 ? new FeintPlanner(world, squad, leader, Math.round(swarmAxes) - 1, feint, feintMode, splitEarlyAt) : null;
   const switcher = screenPolicy && switchOperator ? new PolicySwitcher(world, squad, () => m.leaderDamage, switchOperator) : null;
   if (droneValue !== null) squad.droneValue = droneValue;
   if (droneValueModel) Object.assign(squad.droneValueModel, droneValueModel);
@@ -623,7 +639,10 @@ export function createTrial({
     if (!other) return;
     if (other.kind === 'drone') { m.leaderDroneContacts++; m.maxContactSpeed = Math.max(m.maxContactSpeed, speed); } else m.leaderRammed++;
   });
+  // Where raiders die (FINDINGS §34 mechanism): time, distance from the leader, killed by a drone?
+  const raiderDeaths = [];
   ev.on('shipDestroyed', ({ ship, source }) => {
+    if (ship.kind === 'raider') raiderDeaths.push({ t: +world.time.toFixed(2), d: Math.round(ship.position.distanceTo(leader.position)), drone: !!(source && source.kind === 'drone') });
     if (ship.team === 'red') {
       m.raidersKilled++;
       if (m.firstKillTime === null) m.firstKillTime = world.time;
@@ -735,7 +754,7 @@ export function createTrial({
       return {
         ...m, simVersion: SIM_VERSION.id, overrides: overrider ? overrider.overrides : 0,
         overrideLog: overrider ? overrider.log : [],
-        leaderControls: recordLeader && leaderCtl.controls ? leaderCtl.controls : undefined,
+        leaderControls: recordLeader && /** @type {LeaderRecorder} */ (leaderCtl).controls ? /** @type {LeaderRecorder} */ (leaderCtl).controls : undefined,
         commands: squad.commandCount, orderChanges: squad.orderChanges, retasks: squad.retasks,
         orderTime: { ...squad.orderTime }, holdEnd: squad.holdNow, holdInsist: squad.holdStats.insist,
         holdNoise: squad.holdStats.noise, nearMisses: squad.nearMisses,
@@ -748,6 +767,7 @@ export function createTrial({
         policySwitches: squad.policyLog.length || undefined,
         ooda: { ...ooda },
         decisions: decisions.slice(),
+        raiderDeaths: raiderDeaths.slice(), forwardUpdates: squad.forwardUpdates,
         feintAt: feinter ? feinter.firedAt : undefined
       };
     },
@@ -823,6 +843,6 @@ export function pairedCompare(A, B) {
     dContacts: pairedDiff(pairs.map(([x]) => x.leaderDroneContacts || 0), pairs.map(([, y]) => y.leaderDroneContacts || 0)),
     dNearMisses: pairedDiff(pairs.map(([x]) => x.nearMisses || 0), pairs.map(([, y]) => y.nearMisses || 0)),
     dDronesLost: pairedDiff(pairs.map(([x]) => x.dronesLost), pairs.map(([, y]) => y.dronesLost)),
-    dWins: pairs.reduce((a, [x, y]) => a + (y.outcome === 'win') - (x.outcome === 'win'), 0),
+    dWins: pairs.reduce((a, [x, y]) => a + Number(y.outcome === 'win') - Number(x.outcome === 'win'), 0),
   };
 }

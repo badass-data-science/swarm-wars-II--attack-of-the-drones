@@ -239,7 +239,9 @@ Sheridan's levels-of-automation scale:
 - **Adaptive:** the squad picks its own order from a threat assessment. A close
   locust swarm → Defend; a raider you have selected → Attack it; outnumbered
   raiders → Attack; nothing around → Form up. A close locust swarm → Screen
-  (chosen on Swarm Lab evidence; see below). Any order you give takes
+  (chosen on Swarm Lab evidence; see below). At the start of a fight with no
+  swarm in sight, the wing escorts you for 6 s before its first attack order
+  (also on Swarm Lab evidence; docs/FINDINGS.md section 34). Any order you give takes
   precedence for 20 s, then autonomy resumes (management by exception). The
   HUD shows `AUTO in Ns`.
 
@@ -450,7 +452,7 @@ scripts/devtest.sh school   # "autopilot student" completes every Flight School 
 The JavaScript gets the same two kinds of check, also in the Lint workflow:
 
 - **[Biome](https://biomejs.dev/)** (`biome.jsonc`), the JavaScript counterpart of Ruff, with bug-finding rule groups only (correctness and suspicious: unreachable code, duplicate keys, `x == NaN`, constant conditions and the like). Formatting and style rules are off. Locally: `npx @biomejs/biome@1.9.4 lint .`
-- **TypeScript's type checker on the plain JavaScript** (`tsc --checkJs`, `jsconfig.json`), the counterpart of mypy. Nothing is compiled or emitted; the game still runs as plain ES modules. Types come from inference, the existing JSDoc comments and `@types/three`. The untyped code produces about 140 complaints today (mostly properties added to objects at runtime), recorded in `tests/tsc-baseline.txt`. `scripts/typecheck.sh` fails only on a type error that is not in that baseline, so new mistakes are caught anywhere while the old list can be worked down (`scripts/typecheck.sh --update` records fixes). Locally: `npm install --no-save typescript@5.6.3 @types/three@0.170.0`, then `scripts/typecheck.sh`.
+- **TypeScript's type checker on the plain JavaScript** (`tsc --checkJs`, `jsconfig.json`), the counterpart of mypy. Nothing is compiled or emitted; the game still runs as plain ES modules. Types come from inference, the existing JSDoc comments and `@types/three`. The code type-checks with no errors (the 141 recorded at first were fixed with JSDoc types on 2026-11-30), so `tests/tsc-baseline.txt` is empty and `scripts/typecheck.sh` fails on any type error. The baseline mechanism stays in case an error has to be accepted deliberately (`scripts/typecheck.sh --update` records it). Locally: `npm install --no-save typescript@5.6.3 @types/three@0.170.0`, then `scripts/typecheck.sh`.
 
 **Code scanning.** A third workflow (`.github/workflows/codeql.yml`, the CodeQL badge) runs GitHub's [CodeQL](https://codeql.github.com/) security and quality queries over the JavaScript, the Python and the workflow files, on every push to `main`, every pull request and weekly. The vendored Three.js is excluded. Findings appear under the repository's Security tab and as pull request annotations.
 

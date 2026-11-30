@@ -11,6 +11,6 @@
     "noImplicitAny": false,
     "skipLibCheck": true
   },
-  "include": ["src/**/*.js", "lab/**/*.js", "tests/**/*.js"],
+  "include": ["src/**/*.js", "src/**/*.d.ts", "lab/**/*.js", "tests/**/*.js"],
   "exclude": ["vendor", "node_modules", ".smoke"]
 }

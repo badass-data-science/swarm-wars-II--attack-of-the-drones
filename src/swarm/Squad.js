@@ -78,7 +78,18 @@ export class Squad {
     this.delayDecision = null; this._mapLatched = false;
     // Opening hold (FINDINGS §33): the adaptive automation's first decision, if it is an attack order, waits
     // this many s after it was first recommended (a screen order is never held). 0 = off.
-    this.openingHold = 0; this._openingT0 = null;
+    // Default since FINDINGS §34 (pre-registered, adopted by its decision rule): hold 6 s, mode 1, i.e. only
+    // while no locust is in the picture within trackRange. Before that it was 0 (off): Swarm Lab
+    // set=openingHold:0 reproduces earlier results.
+    this.openingHold = 6; this._openingT0 = null;
+    this.openingHoldMode = 1;
+    // Tempo counters (FINDINGS §34), off by default. defendTriggerExtra: from defend, screen a swarm this many
+    // m earlier. forwardEscort f: while the wing defends and ≥ 4 locusts are within trackRange, the first
+    // ⌈f·N⌉ drones already take screen stations on the threat axis (the rest keep escorting).
+    this.defendTriggerExtra = 0; this.forwardEscort = 0; this._forward = new Map(); this.forwardUpdates = 0;
+    // Split-screen counters (FINDINGS §34): at most maxAxes bearing clusters (was fixed at 3); screenReserve R
+    // drones stay out of a split and hold a disk reserveRange m out on the threat axis.
+    this.maxAxes = 3; this.screenReserve = 0; this.reserveRange = 200;
     this.retaskLeadSpeed = CONFIG.retask.leadSpeed; // m/s; 0 = no dead-time compensation
     this.orderChanges = 0;    // published changes of the wing's order
     this._lastPublished = this.order;
@@ -115,6 +126,7 @@ export class Squad {
     // breaks there is no narrow band (the earlier three-way selector).
     // 'valueThreshold' (ablation): a group of n locusts gets a disk iff a0 + a·n ≥ λ·(c0 + c1·n) (_valueThreshold).
     this.droneValue = CONFIG.droneValue.lambda;
+    /** @type {{lambda?: number, breaks?: number[], narrowOverlap?: number, a0: number, a: number, c0: number, c1: number}} */
     this.droneValueModel = { ...CONFIG.droneValue };
     // Operator's chosen split policy ('urgency' | 'threat' | 'narrow' | 'single'); overrides λ in the 'value' rule (study mode).
     this.screenPolicy = null;
@@ -338,15 +350,18 @@ export class Squad {
     const alive = this.alive;
     let i = alive.indexOf(drone);
     const b = this.taskOf(drone);
-    if (b.order === 'screen') {
-      // Sunflower disk perpendicular to the threat axis (or this drone's split-screen axis), centred screenRange out.
+    if (this._screening(drone, b)) {
+      // Sunflower disk perpendicular to the threat axis (or this drone's split-screen axis), centred screenRange
+      // out; a reserve drone (k = −1) on the threat axis at reserveRange; a forward-escort drone by its index.
       const g = this._screenGroup.get(drone);
-      const u = g ? this.screenAxes[g.k] : this.threatAxis;
+      const u = g && g.k >= 0 ? this.screenAxes[g.k] : this.threatAxis;
       if (g) i = g.j;
+      else if (b.order !== 'screen') i = this._forward.get(drone);
+      const range = g && g.k < 0 ? this.reserveRange : this.screenRangeNow();
       _a.set(0, 1, 0).cross(u); if (_a.lengthSq() < 1e-6) _a.set(1, 0, 0).cross(u);
       _a.normalize(); _b.crossVectors(u, _a);
       const r = this.screenSpacing * Math.sqrt(Math.max(0, i) + 0.5), th = Math.max(0, i) * GOLDEN;
-      return out.copy(this.leader.position).addScaledVector(u, this.screenRangeNow()).addScaledVector(_a, r * Math.cos(th)).addScaledVector(_b, r * Math.sin(th));
+      return out.copy(this.leader.position).addScaledVector(u, range).addScaledVector(_a, r * Math.cos(th)).addScaledVector(_b, r * Math.sin(th));
     }
     this.slotOffset(Math.max(0, i), alive.length, out, b.formation, b.order);
     return out.applyQuaternion(this.leader.quaternion).add(this.leader.position);
@@ -355,11 +370,11 @@ export class Squad {
   targetFor(drone) { return this.assignments.get(drone) || null; }
   /** Direction a station-keeping drone should face (leader heading, or threat axis when screening). */
   facingFor(drone, out) {
-    if (this.taskOf(drone).order !== 'screen') return this.leader.forward(out);
+    if (!this._screening(drone)) return this.leader.forward(out);
     const g = this._screenGroup.get(drone);
-    return out.copy(g ? this.screenAxes[g.k] : this.threatAxis);
+    return out.copy(g && g.k >= 0 ? this.screenAxes[g.k] : this.threatAxis);
   }
-  orderOf(drone) { return this.taskOf(drone).order; }
+  orderOf(drone) { return this._screening(drone) ? 'screen' : this.taskOf(drone).order; }
 
   /**
    * The order a drone is actually executing. With a re-tasking delay τ (retaskDelay > 0),
@@ -462,6 +477,7 @@ export class Squad {
     this._screenGroup.clear();
     if (!this.screenSplit || this.order !== 'screen') { this.screenAxes = []; return; }
     const L = this.leader.position;
+    /** @type {{u: THREE.Vector3, w: number, d: number, closing: number, h: any, seen?: number, isNew?: number}[]} */
     const items = [];
     for (const h of hostiles) {
       if (h.kind !== 'locust') continue;
@@ -488,11 +504,12 @@ export class Squad {
     const grace = this.splitThreat.newContact, t0 = this._contactT0;
     for (const it of items) it.isNew = grace > 0 && it.seen > t0 + grace ? 1 : 0;
     items.sort((a, c) => c.w - a.w);
+    /** @type {{u: THREE.Vector3, n: number, nNew: number, minD: number, closing: number, covered?: boolean, az?: number}[]} bearing clusters */
     const cl = [];
     for (const it of items) {
       let best = null, bc = -2;
       for (const c of cl) { const cd = c.u.dot(it.u) / c.u.length(); if (cd > bc) { bc = cd; best = c; } }
-      if (best && (bc > Math.SQRT1_2 || cl.length >= 3)) {
+      if (best && (bc > Math.SQRT1_2 || cl.length >= this.maxAxes)) {
         best.u.addScaledVector(it.u, it.w);
         best.n++;
         best.nNew += it.isNew;
@@ -501,7 +518,9 @@ export class Squad {
       }
       else cl.push({ u: it.u.clone().multiplyScalar(it.w), n: 1, nNew: it.isNew, minD: it.d, closing: it.closing });
     }
-    const drones = this.alive;
+    // A screen reserve (screenReserve R) sits out of the split: the last R drones, if at least 2 others remain.
+    const all = this.alive, R = this.screenReserve > 0 && all.length >= this.screenReserve + 2 ? this.screenReserve : 0;
+    const drones = R ? all.slice(0, all.length - R) : all;
     if (cl.length < 2 || drones.length < 2) { this.screenAxes = []; return; }
     const prev = this.screenAxes;
     for (const c of cl) {
@@ -547,6 +566,13 @@ export class Squad {
     for (const d of drones) { while (j >= q[k]) { k++; j = 0; } this._screenGroup.set(d, { k, j }); j++; }
   }
 
+  /** Screen reserve: while the screen is split, drones left out of the split hold the reserve disk (k = −1). */
+  _assignReserve() {
+    if (!(this.screenReserve > 0) || this.screenAxes.length < 2) return;
+    let j = 0;
+    for (const d of this.alive) if (!this._screenGroup.has(d)) this._screenGroup.set(d, { k: -1, j: j++ });
+  }
+
   /** Explicit veto of a pending proposal (counts as an operator command). */
   vetoProposal() {
     if (!this.proposal) return;
@@ -573,7 +599,7 @@ export class Squad {
     const hostiles = this._picture(this.world.hostilesOf(this.leader.team));
     // Dead-time compensation (optional): with re-tasking delay τ, start screening a swarm
     // leadSpeed·τ earlier, i.e. the distance it closes while the drones re-task.
-    const trigger = this.swarmTrigger + this.retaskLeadSpeed * Math.max(0, this.retaskDelay);
+    const trigger = this.swarmTrigger + this.retaskLeadSpeed * Math.max(0, this.retaskDelay) + (this.order === 'defend' ? this.defendTriggerExtra : 0);
     const swarm = hostiles.filter((h) => h.kind === 'locust' && h.position.distanceTo(L) < trigger).length;
     const raiders = hostiles.filter((h) => h.kind !== 'locust');
     let order, focus = null;
@@ -591,6 +617,24 @@ export class Squad {
     return null;
   }
 
+  /** True if the automation's picture holds at least `n` locusts within trackRange of the leader. */
+  _swarmInSight(n = 1) {
+    const L = this.leader.position;
+    return this._picture(this.world.hostilesOf(this.leader.team)).filter((h) => h.kind === 'locust' && h.position.distanceTo(L) < this.trackRange).length >= n;
+  }
+
+  /** Forward escort (forwardEscort > 0): which defending drones hold screen stations now, drone → index. */
+  _updateForward() {
+    this._forward.clear();
+    if (!(this.forwardEscort > 0) || this.order !== 'defend' || !this._swarmInSight(4)) return;
+    const a = this.alive, n = Math.ceil(this.forwardEscort * a.length);
+    a.slice(0, n).forEach((d, j) => this._forward.set(d, j));
+    this.forwardUpdates++;   // diagnostic: 0.5 s updates with a forward escort out
+  }
+
+  /** Whether a drone acts as a screen: screen order, or a forward-escort drone whose task is defend. */
+  _screening(drone, b = this.taskOf(drone)) { return b.order === 'screen' || (this._forward.has(drone) && b.order === 'defend'); }
+
   /** Run the automation at the configured level. */
   _automate() {
     const now = this.world.time;
@@ -607,12 +651,12 @@ export class Squad {
     const rec = this._recommend();
     if (!rec) return;
     if (this.autonomy === 'adaptive') {
+      // Opening hold: its clock starts when an attack is first recommended, even while decision 1 is held back.
+      const opening = this.openingHold > 0 && !this.autoDecisions && rec.order === 'attack' && !(this.openingHoldMode === 1 && this._swarmInSight());
+      if (opening && this._openingT0 === null) this._openingT0 = now;
       const dd = this.delayDecision;
       if (dd && this.autoDecisions + 1 === dd.k && now < dd.until - 0.01) return;   // decision k held back
-      if (this.openingHold > 0 && !this.autoDecisions && rec.order === 'attack') {
-        if (this._openingT0 === null) this._openingT0 = now;
-        if (now < this._openingT0 + this.openingHold - 0.01) return;   // the opening attack waits
-      }
+      if (opening && now < this._openingT0 + this.openingHold - 0.01) return;   // the opening attack waits
       if (this.holdAdapt.enabled && this._opOrder && this.order === this._opOrder && rec.order !== this.order) this._reverted = { order: this.order, t: this.world.time };
       if (rec.order !== this.order) this._opOrder = null;
       if (rec.order === this.swarmResponse) this.screenAt = null;   // only the first swarm decision is shifted
@@ -670,6 +714,8 @@ export class Squad {
     const picture = this._picture(hostiles);   // tracks (optional) for the automation's situation picture
     this._updateThreatAxis(picture);
     this._updateScreenSplit(picture);
+    this._assignReserve();
+    this._updateForward();
     const drones = this.alive;
     if (!hostiles.length || !drones.length) return;
     const L = this.leader.position;
@@ -680,14 +726,7 @@ export class Squad {
       if (b.order === 'attack') {
         const f = b.focus && b.focus.alive ? b.focus : (this.focus && this.focus.alive && b.version === this.version ? this.focus : nearestToLeader());
         this.assignments.set(d, f);
-      } else if (b.order === 'defend') {
-        if (!threats) {
-          threats = hostiles
-            .filter((h) => h.position.distanceTo(L) < this.defendRadius || (h.controller && h.controller.target === this.leader))
-            .sort((a, c) => a.position.distanceToSquared(L) - c.position.distanceToSquared(L));
-        }
-        if (threats.length) this.assignments.set(d, threats[defenders++ % threats.length]);
-      } else if (b.order === 'screen') {
+      } else if (this._screening(d, b)) {
         // Engage the nearest threat that has come within reach of this drone's screen slot.
         const slot = this.slotFor(d, _c);
         let best = null, bd = 420 * 420;
@@ -699,6 +738,13 @@ export class Squad {
           if (dd < 420 * 420 && score < bd) { bd = score; best = h; }
         }
         if (best) this.assignments.set(d, best);
+      } else if (b.order === 'defend') {
+        if (!threats) {
+          threats = hostiles
+            .filter((h) => h.position.distanceTo(L) < this.defendRadius || (h.controller && h.controller.target === this.leader))
+            .sort((a, c) => a.position.distanceToSquared(L) - c.position.distanceToSquared(L));
+        }
+        if (threats.length) this.assignments.set(d, threats[defenders++ % threats.length]);
       }
     }
     if (this.order === 'attack' && this.focus && !this.focus.alive) this.focus = null;

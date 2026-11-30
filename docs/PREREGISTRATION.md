@@ -149,3 +149,32 @@ Queue: `.smoke/s5/queue.sh`. Same conventions as above (J(10) = pilot damage + 1
 - **Design:** the T1 engagement at τ = 0, the first screen order moved by Δt ∈ {0, +3} s (`?tempoShift=0,3`), fresh seeds 29001–29400; the factual decision log gives the order the screen replaced.
 - **Primary:** ΔJ(10)(+3) − (0) > 0, 95% interval excluding 0.
 - **Secondary:** the same split by the order the screen replaced (hypothesis, from S4d: costlier when it replaces defend than attack); the pooled estimate over T1, S4d and S5c.
+
+## 2026-11-30 (sixth batch): a longer opening hold, counters to the early split, removing the tempo cost of leaving defend (FINDINGS §34)
+
+Queue: `.smoke/s6/queue.sh`. Same conventions as above. Written before any of these seeds were run.
+
+### S6a. A 6 s opening hold
+
+- **Background:** section 33: a 3 s hold of the automation's first attack order was not confirmed (−8.4 [−20.4, +3.5]), but 6 s gained −28.0 [−40.1, −15.9] and 3 s against raiders alone −23.6 (leads).
+- **Rule:** `openingHold` 6 s with `openingHoldMode` 1: the hold applies only while no locust is within the wing's track range (2500 m), so a fight that opens with a swarm in sight is unchanged.
+- **Primary design:** the late-swarm engagement (8 drones, 4 raiders, 32 locusts 25 s in), h = 0 vs 6 s, fresh seeds 31001–31400.
+- **Primary:** ΔJ(10) (h = 6 − 0) < 0, 95% interval excluding 0.
+- **Generalisation (seeds 31401–31600, h = 0 vs 6, modes 0 and 1):** G1 raiders only (8 drones, 6 raiders); G2 the swarm from the start (8 drones, 4 raiders, 32 locusts); G3 three directions (12 drones, 2 raiders, 48 locusts, threat-aware split).
+- **Decision rule:** make h = 6 s, mode 1 the adaptive automation's default if the primary is confirmed **and** the upper end of the 95% interval of ΔJ(10) is below +3 in each of G1–G3 for mode 1. Otherwise the default stays 0.
+- **Mechanism (descriptive, `?mech=1`):** where and when raiders die (distance from the pilot, time, killed by a drone or not), with and without the hold.
+
+### S6b. Counters to the early split
+
+- **Background:** section 33: half of the last group re-routing at once via a bisector (`feintMode` 3) cost the wing +14.5 [+3.9, +25.1]. The split screen clusters bearings into at most 3 axes, so a fourth direction is merged into a neighbouring one.
+- **Design:** as section 33's S5b (3 directions, 48 locusts, 12 drones, 2 raiders, threat-aware split), seeds 32001–32160; early split vs none under each counter: none (baseline), **four axes** (`maxAxes` 4), **a screen reserve** of 2 drones on the threat axis 200 m out (`screenReserve` 2). Also, with no counter, the split at 0.3 and 0.8 of the group's distance (`splitEarlyAt`; 0.6 was section 33's).
+- **Primary:** four axes reduce the early split's cost: [ΔJ(10) split − none with `maxAxes` 4] − [the same with 3] < 0, 95% interval excluding 0.
+- **Secondary:** the same interaction for the reserve; the early split's cost against its range; each counter's own cost without a feint (counter − baseline, no feint).
+
+### S6c. Removing the tempo cost of leaving defend for the screen
+
+- **Background:** section 33: a 3 s delay of the screen costs +41.0 when it replaces defend and nothing when it replaces attack.
+- **Counters:** **forward escort** (`forwardEscort` 0.5: while the wing defends and at least 4 locusts are within track range, half the drones already take screen stations on the threat axis) and **an earlier trigger from defend** (`defendTriggerExtra` 700: from defend the screen is ordered at 2500 m instead of 1800 m).
+- **C1, primary design:** a swarm with no raiders, arriving 25 s in (8 drones, 32 locusts; the wing forms up, defends, then screens), seeds 33001–33400, none vs forward escort vs earlier trigger.
+- **Primary:** forward escort − none, ΔJ(10) < 0, 95% interval excluding 0.
+- **Secondary:** earlier trigger − none in C1; the tempo cost in C1 itself (first screen order +3 s, `?tempoShift=0,3`, seeds 33001–33200), to check that the counters target a real cost; C2, the late-swarm engagement with raiders (seeds 33401–33800), both counters vs none, overall and by whether the first screen replaced defend.

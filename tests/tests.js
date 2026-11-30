@@ -98,7 +98,8 @@ test('Williams balanced Latin square (n=4)', () => {
 // ---------- swarm control
 function miniWorld(seed = 3) {
   const w = new World(new THREE.Scene(), seed);
-  const mk = (team, kind, x) => {   // a ship of this team and kind at (x, 0, 0)
+  /** @type {(team: string, kind: string, x: number) => any} a ship of this team and kind at (x, 0, 0) */
+  const mk = (team, kind, x) => {
     const sh = new Ship({ world: w, team, kind, name: kind, stats: CONFIG.drone });
     sh.object.position.set(x, 0, 0); w.addShip(sh);
     return sh;
@@ -214,6 +215,7 @@ test('ship–ship collision: inelastic, momentum conserved, speed-dependent dama
   const a = mk('blue', 'leader', 0), b = mk('blue', 'drone', 5); // overlapping (radii 3.5 + 3.5)
   a.velocity.set(50, 0, 0); b.velocity.set(-50, 0, 0);
   const p0 = a.velocity.x * a.flight.p.mass + b.velocity.x * b.flight.p.mass;
+  /** @type {any} */
   let hit = null; w.events.on('shipsCollided', (e) => { hit = e; });
   const h0 = a.hull + a.shield;
   w._collideShips();

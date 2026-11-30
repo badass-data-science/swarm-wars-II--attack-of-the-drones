@@ -22,8 +22,9 @@ SI units, reproducibility and telemetry over arcade hacks.
   so mypy checks them (`mypy.ini`).
 - **JavaScript lint** (same workflow): Biome (`npx @biomejs/biome@1.9.4 lint .`,
   bug rules only, `biome.jsonc`) and `scripts/typecheck.sh` (tsc --checkJs;
-  fails on type errors not in `tests/tsc-baseline.txt`). Don't add new type
-  errors; when you fix baseline ones, run `scripts/typecheck.sh --update`.
+  fails on type errors not in `tests/tsc-baseline.txt`). The baseline is empty
+  (2026-11-30), so any type error fails; keep it that way. Prefer JSDoc types and
+  casts (comments) over code changes, and declare `window` hooks in `src/globals.d.ts`.
   Fixing baseline errors in simulation files changes the `SIM_VERSION`
   fingerprint, so do that deliberately, not as a drive-by.
 - **CodeQL** (`.github/workflows/codeql.yml`) scans JS, Python and workflows.

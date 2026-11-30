@@ -2,6 +2,15 @@
 
 All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfighter"), the cockpit combat game and human–swarm research testbed. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project has no numbered releases yet, so entries are grouped by date, newest first. Research results behind each change are in [docs/FINDINGS.md](docs/FINDINGS.md) and [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md).
 
+## 2026-11-30
+
+### Changed
+- The wing's adaptive automation now holds its opening attack order 6 s while no locust swarm is in sight (`Squad.openingHold` 6, `openingHoldMode` 1), in the game and the Swarm Lab. Pre-registered and confirmed in docs/FINDINGS.md section 34 (−27.7 damage-plus-drones points in the late-swarm fight, −32.7 against raiders alone; fights that open with a swarm in sight are unchanged). Swarm Lab `set=openingHold:0` reproduces earlier results exactly.
+- Type checking: all 141 recorded TypeScript errors in the JavaScript were fixed (JSDoc types; `src/globals.d.ts` declares the debug hooks on `window`), so `tests/tsc-baseline.txt` is empty and any type error now fails the Lint workflow. Behaviour unchanged (syntax trees identical except two equivalent edits; Swarm Lab outputs byte-identical).
+
+### Added
+- Follow-up studies in docs/FINDINGS.md section 34 (pre-registered): the 6 s opening hold (adopted), counters to an attacker that splits early (four bearing axes, a reserve disk: neither works), and leaving the escort earlier for the screen (forward escort, earlier trigger: small gains, because the wing is already on time). Swarm Lab: `openingHoldMode`, `maxAxes`, `screenReserve`, `forwardEscort`, `defendTriggerExtra`, `splitEarlyAt`, and `?mech=1` diagnostics (where raiders die, the decision log). `analysis/followups_s6.py`.
+
 ## 2026-11-29
 
 ### Added

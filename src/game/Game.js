@@ -10,6 +10,7 @@ import { CONFIG } from '../config.js';
 import { World } from '../core/World.js';
 import { Rng } from '../core/rng.js';
 import { Ship } from '../entities/Ship.js';
+/** @typedef {Ship & {lasers?: any, missiles?: any}} PlayerShip  the player's ship, with its weapon handles */
 import { PlayerController } from '../entities/PlayerController.js';
 import { Targeting } from '../entities/Targeting.js';
 import { LaserCannons, MissileRack } from '../combat/Weapons.js';
@@ -90,7 +91,9 @@ export class Game {
     this.telemetry = new Telemetry(this.world);
     this.menus = new Menus(overlay, this);
     this.difficultyId = this.settings.difficulty && CONFIG.difficulty[this.settings.difficulty] ? this.settings.difficulty : 'normal';
+    /** @type {any} the running scenario (Waves or FlightSchool) */
     this.scenario = null;
+    /** @type {StartOptions} */
     this.lastStart = { scenario: 'combat' };
 
     // Post-processing: world pass, cockpit pass (depth cleared), bloom, output.
@@ -104,6 +107,7 @@ export class Game {
     this.composer.addPass(new OutputPass());
 
     this.mode = 'menu';
+    /** @type {PlayerShip} */
     this.player = null;
     this.headLook = { yaw: 0, pitch: 0 };
     this.shake = 0;
@@ -115,6 +119,7 @@ export class Game {
     this._laserPan = 1;
     this.scope = new ScopeBuffer(600);
     this.swarmScope = new ScopeBuffer(300); // 6 Hz samples → 50 s window
+    /** @type {{scope: false|'control'|'swarm', map: boolean}} */
     this.views = { scope: false, map: false };
 
     this._wireEvents();
@@ -177,7 +182,9 @@ export class Game {
   setDifficulty(id) { this.difficultyId = id; this.settings.difficulty = id; this.saveSettings(); }
 
   /**
-   * @param {{scenario?: 'combat'|'school', wing?: number, replay?: Recording}} opts
+   * @typedef {{scenario?: string, wing?: number, replay?: Recording, overrides?: any}} StartOptions
+   *   scenario 'combat' | 'school'; overrides (study trials) e.g. seed
+   * @param {StartOptions} opts
    */
   startGame(opts = this.lastStart) {
     this.spectate = null;
@@ -220,6 +227,7 @@ export class Game {
     this.replay = replay;
     this.recording = replay ? null : new Recording(run);
     const pc = replay ? new ReplayController(replay) : new RecordingController(live, this.recording);
+    /** @type {PlayerShip} */
     const player = new Ship({
       world: w, team: 'blue', kind: 'player', name: 'You', stats: CONFIG.player, mesh: createPlayerModel(),
       controller: pc,
@@ -245,6 +253,7 @@ export class Game {
     this.views.map = false;
     this.scenario = school ? new FlightSchool(this) : new Waves(this, diff);
     this.scenario.start();
+    /** @type {Squad & {size?: number}} */
     this.squad = null;
     if (run.wing > 0) this.deployWing(run.wing);
     if (replay) {
@@ -273,6 +282,7 @@ export class Game {
     this.scenario = null; this.replay = null; this.recording = null; this.study = null;
     this.effects.clear();
     this.spectate = createTrial({ ...opts, world: this.world, withMesh: true });
+    /** @type {PlayerShip} */
     const p = this.player = this.spectate.leader;
     p.lasers = p.weapons[0];
     p.missiles = { count: 0, cfg: { count: 0 }, lockTarget: null, rearm() {} };
@@ -771,6 +781,7 @@ export class Game {
       for (const a of rec.actions) if (a.tick === w.tick && !(dropSquad && a.type.startsWith('squad'))) this._act(a.type);
       this.simStep(h);
     }
+    /** @type {any} */
     const out = { ...this.runResult('counterfactual'), endTick: w.tick, dropSquad, hold };
     if (!dropSquad && hold === null) out.verified = rec.endHash ? stateHash(w) === rec.endHash : null;
     this.replay = null; this.mode = 'menu'; this.study = study;

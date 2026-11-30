@@ -110,6 +110,7 @@ export class Menus {
   _controlsReference() {
     const gp = this.game.input.gamepad;
     // One column per controller: [heading, [[action, binding label], …]].
+    /** @type {[string, string[][]][]} one column per controller: heading, [action, binding label] rows */
     const cols = gp
       ? [[`Your controller (${padStyle(gp) === 'dualAction' ? 'Logitech Dual Action' : this.game.input.profile})`,
         controlsRows(gp, this.game.input.bindings || defaultBindings(gp))]]

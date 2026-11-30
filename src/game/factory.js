@@ -10,7 +10,11 @@ import { DroneController } from '../swarm/DroneController.js';
 
 const _v = new THREE.Vector3(), _z = new THREE.Vector3(0, 0, -1);
 
-/** Enemy raider facing `lookAt`, using difficulty multipliers `d`. */
+/**
+ * Enemy raider facing `lookAt`, using difficulty multipliers `d`.
+ * @param {any} world
+ * @param {{position: any, lookAt: any, skill: number, wave?: number, index?: number, d?: any, name?: string, withMesh?: boolean}} opts
+ */
 export function createRaider(world, { position, lookAt, skill, wave = 1, index = 0, d = CONFIG.difficulty.normal, name, withMesh = true }) {
   const ai = new FighterAI({ world, skill, rngKey: `raider:${wave}:${index}` });
   const stats = { ...CONFIG.enemy, flight: { ...CONFIG.enemy.flight, maxSpeed: CONFIG.enemy.flight.maxSpeed * d.enemySpeed } };
