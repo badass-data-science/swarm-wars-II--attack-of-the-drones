@@ -178,3 +178,29 @@ Queue: `.smoke/s6/queue.sh`. Same conventions as above. Written before any of th
 - **C1, primary design:** a swarm with no raiders, arriving 25 s in (8 drones, 32 locusts; the wing forms up, defends, then screens), seeds 33001–33400, none vs forward escort vs earlier trigger.
 - **Primary:** forward escort − none, ΔJ(10) < 0, 95% interval excluding 0.
 - **Secondary:** earlier trigger − none in C1; the tempo cost in C1 itself (first screen order +3 s, `?tempoShift=0,3`, seeds 33001–33200), to check that the counters target a real cost; C2, the late-swarm engagement with raiders (seeds 33401–33800), both counters vs none, overall and by whether the first screen replaced defend.
+
+## 2026-11-30 (seventh batch): the opening hold in the game's own waves, how the early split hurts, counters where the wing is late (FINDINGS §35)
+
+Queue: `.smoke/s7/queue.sh`. Same conventions as above. Written before any of these seeds were run (two development seeds, 34901–34902, were used to build the game harness and are excluded).
+
+### S7a. The opening hold in the game
+
+- **Background:** the hold adopted in section 34 applies only to the automation's first decision. In the game's combat scenario the wing starts with no hostile in sight, so its first decision is form up and the hold never acts (checked on the two development seeds: identical to no hold).
+- **Rule:** `openingHoldMode` 2: as mode 1, and also every attack order that follows a form-up (the start of each wave).
+- **Design:** the game's own combat scenario (`Waves.js`, normal difficulty, 8 drones, adaptive wing, ideal comms) with the player's ship flown by the AI pilot (skill 0.6), from the start until wave 3 (the first swarm wave) is cleared, the pilot dies, or 300 s (`?devtest=gameOpening`); seeds 34001–34400; no hold vs hold 6 s mode 1 (the current default) vs hold 6 s mode 2.
+- **Primary:** ΔJ(10) mode 2 − mode 1 < 0, 95% interval excluding 0.
+- **Secondary:** mode 1 − no hold (expected identical); pilot losses; time to clear.
+- **Swarm Lab check (seeds 34401–34600, mode 2 − mode 1):** the late-swarm engagement and raiders only.
+- **Decision rule:** make mode 2 the default if the primary is confirmed and the upper end of the 95% interval of ΔJ(10) in both Swarm Lab checks is below +3.
+
+### S7b. How the early split hurts (descriptive)
+
+- **Design:** the early split (`feintMode` 3) against no feint on the seeds of sections 33 and 34 (30001–30160, 32001–32160), with the re-routing half tagged as its own group in the per-group diagnostic: its pilot damage, the screening drones on its bearing while it is inbound, its arrival time and bearing, compared with the group it left and with that group's half when there is no split.
+- No hypothesis test; the result guides the next counter.
+
+### S7c. Counters where the wing is late
+
+- **Background:** section 34: against a swarm alone, a 3 s late screen costs +129, but the counters (forward escort, earlier trigger) gain little because the automation is already on time.
+- **Design:** section 34's C1 (8 drones, 32 locusts 25 s in, no raiders) with the wing made late: degraded comms (1200 m range, 0.6 s latency, 15% loss) and a re-tasking delay τ = 2 s; none vs forward escort 0.5 vs earlier trigger +700 m; seeds 35001–35400; OODA timestamps recorded (`?ooda=1`) to measure how late the screen is.
+- **Primary:** forward escort − none, ΔJ(10) < 0, 95% interval excluding 0.
+- **Secondary:** earlier trigger − none; the screen's lateness (on station minus first locust arrival) with and without the counters.
