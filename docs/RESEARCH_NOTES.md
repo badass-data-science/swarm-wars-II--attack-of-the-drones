@@ -2014,7 +2014,8 @@ on neglect benevolence in human–swarm control.
   delay +20.4 [+15.8, +24.9]; interaction −27.0 [−36.1, −17.9].
 - *S10b (three-axis seeds 47001–48000; others 47001–47400):* chattering 3.0 → 0%, 9.5 → 0%, 0.5 → 0%,
   2.0 → 0%; ΔJ(10) −0.3, −2.9, +0.3, −0.0; pooled three-axis −1.6 [−3.4, +0.3] (non-inferiority met);
-  adopted.
+  adopted. Game check after adoption (seeds 48001–48400): +0.9 [−0.1, +1.9]; pilot lost 10.5% vs 10.7%;
+  wave 3 cleared within 300 s 56.5% vs 52.2%; no chattering run in either arm.
 
 ### 7.11 Next
 

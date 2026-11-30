@@ -1844,7 +1844,7 @@ As section 37's S9f (`swarmExit` H = 300 m against 0) on fresh seeds. The three-
 - **Primary (non-inferiority): met.** Pooled over the two three-axis scenarios, ΔJ(10) is **−1.6 [−3.4, +0.3]** (2,000 fights); the upper limit lies below +3. Pooled with section 37: −1.3 [−3.0, +0.4] (2,400 fights). Drone losses fall slightly (−0.07 [−0.15, −0.00]).
 - **Adopted by the decision rule:** `Squad.swarmExit` = 300 m. Once screening, the wing keeps screening while any locust lies within the trigger range + 300 m. Swarm Lab `set=swarmExit:0` reproduces earlier results.
 - **Remaining flip-flops in the staggered scenario** (1.1 per fight, none chattering) are real gaps between waves that last longer than the hysteresis covers.
-- **GAME_CHECK_PLACEHOLDER**
+- **Game check (after adoption, descriptive; seeds 48001–48400, to wave 3 or 300 s, 6 s mode-1 hold):** H 300 − H 0 ΔJ(10) +0.9 [−0.1, +1.9]. Pilot losses were unchanged (10.5% against 10.7%), and no run chattered with either setting (flip-flops 0.67 against 0.65 per run). The first swarm wave was cleared within 300 s slightly less often (52.2% against 56.5%), consistent with the wing screening longer before returning to the raiders. The game check was not part of the pre-registered decision rule.
 
 ## Other observations
 
