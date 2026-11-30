@@ -228,6 +228,7 @@ function trialRow(t) {
     feintAt: t.feintAt ?? undefined,
     raiderDeaths: q.has('mech') ? t.raiderDeaths : undefined,   // where raiders died, on request (?mech=1)
     forwardUpdates: q.has('mech') ? t.forwardUpdates : undefined,
+    decisions: q.has('mech') ? t.decisions : undefined,
   };
 }
 
