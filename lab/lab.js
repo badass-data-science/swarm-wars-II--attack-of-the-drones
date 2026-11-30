@@ -226,6 +226,8 @@ function trialRow(t) {
     diag: diagRow(t.diag),
     ooda: q.has('ooda') ? t.ooda : undefined,   // OODA phase timestamps, on request (?ooda=1)
     feintAt: t.feintAt ?? undefined,
+    raiderDeaths: q.has('mech') ? t.raiderDeaths : undefined,   // where raiders died, on request (?mech=1)
+    forwardUpdates: q.has('mech') ? t.forwardUpdates : undefined,
   };
 }
 
