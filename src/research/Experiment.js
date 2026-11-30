@@ -164,7 +164,7 @@ export const SWEEPABLE = {
   },
   trackPeriod: { label: 'automation sensor: track scan period (s; 0 = perfect, current picture)', apply: (o, v) => { o.trackPeriod = v; } },
   trackNoise: { label: 'automation sensor: track position noise per axis (m, Gaussian; with trackPeriod)', apply: (o, v) => { o.trackNoise = v; } },
-  openingHoldMode: { label: 'opening hold mode: 0 always, 1 only while no locust is within track range (default 1)', apply: (o, v) => { o.openingHoldMode = v; } },
+  openingHoldMode: { label: 'opening hold mode: 0 always, 1 only while no locust is within track range (default 1), 2 as 1 and also each attack after a form-up', apply: (o, v) => { o.openingHoldMode = v; } },
   defendTriggerExtra: { label: 'tempo counter: from defend, screen a swarm this many m earlier (0 = off)', apply: (o, v) => { o.defendTriggerExtra = v; } },
   forwardEscort: { label: 'forward escort: share of defending drones that take screen stations once a swarm is in sight (0 = off)', apply: (o, v) => { o.forwardEscort = v; } },
   maxAxes: { label: 'split screen: most bearing clusters (default 3)', apply: (o, v) => { o.maxAxes = v; } },
@@ -340,6 +340,8 @@ class PolicySwitcher {
 class FeintPlanner {
   constructor(world, squad, leader, group, delay, mode = 0, earlyAt = 0.6) {
     this.world = world; this.squad = squad; this.leader = leader; this.group = group; this.delay = delay; this.mode = mode; this.earlyAt = earlyAt;
+    /** @type {((ship: any) => void) | null} diagnostic hook: re-tag a locust of the early-split half */
+    this.retag = null;
     this.since = null; this.firedAt = null; this._via = new THREE.Vector3();
   }
   step() {
@@ -419,7 +421,7 @@ class FeintPlanner {
     if (b.lengthSq() < 0.01) return;
     b.normalize();
     const via = () => this._via.copy(this.leader.position).addScaledVector(b, R);
-    own.m.forEach((s, i) => { if (i % 2 && s.controller) s.controller.via = via; });
+    own.m.forEach((s, i) => { if (i % 2 && s.controller) { s.controller.via = via; if (this.retag) this.retag(s); } });
     this.firedAt = +t.toFixed(2);
   }
 }
@@ -623,6 +625,9 @@ export function createTrial({
   const onSpawn = (ship) => { if (ship.swarmGroup === undefined) return; const g = grp(ship.swarmGroup); g.n++; if (g.spawnT === null) g.spawnT = world.time; };
   for (const s of world.ships) onSpawn(s);   // groups launched at t = 0
   onTagged = onSpawn;
+  // Early split (feintMode 3): the half that re-routes is tagged as its own group (index swarmAxes) for the
+  // per-group diagnostic, so its damage, cover and arrival can be traced (FINDINGS §35; read-only).
+  if (feinter) feinter.retag = (s) => { grp(s.swarmGroup).n--; s.swarmGroup = Math.round(swarmAxes); const g = grp(s.swarmGroup); g.n++; if (g.spawnT === null) g.spawnT = world.time; };
   const ev = world.events;
   ev.on('laserFired', ({ ship }) => { m.shots[ship.team]++; });
   ev.on('boltHit', ({ bolt }) => { m.hits[bolt.team]++; });

@@ -415,6 +415,8 @@ That is a known pursuit pathology, and it was diagnosed from trial traces.
   Opening hold (default since FINDINGS §34): the policy's first decision, if
   it is an attack, waits 6 s after it is first recommended, unless a locust is
   within track range (2500 m); `openingHold` 0 restores the earlier behaviour.
+  In the game's wave cycle the first decision is form up, so the hold never
+  acts there (FINDINGS §35).
 - **Override:** an operator order suppresses autonomy for 20 s (management by
   exception).
 
@@ -1922,8 +1924,28 @@ on neglect benevolence in human–swarm control.
   lost (seeds 33001–33200). C2 (late swarm with raiders, seeds 33401–33800): forward escort +2.0, trigger
   +0.4; screens replacing defend (51): +17.8 [−1.0, +36.7], +6.7.
 
-### 7.7 Next
+### 7.7 Follow-ups (FINDINGS §35; seventh batch, 2026-11-30)
 
-The opening hold against the game's own waves and with human pilots; how the early split hurts before
-another counter; counters only where the wing is late (degraded comms, τ > 0); the human-side
-hypotheses H7–H9 with participants.
+- *Models:* `openingHoldMode` 2: as mode 1, and also an attack recommended while the order is formUp
+  (the hold clock t_rec restarts after every applied decision). `FeintPlanner.retag`: the early-split
+  half is re-tagged as group `swarmAxes` in the per-group diagnostic (read-only). `?devtest=gameOpening`
+  (URL: seeds, seedBase, arms h:mode, waves, cap, difficulty): the game's combat scenario with the
+  player's controller replaced by FighterAI (skill 0.6, stream 'leader'), 8 drones, adaptive, ideal comms;
+  rows {seed, h, mode, outcome, time, leaderDamage, dronesLost, wave, holds, decisions}.
+- *S7a (game, seeds 34001–34400, to wave 3 cleared or 300 s):* J(10) 78.9 / 78.9 / 94.2 (no hold / mode 1
+  / mode 2); mode 1 ≡ no hold 400/400 (first decision is formUp); mode 2 − mode 1 +15.3 [+3.9, +26.7]
+  (primary reversed); cleared 52.2% / 44.0%. Lab (34401–34600) mode 2 ≡ mode 1 (200/200 each). Default
+  stays mode 1.
+- *S7b (seeds 30001–30160, 32001–32160):* split − none +10.4 [+3.8, +17.0]. Re-routed half (8 locusts):
+  pilot damage 13.6, cover inbound 4.3, arrival 32.1 s (others 8–19 s), off axis 87°, drone kills 3.4;
+  stayed half 9.3 / 5.4 / 18.6 s; whole group without split 17.6 / 6.1 / 19.4 s. Last group's halves −
+  whole: +5.3 [+0.1, +10.6].
+- *S7c (degraded comms, τ = 2 s, swarm only, seeds 35001–35400):* none J(10) 198.2, pilot lost 60%, on
+  station in 22 fights (median 4.9 s after first arrival). Forward escort −0.0 [−0.2, +0.1] (active in
+  400/400 but no drone's task was defend: defend phase ≈ 2.3 s < τ). Earlier trigger −4.1 [−7.6, −0.6],
+  pilots 75/49 (p = 0.024).
+
+### 7.8 Next
+
+Why a per-wave hold hurts in the game; the new-contact rule against the early split's late half; counters
+that act on orders rather than drone tasks; the human-side hypotheses H7–H9 with participants.
