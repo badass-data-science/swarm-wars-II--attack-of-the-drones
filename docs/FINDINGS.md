@@ -52,10 +52,13 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 | 42 | A 3 s delay of the swarm response costs only when the screen replaces a defensive posture; replacing an attack it costs nothing. Pooled over three seed sets the delay costs +10 | From defend +41.0 [+18.0, +64.0] vs from attack −0.4 [−9.2, +8.3]; primary +5.3 [−3.1, +13.6] failed; pooled +10.2 [+4.4, +16.0] (n 786) |
 | 43 | Holding the automation's opening attack order 6 s, while no swarm is in sight, cuts the pilot's damage from raiders by about four fifths; adopted as the default | Pre-registered, confirmed: ΔJ(10) −27.7 [−39.6, −15.8] (late swarm), −32.7 [−41.9, −23.5] (raiders only); fights that open with a swarm in sight unchanged |
 | 44 | Neither four bearing axes nor a two-drone reserve counters the early split, and the early split's own cost is smaller on fresh seeds (+6.3) except when the split half aims at a point nearer the pilot (+15.1) | Pre-registered primary failed: interaction −0.3 [−6.1, +5.4] |
-| 45 | Leaving the escort for the screen 3 s late is very costly against a swarm alone (+129), but screening earlier from the escort gains little, because the wing is not late to begin with | Forward escort −5.5 [−12.2, +1.1] (primary failed); earlier trigger −6.8 [−13.4, −0.1] |
+| 45 | Leaving the escort for the screen 3 s late is very costly against a swarm alone (+129), but screening earlier from the escort gains little, because the wing is not late to begin with. *Corrected in section 36: the earlier-trigger arm made the wing switch back and forth between orders, so its result does not measure an earlier screen.* | Forward escort −5.5 [−12.2, +1.1] (primary failed); earlier trigger −6.8 [−13.4, −0.1] (flawed arm) |
 | 46 | The 6 s opening hold never acts in the game's own waves (the wing forms up first), and extending it to every attack after a form-up hurts; a rule confirmed in the lab's geometry did not transfer | Pre-registered: mode 1 identical to no hold in 400/400 game runs; mode 2 − mode 1 ΔJ(10) +15.3 [+3.9, +26.7] (primary reversed) |
 | 47 | The early split hurts by timing: the re-routed half arrives 13 s after the rest, from between two disks, with fewer drones on its bearing, and does the most damage per locust | +10.4 [+3.8, +17.0] over 320 fights; the halves together +5.3 [+0.1, +10.6] pilot damage (descriptive) |
-| 48 | When the wing is late (degraded comms, 2 s re-tasking), a forward escort cannot act at all, while an earlier screen trigger still helps a little | Forward escort −0.0 [−0.2, +0.1] (primary failed); earlier trigger −4.1 [−7.6, −0.6], pilots 75/49 (p = 0.024) |
+| 48 | When the wing is late (degraded comms, 2 s re-tasking), a forward escort cannot act at all. *The earlier-trigger arm made the wing switch back and forth between orders (corrected in section 36, where a consistent earlier trigger cuts the cost by half).* | Forward escort −0.0 [−0.2, +0.1] (primary failed); earlier trigger −4.1 [−7.6, −0.6] (flawed arm) |
+| 49 | Holding each wave's attack hurts in the game because the hold puts the drones behind the merge. Raiders reach the pilot 5–8 s after the attack call whatever the wing does, and even a 2 s hold costs as much as 6 s | Descriptive, 1,600 game runs: pilot damage in the 30 s after the first hold in 283/400 runs against 43/400 with no hold; 2 / 4 / 6 s hold − none +13.6 / +14.3 / +15.3 |
+| 50 | A detector that gives a disk to a bearing cluster appearing off every known axis finds the early split's late half in 71% of fights and does no harm elsewhere, but its gain is not significant; it stays off | Pre-registered primary failed: ΔJ(10) −4.1 [−9.8, +1.7]; against 4 axes alone, Δdamage −4.4 [−8.5, −0.2]; misfire checks −1.1, −0.2 |
+| 51 | For a late wing (degraded comms, 2 s re-tasking), triggering the screen earlier by v·τ at every order (dead-time compensation) halves the engagement cost; the effect saturates at the locusts' boost speed | Pre-registered, confirmed: v = 230 m/s ΔJ(10) −95.5 [−103.2, −87.8], pilots saved/lost 177/13; v = 115 −50.0; v = 350 −93.4 |
 
 ## How the experiments were run
 
@@ -1593,6 +1596,7 @@ Section 33's early split (half of the last group re-routes at once via a bisecto
 - **The tempo cost is real and large in C1:** moving the first screen order 3 s later costs **+128.9 [+117.6, +140.3]** (87 pilots lost against 2 saved; 200 fights). Against a swarm alone, leaving the escort late is the costliest delay measured in the testbed.
 - **But the counters attack a cost the wing does not pay.** The automation already screens in time; being earlier than that buys little, as section 31's T1 found (advancing the screen order gained nothing). In the late swarm with raiders the forward escort is out in only 57 of 400 fights and, where the screen replaced defend, leans harmful (+17.8, not significant).
 - **In Boyd's terms:** tempo has a threshold. The loop must close before the threat's kinematics require it, and beyond that, speed has no value. The forward escort is a faster loop for a defender that is already fast enough.
+- **Correction (section 36): the earlier-trigger arm is flawed.** `defendTriggerExtra` raises the trigger only while the order is defend. Once the wing screens, the trigger falls back to 1800 m, the automation returns to defend, and the cycle repeats until the swarm is inside 1800 m. The wing changed orders about 200 times per fight in C1 and 76 times in C2, against about 3 with no counter. The −6.8 measures this chattering, not an earlier screen. The forward-escort result and the +128.9 tempo cost stand.
 
 ## 35. Follow-ups: the opening hold in the game's own waves, how the early split hurts, and counters where the wing is late
 
@@ -1637,6 +1641,60 @@ Section 34's swarm-only engagement made late by degraded comms (1.2 km, 0.6 s la
 
 - **Primary: not confirmed, and for a structural reason.** The forward escort was switched on in all 400 fights but moved no drone: it applies to drones executing defend, and with a 2 s re-tasking delay the wing's defend phase (about 2.3 s from detection to the screen order) ends before any drone has finished re-tasking from form up. A counter built on the current task cannot act when tasks lag.
 - **The earlier trigger helps where the wing is late:** −4.1 points and 26 more pilots saved than lost, against −6.8 when the wing was on time (section 34). It acts on the order, not on the drones' current task, so it survives the delay. The gain is small next to the cost of lateness itself.
+- **Correction (section 36): this arm is flawed and its small gain is misleading.** The defend-only trigger made the wing chatter between defend and screen: 157 order changes and 735 drone re-tasks per fight, against 3.4 and 27 with no counter. With a 2 s re-tasking delay, every switch restarted the drones' clocks. Section 36 applies the same earlier trigger at every order (dead-time compensation): the same 700 m gains −93.4.
+
+## 36. Follow-ups: why the per-wave hold hurts in the game, a detector for the early split, and dead-time compensation for a late wing
+
+Pre-registered in `docs/PREREGISTRATION.md` (eighth batch, 2026-11-30) before any seed was run; `analysis/followups_s8.py`. J(10) = pilot damage + 10 · drones lost; negative differences favour the first-named arm. The third study also exposes a flaw in an arm of sections 34 and 35.
+
+### S8a. Why holding each wave's attack hurts in the game: it puts the drones behind the merge (descriptive)
+
+Section 35's game harness, now with a per-second trace (`?devtest=gameOpening&trace=1`). Arms: no hold, and mode-2 holds of 2, 4 and 6 s, which hold every attack that follows a form-up. Seeds 34001–34400. Each run is identical to no hold until its first hold begins, at the start of wave 1 in all 400 seeds.
+
+| Hold (mode 2) | J(10) | ΔJ(10) − none | Raider's approach during the hold | Runs with pilot damage in the 30 s after the first hold |
+|---|---|---|---|---|
+| None | 78.9 | — | — | 43 / 400 (same window) |
+| 2 s | 92.6 | +13.6 [+2.7, +24.6] | 2057 → 1528 m | 283 / 400 |
+| 4 s | 93.2 | +14.3 [+2.8, +25.8] | 2062 → 924 m | 284 / 400 |
+| 6 s | 94.2 | +15.3 [+3.9, +26.7] | 2058 → 458 m | 278 / 400 |
+
+- **P1 (raiders close at least 1 km during a hold): confirmed for 4 and 6 s**, not for 2 s (529 m).
+- **P2 (drones kill raiders closer to the pilot): not confirmed.** The first raider kill after the hold starts falls closer (618 m with no hold, 517, 458, 451 m with the holds). Over the rest of the run, however, drones kill raiders farther out (median 673 m with no hold, 875 m with 6 s).
+- **P3 (the excess accrues after the hold): confirmed.** The extra damage arrives 5–10 s after the hold begins, in the merge: +13.9 [+10.6, +17.2] in the 30 s after a 2 s hold, and nothing later (+0.2 [−10.7, +11.0]). Only the 6 s hold adds damage during the hold itself (+3.7).
+- **P4 (cost rises with hold length): not confirmed.** The dose-response is flat: a 2 s hold costs as much as a 6 s one.
+- **Mechanism:** the raiders' approach does not depend on the wing. In every arm the nearest raider passes the pilot about 8 s after the attack call: 2.1 km, 1.3 km at 3 s, 0.55 km at 6 s, and 0.17 km at 8 s. Without a hold the drones are in attack mode when the raiders arrive. Only 43 runs take pilot damage in that window, and drones kill 2.0 raiders in the first 10 s. With a hold the drones are still in formation, or only just turning, when the raiders reach gun range. Pilot damage then occurs in about 280 runs, the drones kill 1.1–1.8 raiders in the first 10 s, and their shots are withheld because the pilot is in the line of fire. This is five times as often after a 2 s hold (31 ticks in the first 12 s against 6). Any hold that ends after the raiders reach gun range at about 5 s costs the same, which explains the flat dose-response.
+- **Why the lab differs:** in the Swarm Lab's raider fights the raiders start in contact, so the merge has already begun and the hold keeps the drones near the pilot as close escorts (section 34). In the game they start 1.8–2.6 km out, so the hold only delays the wing's entry into a merge that comes on the raiders' schedule. **Implication:** the hold's value depends on whether the merge has begun when the attack is first recommended. A rule based on raider range, holding only once raiders are inside gun range, would follow from this trace. It has not been tested, and none is proposed until it is.
+
+### S8b. A detector for the early split's late half: it fires, but its gain is not significant
+
+The new-axis rule (`splitNewAxis` 45°): when the wing first splits, it remembers the bearing clusters present. A later cluster lying more than 45° from all of them, with its nearest locust still more than 1000 m out, counts as a new contact and gets its own disk. It runs with `maxAxes` 4. Early split (`feintMode` 3), 12 drones, seeds 36101–36420.
+
+| Arm | J(10) | Rule fired | Re-routed half: pilot damage | Its locusts killed by drones |
+|---|---|---|---|---|
+| Default | 85.9 | — | 14.9 | 3.4 |
+| 4 axes | 85.8 | — | 15.9 | 3.4 |
+| New axis + 4 axes | 81.9 | 228 / 320 | 11.9 | 3.7 |
+
+- **Primary: not confirmed.** New axis + 4 axes − default: **−4.1 [−9.8, +1.7]**, pilots saved/lost 4/0. Against 4 axes alone the pilot damage falls by 4.4 [−8.5, −0.2] (secondary). The re-routed half's damage drops by about 3 points.
+- **No misfires:** with no feint, −1.1 [−3.6, +1.5] (the rule fired in 99 of 320 fights); against a 5 s staggered attack, −0.2 [−2.3, +1.8] (fired in 313 of 320). Both upper limits lie below the pre-registered +3. By the decision rule the detector stays off, because the primary failed.
+- **The new-contact rule cannot see the early split, as predicted:** G = 0 and G = 4 gave identical results in 80 of 80 fights. The re-routed locusts are first seen with their group.
+- **Two simpler detectors failed in development** (seeds 36901–36908, excluded). Both flagged more than half the locusts with no feint: a locust's bearing drift since first sight, and its heading off the pilot. Normal approaches lead the moving pilot by angles as large as the detour's, about 37°. Detecting a detour needs the group's geometry, not one locust's motion.
+
+### S8c. Dead-time compensation for a late wing: a consistent earlier trigger halves the cost
+
+Section 35's late wing: swarm only, degraded comms, re-tasking delay τ = 2 s. Dead-time compensation (`retaskLead` v) raises the swarm trigger from 1800 m to 1800 + v·τ m at every order. With no delay it does nothing by construction. Seeds 37001–37400.
+
+| Lead speed v (trigger) | J(10) | Pilot lost | ΔJ(10) − none | Pilots saved/lost |
+|---|---|---|---|---|
+| 0 (1800 m) | 194.6 | 53.2% | — | — |
+| 115 m/s (2030 m) | 144.6 | 25.5% | −50.0 [−56.9, −43.2] | 133/22 |
+| **230 m/s (2260 m), primary** | **99.1** | **12.2%** | **−95.5 [−103.2, −87.8]** | **177/13** |
+| 350 m/s (2500 m) | 101.2 | 13.8% | −93.4 [−101.2, −85.5] | 173/15 |
+
+- **Primary: confirmed.** At the locusts' boost speed (230 m/s, as in section 15) compensation cuts the late wing's cost by half and its pilot losses by three quarters, for about half a drone more lost per fight. The gain saturates there: 350 m/s adds nothing.
+- **It works by removing an order, not by speeding the drones.** With compensation the first swarm decision, at 25.35 s, is the screen itself. Without it the wing passes through defend: defend at detection, screen at 27.4 s. The screen order then reaches every drone at 26.6 s instead of 28.2 s, with the locusts arriving at 32 s. The screen still meets the pre-registered on-station criterion in under 10% of fights in every arm, so the gain comes from drones screening, even off station, 1.6 s sooner.
+- **It exposes a flaw in sections 34 and 35.** The "earlier trigger" there (`defendTriggerExtra` 700) raised the trigger only while the order was defend. The automation screened at 2500 m and returned to defend once screening (trigger back to 1800 m), then screened again, until the swarm came inside 1800 m. That made 157 order changes and 735 re-tasks per fight in section 35, and about 200 order changes in section 34, against about 3 with no counter. A trigger with this asymmetry inverts hysteresis and makes the automation chatter. The same 700 m applied at every order gains −93.4, not −4.1.
+- **Design lesson:** a counter to a slow loop must act on the order and be consistent across orders. Trigger thresholds that differ by order need hysteresis in the stable direction: harder to leave the screen than to enter it. Otherwise the automation switches orders faster than the drones can re-task. Section 15 found the cost of the opposite case, screening early with no delay: +18 to +23. The lead belongs only where there is a delay to make up for, which v·τ does by construction.
 
 ## Other observations
 
@@ -1655,7 +1713,15 @@ Section 34's swarm-only engagement made late by degraded comms (1.2 km, 0.6 s la
 
 1. **Human trust study:** run a protocol with adaptive autonomy with 8–12 participants. Score their wing orders from the replays (`scripts/counterfactuals.sh`, `analysis/human_trust.py`), estimate the human open-loop bias by having some trials flown again with the orders disabled, and test whether a per-person hold chosen from early trials improves later ones.
 2. **Run the revealed drone-value study** with 8–12 participants: compare stated and revealed λ (does what people say match what they choose?), check whether choices drift toward their own experience, and add mid-fight policy switching.
-3. **The opening hold (sections 34–35):** it helps in engagements that open with raiders in contact and does nothing in the game's wave cycle; trace why holding each wave's attack hurts in the game (raiders 1.8–2.6 km out) before any further rule, and test the hold with human pilots, who may expect an early attack. A revealed drone-value design point in the λ 12.75–20.75 gap would need several hundred seeds per policy, or a different instrument (section 32).
-4. **Boyd Cycle follow-ups (sections 31–35):** the early split hurts through a late second wave from between two disks; test the new-contact rule's timing (or a short grace) against it, since the re-routed half is in effect a staggered wave. Counters for a late wing should act on orders, not on the drones' current tasks. With participants, the human-side hypotheses (orientation and values, workload, G-LOC as a loop breaker; H7–H9).
+3. **The opening hold (sections 34–36):**
+   - It helps in engagements that open with raiders in contact and does nothing in the game's wave cycle.
+   - Holding each wave's attack hurts because the drones trail the raiders' merge (section 36). A hold that starts only once raiders are inside gun range is the candidate rule; it is untested.
+   - Test the hold with human pilots, who may expect an early attack.
+   - A revealed drone-value design point in the λ 12.75–20.75 gap would need several hundred seeds per policy, or a different instrument (section 32).
+4. **Boyd Cycle follow-ups (sections 31–36):**
+   - The new-axis detector finds the early split's late half without misfires, but its gain (−4.1) was not significant. A larger replication would settle it.
+   - Dead-time compensation is the counter for a late wing. Check it in the game's own waves with degraded comms, the transfer test section 35 made part of the method.
+   - Audit every order-dependent threshold for chattering.
+   - With participants, the human-side hypotheses: orientation and values, workload, and G-LOC as a loop breaker (H7–H9).
 5. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
 6. **Human studies need participants:** items 1, 2 and 5 are ready to run (protocols, replays and analysis scripts are built and tested) and are waiting for 8–12 participants each; a university human-factors partner could supply participants and ethics review.

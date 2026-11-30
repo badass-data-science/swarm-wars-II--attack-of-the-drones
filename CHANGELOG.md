@@ -9,8 +9,16 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 - Type checking: all 141 recorded TypeScript errors in the JavaScript were fixed (JSDoc types; `src/globals.d.ts` declares the debug hooks on `window`), so `tests/tsc-baseline.txt` is empty and any type error now fails the Lint workflow. Behaviour unchanged (syntax trees identical except two equivalent edits; Swarm Lab outputs byte-identical).
 
 ### Added
+- Follow-up studies in docs/FINDINGS.md section 36 (pre-registered):
+  - **Per-wave hold traced in the game:** it puts the drones behind the raiders' merge, so even 2 s costs as much as 6 s.
+  - **New-axis detector for the early split:** it finds the late half without misfires, but its gain is not significant, so it stays off.
+  - **Dead-time compensation for a late wing:** confirmed, halving the cost.
+  - New: Swarm Lab `splitNewAxis` (`Squad.splitThreat.newAxis`, off by default), `gameOpening&trace=1`, `analysis/followups_s8.py`.
 - Follow-up studies in docs/FINDINGS.md section 35 (pre-registered): the opening hold in the game's own waves (it never acts there; holding each wave's attack hurts, so the default stays), the early split traced group by group (a late second wave from between two disks), and counters with a late wing (the forward escort cannot act; the earlier trigger helps a little). `openingHoldMode` 2, a per-group tag for the early split's re-routed half, `?devtest=gameOpening` (the game's combat scenario flown by the AI pilot), `analysis/followups_s7.py`.
 - Follow-up studies in docs/FINDINGS.md section 34 (pre-registered): the 6 s opening hold (adopted), counters to an attacker that splits early (four bearing axes, a reserve disk: neither works), and leaving the escort earlier for the screen (forward escort, earlier trigger: small gains, because the wing is already on time). Swarm Lab: `openingHoldMode`, `maxAxes`, `screenReserve`, `forwardEscort`, `defendTriggerExtra`, `splitEarlyAt`, and `?mech=1` diagnostics (where raiders die, the decision log). `analysis/followups_s6.py`.
+
+### Fixed
+- docs/FINDINGS.md sections 34 and 35: the "earlier trigger" arm (`defendTriggerExtra`) raised the screen trigger only while the wing defended, so the automation switched back and forth between defend and screen, up to 200 order changes per fight. Its small gains (−6.8, −4.1) do not measure an earlier screen; both sections and the summary table now say so. The option is unchanged so that those results reproduce, and its Swarm Lab label warns of the chattering. Section 36's consistent earlier trigger (dead-time compensation) gains −93 at the same 700 m.
 
 ## 2026-11-29
 

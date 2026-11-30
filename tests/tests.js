@@ -306,6 +306,29 @@ test('New-contact split: a group that appears mid-fight gets a disk at once; the
     ok(sq.splitThreat.newContact === 4, 'on by default with a 4 s grace period (FINDINGS §24)');
   }
 });
+test('New-axis split: a small group that turns up mid-fight off every known axis gets a disk; off by default', () => {
+  const run = (newAxis, dist = 1500) => {
+    const { w, mk } = miniWorld();
+    const L = mk('blue', 'leader', 0);
+    const ds = Array.from({ length: 12 }, (_, i) => mk('blue', 'drone', 10 + i));
+    const sq = new Squad(w, L); ds.forEach((d) => sq.add(d)); sq.screenSplit = true; sq.screenSplitRule = 'threat'; sq.setOrder('screen');
+    sq.maxAxes = 4; sq.splitThreat = { ...sq.splitThreat, newAxis };
+    for (const x of [1200, -1200]) for (let i = 0; i < 10; i++) {
+      const h = mk('red', 'locust', x + Math.sign(x) * i * 5); h.velocity.set(-Math.sign(x) * 120, 0, 0);
+    }
+    sq._updateScreenSplit(w.hostilesOf('blue'));     // first split: the ±x axes are known
+    for (let i = 0; i < 4; i++) {                     // 4 locusts at 90° (below the size filter)
+      const h = mk('red', 'locust', 0); h.position.set(i * 5, 0, -dist); h.velocity.set(0, 0, 120);
+    }
+    w.time = 1; sq._updateScreenSplit(w.hostilesOf('blue'));
+    return sq.screenAxes.length;
+  };
+  ok(run(0) === 2, 'off: the small group is filtered out (two disks)');
+  ok(run(45) === 3, 'new axis 45°: the group 90° off both known axes gets its own disk');
+  ok(run(45, 800) === 2, 'not once its nearest locust is inside 1000 m');
+  const { w, mk } = miniWorld(); const sq = new Squad(w, mk('blue', 'leader', 0));
+  ok(sq.splitThreat.newAxis === 0, 'off by default');
+});
 test('Map gate: with minGroups 3 the threat-aware rule splits against three directions but not two; minDrones keeps small wings on one screen', () => {
   const setup = (angles, drones = 12, T = {}) => {
     const { w, mk } = miniWorld();

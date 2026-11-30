@@ -124,6 +124,16 @@ export const SWEEPABLE = {
       } o.splitThreat = { ...(o.splitThreat || {}), newContact: v > 0 ? v : 0 };
     }
   },
+  splitNewAxis: {
+    label: 'new axis: a bearing cluster more than θ° from every cluster at the first split counts as a new contact (θ in °; 0 = off)',
+    apply: (o, v) => {
+      if (!o.screenSplit) {
+        o.screenSplit = true;
+        o.screenSplitMin = 0;
+        o.screenSplitRule = 'threat';
+      } o.splitThreat = { ...(o.splitThreat || {}), newAxis: v > 0 ? v : 0 };
+    }
+  },
   contactRange: {
     label: 'new-contact timing: range within which locusts count as seen (m; default 2500, the clustering range)',
     apply: (o, v) => { o.contactRange = v; }
@@ -165,7 +175,7 @@ export const SWEEPABLE = {
   trackPeriod: { label: 'automation sensor: track scan period (s; 0 = perfect, current picture)', apply: (o, v) => { o.trackPeriod = v; } },
   trackNoise: { label: 'automation sensor: track position noise per axis (m, Gaussian; with trackPeriod)', apply: (o, v) => { o.trackNoise = v; } },
   openingHoldMode: { label: 'opening hold mode: 0 always, 1 only while no locust is within track range (default 1), 2 as 1 and also each attack after a form-up', apply: (o, v) => { o.openingHoldMode = v; } },
-  defendTriggerExtra: { label: 'tempo counter: from defend, screen a swarm this many m earlier (0 = off)', apply: (o, v) => { o.defendTriggerExtra = v; } },
+  defendTriggerExtra: { label: 'tempo counter: from defend, screen a swarm this many m earlier (0 = off; chatters between defend and screen, FINDINGS §36)', apply: (o, v) => { o.defendTriggerExtra = v; } },
   forwardEscort: { label: 'forward escort: share of defending drones that take screen stations once a swarm is in sight (0 = off)', apply: (o, v) => { o.forwardEscort = v; } },
   maxAxes: { label: 'split screen: most bearing clusters (default 3)', apply: (o, v) => { o.maxAxes = v; } },
   screenReserve: { label: 'split screen: drones kept out of a split as a reserve disk 200 m out (0 = off)', apply: (o, v) => { o.screenReserve = v; } },
@@ -760,7 +770,7 @@ export function createTrial({
         ...m, simVersion: SIM_VERSION.id, overrides: overrider ? overrider.overrides : 0,
         overrideLog: overrider ? overrider.log : [],
         leaderControls: recordLeader && /** @type {LeaderRecorder} */ (leaderCtl).controls ? /** @type {LeaderRecorder} */ (leaderCtl).controls : undefined,
-        commands: squad.commandCount, orderChanges: squad.orderChanges, retasks: squad.retasks,
+        commands: squad.commandCount, orderChanges: squad.orderChanges, retasks: squad.retasks, ...(squad.newAxisUpdates ? { newAxisUpdates: squad.newAxisUpdates } : {}),
         orderTime: { ...squad.orderTime }, holdEnd: squad.holdNow, holdInsist: squad.holdStats.insist,
         holdNoise: squad.holdStats.noise, nearMisses: squad.nearMisses,
         safetyOverrides: dc.reduce((s, c) => s + (c.safetyOverrides || 0), 0),
