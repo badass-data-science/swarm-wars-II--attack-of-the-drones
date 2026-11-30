@@ -85,6 +85,7 @@ export class Squad {
     // after a lull, as at the start of each of the game's waves).
     this.openingHold = 6; this._openingT0 = null;
     this.openingHoldMode = 1;
+    this.swarmExit = 0;           // m: swarm-trigger hysteresis (see _recommend; 0 = off)
     this.openingHoldRange = 1000; // m: mode 3 holds only while a raider is within this range (FINDINGS §37)
     // Tempo counters (FINDINGS §34), off by default. defendTriggerExtra: from defend, screen a swarm this many
     // m earlier. Caution: it raises the trigger only while defending, so the wing chatters between defend and
@@ -92,9 +93,10 @@ export class Squad {
     // ⌈f·N⌉ drones already take screen stations on the threat axis (the rest keep escorting).
     this.defendTriggerExtra = 0; this.forwardEscort = 0; this._forward = new Map(); this.forwardUpdates = 0;
     // Split-screen counters (FINDINGS §34): at most maxAxes bearing clusters (was fixed at 3); screenReserve R
-    // drones stay out of a split and hold a disk reserveRange m out on the threat axis.
-    this.maxAxes = 3; this.screenReserve = 0; this.reserveRange = 200;
-    this.retaskLeadSpeed = CONFIG.retask.leadSpeed; // m/s; 0 = no dead-time compensation
+    // drones stay out of a split and hold a disk reserveRange m out on the threat axis. maxAxes null (default
+    // since FINDINGS §37): 4 for the threat-aware and value rules (with the new-axis rule), 3 otherwise.
+    this.maxAxes = null; this.screenReserve = 0; this.reserveRange = 200;
+    this.retaskLeadSpeed = CONFIG.retask.leadSpeed; // m/s (230 by default, FINDINGS §37); 0 = no dead-time compensation
     this.orderChanges = 0;    // published changes of the wing's order
     this._lastPublished = this.order;
     this.autoDecisions = 0;
@@ -123,8 +125,9 @@ export class Squad {
     // (FINDINGS §24: helps against staggered waves launched inside tracking range, as at the game's spawn
     // distances; neutral when they launch beyond it; 0 = off).
     // newAxis: a bearing cluster more than this many degrees from every cluster present when the wing first split
-    // counts as a new contact (a group that changed direction mid-fight; FINDINGS §36; 0 = off).
-    this.splitThreat = { horizon: 15, overlap: 6, minShare: 0.2, minN: 4, minPerDisk: 3, newContact: 4, newAxis: 0 };
+    // counts as a new contact (a group that changed direction mid-fight; FINDINGS §36). 45° by default since
+    // FINDINGS §37 (replicated); Swarm Lab set=splitNewAxis:0,maxAxes:3 reproduces earlier results. 0 = off.
+    this.splitThreat = { horizon: 15, overlap: 6, minShare: 0.2, minN: 4, minPerDisk: 3, newContact: 4, newAxis: 45 };
     // Value-of-drones rules. λ = pilot damage points one drone is worth (CONFIG.droneValue).
     // 'value': choose the split policy that minimizes E[pilot damage] + λ·E[drones lost] (breakpoints measured
     // in the Swarm Lab): λ < breaks[0] urgency split, λ < breaks[1] threat-aware, λ < breaks[2] narrow
@@ -518,7 +521,7 @@ export class Squad {
     for (const it of items) {
       let best = null, bc = -2;
       for (const c of cl) { const cd = c.u.dot(it.u) / c.u.length(); if (cd > bc) { bc = cd; best = c; } }
-      if (best && (bc > Math.SQRT1_2 || cl.length >= this.maxAxes)) {
+      if (best && (bc > Math.SQRT1_2 || cl.length >= this.axesCap)) {
         best.u.addScaledVector(it.u, it.w);
         best.n++;
         best.nNew += it.isNew;
@@ -627,7 +630,11 @@ export class Squad {
     const shifted = this.screenAt !== null;
     // (0.01 s tolerance: screenAt is given to 0.01 s, less than one 1/60 s step)
     const early = shifted && this.world.time >= this.screenAt - 0.01 && hostiles.some((h) => h.kind === 'locust');
-    const swarmNow = shifted ? early : swarm >= 4;
+    // Hysteresis (swarmExit H > 0, FINDINGS §37): once screening, keep screening while any locust is within
+    // trigger + H, so the screen is harder to leave than to enter (no attack ↔ screen chatter).
+    const stay = this.swarmExit > 0 && this.order === this.swarmResponse
+      && hostiles.some((h) => h.kind === 'locust' && h.position.distanceTo(L) < trigger + this.swarmExit);
+    const swarmNow = shifted ? early : swarm >= 4 || stay;
     if (!hostiles.length) order = 'formUp';
     else if (swarmNow) order = this.swarmResponse;
     else if (this.pilotTarget && this.pilotTarget.alive && this.pilotTarget.kind !== 'locust') { order = 'attack'; focus = this.pilotTarget; }
@@ -636,6 +643,9 @@ export class Squad {
     if (order !== this.order || (focus && focus !== this.focus)) return { order, focus };
     return null;
   }
+
+  /** Most bearing clusters for the split screen: maxAxes, or by default 4 for the threat-aware and value rules, else 3. */
+  get axesCap() { return this.maxAxes ?? (this.screenSplitRule === 'threat' || this.screenSplitRule === 'value' ? 4 : 3); }
 
   /** True if the automation's picture holds a raider (any non-locust hostile) within r m of the leader. */
   _raiderWithin(r) {
@@ -678,14 +688,22 @@ export class Squad {
     if (!rec) return;
     if (this.autonomy === 'adaptive') {
       // Opening hold: its clock starts when an attack is first recommended, even while decision 1 is held back.
-      const fresh = !this.autoDecisions || (this.openingHoldMode >= 2 && this.order === 'formUp');
+      // mode 4: as mode 2, but the wing escorts the pilot (defend) while the hold runs (FINDINGS §37)
+      const escorting = this.openingHoldMode === 4 && this._openingT0 !== null && this.order === 'defend';
+      const fresh = !this.autoDecisions || (this.openingHoldMode >= 2 && (this.order === 'formUp' || escorting));
       // mode 3: as mode 2, but only once the merge has begun (a raider within openingHoldRange)
       const merged = this.openingHoldMode !== 3 || this._raiderWithin(this.openingHoldRange);
       const opening = this.openingHold > 0 && fresh && merged && rec.order === 'attack' && !(this.openingHoldMode >= 1 && this._swarmInSight());
       if (opening && this._openingT0 === null) this._openingT0 = now;
       const dd = this.delayDecision;
       if (dd && this.autoDecisions + 1 === dd.k && now < dd.until - 0.01) return;   // decision k held back
-      if (opening && now < this._openingT0 + this.openingHold - 0.01) return;   // the opening attack waits
+      if (opening && now < this._openingT0 + this.openingHold - 0.01) {   // the opening attack waits
+        if (this.openingHoldMode === 4 && this.order === 'formUp') {        // mode 4: escort meanwhile
+          this._apply('defend', null); this.autoDecisions++; this._publish();
+          this.world.events.emit('squadAuto', { command: 'defend', formation: this.formation, target: null });
+        }
+        return;
+      }
       if (this.holdAdapt.enabled && this._opOrder && this.order === this._opOrder && rec.order !== this.order) this._reverted = { order: this.order, t: this.world.time };
       if (rec.order !== this.order) this._opOrder = null;
       if (rec.order === this.swarmResponse) this.screenAt = null;   // only the first swarm decision is shifted

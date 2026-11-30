@@ -306,7 +306,7 @@ test('New-contact split: a group that appears mid-fight gets a disk at once; the
     ok(sq.splitThreat.newContact === 4, 'on by default with a 4 s grace period (FINDINGS §24)');
   }
 });
-test('New-axis split: a small group that turns up mid-fight off every known axis gets a disk; off by default', () => {
+test('New-axis split: a small group that turns up mid-fight off every known axis gets a disk; on by default for the threat-aware rule', () => {
   const run = (newAxis, dist = 1500) => {
     const { w, mk } = miniWorld();
     const L = mk('blue', 'leader', 0);
@@ -327,7 +327,10 @@ test('New-axis split: a small group that turns up mid-fight off every known axis
   ok(run(45) === 3, 'new axis 45°: the group 90° off both known axes gets its own disk');
   ok(run(45, 800) === 2, 'not once its nearest locust is inside 1000 m');
   const { w, mk } = miniWorld(); const sq = new Squad(w, mk('blue', 'leader', 0));
-  ok(sq.splitThreat.newAxis === 0, 'off by default');
+  ok(sq.splitThreat.newAxis === 45, 'on by default at 45° (FINDINGS §37)');
+  ok(sq.axesCap === 3, 'proportional split: at most 3 clusters');
+  sq.screenSplitRule = 'threat'; ok(sq.axesCap === 4, 'threat-aware split: 4 clusters by default');
+  sq.maxAxes = 3; ok(sq.axesCap === 3, 'an explicit maxAxes overrides the default');
 });
 test('Map gate: with minGroups 3 the threat-aware rule splits against three directions but not two; minDrones keeps small wings on one screen', () => {
   const setup = (angles, drones = 12, T = {}) => {
