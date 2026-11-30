@@ -47,6 +47,9 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 | 37 | Decision criticality (Boyd H3): the cost of a 3 s delay is concentrated in reactions to a new threat (a new wave after a lull +81, a swarm met from defence +61); ending a phase is not time-critical | Pre-registered: move-to-screen minus other decisions +19.3 [+4.1, +34.5]; 571 decisions in 200 fights |
 | 38 | Feints that detour, through a disk or through the gap between disks, cost the attacker more tempo than they gain against this wing | Gap feint − none ΔJ(10) −18.4 [−25.5, −11.3] (pre-registered hypothesis failed) |
 | 39 | No small-wing exception to the map rule is needed (section 28's hint was noise), and single-attack break-evens are too noisy to place a drone-value design point in a gap of a few λ | Threat-aware − map rule, 8 drones: ΔJ(10) −0.1 [−3.9, +3.7]; E9 break-even 28 (expected 13–21) |
+| 40 | Holding the automation's opening attack order 3 s does not reliably help (section 32's +24 did not replicate at 3 s), but longer holds of 4–8 s do in the late-swarm fight, and 3 s helps against raiders alone; it is not adopted as the default | Pre-registered primary failed: ΔJ(10) −8.4 [−20.4, +3.5]; h = 6 s −28.0 [−40.1, −15.9] and raiders only −23.6 [−33.0, −14.2] are leads |
+| 41 | An attacker that splits one group in two before the wing has seen it hurts the wing, the first enemy change found that does; attacking the screen's drones instead of the pilot trades drones for pilot damage and nets nothing | Split early − none ΔJ(10) +14.5 [+3.9, +25.1] (secondary, pre-registered direction); attack the screen − none −4.8 [−10.6, +0.9] (primary failed) |
+| 42 | A 3 s delay of the swarm response costs only when the screen replaces a defensive posture; replacing an attack it costs nothing. Pooled over three seed sets the delay costs +10 | From defend +41.0 [+18.0, +64.0] vs from attack −0.4 [−9.2, +8.3]; primary +5.3 [−3.1, +13.6] failed; pooled +10.2 [+4.4, +16.0] (n 786) |
 
 ## How the experiments were run
 
@@ -1477,6 +1480,64 @@ Every automation decision in a fight was held back 3 s in turn, each in its own 
 - **The swarm response from attack** cost only +2.3 here, against +20.2 for the same 3 s delay in section 31's T1 on other seeds, about two standard errors apart. Pooled over both (384 fights), a 3 s delay of that decision costs **+11.5 [+3.6, +19.4]**: real, but smaller than T1 alone suggested.
 - **Not pre-registered, a lead:** holding the opening decision (defend → attack against the raiders) by 3 s *improved* J(10) by 24 points. The automation may commit the drones to the raiders too early; worth a dedicated test.
 
+## 33. Follow-ups: the opening decision, attackers that do not detour, and the tempo cost again
+
+Pre-registered in `docs/PREREGISTRATION.md` (fifth 2026-11-29 batch) before any seed was run; `analysis/followups_s5.py`. J(10) = pilot damage + 10 · drones lost; negative differences favour the first-named arm. Only one of the three primaries held up, but each study answers the question that motivated it.
+
+### S5a. Is the automation's opening attack premature? Not at 3 s; longer holds are a lead
+
+New rule `openingHold` h: the adaptive automation's first decision, if it is an attack order, waits h s after it was first recommended; a screen order is never held. A 3 s hold is identical to section 32's hold of decision 1 (a new check in `scripts/check.sh`). Late-swarm engagement (8 drones, 4 raiders, 32 locusts 25 s in), fresh seeds 28001–28400, J(10) 140.3 with no hold:
+
+| Hold h | ΔJ(10) vs no hold | Δ pilot damage | Δ drones lost | Pilots saved/lost |
+|---|---|---|---|---|
+| 1 s | +5.6 [−5.8, +17.1] | +5.6 | +0.01 | 62/70 |
+| 2 s | +0.9 [−10.9, +12.6] | −0.9 | +0.17 | 65/69 |
+| **3 s (primary)** | **−8.4 [−20.4, +3.5]** | −9.8 | +0.13 | 69/72 |
+| 4 s | −16.0 [−27.3, −4.6] | −17.5 | +0.16 | 63/62 |
+| 6 s | −28.0 [−40.1, −15.9] | −31.6 | +0.36 | 68/57 |
+| 8 s | −26.6 [−38.9, −14.3] | −23.7 | −0.28 | 66/74 |
+
+Generalisation, h = 3 s vs none (seeds 28401–28600):
+
+| Engagement | ΔJ(10) | Δ pilot damage | Pilots saved/lost |
+|---|---|---|---|
+| G1 raiders only (6 raiders, no swarm) | **−23.6 [−33.0, −14.2]** | −21.5 | 2/1 |
+| G2 the swarm from the start | −4.9 [−11.0, +1.3] | −4.1 | 0/0 |
+| G3 three directions, 12 drones | +4.9 [−5.0, +14.8] | +6.0 | 2/6 |
+
+- **Primary: not confirmed.** A 3 s hold gains 8 points with an interval that includes 0; section 32's −24.2 on other seeds was partly luck. By the pre-registered rule the default stays 0 (no hold).
+- **Longer holds help in this fight:** the gain grows to about −28 at 6–8 s, all of it in pilot damage, with no change in pilot losses. That was a secondary dose–response, so it is a lead, not a result: a 6 s hold would need its own confirmation.
+- **Against raiders alone a 3 s hold helps clearly** (−23.6). Against a swarm from the start it is neutral, and in the three-direction fight it leans the other way (+4.9, pilots 2 saved vs 6 lost). A fixed opening hold is therefore not a safe default; if it pays, it pays against raiders.
+- **Why it helps is not yet known.** The gain is entirely in pilot damage, which suggests that drones held in the escort for the first seconds meet the raiders nearer the pilot; this was not measured.
+
+### S5b. Attackers that do not detour: splitting early hurts the wing
+
+Same engagement as section 32's S4c (3 directions, 48 locusts, 12 drones, threat-aware split), seeds 30001–30160. Two attacker changes without a detour: **attack the screen** (0 or 3 s after the split forms, the last group's locusts target the nearest drone instead of the pilot, on their existing route) and **split early** (at once, before the wing has seen it, every second locust of the last group re-routes via the bisector of its bearing and the nearest other group's, at 0.6 of its distance from the pilot):
+
+| Attacker | ΔJ(10) vs none | Δ pilot damage | Δ drones lost | Pilots saved/lost |
+|---|---|---|---|---|
+| Attack the screen after 0 s | −10.3 [−19.4, −1.1] | −15.1 | +0.48 | 5/1 |
+| Attack the screen after 3 s | +0.6 [−6.4, +7.5] | −1.7 | +0.23 | 1/1 |
+| **Attack the screen, pooled (primary)** | **−4.8 [−10.6, +0.9]** | **−8.4** | **+0.35** | 6/2 |
+| **Split early** | **+14.5 [+3.9, +25.1]** | **+13.9** | +0.06 | 4/5 |
+
+- **Primary: not supported.** Attacking the screen kills a third of a drone more per fight but takes those locusts off the pilot, so J(10) is unchanged or slightly better for the wing. At this drone weight (λ = 10) the trade is a wash for the attacker.
+- **Splitting early is the first enemy change that hurts the wing** (+14.5, all in pilot damage; the pre-registered secondary hypothesis held). The likely reason, not yet measured, is that unlike the feints it changes the plan at long range, before the wing has oriented on the group, so the detour is small relative to the remaining flight and the wing first sees a group that already comes from an unplanned bearing. In Boyd's terms it acts before the defender's observe phase rather than after its decide phase.
+
+### S5c. The tempo cost of the swarm response depends on what the screen replaces
+
+T1's engagement at τ = 0, the first screen order moved +3 s, fresh seeds 29001–29400 (392 fights with a screen; a 0 s shift reproduced all 392):
+
+| | n | ΔJ(10), +3 s − 0 |
+|---|---|---|
+| **All fights (primary)** | 392 | **+5.3 [−3.1, +13.6]** |
+| The screen replaced an attack | 338 | −0.4 [−9.2, +8.3] |
+| The screen replaced defend | 54 | **+41.0 [+18.0, +64.0]** |
+
+- **Primary: not confirmed** on J(10). But the delay is not free: it raises pilot damage (+11.3 [+2.5, +20.0]) and pilot losses (44 lost vs 17 saved, p = 0.0007), while saving drones (−0.60), so J(10) at λ = 10 hides a real cost to the pilot.
+- **What the screen replaces decides the cost.** Delaying a screen that replaces an attack costs nothing; delaying one that replaces the defensive escort costs 41 points. This matches section 32 (+2.3 and +61.1) and explains why T1 and section 32 disagreed: the cost of tempo lies in the transition from the escort to the screen.
+- **Pooled over the three seed sets** (T1, the first screen decisions of section 32, S5c; 786 fights), a 3 s delay of the first screen order costs **+10.2 [+4.4, +16.0]**, half of T1's +20.2.
+
 ## Other observations
 
 - **Crewed–uncrewed asymmetry.** Drones (20 g, 3.5 m radius) are rarely lost to raiders (≤ 0.4 per engagement) and score about 90% of raider kills, while the human pilot is limited to 9 g and can black out.
@@ -1494,7 +1555,7 @@ Every automation decision in a fight was held back 3 s in turn, each in its own 
 
 1. **Human trust study:** run a protocol with adaptive autonomy with 8–12 participants. Score their wing orders from the replays (`scripts/counterfactuals.sh`, `analysis/human_trust.py`), estimate the human open-loop bias by having some trials flown again with the orders disabled, and test whether a per-person hold chosen from early trials improves later ones.
 2. **Run the revealed drone-value study** with 8–12 participants: compare stated and revealed λ (does what people say match what they choose?), check whether choices drift toward their own experience, and add mid-fight policy switching.
-3. **The automation's opening decision:** holding its first decision (defend → attack against the raiders) by 3 s improved J(10) by 24 points (section 32, not pre-registered). Test whether the opening attack order is premature, pre-registered on fresh seeds. A revealed drone-value design point in the λ 12.75–20.75 gap would need several hundred seeds per policy, or a different instrument (section 32).
-4. **Boyd Cycle follow-ups (sections 31–32):** an attacker that changes its plan without a detour (switching targets inside the screen, or timing its arrival to the drones' transit); and, with participants, the human-side hypotheses (orientation and values, workload, G-LOC as a loop breaker; H7–H9).
+3. **The automation's opening decision (section 33):** a 3 s hold of the first attack order did not replicate, but a 6 s hold (−28) and a 3 s hold against raiders alone (−24) are leads. Pre-register a 6 s hold on fresh seeds, measure why it helps (where the drones meet the raiders), and test a hold that applies only when no swarm is in sight. A revealed drone-value design point in the λ 12.75–20.75 gap would need several hundred seeds per policy, or a different instrument (section 32).
+4. **Boyd Cycle follow-ups (sections 31–33):** the early split is the first attacker change that hurts the wing; test counters (re-clustering when a new bearing appears, the new-contact rule, a reserve disk) and splits at other ranges. Since the cost of tempo lies in leaving the escort for the screen (section 33), test whether a wing that pre-positions part of its escort forward removes it. With participants, the human-side hypotheses (orientation and values, workload, G-LOC as a loop breaker; H7–H9).
 5. **Human pilot study:** 8–12 participants on the built-in 2×2 (autonomy × comms) protocol, with survival and damage as primary outcomes and commands per minute and NASA-TLX as secondary.
 6. **Human studies need participants:** items 1, 2 and 5 are ready to run (protocols, replays and analysis scripts are built and tested) and are waiting for 8–12 participants each; a university human-factors partner could supply participants and ethics review.
