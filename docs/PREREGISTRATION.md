@@ -204,3 +204,45 @@ Queue: `.smoke/s7/queue.sh`. Same conventions as above. Written before any of th
 - **Design:** section 34's C1 (8 drones, 32 locusts 25 s in, no raiders) with the wing made late: degraded comms (1200 m range, 0.6 s latency, 15% loss) and a re-tasking delay τ = 2 s; none vs forward escort 0.5 vs earlier trigger +700 m; seeds 35001–35400; OODA timestamps recorded (`?ooda=1`) to measure how late the screen is.
 - **Primary:** forward escort − none, ΔJ(10) < 0, 95% interval excluding 0.
 - **Secondary:** earlier trigger − none; the screen's lateness (on station minus first locust arrival) with and without the counters.
+
+## 2026-11-30 (eighth batch): why the per-wave hold hurts in the game, a detector for the early split, dead-time compensation for a late wing (FINDINGS §36)
+
+Queue: `.smoke/s8/queue.sh`. Same conventions as above. Written before any of these seeds were run. Development seeds 36901–36908 were used to build the new-axis detector and are excluded. They showed that two simpler detectors misfire with no feint: a locust's bearing drift since first sight, and its heading off the leader. A locust's lead angle reaches the detour's angle, about 37°, so neither could tell a detour from a normal approach.
+
+### S8a. Why holding each wave's attack hurts in the game (descriptive)
+
+- **Design:** section 35's game harness (`?devtest=gameOpening`, normal difficulty, 8 drones, adaptive wing, AI pilot) with a trace (`trace=1`). Every second it records cumulative pilot damage, the nearest raider's distance, the mean drone–pilot distance, the raiders alive and the drones' hold-fire count. It also records every raider kill (by whom, at what range) and every hold episode (start, end, nearest raider at both). Arms: no hold, and mode-2 holds of 2, 4 and 6 s. Seeds 34001–34400, the seeds of section 35, because this traces that result.
+- **Predictions:**
+  - (P1) During a hold the nearest raider closes by at least 1 km on average.
+  - (P2) The raiders the drones kill die closer to the pilot with the hold than without.
+  - (P3) The pilot-damage excess accrues mostly after the hold ends, when the fight takes place near the pilot.
+  - (P4) The cost rises with hold length (2 < 4 < 6 s).
+- No hypothesis test; the result decides whether any per-wave rule is worth proposing.
+
+### S8b. A detector for the early split's late half
+
+- **Background:** section 35 traced the early split: the re-routed half arrives about 13 s late, from between two disks. The new-contact rule (on by default, G = 4 s) cannot see it, because its locusts were first seen with the rest of the group. Its group also tends to be filtered out by size (8 < 0.2 · 48) or arrival overlap.
+- **Rule (new, `splitNewAxis` θ):** when the wing first splits in a fight, it remembers the bearing clusters present. A later cluster counts as a new contact if it lies more than θ from all of those clusters and its nearest locust is still more than 1000 m out. All of its locusts then count as new, so it gets its own disk and bypasses the size, horizon and overlap filters. θ = 45° is fixed in advance. A fourth cluster can form only with `maxAxes` 4, so the rule is tested with it.
+- **Design:** the early-split engagement of sections 33–35 (12 drones, 2 raiders, 48 locusts on 3 axes, threat-aware split, `feintMode` 3) on fresh seeds 36101–36420. Arms:
+  - default;
+  - `maxAxes` 4;
+  - `maxAxes` 4 with new axis 45°.
+- **Primary:** ΔJ(10) of new axis + 4 axes − default < 0, with the 95% interval excluding 0.
+- **Secondary:**
+  - new axis + 4 axes − 4 axes;
+  - how often the rule fires (`newAxisUpdates`);
+  - a structural check that the new-contact rule does nothing here: G = 0 vs G = 4 on seeds 36101–36180, expected identical.
+- **Misfire checks (same seeds, new axis + 4 axes − default):**
+  - no feint (3 simultaneous axes);
+  - a staggered attack (3 axes, 5 s stagger).
+- **Decision rule:** make the rule part of the threat-aware split's defaults only if the primary is confirmed and the upper end of the 95% interval of ΔJ(10) in both misfire checks lies below +3. The game's own split is off by default, so a change would not act in the normal game.
+
+### S8c. Dead-time compensation for a late wing
+
+- **Background:** section 35 found the earlier trigger (+700 m, only from defend) the one counter that helps a late wing (−4.1). It acts on the order. The dead-time compensation of section 15 (`retaskLead`) also acts on the order: it moves the swarm trigger out by v·τ at every order, where v is a closing speed and τ the re-tasking delay. With no delay it does nothing by construction. Section 15 found v = 230 m/s (the locusts' boost speed) helped with ideal comms.
+- **Design:** section 35's late-wing engagement (8 drones, 32 locusts 25 s in, no raiders, degraded comms, τ = 2 s). Lead speeds v = 0, 115, 230 and 350 m/s, which move the trigger out by 0, 230, 460 and 700 m. Seeds 37001–37400, with OODA timestamps.
+- **Primary:** ΔJ(10) at v = 230 − v = 0 < 0, with the 95% interval excluding 0.
+- **Secondary:**
+  - the dose-response over v;
+  - the screen's lateness per arm;
+  - v = 350 against section 35's earlier trigger, compared descriptively only, since the seeds differ.
