@@ -239,7 +239,9 @@ Sheridan's levels-of-automation scale:
 - **Adaptive:** the squad picks its own order from a threat assessment. A close
   locust swarm → Defend; a raider you have selected → Attack it; outnumbered
   raiders → Attack; nothing around → Form up. A close locust swarm → Screen
-  (chosen on Swarm Lab evidence; see below). Any order you give takes
+  (chosen on Swarm Lab evidence; see below). At the start of a fight with no
+  swarm in sight, the wing escorts you for 6 s before its first attack order
+  (also on Swarm Lab evidence; docs/FINDINGS.md section 34). Any order you give takes
   precedence for 20 s, then autonomy resumes (management by exception). The
   HUD shows `AUTO in Ns`.
 
