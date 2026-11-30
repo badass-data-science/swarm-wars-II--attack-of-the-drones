@@ -246,3 +246,63 @@ Queue: `.smoke/s8/queue.sh`. Same conventions as above. Written before any of th
   - the dose-response over v;
   - the screen's lateness per arm;
   - v = 350 against section 35's earlier trigger, compared descriptively only, since the seeds differ.
+
+## 2026-11-30 (ninth batch): why the hold helps in the lab but not the game, a range-keyed hold, the new-axis detector again, dead-time compensation in the game, a chatter audit (FINDINGS §37)
+
+Queue: `.smoke/s9/queue.sh`. Same conventions as above. Written before any of these seeds were run. Development seed 40901 was used to check the extended game harness and is excluded.
+
+**A correction found while planning.** Sections 35 and 36 explained the opening hold's lab gain by raiders "starting in contact" in the Swarm Lab. That premise is false: the lab places the leader at z = 800 m and the raiders about 1.8 km beyond, roughly 2.6 km apart, which is comparable to the game's 1.8–2.6 km. The lab and the game differ in other ways:
+
+- the game's wave 1 has 3 raiders at skill 0.37 (wave 2: 4 at 0.44);
+- the lab uses 4–6 raiders at skill 0.6.
+
+S9a tests which difference matters, and §35–36 will be corrected from its result.
+
+### S9a. What makes the hold help: force ratio or raider skill (lab), and a range-keyed hold (game and lab)
+
+- **Part 1 (bridge, Swarm Lab):**
+  - Raiders only, 8 drones, AI pilot. Hold 0 vs 6 s (mode 1) in a 2 × 2 design: raiders 3 or 6 × raider skill 0.37 or 0.6. Seeds 39001–39200 per cell.
+  - **Prediction:** the hold's gain shrinks or reverses with fewer and weaker raiders, as in the game's wave 1. Interaction contrasts are reported with 95% intervals.
+  - No decision rule; the result decides how sections 35–36 are corrected.
+- **Part 2 (rule):** `openingHoldMode` 3. As mode 2, the hold covers every attack that follows a form-up, but only while a raider lies within `openingHoldRange` = 1000 m when the attack is recommended. The idea comes from section 36's trace: hold only once the merge has begun.
+  - **Expectation, stated before the runs:** given the corrected geometry above, mode 3 will rarely act at the start of a wave, in the game or in the lab.
+  - **Game arms (seeds 42001–42400):** no hold, mode 1 (default) and mode 3, all with a 6 s hold.
+  - **Swarm Lab checks (seeds 42401–42600, mode 3 − mode 1):** late swarm; raiders only.
+- **Primary:** game ΔJ(10) mode 3 − mode 1 < 0, with the 95% interval excluding 0.
+- **Decision rule:** make mode 3 the default only if the primary is confirmed and the upper end of the 95% interval in both lab checks lies below +3.
+
+### S9b. The new-axis detector, replicated at a larger sample
+
+- **Design:** as section 36's S8b on fresh seeds 38001–38960 (960 engagements): default vs new axis 45° with `maxAxes` 4, against the early split.
+- **Misfire checks** (seeds 38001–38320): no feint; a 5 s staggered attack.
+- **Primary:** ΔJ(10) new axis + 4 axes − default < 0, with the 95% interval excluding 0. The pooled estimate with S8b (1,280 engagements) is reported as a secondary.
+- **Decision rule:** make the rule part of the threat-aware split's defaults (`splitThreat.newAxis` 45, `maxAxes` 4) if the primary is confirmed and both misfire checks' upper limits lie below +3.
+
+### S9c. Dead-time compensation in the game's own waves
+
+- **Design:** the game harness (`?devtest=gameOpening`) with degraded comms and a re-tasking delay τ = 2 s, from the start to wave 3 (the first swarm wave) cleared, the pilot dead, or 300 s. Lead speed 0 vs 230 m/s, with the default 6 s mode-1 hold in both arms. Seeds 40001–40400.
+- **Primary:** ΔJ(10) lead 230 − lead 0 < 0, with the 95% interval excluding 0.
+- **Secondary:**
+  - pilot losses;
+  - wave 3 cleared;
+  - re-tasks per run.
+- **Decision rule:** set `CONFIG.retask.leadSpeed` = 230 m/s by default if the primary is confirmed. It acts only when a re-tasking delay is set, so it changes nothing in default runs.
+
+### S9d. Chatter audit (descriptive)
+
+- **Definitions:**
+  - A **flip-flop** is an automation decision a → b followed by b → a within 5 s.
+  - A fight **chatters** if it has 3 or more flip-flops.
+  - A scenario chatters if 5% or more of its fights do.
+- **Swarm Lab scenarios** (default settings, decision logs via `?mech=1`, seeds 41001–41200):
+  - late swarm (8 drones, 4 raiders, 32 locusts 25 s in);
+  - swarm only;
+  - raiders only (6);
+  - three axes (12 drones, 2 raiders, 48 locusts, threat-aware split);
+  - three axes staggered 5 s;
+  - late swarm with degraded comms;
+  - late swarm with 2 s track scans and 25 m noise;
+  - late swarm with degraded comms, τ = 2 s and a 230 m/s lead.
+- **Game:** the decision logs of section 36's no-hold runs and of S9a's and S9c's game runs.
+- **Report:** per scenario, the order changes per fight, the share of chattering fights, and the transitions involved.
+- **Follow-up:** a scenario that chatters gets a fix (hysteresis on the responsible threshold), pre-registered separately before it is tested.
