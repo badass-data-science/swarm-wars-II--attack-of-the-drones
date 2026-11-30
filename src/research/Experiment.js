@@ -180,7 +180,7 @@ export const SWEEPABLE = {
   maxAxes: { label: 'split screen: most bearing clusters (default 4 for the threat-aware and value rules, 3 otherwise)', apply: (o, v) => { o.maxAxes = v; } },
   screenReserve: { label: 'split screen: drones kept out of a split as a reserve disk 200 m out (0 = off)', apply: (o, v) => { o.screenReserve = v; } },
   splitEarlyAt: { label: 'early-split feint (feintMode 3): waypoint at this fraction of the group\'s distance (default 0.6)', apply: (o, v) => { o.splitEarlyAt = v; } },
-  swarmExit: { label: 'swarm-trigger hysteresis: once screening, keep screening while any locust is within trigger + H m (0 = off)', apply: (o, v) => { o.swarmExit = v; } },
+  swarmExit: { label: 'swarm-trigger hysteresis: once screening, keep screening while any locust is within trigger + H m (default 300 since FINDINGS §38; 0 = off)', apply: (o, v) => { o.swarmExit = v; } },
   openingHoldRange: { label: 'opening hold mode 3: hold only while a raider is within this range (m; default 1000)', apply: (o, v) => { o.openingHoldRange = v; } },
   openingHold: { label: 'opening hold: the automation\'s first attack order waits this many s (default 6 since FINDINGS §34; 0 = off, as before)', apply: (o, v) => { o.openingHold = v; } },
   feintMode: { label: 'feint: 0 re-route through the weakest disk, 1 through the gap, 2 attack the screen (target drones), 3 split early (half via a gap, at once)', apply: (o, v) => { o.feintMode = v; } },
@@ -485,7 +485,7 @@ export function createTrial({
   screenContractAfter = null, swarmAxes = 1, swarmSpread = 360, swarmStagger = 0, screenSplit = false,
   screenSplitMin = 0, screenSplitRule = 'proportional', splitThreat = null, droneValue = null,
   droneValueModel = null, splitCommit = null, swarmMainShare = 0, swarmSideShare = 0, swarmRange = null,
-  contactRange = null, trackRange = null, sensorDelay = null, screenPolicy = null, switchOperator = 0, screenAt = null, delayDecision = null, openingHold = null, openingHoldMode = null, openingHoldRange = null, swarmExit = 0, defendTriggerExtra = 0, forwardEscort = 0, maxAxes = null, screenReserve = 0, splitEarlyAt = 0.6, trackPeriod = 0, trackNoise = 0, feint = null, feintMode = 0, overrideHold = null, retaskDelay = null,
+  contactRange = null, trackRange = null, sensorDelay = null, screenPolicy = null, switchOperator = 0, screenAt = null, delayDecision = null, openingHold = null, openingHoldMode = null, openingHoldRange = null, swarmExit = null, defendTriggerExtra = 0, forwardEscort = 0, maxAxes = null, screenReserve = 0, splitEarlyAt = 0.6, trackPeriod = 0, trackNoise = 0, feint = null, feintMode = 0, overrideHold = null, retaskDelay = null,
   retaskLead = null, adaptiveHold = null, overrideOperator = 'none', overrideArms = null, recordLeader = false,
   leaderControls = null, scriptedCommands = null, scriptedHold = null, swarmDelay = 0, raiderDelay = 0, startOrder = 0, safety = null,
   shipCollisions = CONFIG.collisions.ships, maxTime = 180, withAsteroids = true, world: hostWorld = null,
@@ -549,7 +549,7 @@ export function createTrial({
   if (openingHold !== null) squad.openingHold = openingHold;
   if (openingHoldMode !== null) squad.openingHoldMode = openingHoldMode;
   if (openingHoldRange !== null) squad.openingHoldRange = openingHoldRange;
-  squad.swarmExit = swarmExit;
+  if (swarmExit !== null) squad.swarmExit = swarmExit;
   squad.defendTriggerExtra = defendTriggerExtra; squad.forwardEscort = forwardEscort;
   if (maxAxes !== null) squad.maxAxes = maxAxes;
   squad.screenReserve = screenReserve;

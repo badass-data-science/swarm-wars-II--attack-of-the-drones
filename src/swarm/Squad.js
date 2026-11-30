@@ -85,7 +85,9 @@ export class Squad {
     // after a lull, as at the start of each of the game's waves).
     this.openingHold = 6; this._openingT0 = null;
     this.openingHoldMode = 1;
-    this.swarmExit = 0;           // m: swarm-trigger hysteresis (see _recommend; 0 = off)
+    // m: swarm-trigger hysteresis (see _recommend). 300 by default since FINDINGS §38 (removes attack ↔ screen
+    // chatter; non-inferiority confirmed). Swarm Lab set=swarmExit:0 reproduces earlier results. 0 = off.
+    this.swarmExit = 300;
     this.openingHoldRange = 1000; // m: mode 3 holds only while a raider is within this range (FINDINGS §37)
     // Tempo counters (FINDINGS §34), off by default. defendTriggerExtra: from defend, screen a swarm this many
     // m earlier. Caution: it raises the trigger only while defending, so the wing chatters between defend and

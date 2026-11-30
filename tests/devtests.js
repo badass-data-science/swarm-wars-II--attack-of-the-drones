@@ -462,6 +462,7 @@ export function gameOpening(game) {
   const arms = (q.get('arms') || '0:0,6:1,6:2').split(',').map((a) => { const [h, m, v] = a.split(':').map(Number); return { h, m: m || 0, v: v || 0 }; });
   // comms (ideal | degraded | contested) and retask (re-tasking delay τ, s) apply to every arm (FINDINGS §37)
   const comms = q.get('comms') || 'ideal', retask = parseFloat(q.get('retask') || '0');
+  const swarmExit = q.has('exit') ? parseFloat(q.get('exit') || '0') : null;   // swarm-trigger hysteresis override (m)
   const W = parseInt(q.get('waves') || '3', 10), cap = parseFloat(q.get('cap') || '300');
   // trace=1: per-second samples [pilot damage so far, nearest raider m, mean drone distance m, raiders alive, wave,
   // drone hold-fire ticks so far],
@@ -476,6 +477,7 @@ export function gameOpening(game) {
       const w = game.world, sq = game.squad, p = game.player, sc = game.scenario;
       sq.openingHold = arm.h; sq.openingHoldMode = arm.m;
       sq.retaskDelay = retask; sq.retaskLeadSpeed = arm.v;
+      if (swarmExit !== null) sq.swarmExit = swarmExit;
       p.controller = new FighterAI({ world: w, skill: 0.6, rngKey: 'leader' });
       const dec = [];
       let last = sq.order, dmg = 0, holds = 0, wasHeld = false;
@@ -507,7 +509,7 @@ export function gameOpening(game) {
       }
       offA(); offD(); offK();
       out.push({
-        seed: base + i, h: arm.h, mode: arm.m, lead: arm.v, outcome: !p.alive ? 'loss' : sc.wave >= W && sc.state === 'break' ? 'cleared' : 'timeout',
+        seed: base + i, h: arm.h, mode: arm.m, lead: arm.v, exit: sq.swarmExit, outcome: !p.alive ? 'loss' : sc.wave >= W && sc.state === 'break' ? 'cleared' : 'timeout',
         time: +w.time.toFixed(2), leaderDamage: +dmg.toFixed(2), dronesLost: sq.drones.filter((d) => !d.alive).length,
         wave: sc.wave, holds, decisions: dec, retasks: sq.retasks, ...(trace ? { samples, kills, holdLog } : {}),
       });
