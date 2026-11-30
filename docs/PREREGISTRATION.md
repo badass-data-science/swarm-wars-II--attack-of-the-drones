@@ -306,3 +306,38 @@ S9a tests which difference matters, and §35–36 will be corrected from its res
 - **Game:** the decision logs of section 36's no-hold runs and of S9a's and S9c's game runs.
 - **Report:** per scenario, the order changes per fight, the share of chattering fights, and the transitions involved.
 - **Follow-up:** a scenario that chatters gets a fix (hysteresis on the responsible threshold), pre-registered separately before it is tested.
+
+### Addendum (2026-11-30, after S9a–S9d, before any of these seeds were run): S9e and S9f
+
+**Findings that motivate the addendum:**
+
+- **S9a showed that neither force ratio nor raider skill explains the game reversal.** The hold helped in the lab in all four cells (−22 to −41).
+- **Mode 3 lost the lab gain (+32, +35).** At the first decision the lab's raiders are still far, so the lab gain comes from holding while raiders approach from afar.
+- **The difference lies in the order the wing holds.** In the lab the wing starts in defend, so during the hold it escorts the pilot. In the game the hold follows a form-up, so the wing sits in formation.
+- **S9d found chatter between attack and screen.** It occurred in the three-axis engagements with 2 raiders, 5.5% of fights with simultaneous groups and 11.5% with staggered ones. The swarm trigger has no hysteresis: the wing screens when 4 or more locusts lie within 1800 m and stops when fewer do.
+
+### S9e. Escort during the hold
+
+- **Rule:** `openingHoldMode` 4, timed as mode 2. While the hold runs, the wing is ordered to defend (escort the pilot) instead of staying in form-up; the attack follows when the hold ends. Where the wing already defends, as at the lab's first decision, mode 4 equals mode 2.
+- **Game arms (seeds 43001–43400):** no hold, mode 2 and mode 4, each with a 6 s hold, using the same harness as S9a.
+- **Primary:** ΔJ(10) mode 4 − no hold < 0, with the 95% interval excluding 0.
+- **Secondary:** mode 4 − mode 2.
+- **Swarm Lab checks (seeds 43401–43600), mode 4 − mode 1:** late swarm; raiders only. Both are expected to be identical.
+- **Decision rule:** make mode 4 the default if the primary is confirmed and both lab checks' upper limits lie below +3.
+
+### S9f. Hysteresis on the swarm trigger
+
+- **Rule (`swarmExit` H m):** while the wing screens, it keeps screening as long as at least one locust lies within trigger + H. Entry is unchanged (4 locusts within the trigger). This makes the screen harder to leave than to enter. H = 300 m is fixed in advance.
+- **Design:** H = 0 vs H = 300 on seeds 44001–44200 in four scenarios:
+  - three axes;
+  - three axes staggered 5 s;
+  - late swarm;
+  - swarm only.
+- **Primary (non-inferiority):** ΔJ(10) pooled over the two three-axis scenarios. The upper end of the 95% interval must lie below +3.
+- **Secondary:**
+  - flip-flops per fight and the share of chattering fights;
+  - ΔJ(10) in each scenario.
+- **Decision rule:** make H = 300 the default if:
+  - the primary holds;
+  - the share of chattering fights falls below 5% in both three-axis scenarios;
+  - the upper limits for late swarm and swarm only lie below +3.
