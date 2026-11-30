@@ -531,7 +531,7 @@ upward (the mean of n random unit vectors has length ≈ 1/√n).
   20 s): after any operator command, the adaptive automation is suppressed
   for the hold time.
 - **Dead-time compensation** (`Squad.retaskLeadSpeed`,
-  `CONFIG.retask.leadSpeed`, default 0): the adaptive policy screens against
+  `CONFIG.retask.leadSpeed`, default 230 m/s since FINDINGS §37, was 0): the adaptive policy screens against
   ≥ 4 locusts within R = 1800 m + v_lead·τ instead of 1800 m.
 - **Simulated override operators** (`OverrideOperator`, lab
   `overrideOperator`; own RNG stream; lognormal reaction latency with median
@@ -1976,8 +1976,33 @@ on neglect benevolence in human–swarm control.
   screen harder to leave). `defendTriggerExtra` has the unstable direction; it is kept unchanged so that
   §34–35 reproduce.
 
-### 7.9 Next
+### 7.9 Follow-ups (FINDINGS §37; ninth batch, 2026-11-30)
 
-A hold that begins only once raiders are inside gun range; a larger replication of the new-axis detector;
-dead-time compensation in the game's own waves with degraded comms; an audit of order-dependent
-thresholds for chatter; the human-side hypotheses H7–H9 with participants.
+- *Correction:* Swarm Lab geometry: leader at z = 800 m, raiders ≈ z = −1800 m (±600 m lateral, 60–350 m
+  spread), so ≈ 2.6 km apart at t = 0, not "in contact" as §35–36 first said. Game wave 1: 3 raiders,
+  skill 0.37 (normal difficulty: n = 3 + (w − 1), skill 0.3 + 0.07w).
+- *Models:* `openingHoldMode` 3: as mode 2, only while a raider (picture) lies within `openingHoldRange`
+  (1000 m). Mode 4: as mode 2, and the wing is ordered to defend while the hold runs (counts as a
+  decision). `swarmExit` H: in screen, swarmNow also while ≥ 1 locust within R_trig + H (H = 0 default).
+  Defaults changed: `splitThreat.newAxis` 45°; `Squad.maxAxes` null → `axesCap` = 4 for the threat and
+  value rules, 3 otherwise; `CONFIG.retask.leadSpeed` 230 m/s (acts only with τ > 0). Reproduce earlier
+  results with `set=splitNewAxis:0,maxAxes:3` (and `retaskLead:0` where τ > 0). `gameOpening`: `comms`,
+  `retask` (τ), arms h:mode:lead.
+- *S9a:* raiders only, hold 6 − 0: (3, 0.37) −22.1, (3, 0.6) −25.7, (6, 0.37) −35.9, (6, 0.6) −40.7;
+  raiders main effect −14.4 [−22.3, −6.6], skill −4.2 [−12.1, +3.6], interaction −1.2. Mode 3: game ≡ no
+  hold 400/400 (no hold started); lab mode 3 − 1 +32.3 (late swarm), +35.1 (raiders only).
+- *S9e (game, seeds 43001–43400):* J(10) none 71.9, mode 2 93.6, mode 4 80.6; mode 4 − mode 2 −13.0
+  [−24.9, −1.1]; mode 4 − none +8.8 [−2.2, +19.7] (primary not confirmed); lab mode 4 ≡ mode 1 (200/200).
+- *S9b (seeds 38001–38960):* −4.6 [−7.7, −1.5] (confirmed), fired 705/960; misfire −1.3, +0.1; pooled
+  with §36 −4.5 [−7.2, −1.8]. Adopted.
+- *S9c (game, degraded, τ = 2 s, seeds 40001–40400):* lead 230 − 0 −17.6 [−23.7, −11.5], pilots 22/4.
+  Adopted.
+- *S9d:* chattering fights (≥ 3 flip-flops a → b → a within 5 s): three axes 5.5%, staggered 11.5%
+  (attack ↔ screen), others ≤ 1.5%; game ≤ 0.5%. *S9f:* H = 300: chattering → 0% in all four
+  scenarios; ΔJ(10) +0.8, −0.3, −1.9, −0.1; pooled three-axis +0.2 [−3.5, +4.0], non-inferiority margin
+  +3 not met; H stays 0.
+
+### 7.10 Next
+
+How the fight begins as the remaining lab–game difference for the hold; a larger non-inferiority test of
+swarm-trigger hysteresis; the human-side hypotheses H7–H9 with participants.

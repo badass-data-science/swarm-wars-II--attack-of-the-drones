@@ -5,10 +5,21 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 ## 2026-11-30
 
 ### Changed
-- The wing's adaptive automation now holds its opening attack order 6 s while no locust swarm is in sight (`Squad.openingHold` 6, `openingHoldMode` 1). It acts when an engagement opens with raiders in contact (Swarm Lab, study trials); in the game's normal wave cycle the wing forms up first and the hold never comes into play (docs/FINDINGS.md section 35). Pre-registered and confirmed in docs/FINDINGS.md section 34 (−27.7 damage-plus-drones points in the late-swarm fight, −32.7 against raiders alone; fights that open with a swarm in sight are unchanged). Swarm Lab `set=openingHold:0` reproduces earlier results exactly.
+- The threat-aware and value split rules now use the new-axis detector by default. A bearing cluster that appears more than 45° from every cluster present at the wing's first split gets its own disk, and these rules allow 4 bearing clusters instead of 3. Swarm Lab `set=splitNewAxis:0,maxAxes:3` reproduces earlier results. The game's split screen is off by default; the revealed drone-value protocol's value rule uses the detector. Pre-registered and replicated in docs/FINDINGS.md section 37.
+- Dead-time compensation is on by default (`CONFIG.retask.leadSpeed` 230 m/s). It acts only when a re-tasking delay is set, which is off by default, so default runs are unchanged. Confirmed in the lab (section 36) and in the game's waves (section 37). `set=retaskLead:0` reproduces earlier results with a delay.
+- The wing's adaptive automation now holds its opening attack order 6 s while no locust swarm is in sight (`Squad.openingHold` 6, `openingHoldMode` 1). It acts when the wing's first decision in an engagement is an attack (Swarm Lab, study trials); in the game's normal wave cycle the wing forms up first and the hold never comes into play (docs/FINDINGS.md section 35). Pre-registered and confirmed in docs/FINDINGS.md section 34 (−27.7 damage-plus-drones points in the late-swarm fight, −32.7 against raiders alone; fights that open with a swarm in sight are unchanged). Swarm Lab `set=openingHold:0` reproduces earlier results exactly.
 - Type checking: all 141 recorded TypeScript errors in the JavaScript were fixed (JSDoc types; `src/globals.d.ts` declares the debug hooks on `window`), so `tests/tsc-baseline.txt` is empty and any type error now fails the Lint workflow. Behaviour unchanged (syntax trees identical except two equivalent edits; Swarm Lab outputs byte-identical).
 
 ### Added
+- Follow-up studies in docs/FINDINGS.md section 37 (pre-registered):
+  - **Lab–game hold bridge:** raider number and skill do not explain the reversal.
+  - **Range-keyed hold (mode 3):** never acts in the game and loses the lab gain.
+  - **Escorting during a per-wave hold (mode 4):** removes most of the harm but does not beat no hold.
+  - **New-axis detector:** replicated and adopted.
+  - **Dead-time compensation in the game:** confirmed and adopted.
+  - **Chatter audit:** the swarm trigger chatters in three-direction fights; hysteresis removes the chatter, but the non-inferiority margin was not met, so it stays off.
+  - New: Swarm Lab `openingHoldMode` 3 and 4, `openingHoldRange`, `swarmExit`; `gameOpening` `comms`, `retask` and per-arm lead; `analysis/followups_s9.py`.
+- The white paper and the full report (`blog-posts/white-paper.md`, `blog-posts/report.md`), with their figures and `blog-posts/make_figures.py`.
 - Follow-up studies in docs/FINDINGS.md section 36 (pre-registered):
   - **Per-wave hold traced in the game:** it puts the drones behind the raiders' merge, so even 2 s costs as much as 6 s.
   - **New-axis detector for the early split:** it finds the late half without misfires, but its gain is not significant, so it stays off.
@@ -18,6 +29,7 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 - Follow-up studies in docs/FINDINGS.md section 34 (pre-registered): the 6 s opening hold (adopted), counters to an attacker that splits early (four bearing axes, a reserve disk: neither works), and leaving the escort earlier for the screen (forward escort, earlier trigger: small gains, because the wing is already on time). Swarm Lab: `openingHoldMode`, `maxAxes`, `screenReserve`, `forwardEscort`, `defendTriggerExtra`, `splitEarlyAt`, and `?mech=1` diagnostics (where raiders die, the decision log). `analysis/followups_s6.py`.
 
 ### Fixed
+- docs/FINDINGS.md sections 35 and 36, README.md: the Swarm Lab's raiders do not open "in contact". They start about 2.6 km from the pilot, as in the game, so the explanation of why the opening hold helps in the lab but not in the game was wrong. Section 37 corrects it.
 - docs/FINDINGS.md sections 34 and 35: the "earlier trigger" arm (`defendTriggerExtra`) raised the screen trigger only while the wing defended, so the automation switched back and forth between defend and screen, up to 200 order changes per fight. Its small gains (−6.8, −4.1) do not measure an earlier screen; both sections and the summary table now say so. The option is unchanged so that those results reproduce, and its Swarm Lab label warns of the chattering. Section 36's consistent earlier trigger (dead-time compensation) gains −93 at the same 700 m.
 
 ## 2026-11-29

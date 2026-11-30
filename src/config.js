@@ -87,7 +87,8 @@ export const CONFIG = {
   // Order switching (Squad): overrideHold = s an operator order suppresses adaptive automation;
   // delay = re-tasking dead time τ per drone and order change (0 = no switching cost);
   // leadSpeed = dead-time compensation, screen a swarm leadSpeed·τ m earlier (0 = off). RESEARCH_NOTES §4.
-  retask: { overrideHold: 20, delay: 0, leadSpeed: 0 },
+  // 230 m/s (the locusts' boost speed) by default since FINDINGS §37; it acts only when delay > 0.
+  retask: { overrideHold: 20, delay: 0, leadSpeed: 230 },
   // Adaptive override hold (off by default): after the automation reverts an operator order, a re-issue
   // of that order within `window` s multiplies the hold by `factor` (max `max`); no re-issue divides it
   // (min `min`). Starts at overrideHold. Parameters fixed before testing (RESEARCH_NOTES §4).
