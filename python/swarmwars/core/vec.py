@@ -271,6 +271,20 @@ class Quat:
         self.x, self.y, self.z, self.w = axis.x * s, axis.y * s, axis.z * s, jsmath.cos(half)
         return self
 
+    def set_from_euler_yxz(self, x: float, y: float, z: float) -> Quat:
+        """Set from Euler angles in order 'YXZ' (Three.js setFromEuler)."""
+        c1 = jsmath.cos(x / 2)
+        c2 = jsmath.cos(y / 2)
+        c3 = jsmath.cos(z / 2)
+        s1 = jsmath.sin(x / 2)
+        s2 = jsmath.sin(y / 2)
+        s3 = jsmath.sin(z / 2)
+        self.x = s1 * c2 * c3 + c1 * s2 * s3
+        self.y = c1 * s2 * c3 - s1 * c2 * s3
+        self.z = c1 * c2 * s3 - s1 * s2 * c3
+        self.w = c1 * c2 * c3 + s1 * s2 * s3
+        return self
+
     def set_from_unit_vectors(self, v_from: Vec3, v_to: Vec3) -> Quat:
         """Set to the shortest rotation taking unit vector v_from to unit vector v_to; returns self."""
         r = v_from.dot(v_to) + 1

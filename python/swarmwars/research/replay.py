@@ -38,6 +38,11 @@ class Recording:
         r.end_hash = o.get('endHash')
         return r
 
+    def to_json(self) -> dict[str, Any]:
+        """Return the recording as the JavaScript file format (JSON.stringify(recording))."""
+        return {'version': self.version, 'header': self.header, 'controls': self.controls, 'actions': self.actions,
+                'endTick': self.end_tick, 'endHash': self.end_hash}
+
 
 def controls_row(c: Controls) -> list[float]:
     """Return a controls struct as a recording row."""
@@ -67,6 +72,39 @@ class ReplayController:
         c.pitch, c.yaw, c.roll, c.throttle = r[0], r[1], r[2], r[3]
         c.boost, c.fire_primary, c.fire_secondary = bool(r[4]), bool(r[5]), bool(r[6])
         self.throttle = c.throttle
+        return c
+
+
+class RecordingController:
+    """Wraps the live PlayerController and records what it outputs each tick."""
+
+    def __init__(self, inner: Any, rec: Recording) -> None:
+        self.inner = inner
+        self.rec = rec
+
+    @property
+    def throttle(self) -> float:
+        """The live controller's throttle."""
+        return float(self.inner.throttle)
+
+    @throttle.setter
+    def throttle(self, v: float) -> None:
+        self.inner.throttle = v
+
+    @property
+    def boost_fuel(self) -> float:
+        """The live controller's afterburner fuel."""
+        return float(self.inner.boost_fuel)
+
+    @property
+    def boost_max(self) -> float:
+        """The live controller's fuel capacity."""
+        return float(self.inner.boost_max)
+
+    def update(self, ship: Any, dt: float) -> Controls:
+        """Return the live controls and append them to the recording."""
+        c: Controls = self.inner.update(ship, dt)
+        self.rec.controls.append(controls_row(c))
         return c
 
 

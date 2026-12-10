@@ -19,11 +19,14 @@ reference until the port is complete and validated.
 | `swarm/` (Squad, Comms, DroneController, Flock, metrics) | `swarm/` | bit-identical |
 | `game/factory.js` (raiders, drones, locusts) | `game/factory.py` | bit-identical |
 | `config.js` | `config.py` | flight params identical |
-| `entities/PlayerController.js` | not needed (input-driven; a window front end comes later) | |
+| `entities/PlayerController.js` | `entities/player_controller.py` (with `ScriptedInput`) | via recordings |
 | `research/Experiment.js` (trials, SWEEPABLE, operators, statistics) | `research/experiment.py` | byte-identical results |
 | `lab/lab.js` (the Swarm Lab page: design, modes, output rows) | `lab.py` (command line, parallel) | byte-identical output |
 | `research/Replay.js`, `research/version.js`, the asteroid field | `research/replay.py`, `version.py`, `world/environment.py` | identical |
-| `game/Waves.js`, `research/Study.js`, `Telemetry.js` | not yet | |
+| `game/Game.js`, simulation side (runs, pilot actions, `simStep`, scoring, run results, replays, counterfactual replays, study trials) | `game/game.py` (headless `Game`) | identical replays of browser runs |
+| `game/Waves.js`, `research/Telemetry.js`, `research/Study.js` | `game/waves.py`, `research/telemetry.py`, `research/study.py` | identical (telemetry number for number) |
+| `game/FlightSchool.js` | not yet | |
+| presentation: renderer, cockpit, HUD, audio, input devices, menus, the Swarm Lab page | not yet (needs a Python front end) | |
 
 "Bit-identical" means checked against the JavaScript trace, which covers:
 
@@ -43,13 +46,46 @@ reference until the port is complete and validated.
   models), plus an open-loop replay and counterfactual branches: the full `result()` JSON is
   byte-identical.
 
+- five combat runs flown in the real game (`scripts/golden_runs.sh`, the `goldenRuns` devtest): an AI pilot
+  or a scripted stick through the input layer, scripted pilot actions, every difficulty preset, 0–12 drones,
+  every automation level, degraded and contested comms, staggered multi-axis swarms, end-after-wave, screen
+  policies with mid-fight switching, the time limit and the pilot's death. Python replays each recording
+  (unchanged, without wing orders, every order held 5 s) and matches the end-state hash, every run-result
+  field and every telemetry snapshot and event.
+
 The lab runner itself is checked against the browser: `scripts/lab_compare.sh "<query>"` runs a
 query in both and requires identical `labresult`, `labpaired` and `labtrials` JSON and printed
 summary (all four special modes checked; `scripts/check.sh` runs one query). Results carry the
 same simulation fingerprint (`research/version.py` computes it from the JavaScript sources and
 the Python CONFIG, whose `JSON.stringify` text matches the JavaScript's byte for byte).
 
-Next: speed (see Performance), then Waves, Study and Telemetry.
+Next: Flight School, then a Python front end (window, input, HUD, audio) so the browser game can retire;
+the long-run aim is Python, built on the scientific stack, in place of every line of JavaScript.
+
+## The game in Python (headless)
+
+```python
+import json
+
+from swarmwars.game.game import Game
+from swarmwars.research.replay import Recording
+
+g = Game(seed=1, settings={'wing': 8, 'autonomy': 'adaptive'})
+g.start_game({'scenario': 'combat', 'overrides': {'seed': 91001, 'timeLimit': 120}})
+while g.mode == 'playing':
+    g.input.axes['pitch'] = 0.2            # ScriptedInput: axes and held buttons (bindings.js action ids)
+    g.input.down['fire'] = True
+    g.sim_step(1 / 60)                     # pilot actions: g.act('squadDefend'), recorded with their tick
+g.run_result('time')                       # the browser's run metrics
+g.telemetry.to_json()                      # the browser's F9 telemetry file
+g.counterfactual_replay(g.recording, drop_squad=True)   # the same run without the wing orders
+Game().replay(Recording.from_json(json.load(open('starfighter-replay-….json'))))  # True: deterministic
+```
+
+Recordings, telemetry files and study bundles are the browser's formats, so a replay exported from the
+browser plays in Python and the other way round. `start_study(participant, protocol)` and
+`start_study_trial()` run the study protocols; one difference from the browser: a trial in which the pilot
+dies ends on that tick, where the browser lets the aftermath run 2.5 s of wall-clock time first.
 
 ## The Swarm Lab in Python
 
