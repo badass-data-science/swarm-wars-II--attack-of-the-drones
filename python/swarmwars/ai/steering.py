@@ -3,10 +3,10 @@ Shared by the raider AI and the swarm drones."""
 
 from __future__ import annotations
 
-import math
 from typing import TYPE_CHECKING, Sequence
 
 from ..core import jsmath
+from ..core.obstacles import field_of, nearest_ahead
 from ..core.mathutil import clamp, smoothstep
 from ..core.vec import Vec3
 from ..flight.flight_model import Controls
@@ -55,26 +55,9 @@ def avoid_obstacles(ship: Ship, obstacles: Sequence[Obstacle], lookahead: float,
     """If an obstacle lies ahead within lookahead m, write a world point to steer toward to avoid it into out and
     return it, else None."""
     ship.forward(_fwd)
-    best = None
-    best_along = math.inf
-    # Scalar form of: to = o.position − ship.position; along = to·fwd; lateral² = |to|² − along² (same operations).
     p = ship.position
-    px, py, pz = p.x, p.y, p.z
-    fx, fy, fz = _fwd.x, _fwd.y, _fwd.z
-    sr = ship.radius
-    for o in obstacles:
-        op = o.position
-        tx = op.x - px
-        ty = op.y - py
-        tz = op.z - pz
-        along = tx * fx + ty * fy + tz * fz
-        if along < 0 or along > lookahead + o.radius:
-            continue
-        lateral2 = (tx * tx + ty * ty + tz * tz) - along * along
-        clear = o.radius + sr + 25
-        if lateral2 < clear * clear and along < best_along:
-            best = o
-            best_along = along
+    i = nearest_ahead(p.x, p.y, p.z, _fwd.x, _fwd.y, _fwd.z, ship.radius, lookahead, field_of(obstacles))
+    best = obstacles[i] if i >= 0 else None
     if best is None:
         return None
     # Push sideways, away from the obstacle center.

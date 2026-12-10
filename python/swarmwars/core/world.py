@@ -7,11 +7,14 @@ which the Python port leaves to a renderer.
 from __future__ import annotations
 
 import math
+
+import numpy as np
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from ..config import CONFIG
 from .events import Events
+from .obstacles import contacts, field_of
 from .rng import Rng, keyed_seed
 from .vec import Vec3
 
@@ -139,38 +142,52 @@ class World:
     def _collide_obstacles(self) -> None:
         """Asteroid contact: push the ship out to the surface, bounce it (normal velocity reversed at 0.6
         restitution, then speed halved) and damage it 0.6 per m/s of impact speed above 15 m/s."""
-        for s in self.ships:
-            if not s.alive:
+        f = field_of(self.obstacles)
+        if f is None or not self.ships:
+            return
+        ships = self.ships
+        n = len(ships)
+        sx = np.fromiter((x.position.x for x in ships), np.float64, n)
+        sy = np.fromiter((x.position.y for x in ships), np.float64, n)
+        sz = np.fromiter((x.position.z for x in ships), np.float64, n)
+        sr = np.fromiter((x.radius for x in ships), np.float64, n)
+        touching = contacts(sx, sy, sz, sr, f).any(axis=1)
+        for k in np.flatnonzero(touching):  # rare: the exact scalar loop, in ship order, for ships in contact
+            s = ships[int(k)]
+            if s.alive:
+                self._collide_obstacles_scalar(s)
+
+    def _collide_obstacles_scalar(self, s: Ship) -> None:
+        """Asteroid contact for one ship, obstacle by obstacle (a push moves the ship before later tests)."""
+        p = s.position
+        px, py, pz = p.x, p.y, p.z  # (refreshed after a push, which later obstacles see)
+        sr = s.radius
+        for o in self.obstacles:
+            op = o.position
+            dx = px - op.x
+            dy = py - op.y
+            dz = pz - op.z
+            min_d = o.radius + sr
+            d2 = dx * dx + dy * dy + dz * dz
+            if d2 >= min_d * min_d:
                 continue
-            p = s.position
-            px, py, pz = p.x, p.y, p.z  # (refreshed after a push, which later obstacles see)
-            sr = s.radius
-            for o in self.obstacles:
-                op = o.position
-                dx = px - op.x
-                dy = py - op.y
-                dz = pz - op.z
-                min_d = o.radius + sr
-                d2 = dx * dx + dy * dy + dz * dz
-                if d2 >= min_d * min_d:
-                    continue
-                d = math.sqrt(d2) or 1
-                nx = dx / d
-                ny = dy / d
-                nz = dz / d
-                p.set(op.x + nx * min_d, op.y + ny * min_d, op.z + nz * min_d)
-                px, py, pz = p.x, p.y, p.z
-                v = s.velocity
-                vn = v.x * nx + v.y * ny + v.z * nz
-                if vn < 0:
-                    v.x -= 1.6 * vn * nx
-                    v.y -= 1.6 * vn * ny
-                    v.z -= 1.6 * vn * nz
-                    v.multiply_scalar(0.5)
-                    dmg = max(0, -vn - 15) * 0.6
-                    self.events.emit('shipCollided', {'ship': s, 'obstacle': o, 'speed': -vn})
-                    if dmg > 0:
-                        s.apply_damage(dmg, None, s.position)
+            d = math.sqrt(d2) or 1
+            nx = dx / d
+            ny = dy / d
+            nz = dz / d
+            p.set(op.x + nx * min_d, op.y + ny * min_d, op.z + nz * min_d)
+            px, py, pz = p.x, p.y, p.z
+            v = s.velocity
+            vn = v.x * nx + v.y * ny + v.z * nz
+            if vn < 0:
+                v.x -= 1.6 * vn * nx
+                v.y -= 1.6 * vn * ny
+                v.z -= 1.6 * vn * nz
+                v.multiply_scalar(0.5)
+                dmg = max(0, -vn - 15) * 0.6
+                self.events.emit('shipCollided', {'ship': s, 'obstacle': o, 'speed': -vn})
+                if dmg > 0:
+                    s.apply_damage(dmg, None, s.position)
 
     def clear_ships(self) -> None:
         """Remove every ship and projectile (new scenario)."""

@@ -3,8 +3,13 @@ name = "swarmwars"
 version = "0.1.0"
 description = "Python port of the Swarm Wars II simulation (human-swarm interaction testbed)"
 requires-python = ">=3.12"
-# gmpy2 (MPFR) gives correctly rounded sin, cos, atan2, ... matching V8 bit for bit (swarmwars/core/jsmath.py).
-dependencies = ["gmpy2>=2.1"]
+# gmpy2 (MPFR) gives correctly rounded sin, cos, atan2, ... matching V8 bit for bit (swarmwars/core/jsmath.py);
+# NumPy does the asteroid tests as exact elementwise arithmetic (swarmwars/core/obstacles.py).
+dependencies = ["gmpy2>=2.1", "numpy>=1.26"]
+
+[project.optional-dependencies]
+# Analysis of Swarm Lab results (swarmwars/analysis.py). requirements.txt lists everything.
+analysis = ["pandas>=2.1", "scipy>=1.11"]
 
 [build-system]
 requires = ["setuptools>=69"]

@@ -136,7 +136,12 @@ ui/Menus             DOM menus and the controls/calibration screen
   `tests/trace/trace.js` with each newly ported module.
 - Never use `math.sin`, `cos`, `atan2`, `acos`, `exp`, `log` or `hypot` in simulation code: use
   `swarmwars.core.jsmath` (correctly rounded via gmpy2/MPFR, as Chromium's V8; glibc is not).
-- Python names are snake_case; CONFIG keys stay camelCase. Type-hinted; the only dependency is gmpy2.
+- Python names are snake_case; CONFIG keys stay camelCase. Type-hinted. Dependencies: `python/requirements.txt`.
+- **Use the scientific stack (NumPy, SciPy, pandas) wherever it can be exact.** In simulation code NumPy is
+  allowed for elementwise `+ − × ÷`, `sqrt` and comparisons written in the JavaScript's operation order (see
+  `core/obstacles.py`); never for transcendental functions (use `jsmath`) or reductions such as `np.sum`
+  (different summation order). Analysis of results goes in `swarmwars/analysis.py` (pandas, SciPy); the lab's
+  own statistics stay byte-identical to the browser's.
 - `scripts/test_py.sh` runs the Python tests (also in CI).
 - The Swarm Lab is ported too (`research/experiment.py`, `lab.py`; `scripts/lab_py.sh`). A change to
   `src/research/Experiment.js` or `lab/lab.js` (options, SWEEPABLE, result fields, row formats) needs the same

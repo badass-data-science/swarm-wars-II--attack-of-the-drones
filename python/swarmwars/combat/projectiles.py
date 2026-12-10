@@ -7,19 +7,20 @@ are tested against ships depends on pool slots, so the pool is part of the simul
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Sequence
+from typing import TYPE_CHECKING, Any
+
+import numpy as np
 
 from ..config import CONFIG
 from ..core.mathutil import segment_sphere
+from ..core.obstacles import field_of, first_sphere_hit, first_sphere_hits
 from ..core.vec import Vec3
 from .guidance import pn_accel
 
 if TYPE_CHECKING:
     from ..core.world import World
     from ..entities.ship import Ship
-    from ..core.world import Obstacle
 
 MAX_BOLTS = 400
 
@@ -132,6 +133,10 @@ class ProjectileSystem:
         world = self.world
         prev = self._prev
         hit_pt = self._hit
+        # Pass 1: age and move every bolt (each bolt's motion is its own). Pass 2, in bolt order as before: the
+        # first ship its path crosses, else the first asteroid. The asteroid tests of all moved bolts are one
+        # NumPy batch (they depend only on each bolt's own path), so the results are the scalar loop's.
+        moved: list[tuple[Bolt, float, float, float]] = []
         for b in self.bolts:
             if not b.active:
                 continue
@@ -139,8 +144,22 @@ class ProjectileSystem:
             if b.life <= 0:
                 b.active = False
                 continue
-            prev.copy(b.pos)
-            b.pos.add_scaled_vector(b.vel, dt)
+            p = b.pos
+            moved.append((b, p.x, p.y, p.z))
+            p.add_scaled_vector(b.vel, dt)
+        if not moved:
+            obs_hit: Any = None
+        else:
+            fld = field_of(world.obstacles)
+            obs_hit = None if fld is None else first_sphere_hits(
+                np.fromiter((m[1] for m in moved), np.float64, len(moved)),
+                np.fromiter((m[2] for m in moved), np.float64, len(moved)),
+                np.fromiter((m[3] for m in moved), np.float64, len(moved)),
+                np.fromiter((m[0].pos.x for m in moved), np.float64, len(moved)),
+                np.fromiter((m[0].pos.y for m in moved), np.float64, len(moved)),
+                np.fromiter((m[0].pos.z for m in moved), np.float64, len(moved)), fld)
+        for j, (b, x0, y0, z0) in enumerate(moved):
+            prev.set(x0, y0, z0)
             hit = False
             for s in world.ships:
                 if not s.alive or s.team == b.team:
@@ -152,13 +171,11 @@ class ProjectileSystem:
                     world.events.emit('boltHit', {'bolt': b, 'ship': s, 'point': hit_pt.clone(), 'shieldHit': s.shield > 0})
                     hit = True
                     break
-            if not hit:
-                ob = _first_sphere_hit(prev, b.pos, world.obstacles)
-                if ob is not None:
-                    o, t = ob
-                    hit_pt.copy(prev).lerp(b.pos, t)
-                    world.events.emit('boltHitObstacle', {'bolt': b, 'obstacle': o, 'point': hit_pt.clone()})
-                    hit = True
+            if not hit and obs_hit is not None and obs_hit[0][j] >= 0:
+                o = world.obstacles[int(obs_hit[0][j])]
+                hit_pt.copy(prev).lerp(b.pos, float(obs_hit[1][j]))
+                world.events.emit('boltHitObstacle', {'bolt': b, 'obstacle': o, 'point': hit_pt.clone()})
+                hit = True
             if hit:
                 b.active = False
 
@@ -218,11 +235,8 @@ class ProjectileSystem:
                     detonate = True
                     victim = s
                     break
-            if not detonate:
-                for o in world.obstacles:
-                    if segment_sphere(prev, ms.pos, o.position, o.radius) >= 0:
-                        detonate = True
-                        break
+            if not detonate and first_sphere_hit(prev, ms.pos, field_of(world.obstacles)) is not None:
+                detonate = True
             if detonate:
                 if victim is not None:
                     victim.apply_damage(m['damage'], ms.owner, ms.pos)
@@ -245,31 +259,3 @@ class ProjectileSystem:
         """Return the bolts in flight."""
         return [b for b in self.bolts if b.active]
 
-
-def _first_sphere_hit(p0: Vec3, p1: Vec3, obstacles: Sequence[Obstacle]) -> tuple[Obstacle, float] | None:
-    """Return (obstacle, t) for the first obstacle in list order that segment p0→p1 touches, else None:
-    segment_sphere inlined over the list (same operations; the segment's squared length is the same each time)."""
-    x0, y0, z0 = p0.x, p0.y, p0.z
-    dx = p1.x - x0
-    dy = p1.y - y0
-    dz = p1.z - z0
-    a = dx * dx + dy * dy + dz * dz
-    for o in obstacles:
-        c = o.position
-        r = o.radius
-        fx = x0 - c.x
-        fy = y0 - c.y
-        fz = z0 - c.z
-        cc = fx * fx + fy * fy + fz * fz - r * r
-        if cc <= 0:
-            return o, 0  # segment starts inside the sphere
-        if a == 0:
-            continue
-        b = 2 * (fx * dx + fy * dy + fz * dz)
-        disc = b * b - 4 * a * cc
-        if disc < 0:
-            continue
-        t = (-b - math.sqrt(disc)) / (2 * a)
-        if 0 <= t <= 1:
-            return o, t
-    return None

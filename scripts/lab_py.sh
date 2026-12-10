@@ -5,10 +5,10 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 export PYTHONPATH="$ROOT/python${PYTHONPATH:+:$PYTHONPATH}"
-if python3 -c 'import gmpy2' 2>/dev/null; then
+if python3 -c 'import gmpy2, numpy, pandas, scipy' 2>/dev/null; then
   exec python3 -m swarmwars.lab "$@"
 elif command -v uv >/dev/null; then
-  exec uv run --quiet --no-project --with 'gmpy2>=2.1' python -m swarmwars.lab "$@"
+  exec uv run --quiet --no-project --with-requirements "$ROOT/python/requirements.txt" python -m swarmwars.lab "$@"
 else
-  echo "gmpy2 is missing: pip install gmpy2 (or install uv)"; exit 2
+  echo "dependencies missing: pip install -r python/requirements.txt (or install uv)"; exit 2
 fi

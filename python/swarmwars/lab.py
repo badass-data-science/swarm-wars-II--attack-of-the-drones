@@ -46,6 +46,12 @@ def parse_int(s: str) -> float:
     return int(m.group(1)) if m else math.nan
 
 
+def default_jobs() -> int:
+    """Return the default worker count: half the logical CPUs (the physical cores on a hyperthreaded machine; on a
+    14-core i9 with 28 threads, 28 workers were 15% slower than 14)."""
+    return max(1, (os.cpu_count() or 2) // 2)
+
+
 def _num(x: float) -> float | int:
     """Return an integral float as int (JavaScript numbers print and index the same either way)."""
     return int(x) if math.isfinite(x) and x == int(x) else x
@@ -85,10 +91,15 @@ class Lab:
             'sweepParam': sp,
             'sweepValues': [_num(x) for x in map(parse_float, form['sweepValues'].split(',')) if math.isfinite(x)],
         }
-        self.jobs = jobs or os.cpu_count() or 1
+        self.jobs = jobs or default_jobs()
         self.progress = progress or (lambda s: None)
         self.trials: list[dict[str, Any]] = []
         self.out: dict[str, Any] = {}
+
+    def frame(self) -> Any:
+        """Return the trials of the last run() as a pandas DataFrame (analysis.trials_frame)."""
+        from .analysis import trials_frame
+        return trials_frame(self.trials, self.d['sweepParam'])
 
     # ---- design
 
@@ -357,7 +368,7 @@ def main(argv: list[str] | None = None) -> int:
     """Command-line entry point."""
     ap = argparse.ArgumentParser(prog='python -m swarmwars.lab', description=__doc__.split('\n\n')[0])
     ap.add_argument('query', nargs='?', default='', help='Swarm Lab query, e.g. "drones=0,4&orders=defend&seeds=4"')
-    ap.add_argument('--jobs', '-j', type=int, default=None, help='worker processes (default: all CPUs)')
+    ap.add_argument('--jobs', '-j', type=int, default=None, help='worker processes (default: half the logical CPUs)')
     ap.add_argument('--out', type=Path, default=None, help='write labresult.json, labpaired.json, labtrials.json here')
     ap.add_argument('--quiet', '-q', action='store_true', help='no progress on stderr')
     a = ap.parse_args(argv)

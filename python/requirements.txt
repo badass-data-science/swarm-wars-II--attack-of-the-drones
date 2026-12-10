@@ -1,0 +1,8 @@
+# The Python port's dependencies (scripts/test_py.sh, scripts/lab_py.sh and CI install these).
+# Simulation: gmpy2 (MPFR: sin, cos, atan2, … correctly rounded, matching V8 bit for bit) and NumPy
+# (vectorized asteroid tests, exact elementwise IEEE arithmetic).
+gmpy2>=2.1
+numpy>=1.26
+# Analysis (swarmwars.analysis): data frames and statistics on Swarm Lab results.
+pandas>=2.1
+scipy>=1.11

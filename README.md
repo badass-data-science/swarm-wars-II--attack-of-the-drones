@@ -351,7 +351,8 @@ What changed and when is in [CHANGELOG.md](CHANGELOG.md).
 
 Open <http://127.0.0.1:8000/lab/> or run `scripts/lab.sh "drones=0,4,8&orders=defend,attack&seeds=8&raiders=6&locusts=0"`.
 The same query also runs in Python (`scripts/lab_py.sh "…"`, or `python -m swarmwars.lab` with `python/` on the path),
-trials in parallel, with byte-identical results; see python/README.md. It is currently slower than the browser.
+trials in parallel, with byte-identical results; see python/README.md. It is currently slower than the browser;
+`swarmwars.analysis` gives the results as pandas DataFrames with SciPy statistics paired by seed.
 
 **▶ Watch any condition in 3D.** Every results row has a ▶ link that opens
 the game spectating that exact trial with the chase, orbit, tactical or

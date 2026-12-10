@@ -74,60 +74,49 @@ r = create_trial({'seed': 1001, 'drones': 8, 'order': 'autoScreen', 'locusts': 2
 
 Trial options use the JavaScript names (`createTrial`'s parameters); an unknown name is an error.
 
+## Analysis (pandas, SciPy)
+
+`swarmwars/analysis.py` turns lab results into DataFrames and compares conditions paired by seed (seeds are
+common random numbers, so trial `seed` is the same initial situation in every cell):
+
+```python
+from swarmwars.lab import Lab
+from swarmwars import analysis as an
+
+lab = Lab('drones=0,8&orders=autoScreen&seeds=14&raiders=4&locusts=24&maxTime=90'); lab.run()
+df = lab.frame()                          # one row per trial, nested fields flattened, 'cell' = condition
+an.rates(df, 'survived')                  # per cell: n, k, rate, Wilson 95% CI
+an.compare(df, 'leaderDamage')            # vs the first cell: mean/median diff, exact-t CI, t and Wilcoxon p,
+                                          # bootstrap BCa CI (seeded, reproducible)
+an.compare_rates(df, 'survived')          # discordant pairs and exact McNemar p
+an.groups_frame(lab.trials)               # per locust group: arrival, cover, damage, how its locusts died
+an.decisions_frame(lab.trials)            # every automation decision; also raider_deaths_, overrides_frame
+```
+
+On that run: the wing cuts pilot damage by 206 points (t-CI −215 to −197, bootstrap −212 to −194) and
+survival goes from 2/14 to 14/14 (12 discordant pairs, McNemar p ≈ 0.0005). The lab's own statistics
+(`research/experiment.py`) stay byte-identical to the browser's, with the t-table and z = 1.96.
+
 ## Performance
 
-Exact, but slow. CPython runs this object-heavy code about 30 times slower than V8's JIT: a full
-180 s trial (8 drones, 6 raiders, 24 locusts) takes 30–35 s on one core of an i9-10940X, against
-about 1 s in Chromium. Trials parallelize, but throughput levels off near 6× one core on that
-14-core machine (clock and cache limits), so 28 trials took 108 s in Python and 30 s in the
-browser's single thread. Asteroid tests dominate (every ship and bolt against 166 asteroids each
-tick); the hot loops are already written as scalar arithmetic in the JavaScript's order.
-Candidate speed-ups, each to be held to the same byte-identical standard: a spatial index for
-the asteroid field, and compiling the modules (mypyc or Cython; C compilers must not fuse
-multiply-adds, `-ffp-contract=off`, or results change in the last bit).
-
-## Bit-for-bit equivalence
-
-Python floats and JavaScript numbers are the same IEEE 754 doubles, so a port that repeats each
-operation in the same order gives the same numbers. The port is held to that standard: if a trace
-matches exactly, every JavaScript result (docs/FINDINGS.md) carries over unchanged.
-
-- `scripts/trace.sh` runs `tests/trace/trace.js` in headless Chromium and records the JavaScript's
-  results on fixed inputs to `python/tests/golden/trace.json.gz` (RNG draws, keyed streams, math
-  helpers, display strings, 1,800-tick flight and pilot trajectories for every ship type, and the
-  combat and wing fights above).
-- When a swarm run diverges, `scripts/trace.sh .smoke/dbg.json.gz "swarmSeed=11&ticks=60"` records
-  every ship's state every tick of that run, to find the first differing tick and ship.
-- `python/tests/test_equivalence.py` rebuilds the same inputs and requires identical doubles.
-- `scripts/check.sh` records a fresh trace and compares again, so a change to a ported JavaScript
-  module fails the suite until the Python follows it.
-
-Things that keep it exact (see `core/jsmath.py`, `core/jsnum.py` and `core/vec.py`):
-
-- **Math functions.** Chromium 158's V8 returns correctly rounded `Math.sin`, `cos`, `tan`, `asin`,
-  `acos`, `atan`, `atan2`, `exp` and `log` (the exact value rounded to the nearest double; checked
-  on 20,000 random arguments each against 300-bit mpmath). Python's `math` calls glibc, which is
-  not correctly rounded in about 1 call in 1,000, enough to change a fight within seconds.
-  `jsmath` uses MPFR through gmpy2, which guarantees correct rounding, so it matches exactly
-  (about 1 µs per call). `Math.hypot` is V8's own scaled Kahan sum, repeated in `jsmath.hypot`.
-  Never call `math.sin` and friends in simulation code; `math.sqrt` is exact and fine.
-  The trace pins this down (`libm` section), and `scripts/check.sh` skips the bit-exact comparison,
-  with a note, in a browser whose math is not correctly rounded (Firefox, older Chromium).
-- Vector math repeats the Three.js r170 formulas term for term (`divide_scalar` multiplies by `1/s`,
-  `apply_quaternion` uses Three.js's form of the rotation).
-- 32-bit integer operations (`Math.imul`, `>>> 0`) are masked explicitly.
-- `Math.round` rounds halves up and `toFixed` rounds halves away from zero; Python's `round` does
-  neither, so use `js_round` and `to_fixed`.
-- Iteration order: the world steps ships in list order, and projectiles are tested against ships
-  in that order; lists are mutated in the same places as in the JavaScript. JavaScript Maps become
-  insertion-ordered dicts, sorts are stable in both, and `reduce` ties resolve the same way.
-- Association: JavaScript's `c += a + b` is `c + (a + b)`; write it as `c += a + b` in Python too,
-  not `c = c + a + b`.
+Exact, but slower than V8. CPython runs this object-heavy code about 10–15 times slower than V8's JIT per
+trial: a 120 s fight (8 drones, 6 raiders, 24 locusts) takes about 9.5 s on one core of an i9-10940X, where
+Chromium runs a full 180 s trial in about 1 s. NumPy does the asteroid tests (every ship and bolt against 166
+asteroids each tick) as exact array arithmetic: with that, 28 full trials take 61 s on 14 worker processes
+(the default, half the logical CPUs; 28 workers were slower), against 108 s before and 30 s in the browser's
+single thread. What remains is spread over the per-ship Python code (AI, flight model, `jsmath` calls), where
+NumPy's per-call overhead exceeds the work on single 3-vectors.
 
 ## Conventions
 
-- The simulation needs only gmpy2 (`pip install gmpy2`, or `pip install -e python`); NumPy and
-  SciPy belong in analysis on top of it. Type hints on everything; `uvx mypy@1.13.0` and `uvx ruff@0.8.4 check .` cover `python/`.
+- Dependencies: `pip install -r python/requirements.txt` (the scripts fall back to uv). The simulation uses
+  gmpy2 (correctly rounded math) and NumPy; the analysis layer adds pandas and SciPy. Type hints on everything;
+  `uvx mypy@1.13.0` and `uvx ruff@0.8.4 check .` cover `python/`.
+- NumPy in simulation code, exactly: elementwise `+ − × ÷`, `sqrt` and comparisons are IEEE 754 operations like
+  JavaScript's and NumPy never fuses multiply-adds, so array code written in the JavaScript's operation order
+  gives the scalar results bit for bit (`core/obstacles.py` tests every ship and bolt against the asteroid field
+  this way). Not allowed: NumPy's transcendental functions (not correctly rounded; use `jsmath`) and reductions
+  such as `np.sum` (pairwise summation, a different order).
 - Python names are snake_case (`angular_velocity`, `make_flight_params(max_speed=…)`). CONFIG keys
   keep the JavaScript camelCase (`CONFIG['safety']['radius']`, `'shieldRegen'`), so parameter
   paths mean the same in both labs and in JSON files.
