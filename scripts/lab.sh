@@ -12,6 +12,14 @@ sleep 0.7
 DOM=$($CHROME --headless=new --no-sandbox --virtual-time-budget=600000 --dump-dom "http://127.0.0.1:$PORT/lab/index.html?auto&${1:-}" 2>/dev/null)
 # LAB_TRIALS=path: also save per-trial rows (seed, outcome, damage, drones lost, …) as JSON.
 if [ -n "${LAB_TRIALS:-}" ]; then echo "$DOM" | grep -o '<pre id="labtrials"[^>]*>[^<]*' | sed 's/<pre[^>]*>//' > "$LAB_TRIALS"; fi
+# LAB_OUT=dir: save labresult.json, labpaired.json and labtrials.json (what python -m swarmwars.lab --out writes).
+if [ -n "${LAB_OUT:-}" ]; then
+  mkdir -p "$LAB_OUT"
+  for id in labresult labpaired labtrials; do
+    txt=$(echo "$DOM" | grep -o "<pre id=\"$id\"[^>]*>[^<]*" | sed 's/<pre[^>]*>//' || true)
+    if [ -n "$txt" ]; then printf '%s' "$txt" | python3 -c 'import html,sys; sys.stdout.write(html.unescape(sys.stdin.read()))' > "$LAB_OUT/$id.json"; fi
+  done
+fi
 echo "$DOM" | grep -o '<pre id="labpaired"[^>]*>[^<]*' | sed 's/<pre[^>]*>//' | python3 -c "
 import json,sys
 raw=sys.stdin.read()

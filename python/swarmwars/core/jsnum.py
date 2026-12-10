@@ -8,6 +8,9 @@ even) and ``toFixed``. The helpers here reproduce the JavaScript behaviour exact
 
 from __future__ import annotations
 
+import dataclasses
+import json as _json
+import re
 import math
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -53,7 +56,63 @@ def to_fixed(x: float, digits: int) -> str:
 
 
 def js_str(x: float) -> str:
-    """Return ``String(x)`` for numbers of everyday size: integers without ".0", others as the shortest repr."""
-    if math.isfinite(x) and x == int(x) and abs(x) < 1e21:
-        return str(int(x))
-    return repr(x)
+    """Return ``String(x)`` for a number (ECMAScript Number::toString): the shortest round-trip digits, written
+    without an exponent from 1e-7 to below 1e21 and as ``1.5e+21`` / ``1e-7`` outside that range."""
+    if isinstance(x, bool):
+        return 'true' if x else 'false'
+    if isinstance(x, int):
+        x = float(x) if abs(x) >= 2**53 else x
+        if isinstance(x, int):
+            return str(x)
+    if math.isnan(x):
+        return 'NaN'
+    if math.isinf(x):
+        return 'Infinity' if x > 0 else '-Infinity'
+    if x == 0:
+        return '0'
+    sign = '-' if x < 0 else ''
+    mant, _, exp = repr(abs(x)).partition('e')  # shortest round-trip digits, as JavaScript uses
+    whole, _, frac = mant.partition('.')
+    frac = '' if frac == '0' else frac
+    digits = (whole + frac).lstrip('0')
+    n = len(whole) + int(exp or 0) - (len(whole + frac) - len((whole + frac).lstrip('0')))  # value = 0.digits × 10^n
+    digits = digits.rstrip('0')
+    k = len(digits)
+    if k <= n <= 21:
+        out = digits + '0' * (n - k)
+    elif 0 < n <= 21:
+        out = digits[:n] + '.' + digits[n:]
+    elif -6 < n <= 0:
+        out = '0.' + '0' * (-n) + digits
+    else:
+        e = n - 1
+        out = digits[0] + ('.' + digits[1:] if k > 1 else '') + 'e' + ('+' if e > 0 else '-') + str(abs(e))
+    return sign + out
+
+
+def js_json(v: object) -> str:
+    """Return ``JSON.stringify(v)`` (no indentation) for dicts, lists, strings, numbers, booleans and None:
+    numbers as ``String(x)``, NaN and ±∞ as ``null``, keys in insertion order; a dataclass as an object with
+    camelCase keys in field order."""
+    if v is None:
+        return 'null'
+    if v is True:
+        return 'true'
+    if v is False:
+        return 'false'
+    if isinstance(v, (int, float)):
+        return js_str(v) if math.isfinite(v) else 'null'
+    if isinstance(v, str):
+        return _json.dumps(v, ensure_ascii=False)
+    if isinstance(v, dict):
+        return '{' + ','.join(_json.dumps(str(k), ensure_ascii=False) + ':' + js_json(x) for k, x in v.items()) + '}'
+    if isinstance(v, (list, tuple)):
+        return '[' + ','.join(js_json(x) for x in v) + ']'
+    if dataclasses.is_dataclass(v) and not isinstance(v, type):  # e.g. FlightParams: the JavaScript object's keys
+        return js_json({_camel(f.name): getattr(v, f.name) for f in dataclasses.fields(v)})
+    raise TypeError(f'not JSON-serializable: {type(v).__name__}')
+
+
+def _camel(name: str) -> str:
+    """Return the JavaScript spelling of a snake_case name (max_speed → maxSpeed)."""
+    return re.sub(r'_([a-z])', lambda m: m.group(1).upper(), name)

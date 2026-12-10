@@ -164,6 +164,10 @@ class Vec3:
         """self = self × v; returns self."""
         return self.cross_vectors(self, v)
 
+    def apply_axis_angle(self, axis: Vec3, angle: float) -> Vec3:
+        """Rotate by angle (rad) about the unit vector axis; returns self."""
+        return self.apply_quaternion(_q_axis.set_from_axis_angle(axis, angle))
+
     def apply_quaternion(self, q: Quat) -> Vec3:
         """Rotate by the unit quaternion q (Three.js r170 formula: v + 2w(q×v) + 2q×(q×v)); returns self."""
         vx, vy, vz = self.x, self.y, self.z
@@ -260,6 +264,13 @@ class Quat:
         """self = q ⊗ self; returns self."""
         return self.multiply_quaternions(q, self)
 
+    def set_from_axis_angle(self, axis: Vec3, angle: float) -> Quat:
+        """Set to the rotation by angle (rad) about the unit vector axis; returns self."""
+        half = angle / 2
+        s = jsmath.sin(half)
+        self.x, self.y, self.z, self.w = axis.x * s, axis.y * s, axis.z * s, jsmath.cos(half)
+        return self
+
     def set_from_unit_vectors(self, v_from: Vec3, v_to: Vec3) -> Quat:
         """Set to the shortest rotation taking unit vector v_from to unit vector v_to; returns self."""
         r = v_from.dot(v_to) + 1
@@ -275,6 +286,9 @@ class Quat:
             self.z = v_from.x * v_to.y - v_from.y * v_to.x
             self.w = r
         return self.normalize()
+
+
+_q_axis = Quat()
 
 
 class Body:

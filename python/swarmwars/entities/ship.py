@@ -54,6 +54,10 @@ class Ship:
         self.name = name or f'{kind}-{self.id}'
         self.object = Body()
         self.flight = FlightModel(stats['flight'])
+        # Aliases of the body's and flight model's vectors (never rebound; plain attributes for speed):
+        self.position: Vec3 = self.object.position  # world position (m)
+        self.quaternion: Quat = self.object.quaternion  # attitude (body to world)
+        self.velocity: Vec3 = self.flight.velocity  # world velocity (m/s)
         self.radius: float = stats['radius']
         self.max_shield: float = stats['shield']
         self.shield: float = stats['shield']
@@ -74,24 +78,10 @@ class Ship:
         self.belief: Any = None
         self.task: Any = None
         self.flock: Any = None
+        self.swarm_group: int | None = None  # Swarm Lab diagnostic tag (locust group); never read by the simulation
 
     def __repr__(self) -> str:
         return f'Ship({self.name!r}, {self.team}, alive={self.alive})'
-
-    @property
-    def position(self) -> Vec3:
-        """World position (m)."""
-        return self.object.position
-
-    @property
-    def quaternion(self) -> Quat:
-        """Attitude (body to world)."""
-        return self.object.quaternion
-
-    @property
-    def velocity(self) -> Vec3:
-        """World velocity (m/s)."""
-        return self.flight.velocity
 
     def forward(self, out: Vec3) -> Vec3:
         """Write the nose direction (local −Z in world coordinates) into out and return it."""

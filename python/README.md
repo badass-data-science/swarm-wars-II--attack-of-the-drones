@@ -20,7 +20,10 @@ reference until the port is complete and validated.
 | `game/factory.js` (raiders, drones, locusts) | `game/factory.py` | bit-identical |
 | `config.js` | `config.py` | flight params identical |
 | `entities/PlayerController.js` | not needed (input-driven; a window front end comes later) | |
-| `game/Waves.js`, `research/Experiment.js` (Swarm Lab) | not yet | |
+| `research/Experiment.js` (trials, SWEEPABLE, operators, statistics) | `research/experiment.py` | byte-identical results |
+| `lab/lab.js` (the Swarm Lab page: design, modes, output rows) | `lab.py` (command line, parallel) | byte-identical output |
+| `research/Replay.js`, `research/version.js`, the asteroid field | `research/replay.py`, `version.py`, `world/environment.py` | identical |
+| `game/Waves.js`, `research/Study.js`, `Telemetry.js` | not yet | |
 
 "Bit-identical" means checked against the JavaScript trace, which covers:
 
@@ -35,7 +38,53 @@ reference until the port is complete and validated.
   ship's state, the drones' controller states, the squad's counters, threat and screen axes,
   target assignments, order parameters, and every event.
 
-Planned order: Waves → Experiment (Swarm Lab) with parallel trials.
+- twelve Swarm Lab trials built from `SWEEPABLE` settings (every automation level, comms override,
+  split rule, feint mode, operator type, delayed raiders and swarms, policy switching, sensor
+  models), plus an open-loop replay and counterfactual branches: the full `result()` JSON is
+  byte-identical.
+
+The lab runner itself is checked against the browser: `scripts/lab_compare.sh "<query>"` runs a
+query in both and requires identical `labresult`, `labpaired` and `labtrials` JSON and printed
+summary (all four special modes checked; `scripts/check.sh` runs one query). Results carry the
+same simulation fingerprint (`research/version.py` computes it from the JavaScript sources and
+the Python CONFIG, whose `JSON.stringify` text matches the JavaScript's byte for byte).
+
+Next: speed (see Performance), then Waves, Study and Telemetry.
+
+## The Swarm Lab in Python
+
+```bash
+scripts/lab_py.sh "drones=0,4,8&orders=defend,autoScreen&seeds=16&locusts=24" --out results/
+```
+
+The query is the browser lab's (README "Swarm Lab", `scripts/lab.sh`): `set=`, sweeps, `seedBase`,
+`seedStride`, `seedOrder`, `ooda`, `mech`, and the modes `branchOverrides`, `openLoop`, `tempoShift`
+and `criticality`. It prints the same summary as `scripts/lab.sh`; `--out DIR` writes the three
+JSON files; `--jobs N` sets the worker processes (default: all CPUs). From Python:
+
+```python
+from swarmwars.lab import Lab
+from swarmwars.research.experiment import create_trial
+
+lab = Lab('drones=0,8&orders=autoScreen&seeds=8&locusts=24')
+out = lab.run()            # {'labresult': [...], 'labpaired': [...], 'labtrials': [...]}
+full = lab.trials          # every trial's complete result() dict
+r = create_trial({'seed': 1001, 'drones': 8, 'order': 'autoScreen', 'locusts': 24}).run()
+```
+
+Trial options use the JavaScript names (`createTrial`'s parameters); an unknown name is an error.
+
+## Performance
+
+Exact, but slow. CPython runs this object-heavy code about 30 times slower than V8's JIT: a full
+180 s trial (8 drones, 6 raiders, 24 locusts) takes 30–35 s on one core of an i9-10940X, against
+about 1 s in Chromium. Trials parallelize, but throughput levels off near 6× one core on that
+14-core machine (clock and cache limits), so 28 trials took 108 s in Python and 30 s in the
+browser's single thread. Asteroid tests dominate (every ship and bolt against 166 asteroids each
+tick); the hot loops are already written as scalar arithmetic in the JavaScript's order.
+Candidate speed-ups, each to be held to the same byte-identical standard: a spatial index for
+the asteroid field, and compiling the modules (mypyc or Cython; C compilers must not fuse
+multiply-adds, `-ffp-contract=off`, or results change in the last bit).
 
 ## Bit-for-bit equivalence
 
@@ -90,6 +139,8 @@ Things that keep it exact (see `core/jsmath.py`, `core/jsnum.py` and `core/vec.p
 scripts/test_py.sh            # unit tests + equivalence with the committed trace (no browser needed;
                               # uses uv to supply gmpy2 if python3 lacks it)
 scripts/trace.sh              # re-record the JavaScript trace after changing a ported module
+scripts/lab_py.sh "<query>"   # the Swarm Lab in Python
+scripts/lab_compare.sh "<q>"  # browser lab vs Python lab on a query: output must be identical
 ```
 
 From Python, with `python/` on the path:

@@ -57,13 +57,21 @@ def avoid_obstacles(ship: Ship, obstacles: Sequence[Obstacle], lookahead: float,
     ship.forward(_fwd)
     best = None
     best_along = math.inf
+    # Scalar form of: to = o.position − ship.position; along = to·fwd; lateral² = |to|² − along² (same operations).
+    p = ship.position
+    px, py, pz = p.x, p.y, p.z
+    fx, fy, fz = _fwd.x, _fwd.y, _fwd.z
+    sr = ship.radius
     for o in obstacles:
-        _to_obs.copy(o.position).sub(ship.position)
-        along = _to_obs.dot(_fwd)
+        op = o.position
+        tx = op.x - px
+        ty = op.y - py
+        tz = op.z - pz
+        along = tx * fx + ty * fy + tz * fz
         if along < 0 or along > lookahead + o.radius:
             continue
-        lateral2 = _to_obs.length_sq() - along * along
-        clear = o.radius + ship.radius + 25
+        lateral2 = (tx * tx + ty * ty + tz * tz) - along * along
+        clear = o.radius + sr + 25
         if lateral2 < clear * clear and along < best_along:
             best = o
             best_along = along

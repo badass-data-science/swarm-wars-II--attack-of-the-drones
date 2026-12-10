@@ -7,8 +7,9 @@ are tested against ships depends on pool slots, so the pool is part of the simul
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Sequence
 
 from ..config import CONFIG
 from ..core.mathutil import segment_sphere
@@ -18,6 +19,7 @@ from .guidance import pn_accel
 if TYPE_CHECKING:
     from ..core.world import World
     from ..entities.ship import Ship
+    from ..core.world import Obstacle
 
 MAX_BOLTS = 400
 
@@ -151,13 +153,12 @@ class ProjectileSystem:
                     hit = True
                     break
             if not hit:
-                for o in world.obstacles:
-                    t = segment_sphere(prev, b.pos, o.position, o.radius)
-                    if t >= 0:
-                        hit_pt.copy(prev).lerp(b.pos, t)
-                        world.events.emit('boltHitObstacle', {'bolt': b, 'obstacle': o, 'point': hit_pt.clone()})
-                        hit = True
-                        break
+                ob = _first_sphere_hit(prev, b.pos, world.obstacles)
+                if ob is not None:
+                    o, t = ob
+                    hit_pt.copy(prev).lerp(b.pos, t)
+                    world.events.emit('boltHitObstacle', {'bolt': b, 'obstacle': o, 'point': hit_pt.clone()})
+                    hit = True
             if hit:
                 b.active = False
 
@@ -243,3 +244,32 @@ class ProjectileSystem:
     def active_bolts(self) -> list[Bolt]:
         """Return the bolts in flight."""
         return [b for b in self.bolts if b.active]
+
+
+def _first_sphere_hit(p0: Vec3, p1: Vec3, obstacles: Sequence[Obstacle]) -> tuple[Obstacle, float] | None:
+    """Return (obstacle, t) for the first obstacle in list order that segment p0→p1 touches, else None:
+    segment_sphere inlined over the list (same operations; the segment's squared length is the same each time)."""
+    x0, y0, z0 = p0.x, p0.y, p0.z
+    dx = p1.x - x0
+    dy = p1.y - y0
+    dz = p1.z - z0
+    a = dx * dx + dy * dy + dz * dz
+    for o in obstacles:
+        c = o.position
+        r = o.radius
+        fx = x0 - c.x
+        fy = y0 - c.y
+        fz = z0 - c.z
+        cc = fx * fx + fy * fy + fz * fz - r * r
+        if cc <= 0:
+            return o, 0  # segment starts inside the sphere
+        if a == 0:
+            continue
+        b = 2 * (fx * dx + fy * dy + fz * dz)
+        disc = b * b - 4 * a * cc
+        if disc < 0:
+            continue
+        t = (-b - math.sqrt(disc)) / (2 * a)
+        if 0 <= t <= 1:
+            return o, t
+    return None

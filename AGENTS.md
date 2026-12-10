@@ -138,6 +138,9 @@ ui/Menus             DOM menus and the controls/calibration screen
   `swarmwars.core.jsmath` (correctly rounded via gmpy2/MPFR, as Chromium's V8; glibc is not).
 - Python names are snake_case; CONFIG keys stay camelCase. Type-hinted; the only dependency is gmpy2.
 - `scripts/test_py.sh` runs the Python tests (also in CI).
+- The Swarm Lab is ported too (`research/experiment.py`, `lab.py`; `scripts/lab_py.sh`). A change to
+  `src/research/Experiment.js` or `lab/lab.js` (options, SWEEPABLE, result fields, row formats) needs the same
+  change there; `scripts/check.sh` runs `scripts/lab_compare.sh`, which requires byte-identical lab output.
 
 ## Research docs
 `docs/RESEARCH_NOTES.md` is the white-paper source of truth for models and results.

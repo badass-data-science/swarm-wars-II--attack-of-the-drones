@@ -19,6 +19,7 @@ import { createRaider, createDrone, createLocust } from '../../src/game/factory.
 import { Squad } from '../../src/swarm/Squad.js';
 import { Flock } from '../../src/swarm/Flock.js';
 import { orderParameters } from '../../src/swarm/metrics.js';
+import { createTrial, SWEEPABLE } from '../../src/research/Experiment.js';
 
 const v3 = (v) => [v.x, v.y, v.z];
 const q4 = (q) => [q.x, q.y, q.z, q.w];
@@ -314,6 +315,64 @@ const SWARM_CFGS = {
 
 function swarmCase() { return Object.keys(SWARM_CFGS).map((seed) => swarmRun(+seed, SWARM_CFGS[seed])); }
 
+/**
+ * Swarm Lab trials (python/tests/test_equivalence.py LAB_CASES mirrors this table): base options, then SWEEPABLE
+ * applications as the lab applies ?set= and sweep values. Each case records the options and result() as JSON text.
+ */
+const LAB_CASES = [
+  [{ seed: 1001, drones: 8, order: 'defend', raiders: 6, maxTime: 45 }, []],
+  [{ seed: 1002, drones: 12, order: 'autoScreen', raiders: 4, locusts: 36, maxTime: 50 }, [['swarmAxes', 3], ['swarmStagger', 4], ['splitRule', 3]]],
+  [{ seed: 1003, drones: 8, order: 'consent', comms: 'degraded', raiders: 4, locusts: 20, maxTime: 45 }, [['droneG', 12], ['opLatency', 1.5]]],
+  [{ seed: 1004, drones: 8, order: 'veto', raiders: 3, maxTime: 45 }, [['loss', 0.3], ['latency', 0.4], ['flak', 0], ['safetyRadius', 90]]],
+  [{ seed: 1005, drones: 10, order: 'autoScreen', raiders: 3, locusts: 30, maxTime: 50, recordLeader: true },
+    [['swarmAxes', 2], ['swarmRange', 2600], ['overrideOperator', 3], ['retaskDelay', 0.5], ['adaptiveHold', 1], ['screenHold', 300]]],
+  [{ seed: 1006, drones: 10, order: 'autoScreen', raiders: 3, locusts: 30, maxTime: 50 },
+    [['swarmAxes', 3], ['splitRule', 3], ['feint', 2], ['swarmDelay', 4], ['raiderDelay', 3], ['swarmSpread', 150]]],
+  [{ seed: 1007, drones: 10, order: 'autoScreen', raiders: 2, locusts: 30, maxTime: 50 },
+    [['swarmAxes', 3], ['splitFilter', 0], ['feint', 1], ['feintMode', 1], ['swarmMainShare', 0.5], ['trackPeriod', 1], ['trackNoise', 15]]],
+  [{ seed: 1008, drones: 10, order: 'autoScreen', raiders: 2, locusts: 30, maxTime: 50 },
+    [['swarmAxes', 2], ['droneValue', 0], ['feint', 1], ['feintMode', 2], ['swarmSideShare', 0.3], ['sensorDelay', 1], ['screenReserve', 2]]],
+  [{ seed: 1009, drones: 10, order: 'autoScreen', raiders: 2, locusts: 30, maxTime: 50 },
+    [['swarmAxes', 3], ['screenPolicy', 2], ['switchOperator', 3], ['feint', 0], ['feintMode', 3], ['splitEarlyAt', 0.5], ['maxAxes', 3]]],
+  [{ seed: 1010, drones: 8, order: 'autoScreen', raiders: 4, locusts: 20, maxTime: 50 },
+    [['startOrder', 1], ['openingHoldMode', 4], ['forwardEscort', 0.25], ['defendTriggerExtra', 200], ['swarmDelay', 10], ['swarmExit', 0],
+      ['splitRule', 5], ['valueBands', 4], ['shipCollisions', 0]]],
+  [{ seed: 1016, drones: 6, order: 'auto', raiders: 5, maxTime: 50, withAsteroids: false }, [['overrideOperator', 2], ['overrideHold', 6], ['range', 800]]],
+  [{ seed: 1012, drones: 6, order: 'attack', formation: 'ring', raiders: 5, locusts: 12, maxTime: 40 },
+    [['overrideOperator', 1], ['screenPolicy', 1], ['switchOperator', 1], ['splitNewAxis', 30], ['splitNewContact', 2], ['splitHorizon', 12], ['droneValueThreshold', 3]]],
+];
+
+function labCase() {
+  const out = [];
+  for (const [base, sweeps] of LAB_CASES) {
+    const opts = { ...base };
+    for (const [k, v] of sweeps) SWEEPABLE[k].apply(opts, v);
+    const tr = createTrial(opts);
+    while (!tr.step(1200));
+    const r = tr.result();
+    const row = { opts: JSON.stringify(opts), result: JSON.stringify(r), obstacles: tr.world.obstacles.length,
+      ob3: tr.world.obstacles.slice(0, 3).map((o) => [...v3(o.position), o.radius]) };
+    if (opts.recordLeader) {
+      // Open-loop replay (lab ?openLoop): the recorded controls and the operator's orders, held 5 s.
+      const script = r.overrideLog.map((e) => ({ tick: e.tick, cmds: e.cmds }));
+      const ol = { ...opts, recordLeader: false, overrideOperator: 'none', leaderControls: r.leaderControls, scriptedCommands: script, scriptedHold: 5 };
+      const t2 = createTrial(ol);
+      while (!t2.step(1200));
+      row.openLoop = JSON.stringify(t2.result());
+    }
+    if (opts.overrideOperator === 'random' || opts.overrideOperator === 'anticipate') {
+      // Counterfactual branches (lab ?branchOverrides): the first override suppressed, the second held 5 s.
+      row.branches = [{ 0: 'suppress' }, { 1: 5 }].map((arms) => {
+        const t3 = createTrial({ ...opts, recordLeader: false, overrideArms: arms });
+        while (!t3.step(1200));
+        return JSON.stringify(t3.result());
+      });
+    }
+    out.push(row);
+  }
+  return out;
+}
+
 let out;
 const q = new URLSearchParams(location.search);
 try {
@@ -321,9 +380,9 @@ try {
     const seed = +q.get('swarmSeed');
     out = { kind: 'swarmwars-trace-debug', swarm: [swarmRun(seed, { ...SWARM_CFGS[seed], ticks: +(q.get('ticks') || 60), everyTick: true })] };
   } else {
-    out = { kind: 'swarmwars-trace', part: 'core-flight-combat-swarm', simVersion: SIM_VERSION,
+    out = { kind: 'swarmwars-trace', part: 'core-flight-combat-swarm-lab', simVersion: SIM_VERSION,
       rng: rngCase(), stream: streamCase(), math: mathCase(), units: unitsCase(), libm: libmCase(), params: paramsCase(),
-      flight: flightCase(), combat: combatCase(), swarm: swarmCase() };
+      flight: flightCase(), combat: combatCase(), swarm: swarmCase(), lab: labCase() };
   }
 } catch (e) { out = { error: String(e && e.stack || e) }; }
 document.getElementById('trace').textContent = JSON.stringify(out);

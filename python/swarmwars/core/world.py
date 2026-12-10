@@ -142,12 +142,15 @@ class World:
         for s in self.ships:
             if not s.alive:
                 continue
+            p = s.position
+            px, py, pz = p.x, p.y, p.z  # (refreshed after a push, which later obstacles see)
+            sr = s.radius
             for o in self.obstacles:
-                p = s.position
-                dx = p.x - o.position.x
-                dy = p.y - o.position.y
-                dz = p.z - o.position.z
-                min_d = o.radius + s.radius
+                op = o.position
+                dx = px - op.x
+                dy = py - op.y
+                dz = pz - op.z
+                min_d = o.radius + sr
                 d2 = dx * dx + dy * dy + dz * dz
                 if d2 >= min_d * min_d:
                     continue
@@ -155,7 +158,8 @@ class World:
                 nx = dx / d
                 ny = dy / d
                 nz = dz / d
-                p.set(o.position.x + nx * min_d, o.position.y + ny * min_d, o.position.z + nz * min_d)
+                p.set(op.x + nx * min_d, op.y + ny * min_d, op.z + nz * min_d)
+                px, py, pz = p.x, p.y, p.z
                 v = s.velocity
                 vn = v.x * nx + v.y * ny + v.z * nz
                 if vn < 0:

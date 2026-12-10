@@ -13,6 +13,7 @@ import math
 import os
 import re
 import unittest
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -34,6 +35,8 @@ from swarmwars.game.factory import create_drone, create_locust, create_raider
 from swarmwars.swarm.flock import Flock
 from swarmwars.swarm.metrics import order_parameters
 from swarmwars.swarm.squad import Squad
+from swarmwars.core.jsnum import js_json
+from swarmwars.research.experiment import SWEEPABLE, create_trial
 
 # SWARMWARS_TRACE points at a freshly recorded trace (scripts/check.sh does this to catch JavaScript changes
 # that the Python port has not followed); by default the committed one is used.
@@ -202,6 +205,20 @@ class TestEquivalence(unittest.TestCase):
                 self.assertEqual(len(py['events']), len(run['events']))
                 self.assertEqual(py['counts'], run['counts'])
 
+    def test_lab(self) -> None:
+        """Swarm Lab trials: the swept options and the full result() JSON are byte-identical, and so are the
+        open-loop replay and the counterfactual branches."""
+        with ProcessPoolExecutor(min(len(LAB_CASES), os.cpu_count() or 1)) as ex:  # the cases run in parallel
+            done = list(ex.map(lab_case, *zip(*LAB_CASES)))
+        for (base, _), js, (opts, rows) in zip(LAB_CASES, trace()['lab'], done):
+            with self.subTest(seed=base['seed']):
+                self.assertEqual(js_json(opts), js['opts'])
+                for key in ('result', 'openLoop', 'branches'):
+                    if key in js or key in rows:
+                        a, b = js.get(key), rows.get(key)
+                        if a != b:
+                            self.fail(f"seed {base['seed']} {key}: first difference: {first_json_difference(a, b)}")
+
 
 class BlueAI(FighterAI):
     """FighterAI plus the player's targeting: missiles fire on lock, flak inside 600 m (as in trace.js)."""
@@ -292,6 +309,76 @@ def combat_run(seed: int, asteroids: bool, ticks: int) -> dict[str, Any]:
                           'missiles': [[*m.pos.to_list(), *m.vel.to_list(), m.life] for m in pr.missiles],
                           'flak': [[*f.pos.to_list(), f.life] for f in pr.flak]})
     return {'names': [s.name for s in w.ships], 'events': events, 'counts': counts, 'snaps': snaps}
+
+
+LAB_CASES: list[tuple[dict[str, Any], list[tuple[str, float]]]] = [
+    ({'seed': 1001, 'drones': 8, 'order': 'defend', 'raiders': 6, 'maxTime': 45}, []),
+    ({'seed': 1002, 'drones': 12, 'order': 'autoScreen', 'raiders': 4, 'locusts': 36, 'maxTime': 50},
+     [('swarmAxes', 3), ('swarmStagger', 4), ('splitRule', 3)]),
+    ({'seed': 1003, 'drones': 8, 'order': 'consent', 'comms': 'degraded', 'raiders': 4, 'locusts': 20, 'maxTime': 45},
+     [('droneG', 12), ('opLatency', 1.5)]),
+    ({'seed': 1004, 'drones': 8, 'order': 'veto', 'raiders': 3, 'maxTime': 45},
+     [('loss', 0.3), ('latency', 0.4), ('flak', 0), ('safetyRadius', 90)]),
+    ({'seed': 1005, 'drones': 10, 'order': 'autoScreen', 'raiders': 3, 'locusts': 30, 'maxTime': 50, 'recordLeader': True},
+     [('swarmAxes', 2), ('swarmRange', 2600), ('overrideOperator', 3), ('retaskDelay', 0.5), ('adaptiveHold', 1),
+      ('screenHold', 300)]),
+    ({'seed': 1006, 'drones': 10, 'order': 'autoScreen', 'raiders': 3, 'locusts': 30, 'maxTime': 50},
+     [('swarmAxes', 3), ('splitRule', 3), ('feint', 2), ('swarmDelay', 4), ('raiderDelay', 3), ('swarmSpread', 150)]),
+    ({'seed': 1007, 'drones': 10, 'order': 'autoScreen', 'raiders': 2, 'locusts': 30, 'maxTime': 50},
+     [('swarmAxes', 3), ('splitFilter', 0), ('feint', 1), ('feintMode', 1), ('swarmMainShare', 0.5), ('trackPeriod', 1),
+      ('trackNoise', 15)]),
+    ({'seed': 1008, 'drones': 10, 'order': 'autoScreen', 'raiders': 2, 'locusts': 30, 'maxTime': 50},
+     [('swarmAxes', 2), ('droneValue', 0), ('feint', 1), ('feintMode', 2), ('swarmSideShare', 0.3), ('sensorDelay', 1),
+      ('screenReserve', 2)]),
+    ({'seed': 1009, 'drones': 10, 'order': 'autoScreen', 'raiders': 2, 'locusts': 30, 'maxTime': 50},
+     [('swarmAxes', 3), ('screenPolicy', 2), ('switchOperator', 3), ('feint', 0), ('feintMode', 3), ('splitEarlyAt', 0.5),
+      ('maxAxes', 3)]),
+    ({'seed': 1010, 'drones': 8, 'order': 'autoScreen', 'raiders': 4, 'locusts': 20, 'maxTime': 50},
+     [('startOrder', 1), ('openingHoldMode', 4), ('forwardEscort', 0.25), ('defendTriggerExtra', 200), ('swarmDelay', 10),
+      ('swarmExit', 0), ('splitRule', 5), ('valueBands', 4), ('shipCollisions', 0)]),
+    ({'seed': 1016, 'drones': 6, 'order': 'auto', 'raiders': 5, 'maxTime': 50, 'withAsteroids': False},
+     [('overrideOperator', 2), ('overrideHold', 6), ('range', 800)]),
+    ({'seed': 1012, 'drones': 6, 'order': 'attack', 'formation': 'ring', 'raiders': 5, 'locusts': 12, 'maxTime': 40},
+     [('overrideOperator', 1), ('screenPolicy', 1), ('switchOperator', 1), ('splitNewAxis', 30), ('splitNewContact', 2),
+      ('splitHorizon', 12), ('droneValueThreshold', 3)]),
+]
+
+
+def lab_case(base: dict[str, Any], sweeps: list[tuple[str, float]]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Return (options, {result, openLoop?, branches?} as JSON text) for a lab case; mirrors labCase in trace.js."""
+    opts = dict(base)
+    for k, v in sweeps:
+        SWEEPABLE[k]['apply'](opts, v)
+    r = create_trial(dict(opts)).run()
+    rows: dict[str, Any] = {'result': js_json(r)}
+    if opts.get('recordLeader'):
+        script = [{'tick': e['tick'], 'cmds': e['cmds']} for e in r['overrideLog']]
+        ol = {**opts, 'recordLeader': False, 'overrideOperator': 'none', 'leaderControls': r['leaderControls'],
+              'scriptedCommands': script, 'scriptedHold': 5}
+        rows['openLoop'] = js_json(create_trial(ol).run())
+    if opts.get('overrideOperator') in ('random', 'anticipate'):
+        rows['branches'] = [js_json(create_trial({**opts, 'recordLeader': False, 'overrideArms': arms}).run())
+                            for arms in ({0: 'suppress'}, {1: 5})]
+    return opts, rows
+
+
+def first_json_difference(a: Any, b: Any, path: str = '') -> str:
+    """Return where two JSON texts (or parsed values) first differ, for a readable failure message."""
+    if isinstance(a, str) and isinstance(b, str) and a[:1] in '{[' and b[:1] in '{[':
+        a, b = json.loads(a), json.loads(b)
+    if isinstance(a, list) and isinstance(b, list):
+        for i, (x, y) in enumerate(zip(a, b)):
+            if x != y:
+                return first_json_difference(x, y, f'{path}[{i}]')
+        return f'{path}: lengths {len(a)} != {len(b)}'
+    if isinstance(a, dict) and isinstance(b, dict):
+        if list(a) != list(b):
+            return f'{path}: keys {list(a)} != {list(b)}'
+        for k in a:
+            if a[k] != b[k]:
+                return first_json_difference(a[k], b[k], f'{path}.{k}')
+        return f'{path}: equal values, different text'
+    return f'{path}: JavaScript {a!r} != Python {b!r}'
 
 
 def _swarm_cfg(seed: int) -> dict[str, Any]:
