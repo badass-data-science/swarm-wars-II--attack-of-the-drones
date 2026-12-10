@@ -20,7 +20,7 @@ from panda3d.core import ButtonHandle, InputDevice, KeyboardButton
 
 # Actions turned into Game.act on the frame they are pressed (pause and camera are the app's own).
 ACTIONS = ('toggleMap', 'targetNearest', 'targetNext', 'toggleAssist', 'cyclePolicy', 'skipLesson',
-           'squadAttack', 'squadDefend', 'squadFormUp', 'squadRecall', 'pause', 'camera', 'diagnostics', 'restart')
+           'squadAttack', 'squadDefend', 'squadFormUp', 'squadRecall', 'pause', 'camera', 'diagnostics', 'toggleScope', 'restart')
 HELD = ('fire', 'missile', 'boost', 'throttleUp', 'throttleDown', 'throttleCut', 'yawLeft', 'yawRight')
 
 
@@ -46,7 +46,7 @@ def _key(name: str) -> ButtonHandle:
                'escape': KeyboardButton.escape(), 'enter': KeyboardButton.enter(),
                'arrow_up': KeyboardButton.up(), 'arrow_down': KeyboardButton.down(),
                'arrow_left': KeyboardButton.left(), 'arrow_right': KeyboardButton.right(),
-               'f1': KeyboardButton.f1(), 'f2': KeyboardButton.f2()}
+               'f1': KeyboardButton.f1(), 'f2': KeyboardButton.f2(), 'f3': KeyboardButton.f3()}
     return special.get(name) or KeyboardButton.ascii_key(name)
 
 
@@ -57,7 +57,7 @@ KEYBOARD: dict[str, list[str]] = {
     'toggleMap': ['m'], 'cyclePolicy': ['c'], 'yawLeft': ['a'], 'yawRight': ['d'], 'skipLesson': ['n'],
     'squadAttack': ['1'], 'squadDefend': ['2'], 'squadFormUp': ['3'], 'squadRecall': ['4'],
     'pitchUp': ['arrow_down'], 'pitchDown': ['arrow_up'], 'rollLeft': ['arrow_left', 'q'], 'rollRight': ['arrow_right', 'e'],
-    'camera': ['f1'], 'diagnostics': ['f2'], 'restart': ['enter'],
+    'camera': ['f1'], 'diagnostics': ['f2'], 'toggleScope': ['f3'], 'restart': ['enter'],
 }
 
 # Logitech Dual Action by raw index (bindings.js dualActionRawDefaults): button i is printed "i + 1".

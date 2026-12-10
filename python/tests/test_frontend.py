@@ -94,6 +94,21 @@ class TestSounds(unittest.TestCase):
 class TestControls(unittest.TestCase):
     """Axis shaping as the browser's axisMath.js."""
 
+    def test_ring_and_map_rotation(self) -> None:
+        """Scope ring buffer keeps the newest samples in order; the map's NumPy frame change matches Ship.to_local."""
+        from swarmwars.frontend.systems import Ring
+        r = Ring(('a',), 4)
+        for i in range(6):
+            r.push({'a': i})
+        np.testing.assert_array_equal(r.col('a'), [2, 3, 4, 5])
+        q = Quat().set_from_axis_angle(Vec3(0.6, 0.8, 0), 1.1)
+        v = np.array([3.0, -2.0, 5.0])
+        u = -np.array([q.x, q.y, q.z])
+        t = 2 * np.cross(u, v)
+        mine = v + q.w * t + np.cross(u, t)
+        ref = Vec3(*v).apply_quaternion(q.clone().invert())
+        np.testing.assert_allclose(mine, [ref.x, ref.y, ref.z], atol=1e-12)
+
     def test_shape_axis(self) -> None:
         """Deadzone removed and rescaled, expo blend, inversion, clamping."""
         from swarmwars.frontend.controls import apply_deadzone, shape_axis

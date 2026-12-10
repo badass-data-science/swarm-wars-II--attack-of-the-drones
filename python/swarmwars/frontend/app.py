@@ -45,6 +45,7 @@ from .audio import Audio
 from .controls import DeviceInput
 from .cues import Cues
 from .geometry import Mesh, hex_rgba
+from .systems import Canvas, Systems
 from .voice import Voice
 
 H = 1 / 60
@@ -158,6 +159,7 @@ class SwarmWarsApp(ShowBase):
         self.audio = Audio(self, ROOT / '.smoke' / 'sounds')
         self.voice = Voice(enabled=not (args.offscreen or args.mute or args.no_voice))
         self.cues = Cues(self.game, self.audio, self.voice)
+        self.systems = Systems(self.game)
         self.paused = False
         self.acc = 0.0
         self.cam_mode = args.camera
@@ -168,6 +170,7 @@ class SwarmWarsApp(ShowBase):
         self._saved: Recording | None = None
         self._fov_size = (0, 0)
         self._hud_t = 0.0
+        self._sys_t = 0.0
         self._fps = 0.0
 
         self._build_lights()
@@ -209,9 +212,15 @@ class SwarmWarsApp(ShowBase):
         self._message(f'REPLAY {path.name}', '#79c9ff')
         self._after_start()
 
+    def _step(self) -> None:
+        """One simulation tick, then sample the scopes."""
+        self.game.sim_step(H)
+        self.systems.after_step()
+
     def _after_start(self) -> None:
         """Reset per-run front-end state."""
         self.acc = 0.0
+        self.systems.clear()
         self._saved = None
         self._gates_key: Any = None
         self.autopilot = FighterAI(world=self.world, skill=0.6, rng_key='autopilot') if self.args.autopilot else None
@@ -347,6 +356,7 @@ class SwarmWarsApp(ShowBase):
                 font = self.loader.load_font(path)
                 font.set_pixels_per_unit(48)
                 break
+        self.canvas = Canvas(self.pixel2d, font)
 
         def text(pos: tuple[float, float], parent: NodePath, align: int, scale: float = 0.045, wrap: float | None = None) -> OnscreenText:
             return OnscreenText(text='', pos=pos, parent=parent, align=align, scale=scale, fg=(0.49, 1, 0.77, 0.95),
@@ -402,7 +412,7 @@ class SwarmWarsApp(ShowBase):
                 self.acc += dt
                 steps = 0
                 while self.acc >= H and steps < 6:
-                    g.sim_step(H)
+                    self._step()
                     self.acc -= H
                     steps += 1
                 if steps == 6:
@@ -423,7 +433,7 @@ class SwarmWarsApp(ShowBase):
             for a in rec.actions:
                 if a['tick'] == w.tick:
                     g.act(a['type'])
-            g.sim_step(H)
+            self._step()
             self.acc -= H
             steps += 1
         if w.tick >= end and not g._verified:
@@ -454,6 +464,12 @@ class SwarmWarsApp(ShowBase):
             return
         if action == 'diagnostics':
             self.show_diag = not self.show_diag
+            return
+        if action == 'toggleScope':
+            self.systems.cycle_scope()
+            return
+        if action == 'toggleMap' and self.replay is not None:
+            g.views['map'] = not g.views['map']  # watching a replay: the map is the viewer's, not recorded
             return
         if action == 'restart' and (g.mode != 'playing' or self.replay is not None):
             self.save_recording()
@@ -521,6 +537,10 @@ class SwarmWarsApp(ShowBase):
         self.fx = keep
         self._sync_hud(dt)
         inc = len(w.projectiles.incoming_for(p)) if p is not None and p.alive else 0
+        self._sys_t -= dt
+        if self._sys_t <= 0:  # the overlays redraw at 30 Hz
+            self._sys_t = 1 / 30
+            self.systems.draw(self.canvas, self.win.get_x_size(), self.win.get_y_size())
         self.cues.update(dt, {'incoming': inc, 'bounds': g.bounds_status() if p is not None else {'out': False}})
 
     def _head_quat(self, dt: float, p: Any) -> Quat:
@@ -634,7 +654,9 @@ class SwarmWarsApp(ShowBase):
         self._hud_t = 0.1
         now = time.monotonic()
         self.messages = [m for m in self.messages if m[2] > now]
+        top = -1.55 if g.views.get('map') and p is not None and p.alive else -0.15  # below the open tactical map
         for i, t in enumerate(self.t_msgs):
+            t.setPos(0, top - 0.065 * i)
             if i < len(self.messages):
                 t.setText(self.messages[i][0])
                 t.setFg(self.messages[i][1])
@@ -773,7 +795,7 @@ def main(argv: list[str] | None = None) -> None:
                 app._fly_autopilot()
             if g.mode not in ('playing', 'dead'):
                 break
-            g.sim_step(H)
+            app._step()
     if args.screenshot:
         from panda3d.core import Filename
         for _ in range(3):
