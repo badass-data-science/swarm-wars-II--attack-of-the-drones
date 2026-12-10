@@ -196,3 +196,44 @@ class TestPythonRuns(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestBranch(unittest.TestCase):
+    """Taking control in a replay (devtest `branch`): the branched recording replays to the same end state."""
+
+    def test_branch_from_replay(self) -> None:
+        """Record, replay to tick 900, branch with different input and a wing order, replay the branch, verify."""
+        import math
+
+        from swarmwars.entities.player_controller import ScriptedInput
+        from swarmwars.game.game import Game
+        from swarmwars.research.replay import state_hash
+        inp = ScriptedInput()
+        g = Game(seed=4242, inp=inp, difficulty='normal', settings={'wing': 4, 'autonomy': 'manual', 'comms': 'ideal'})
+        g.start_game({'scenario': 'combat'})
+        ax, dn = inp.axes, inp.down
+        for i in range(1500):
+            ax['pitch'], ax['roll'] = math.sin(i / 40) * 0.7, math.cos(i / 70) * 0.5
+            dn['fire'] = i % 90 < 40
+            if i == 300:
+                g.act('squadAttack')
+            g.sim_step(1 / 60)
+        original = g.recording
+        assert original is not None
+        g.replay(original, until=900)
+        before = g.player.position.clone()
+        self.assertTrue(g.branch_from_replay())
+        for i in range(800):
+            ax['pitch'], ax['roll'], dn['fire'] = -0.6, 0.3, False
+            if i == 100:
+                g.act('squadRecall')
+            g.sim_step(1 / 60)
+        ax['pitch'] = ax['roll'] = 0
+        rec = g.recording
+        assert rec is not None
+        self.assertEqual(rec.header['branchTick'], 900)
+        self.assertEqual(len(rec.controls), 1700)
+        self.assertEqual([f"{a['tick']}:{a['type']}" for a in rec.actions], ['300:squadAttack', '1000:squadRecall'])
+        self.assertGreater(before.distance_to(g.player.position), 1)
+        rec.end_tick, rec.end_hash = g.world.tick, state_hash(g.world)
+        self.assertTrue(g.replay(rec))

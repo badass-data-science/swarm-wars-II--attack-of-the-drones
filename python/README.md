@@ -27,7 +27,7 @@ reference until the port is complete and validated.
 | `game/Waves.js`, `research/Telemetry.js`, `research/Study.js` | `game/waves.py`, `research/telemetry.py`, `research/study.py` | identical (telemetry number for number) |
 | `game/FlightSchool.js` (all ten lessons, the ring course and its course frame) | `game/flight_school.py` | identical replays of browser runs |
 | presentation: renderer, cockpit, HUD, input devices, sound, voice, head look, tactical map, scopes, menus, settings, debrief | `frontend/` (Panda3D) | replays browser recordings verified |
-| study mode (briefings, NASA-TLX), replay branching, the Swarm Lab page | not yet | |
+| study mode (briefings, NASA-TLX), the Swarm Lab page | not yet | |
 
 "Bit-identical" means checked against the JavaScript trace, which covers:
 
@@ -62,7 +62,7 @@ summary (all four special modes checked; `scripts/check.sh` runs one query). Res
 same simulation fingerprint (`research/version.py` computes it from the JavaScript sources and
 the Python CONFIG, whose `JSON.stringify` text matches the JavaScript's byte for byte).
 
-Next: the rest of the Panda3D front end (study mode, replay branching), then the Swarm Lab page, so the browser game can retire;
+Next: the rest of the Panda3D front end (study mode), then the Swarm Lab page, so the browser game can retire;
 the long-run aim is Python, built on the scientific stack, in place of every line of JavaScript.
 
 ## Playing in a window (Panda3D, trial build)
@@ -116,12 +116,15 @@ and `Game.act`, so runs are recorded and replay exactly; recordings go to `.smok
   checks a hosted trial against a headless one and the `--watch` command against the lab's own trial).
   Throttle up/down sets the speed (0.25–8×); the target buttons cycle chase, orbit, tactical and cockpit
   cameras; pause opens the trial menu, which shows the outcome at the end.
+- **Counterfactual branch:** pause a replay and pick *Take control from here*: the new recording keeps the
+  replay's controls and actions up to that tick (`Game.branch_from_replay`) and replays to the same end state
+  (`tests/test_game.py`, as the browser's `branch` devtest).
 - **Head look:** right stick, springing back; the view lags the ship's rotation under G and shakes on hits.
 - **Coordinates:** the simulation keeps +Y up and −Z forward; `frontend/coords.py` converts at the boundary.
 - **Speed:** with 8 drones, raiders and a locust wave, about 1.2 ms of simulation and 0.9 ms of drawing per
   frame on an RTX 2080 SUPER (60 fps needs 16.7 ms); 2–3 frames in 150 s take 14–20 ms.
 
-Not yet: study mode, taking control in a replay, the Swarm Lab page.
+Not yet: study mode, the Swarm Lab page.
 
 ## The game in Python (headless)
 

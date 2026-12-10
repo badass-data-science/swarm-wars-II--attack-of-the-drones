@@ -278,6 +278,16 @@ class SwarmWarsApp(ShowBase):
         self._after_start()
         self.messages = self.messages[-2:]  # keep the trial's title lines, not the launch line
 
+    def branch(self) -> None:
+        """Take control at this point of the replay; the new recording keeps everything up to here."""
+        if self.game.branch_from_replay():
+            self.replay = None
+            self.cam_mode = 'cockpit'
+            self.acc = 0.0
+            self._end_t = None
+            self._saved = None
+            self.resume()
+
     def resume(self) -> None:
         """Close the menu and carry on."""
         self.menus.hide()

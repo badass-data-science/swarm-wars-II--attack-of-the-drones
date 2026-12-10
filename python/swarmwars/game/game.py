@@ -515,6 +515,30 @@ class Game:
             self._verify_replay()
         return self.replay_verified
 
+    def branch_from_replay(self) -> bool:
+        """Take control in a replay (Game.branchFromReplay): a new recording keeps the replay's controls and actions
+        up to this tick, then records live input; the run carries on as a fresh mission from here."""
+        rec, p, w = self.replay_rec, self.player, self.world
+        if rec is None or p is None or not p.alive:
+            return False
+        rc = p.controller
+        nrec = Recording({**rec.header, 'branchOf': rec.header.get('createdAt'), 'branchTick': w.tick,
+                          'createdAt': iso_now(), 'simVersion': sim_version()['id']})
+        nrec.controls = rec.controls[:rc.i]
+        nrec.actions = [a for a in rec.actions if a['tick'] < w.tick]
+        live = PlayerController(self.input)
+        live.boost_cfg = CONFIG['player']['boost']
+        live.throttle = p.controls.throttle
+        p.controller = RecordingController(live, nrec)
+        self.player_controller = p.controller
+        self.recording = nrec
+        self.replay_rec = None
+        self.mode = 'playing'
+        self._run_ended = False
+        self._end_hash_pending = False
+        self.on_message(f'BRANCHED AT t = {w.time:.1f} s — YOU HAVE CONTROL', '#ffc04d')
+        return True
+
     def _verify_replay(self) -> None:
         """At a replay's recorded end, compare the world's state hash with the recording's."""
         self._verified = True

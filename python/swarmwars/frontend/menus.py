@@ -366,6 +366,8 @@ class Menus:
         sub = ('Determinism verified: state hash matches the original run.' if v is True
                else 'Warning: replay diverged from the original run.' if v is False else None)
         items: list[tuple[str, Callable[[], None]]] = [] if ended else [('Resume', a.resume)]
+        if not ended and g.player is not None and g.player.alive:
+            items.append(('Take control from here (counterfactual branch)', a.branch))
         items += [('Restart replay', lambda: a.watch_replay(a.replay)), ('Export replay', lambda: a.export_replay(a.replay)),
                   ('Main menu', a.to_main_menu)]
         self.show(Screen('replay', 'REPLAY ENDED' if ended else 'REPLAY PAUSED', sub, items))
