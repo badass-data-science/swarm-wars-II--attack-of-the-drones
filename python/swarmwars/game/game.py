@@ -192,6 +192,18 @@ class Game:
         if run.get('wing', 0) > 0:
             self.deploy_wing(run['wing'])
 
+    def to_main_menu(self) -> None:
+        """Leave the run for the main menu (Game.toMainMenu): keep the recording as the last one, clear the ships."""
+        if self.recording is not None:
+            self.last_recording = self.recording
+        self.replay_rec = None
+        self.recording = None
+        self.scenario = None
+        self.squad = None
+        self.world.clear_ships()
+        self.player = None
+        self.mode = 'menu'
+
     def fly_again(self) -> None:
         """Fly the current (or last) run's scenario again: same seed and settings, flown fresh."""
         r = self.run

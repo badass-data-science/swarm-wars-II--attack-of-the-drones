@@ -109,6 +109,43 @@ class TestControls(unittest.TestCase):
         ref = Vec3(*v).apply_quaternion(q.clone().invert())
         np.testing.assert_allclose(mine, [ref.x, ref.y, ref.z], atol=1e-12)
 
+    def test_debrief(self) -> None:
+        """The debrief analyses a headless run's telemetry: series per snapshot, order time adding up to the run."""
+        from swarmwars.entities.player_controller import ScriptedInput
+        from swarmwars.frontend import debrief
+        from swarmwars.game.game import Game
+        g = Game(seed=7, inp=ScriptedInput(), difficulty='normal', settings={'wing': 4, 'autonomy': 'adaptive', 'comms': 'ideal'})
+        g.start_game()
+        for _ in range(60 * 30):
+            g.sim_step(1 / 60)
+        a = debrief.analyze(g.telemetry, g.player.id, g.stats, g.recording)
+        self.assertEqual(len(a['series']), len(g.telemetry.snapshots))
+        self.assertAlmostEqual(sum(a['orderTime'].values()), a['T'])
+        self.assertTrue(a['hasWing'])
+        labels = [k for k, _ in debrief.summary_rows(a)]
+        self.assertIn('Time per order', labels)
+        self.assertIn('Stick activity', labels)
+
+    def test_settings_file(self) -> None:
+        """Settings round-trip through the JSON file; unknown keys are dropped, missing ones default."""
+        import os
+        import tempfile
+        from swarmwars.frontend import menus
+        with tempfile.TemporaryDirectory() as d:
+            old = os.environ.get('XDG_CONFIG_HOME')
+            os.environ['XDG_CONFIG_HOME'] = d
+            try:
+                self.assertEqual(menus.load_settings(), menus.DEFAULT_SETTINGS)
+                menus.save_settings({'wing': 12, 'bogus': 1, 'nextSeed': 5})
+                s = menus.load_settings()
+                self.assertEqual((s['wing'], s['nextSeed'], s['comms']), (12, 5, 'ideal'))
+                self.assertNotIn('bogus', s)
+            finally:
+                if old is None:
+                    del os.environ['XDG_CONFIG_HOME']
+                else:
+                    os.environ['XDG_CONFIG_HOME'] = old
+
     def test_shape_axis(self) -> None:
         """Deadzone removed and rescaled, expo blend, inversion, clamping."""
         from swarmwars.frontend.controls import apply_deadzone, shape_axis

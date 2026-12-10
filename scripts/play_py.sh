@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Play Swarm Wars II in a Panda3D window, driven by the Python simulation (trial build; python/swarmwars/frontend).
-#   scripts/play_py.sh                         combat, 8 adaptive drones, controller or keyboard
+#   scripts/play_py.sh                         the main menu (controller, keyboard or mouse)
+#   scripts/play_py.sh --seed 42               straight into combat with that seed
 #   scripts/play_py.sh --school                Flight School
 #   scripts/play_py.sh --autopilot             watch an AI pilot fly your ship
 #   scripts/play_py.sh --replay FILE.json      watch a recording (browser or Python), verified at its end

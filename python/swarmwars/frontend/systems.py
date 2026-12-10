@@ -75,10 +75,10 @@ class Canvas:
     (x0, y0, x1, y1) and triangles (x0, y0, x1, y1, x2, y2), each with one colour; `end` writes them into one
     Geom node in a single copy. Text comes from a pool of TextNodes."""
 
-    def __init__(self, parent: NodePath, font: Any) -> None:
-        self.root = parent.attach_new_node('systems')
+    def __init__(self, parent: NodePath, font: Any, sort: int = 50) -> None:
+        self.root = parent.attach_new_node('canvas')
         self.root.set_transparency(TransparencyAttrib.M_alpha)
-        self.root.set_bin('fixed', 50)
+        self.root.set_bin('fixed', sort)
         self.root.set_depth_test(False)
         self.root.set_depth_write(False)
         self.font = font

@@ -38,6 +38,7 @@ from ..ai.fighter_ai import FighterAI
 from ..config import CONFIG
 from ..core.jsnum import js_json
 from ..core.vec import Quat as SimQuat
+from ..core.vec import Vec3 as SimVec3
 from ..game.game import Game
 from ..research.replay import Recording
 from . import coords, geometry
@@ -45,6 +46,7 @@ from .audio import Audio
 from .controls import DeviceInput
 from .cues import Cues
 from .geometry import Mesh, hex_rgba
+from .menus import DEFAULT_SETTINGS, Menus, load_settings, save_settings
 from .systems import Canvas, Systems
 from .voice import Voice
 
@@ -148,16 +150,34 @@ class SwarmWarsApp(ShowBase):
         self.args = args
         self.disable_mouse()
         self.set_background_color(0.01, 0.012, 0.022, 1)
-        self.input = DeviceInput(self, invert_pitch=args.invert_pitch)
-        settings = {'wing': args.wing, 'autonomy': args.autonomy, 'comms': args.comms}
+        # Saved settings (not for offscreen runs, which must not depend on this machine's choices), then the
+        # command line on top.
+        self.persist = not args.offscreen
+        self.settings = load_settings() if self.persist else dict(DEFAULT_SETTINGS)
+        for key, val in (('wing', args.wing), ('autonomy', args.autonomy), ('comms', args.comms), ('difficulty', args.difficulty)):
+            if val is not None:
+                self.settings[key] = val
+        if args.invert_pitch:
+            self.settings['invertPitch'] = True
+        if args.no_bloom:
+            self.settings['bloom'] = False
+        if args.no_voice:
+            self.settings['voice'] = False
+        self.input = DeviceInput(self, invert_pitch=self.settings['invertPitch'])
+        st = self.settings
         self.game = FrontGame(seed=args.seed if args.seed is not None else int(time.time()) & 0x7FFFFFFF,
-                              inp=self.input, difficulty=args.difficulty, settings=settings)
+                              inp=self.input, difficulty=st['difficulty'],
+                              settings={'wing': st['wing'], 'autonomy': st['autonomy'], 'comms': st['comms']})
+        if args.seed is None and isinstance(st.get('nextSeed'), int):
+            self.game.set_next_seed(st['nextSeed'])
         self.messages: list[tuple[str, tuple[float, float, float, float], float]] = []
         self.game.on_message = self._message
         self.world = self.game.world
         self.world.events.on('shipDestroyed', self._on_destroyed)
         self.audio = Audio(self, ROOT / '.smoke' / 'sounds')
-        self.voice = Voice(enabled=not (args.offscreen or args.mute or args.no_voice))
+        self.voice = Voice(enabled=not (args.offscreen or args.mute))
+        self.voice.enabled = self.voice.enabled and self.settings['voice']
+        self.audio.set_volume(self.settings['volume'])
         self.cues = Cues(self.game, self.audio, self.voice)
         self.systems = Systems(self.game)
         self.paused = False
@@ -169,6 +189,7 @@ class SwarmWarsApp(ShowBase):
         self.replay: Recording | None = None
         self._saved: Recording | None = None
         self._fov_size = (0, 0)
+        self._gates_key: Any = None
         self._hud_t = 0.0
         self._sys_t = 0.0
         self._fps = 0.0
@@ -178,39 +199,160 @@ class SwarmWarsApp(ShowBase):
         self._build_cockpit()
         self._build_hud()
         self.filters = CommonFilters(self.win, self.cam)
-        self.bloom = (not args.no_bloom) and bool(self.filters.set_bloom(
-            blend=(0.3, 0.4, 0.3, 0.0), mintrigger=0.72, maxtrigger=1.0, desat=0.4, intensity=1.6, size='medium'))
+        self.bloom = False
+        self._set_bloom(self.settings['bloom'])
+        self.menus = Menus(self, Canvas(self.pixel2d, self._font, sort=60))
+        self._end_t: float | None = None  # wall time when the run (or replay) ended, for the end-of-run menu
 
         for kind, stats in (('player', 'player'), ('raider', 'enemy'), ('drone', 'drone'), ('locust', 'locust'), ('target', 'enemy')):
             self._template(kind, CONFIG[stats]['radius']).prepare_scene(self.win.get_gsg())  # no first-use hitch
         if args.replay:
-            self.start_replay(Path(args.replay))
+            self.watch_replay(Path(args.replay))
+        elif args.school or args.autopilot or args.presim or args.screenshot or args.seed is not None or args.time_limit:
+            self.start_run('school' if args.school else 'combat')
         else:
-            self.start_run()
+            self.menus.splash()
         self.task_mgr.add(self._update, 'update')
         gc.collect()
         gc.freeze()  # the scene and asteroid field are permanent: keep them out of full collections
 
     # ------------------------------------------------------------------ runs
-    def start_run(self) -> None:
-        """Start a combat run or Flight School with the command-line settings."""
+    def start_run(self, scenario: str | None) -> None:
+        """Start a fresh mission: 'combat', 'school', or None for the same kind as the last one. The command-line
+        seed and time limit apply to the first run only."""
         a = self.args
         overrides: dict[str, Any] = {}
         if a.seed is not None:
             overrides['seed'] = a.seed
+            a.seed = None
         if a.time_limit:
             overrides['timeLimit'] = a.time_limit
+        self.save_recording()
         self.replay = None
-        self.game.start_game({'scenario': 'school' if a.school else 'combat', 'overrides': overrides})
+        if scenario is None:
+            scenario = self.game.last_start.get('scenario') or 'combat'
+        self.game.start_game({'scenario': scenario, 'overrides': overrides})
+        self._after_start()
+        self._save_settings()
+
+    def fly_again(self) -> None:
+        """Repeat the current mission with the same seed and setup."""
+        self.save_recording()
+        if self.replay is not None or not self.game.run:
+            self.start_run(None)
+            return
+        self.game.fly_again()
         self._after_start()
 
-    def start_replay(self, path: Path) -> None:
-        """Watch a recording (browser or Python); the state hash is checked at its recorded end."""
-        self.replay = Recording.from_json(json.loads(path.read_text()))
-        self.game.start_game({'replay': self.replay})
+    def watch_replay(self, src: Path | Recording | None) -> None:
+        """Watch a recording (a file, browser or Python, or a Recording); the state hash is checked at its end."""
+        if src is None:
+            return
+        self.save_recording()
+        try:
+            rec = Recording.from_json(json.loads(src.read_text())) if isinstance(src, Path) else src
+        except (OSError, ValueError, KeyError) as e:
+            self._message(f'Cannot read replay: {e}', '#ff5040')
+            return
+        self.replay = rec
+        self.game.start_game({'replay': rec})
         self.cam_mode = 'chase'
-        self._message(f'REPLAY {path.name}', '#79c9ff')
         self._after_start()
+        self._message(f"REPLAY {src.name if isinstance(src, Path) else 'of the last run'}", '#79c9ff')
+
+    def resume(self) -> None:
+        """Close the menu and carry on."""
+        self.menus.hide()
+        self.paused = False
+
+    def to_main_menu(self) -> None:
+        """Leave the run for the main menu."""
+        self.save_recording()
+        self.replay = None
+        self.paused = False
+        self.game.to_main_menu()
+        for np_ in list(self.ship_nodes.values()):
+            np_.remove_node()
+        self.ship_nodes.clear()
+        self.messages.clear()
+        self.voice.cancel()
+        self.menus.main()
+
+    def last_recording(self) -> Recording | None:
+        """The most recent run's recording (the current one, else the last finished one)."""
+        return self.game.recording or self.game.last_recording
+
+    def set_next_seed(self, n: int) -> None:
+        """Choose the next mission's seed."""
+        self.game.set_next_seed(n)
+        self._save_settings()
+
+    def apply_settings(self) -> None:
+        """Apply the settings (after a menu change) and save them."""
+        st, g = self.settings, self.game
+        g.settings.update(wing=st['wing'], autonomy=st['autonomy'], comms=st['comms'])
+        g.difficulty_id = st['difficulty']
+        self.audio.set_volume(st['volume'])
+        self.voice.enabled = st['voice'] and self.voice.cmd is not None and not self.args.mute
+        if self.voice.enabled:
+            self.voice.say('Voice warnings on.', key='voiceOn', cooldown=0)
+        self.input.invert_pitch = st['invertPitch']
+        self._set_bloom(st['bloom'])
+        self._save_settings()
+
+    def _save_settings(self) -> None:
+        """Write the settings file (interactive runs only), with the seed cursor."""
+        if self.persist:
+            self.settings['nextSeed'] = self.game.next_seed
+            save_settings(self.settings)
+
+    def _set_bloom(self, on: bool) -> None:
+        """Turn bloom on or off."""
+        if on and not self.bloom:
+            self.bloom = bool(self.filters.set_bloom(blend=(0.3, 0.4, 0.3, 0.0), mintrigger=0.72, maxtrigger=1.0,
+                                                     desat=0.4, intensity=1.6, size='medium'))
+        elif not on and self.bloom:
+            self.filters.del_bloom()
+            self.bloom = False
+
+    # ------------------------------------------------------------------ files
+    def downloads(self) -> Path:
+        """Where exports go: ~/Downloads if it exists (as the browser), else the repository's .smoke/."""
+        d = Path.home() / 'Downloads'
+        return d if d.is_dir() else ROOT / '.smoke'
+
+    def replay_dirs(self) -> list[Path]:
+        """Folders searched for recordings."""
+        return [ROOT / '.smoke' / 'replays', self.downloads()]
+
+    def replay_files(self) -> list[Path]:
+        """Recordings in replay_dirs: this front end's and exported ones."""
+        out: list[Path] = []
+        for d in self.replay_dirs():
+            if d.is_dir():
+                out += [p for p in d.glob('*.json') if p.name.startswith(('py-replay-', 'starfighter-replay-'))]
+        return out
+
+    def export_replay(self, rec: Recording | None = None) -> None:
+        """Write a recording where the browser downloads it (starfighter-replay-<seed>-<ms>.json)."""
+        g = self.game
+        rec = rec or g.recording or g.last_recording
+        if rec is None:
+            self._message('No recording to export', '#ffc04d')
+            return
+        if rec is g.recording and rec.end_tick is None:
+            from ..research.replay import state_hash
+            rec = Recording.from_json(rec.to_json())  # a snapshot of the run so far, ending now
+            rec.end_tick, rec.end_hash = g.world.tick, state_hash(g.world)
+        path = self.downloads() / f"starfighter-replay-{rec.header['seed']}-{int(time.time() * 1000)}.json"
+        path.write_text(js_json(rec.to_json()))
+        self._message(f'Replay saved: {path}', '#7dffc4')
+
+    def export_telemetry(self) -> None:
+        """Write the run's telemetry (starfighter-telemetry-<ms>.json)."""
+        path = self.downloads() / f'starfighter-telemetry-{int(time.time() * 1000)}.json'
+        path.write_text(js_json(self.game.telemetry.to_json()))
+        self._message(f'Telemetry saved: {path}', '#7dffc4')
 
     def _step(self) -> None:
         """One simulation tick, then sample the scopes."""
@@ -221,8 +363,11 @@ class SwarmWarsApp(ShowBase):
         """Reset per-run front-end state."""
         self.acc = 0.0
         self.systems.clear()
+        self._end_t = None
+        self.paused = False
+        self.menus.hide()
         self._saved = None
-        self._gates_key: Any = None
+        self._gates_key = None
         self.autopilot = FighterAI(world=self.world, skill=0.6, rng_key='autopilot') if self.args.autopilot else None
         for np_ in list(self.ship_nodes.values()):
             np_.remove_node()
@@ -356,6 +501,7 @@ class SwarmWarsApp(ShowBase):
                 font = self.loader.load_font(path)
                 font.set_pixels_per_unit(48)
                 break
+        self._font = font
         self.canvas = Canvas(self.pixel2d, font)
 
         def text(pos: tuple[float, float], parent: NodePath, align: int, scale: float = 0.045, wrap: float | None = None) -> OnscreenText:
@@ -403,9 +549,18 @@ class SwarmWarsApp(ShowBase):
         self.input.poll()
         if self.autopilot is not None and g.player is not None and g.player.alive and g.mode == 'playing':
             self._fly_autopilot()
-        for a in self.input.just_pressed():
-            self._handle(a)
-        if not self.paused:
+        pressed = self.input.just_pressed()
+        hud_on = not self.menus.active
+        if self.aspect2d.is_hidden() == hud_on:  # the HUD and overlays hide behind an open menu
+            (self.aspect2d.show if hud_on else self.aspect2d.hide)()
+            (self.canvas.root.show if hud_on else self.canvas.root.hide)()
+        if self.menus.active:
+            self.menus.update(dt, pressed)
+        else:
+            for a in pressed:
+                self._handle(a)
+            self._check_end()
+        if not self.paused and g.mode != 'menu':
             if self.replay is not None:
                 self._replay_steps(dt)
             elif g.mode in ('playing', 'dead', 'studyBreak'):
@@ -421,6 +576,25 @@ class SwarmWarsApp(ShowBase):
                     self.save_recording()
         self._sync(dt)
         return task.cont
+
+    def _check_end(self) -> None:
+        """Open the end-of-run menu a moment after the run (or replay) ends, as the browser."""
+        g = self.game
+        ended = (g.mode == 'dead' and self.replay is None) or (self.replay is not None and g._verified)
+        if not ended:
+            self._end_t = None
+            return
+        now = time.monotonic()
+        if self._end_t is None:
+            self._end_t = now
+        p = g.player
+        delay = 2.5 if p is not None and not p.alive else 1.0
+        if now - self._end_t >= delay:
+            self.save_recording()
+            if self.replay is not None:
+                self.menus.replay_menu(True)
+            else:
+                self.menus.game_over('FIGHTER DESTROYED' if p is not None and not p.alive else 'TIME')
 
     def _replay_steps(self, dt: float) -> None:
         """Advance a replay in real time: recorded actions at their ticks, hash check at the recorded end."""
@@ -457,7 +631,12 @@ class SwarmWarsApp(ShowBase):
         """A pressed action: the app's own (pause, camera, diagnostics, restart) or a pilot action."""
         g = self.game
         if action == 'pause':
-            self.paused = not self.paused
+            if g.mode == 'playing' and self.replay is None:
+                self.paused = True
+                self.menus.pause()
+            elif self.replay is not None:
+                self.paused = True
+                self.menus.replay_menu(False)
             return
         if action == 'camera':
             self.cam_mode = 'chase' if self.cam_mode == 'cockpit' else 'cockpit'
@@ -471,15 +650,7 @@ class SwarmWarsApp(ShowBase):
         if action == 'toggleMap' and self.replay is not None:
             g.views['map'] = not g.views['map']  # watching a replay: the map is the viewer's, not recorded
             return
-        if action == 'restart' and (g.mode != 'playing' or self.replay is not None):
-            self.save_recording()
-            if self.replay is not None:
-                self.args.replay = None
-            if g.run and self.replay is None:
-                g.fly_again()
-                self._after_start()
-            else:
-                self.start_run()
+        if action == 'restart':
             return
         if self.paused and action == 'toggleMap':
             return
@@ -521,6 +692,12 @@ class SwarmWarsApp(ShowBase):
                 self.camera.set_hpr(0, -10, 0)
             self.cockpit_dr.set_active(cockpit)
             self.cockpit_sun.set_quat(self.sun_np.get_quat(self.player_np))
+        else:  # main menu: a slow cinematic drift around the field (the browser's)
+            t = time.monotonic()
+            self.camera.reparent_to(self.render)
+            self.camera.set_pos(*coords.pos(SimVec3(math.sin(t * 0.05) * 900, 120 + math.sin(t * 0.07) * 80, math.cos(t * 0.05) * 900)))
+            self.camera.look_at(Point3(*coords.pos(SimVec3(0, 0, -400))))
+            self.cockpit_dr.set_active(False)
         self._sync_fov()
         self._sync_projectiles()
         self._sync_gates()
@@ -667,7 +844,10 @@ class SwarmWarsApp(ShowBase):
                             f't {w.time:6.1f} s · tick {w.tick} · seed {g.run.get("seed")}'
                             + (' · AUTOPILOT' if self.autopilot else '') + (' · REPLAY' if self.replay else ''))
         self.t_diag.setText(self.input.diagnostics() if self.show_diag else '')
-        if p is None:
+        if p is None or g.mode == 'menu':
+            for t in (self.t_left, self.t_right, self.t_wing, self.t_lesson, self.t_center):
+                t.setText('')
+            self.t_info.setText('')
             return
         f = p.flight
         pc = g.player_controller
@@ -697,15 +877,7 @@ class SwarmWarsApp(ShowBase):
                                   + '\n'.join(info['lines']) + f'\n{bar}')
         else:
             self.t_lesson.setText('')
-        if self.paused:
-            self.t_center.setText('PAUSED\nEsc: resume · Q: quit')
-        elif g.mode == 'dead' or g.mode == 'studyBreak' or (self.replay is not None and g._verified):
-            reason = 'FIGHTER DESTROYED' if not p.alive else 'TIME' if self.replay is None else 'REPLAY ENDED'
-            self.t_center.setText(f'{reason}\nEnter: fly again · Esc, Q: quit')
-        else:
-            self.t_center.setText('')
-        if self.paused and self.mouseWatcherNode is not None and self.mouseWatcherNode.is_button_down(_q_key()):
-            self.quit()
+        self.t_center.setText('')
 
     def quit(self) -> None:
         """Save the recording and close."""
@@ -713,11 +885,6 @@ class SwarmWarsApp(ShowBase):
         self.userExit()
 
 
-# ---------------------------------------------------------------------- helpers
-def _q_key() -> Any:
-    """The Q key."""
-    from panda3d.core import KeyboardButton
-    return KeyboardButton.ascii_key('q')
 
 
 def _camera_node(name: str, lens: PerspectiveLens) -> Any:
@@ -761,10 +928,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Return the command-line options."""
     ap = argparse.ArgumentParser(description='Swarm Wars II, Python + Panda3D (trial build)')
     ap.add_argument('--seed', type=int, default=None, help='mission seed (default: from the clock)')
-    ap.add_argument('--wing', type=int, default=8, help='drones in the wing (0 = none)')
-    ap.add_argument('--autonomy', default='adaptive', choices=['manual', 'consent', 'veto', 'adaptive'])
-    ap.add_argument('--comms', default='ideal', choices=['ideal', 'degraded', 'contested'])
-    ap.add_argument('--difficulty', default='normal', choices=list(CONFIG['difficulty']))
+    ap.add_argument('--wing', type=int, default=None, help='drones in the wing (0 = none; default: saved setting, 8)')
+    ap.add_argument('--autonomy', default=None, choices=['manual', 'consent', 'veto', 'adaptive'])
+    ap.add_argument('--comms', default=None, choices=['ideal', 'degraded', 'contested'])
+    ap.add_argument('--difficulty', default=None, choices=list(CONFIG['difficulty']))
     ap.add_argument('--school', action='store_true', help='Flight School instead of combat')
     ap.add_argument('--time-limit', type=float, default=0, help='end the run after this many seconds')
     ap.add_argument('--replay', default=None, help='watch a recording (.json, browser or Python)')
