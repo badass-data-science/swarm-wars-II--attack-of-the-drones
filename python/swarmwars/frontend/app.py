@@ -20,6 +20,7 @@ import copy
 import gc
 import json
 import math
+import os
 import random
 import sys
 import time
@@ -211,7 +212,10 @@ class SwarmWarsApp(ShowBase):
 
         for kind, stats in (('player', 'player'), ('raider', 'enemy'), ('drone', 'drone'), ('locust', 'locust'), ('target', 'enemy')):
             self._template(kind, CONFIG[stats]['radius']).prepare_scene(self.win.get_gsg())  # no first-use hitch
-        if args.spectate is not None:
+        if args.study is not None:
+            from ..research.study import DEFAULT_PROTOCOL, PROTOCOLS
+            self.start_study(args.study, PROTOCOLS[args.protocol] if args.protocol else DEFAULT_PROTOCOL)
+        elif args.spectate is not None:
             self.start_spectate(spectate_options(args.spectate))
         elif args.replay:
             self.watch_replay(Path(args.replay))
@@ -287,6 +291,65 @@ class SwarmWarsApp(ShowBase):
             self._end_t = None
             self._saved = None
             self.resume()
+
+    # ------------------------------------------------------------------ study mode
+    def study_dir(self) -> Path:
+        """Where sessions are saved as they go ($XDG_DATA_HOME/swarm-wars-ii/studies; the browser's localStorage)."""
+        base = Path(os.environ.get('XDG_DATA_HOME') or Path.home() / '.local' / 'share')
+        return base / 'swarm-wars-ii' / 'studies'
+
+    def _study_name(self) -> str:
+        """The session's file name, as the browser downloads it."""
+        st = self.game.study
+        assert st is not None
+        return f"starfighter-study-{st.protocol['name']}-P{st.participant}.json"
+
+    def start_study(self, participant: str, protocol: dict[str, Any]) -> None:
+        """Begin a study session and show the first briefing."""
+        self.save_recording()
+        self.replay = None
+        self.paused = False
+        self.game.start_study(participant, protocol)
+        self.menus.study_brief()
+
+    def start_study_trial(self) -> None:
+        """Fly the study's current trial."""
+        self.save_recording()
+        self.replay = None
+        self.game.start_study_trial()
+        self.cam_mode = 'cockpit'
+        self._after_start()
+
+    def save_study(self) -> Path | None:
+        """Save the session so far (after every trial and every rating; overwrites the participant's file)."""
+        if self.game.study is None:
+            return None
+        d = self.study_dir()
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+            p = d / self._study_name()
+            p.write_text(js_json(self.game.study.bundle()), encoding='utf-8')
+            return p
+        except OSError as e:
+            self._message(f'Could not save the study session: {e}', '#ff5040')
+            return None
+
+    def download_study(self) -> Path | None:
+        """Export the session as one JSON file to the downloads folder (the browser's study download)."""
+        if self.game.study is None:
+            return None
+        p = self.downloads() / self._study_name()
+        p.write_text(js_json(self.game.study.bundle()), encoding='utf-8')
+        self._message(f'Study data saved: {p}', '#7dffc4')
+        print(f'study data saved: {p}')
+        return p
+
+    def abort_study(self) -> None:
+        """Stop the study, keeping its data (saved and exported), and go to the main menu."""
+        self.save_recording()
+        self.save_study()
+        self.download_study()
+        self.to_main_menu()
 
     def resume(self) -> None:
         """Close the menu and carry on."""
@@ -596,7 +659,7 @@ class SwarmWarsApp(ShowBase):
                 self._spectate_steps(dt)
             elif self.replay is not None:
                 self._replay_steps(dt)
-            elif g.mode in ('playing', 'dead', 'studyBreak'):
+            elif g.mode in ('playing', 'dead'):  # the world stands still in a study break, as in the browser
                 self.acc += dt
                 steps = 0
                 while self.acc >= H and steps < 6:
@@ -632,9 +695,21 @@ class SwarmWarsApp(ShowBase):
                 self.menus.spectate_menu(True)
 
     def _check_end(self) -> None:
-        """Open the end-of-run menu a moment after the run (or replay) ends, as the browser."""
+        """Open the end-of-run menu a moment after the run (or replay) ends, as the browser; after a study trial,
+        save the session and open the NASA-TLX."""
         g = self.game
         if g.mode == 'spectate':
+            return
+        if g.mode == 'studyBreak':
+            now = time.monotonic()
+            if self._end_t is None:
+                self._end_t = now
+                self.voice.cancel()
+            p = g.player
+            if now - self._end_t >= (2.5 if p is not None and not p.alive else 1.0):
+                self.save_recording()
+                self.save_study()
+                self.menus.tlx()
             return
         ended = (g.mode == 'dead' and self.replay is None) or (self.replay is not None and g._verified)
         if not ended:
@@ -1084,6 +1159,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument('--school', action='store_true', help='Flight School instead of combat')
     ap.add_argument('--time-limit', type=float, default=0, help='end the run after this many seconds')
     ap.add_argument('--replay', default=None, help='watch a recording (.json, browser or Python)')
+    ap.add_argument('--study', default=None, metavar='PARTICIPANT', help='start a research study session for a participant')
+    ap.add_argument('--protocol', default=None, help='study protocol (default autonomy-x-comms-2x2; also loa-4level, '
+                                                     'revealed-drone-value, revealed-drone-value-switch)')
     ap.add_argument('--spectate', default=None, metavar='QUERY',
                     help='watch a Swarm Lab trial, e.g. "seed=1001&drones=12&order=screen&locusts=32" (a lab ▶ link\'s query)')
     ap.add_argument('--autopilot', action='store_true', help='an AI pilot flies (through the input path)')

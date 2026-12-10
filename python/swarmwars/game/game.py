@@ -232,6 +232,7 @@ class Game:
         self.world.clear_ships()
         self.world.obstacles = self._field
         self.spectate = None
+        self.study = None
         self.player = None
         self.mode = 'menu'
 

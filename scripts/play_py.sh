@@ -6,6 +6,7 @@
 #   scripts/play_py.sh --autopilot             watch an AI pilot fly your ship
 #   scripts/play_py.sh --replay FILE.json      watch a recording (browser or Python), verified at its end
 #   scripts/play_py.sh --spectate 'QUERY'      watch a Swarm Lab trial (scripts/lab_py.sh --watch prints these)
+#   scripts/play_py.sh --study 7 [--protocol NAME]   a research study session for participant 7
 #   scripts/play_py.sh --help                  every option
 # Needs python/requirements.txt and python/requirements-frontend.txt (Panda3D); without them, runs through uv.
 set -euo pipefail

@@ -4,6 +4,7 @@ installed)."""
 from __future__ import annotations
 
 import importlib.util
+import os
 import unittest
 from typing import Any
 
@@ -218,3 +219,79 @@ class TestControls(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+@unittest.skipUnless(importlib.util.find_spec('panda3d'), 'Panda3D not installed (python/requirements-frontend.txt)')
+class TestStudyScreens(unittest.TestCase):
+    """Study mode in the front end: the NASA-TLX sliders, and (with SWARMWARS_OFFSCREEN=1, needs OpenGL) a whole
+    session flown by the autopilot through the real screens."""
+
+    def test_slider(self) -> None:
+        """Steps clamp to the range; an unanswered slider starts from the middle; clicks snap to the step."""
+        from swarmwars.frontend.menus import Slider
+        box: dict[str, float | None] = {'v': None}
+
+        def put(v: float) -> None:
+            box['v'] = v
+        s = Slider(lambda: box['v'], put, 0, 100, 5)
+        s.nudge(-1)
+        self.assertEqual(box['v'], 50)
+        for _ in range(30):
+            s.nudge(1)
+        self.assertEqual(box['v'], 100)
+        s.at(0.33)
+        self.assertEqual(box['v'], 35)
+        s.at(-2)
+        self.assertEqual(box['v'], 0)
+
+    @unittest.skipUnless(os.environ.get('SWARMWARS_OFFSCREEN') == '1', 'set SWARMWARS_OFFSCREEN=1 (needs OpenGL)')
+    def test_session(self) -> None:
+        """Two trials of the revealed-value protocol: policy choice, TLX with a moved slider and a comment, autosave
+        after each step, the end screen's export; every trial's replay in the bundle verifies."""
+        import json
+        import tempfile
+        from pathlib import Path
+
+        from swarmwars.frontend.app import SwarmWarsApp, parse_args
+        from swarmwars.game.game import Game
+        from swarmwars.research.replay import Recording
+        from swarmwars.research.study import REVEALED_PROTOCOL
+        old = os.environ.get('XDG_DATA_HOME')
+        self.addCleanup(lambda: os.environ.__setitem__('XDG_DATA_HOME', old) if old is not None else os.environ.pop('XDG_DATA_HOME', None))
+        with tempfile.TemporaryDirectory() as d:
+            os.environ['XDG_DATA_HOME'] = d
+            proto = {**REVEALED_PROTOCOL, 'name': 'test-2', 'conditions': REVEALED_PROTOCOL['conditions'][:2], 'blocks': 1}
+            app = SwarmWarsApp(parse_args(['--offscreen', '--autopilot']))
+            app.downloads = lambda: Path(d)  # type: ignore[method-assign]
+            app.start_study('3', proto)
+            g, m = app.game, app.menus
+            for n in range(2):
+                assert m.screen is not None
+                self.assertEqual(m.screen.name, 'studyBrief')
+                m._pick(1)  # second policy in this participant's order
+                while g.mode in ('playing', 'dead'):
+                    app.input.poll()
+                    app._fly_autopilot()
+                    app._step()
+                app._check_end()
+                assert app._end_t is not None
+                app._end_t -= 5
+                app._check_end()
+                assert m.screen is not None
+                self.assertEqual(m.screen.name, 'tlx')
+                saved = json.loads((Path(d) / 'swarm-wars-ii' / 'studies' / 'starfighter-study-test-2-P3.json').read_text())
+                self.assertEqual(len(saved['trials']), n + 1)
+                m.screen.sliders[0].nudge(1)
+                m._pick(7)
+                for ch in 'ok\r':
+                    m._key(ch)
+                m._pick(len(m.screen.items) - 1)
+            assert m.screen is not None
+            self.assertEqual(m.screen.name, 'studyDone')
+            b = json.loads((Path(d) / 'starfighter-study-test-2-P3.json').read_text())
+            self.assertTrue(b['finishedAt'])
+            self.assertEqual([t['tlx']['mental'] for t in b['trials']], [55, 55])
+            self.assertEqual([t['comment'] for t in b['trials']], ['ok', 'ok'])
+            self.assertEqual([t['policy'] for t in b['trials']], [b['trials'][0]['policyOrder'][1]] * 2)
+            self.assertEqual([Game(seed=1).replay(Recording.from_json(t['replay'])) for t in b['trials']], [True, True])
+            app.destroy()

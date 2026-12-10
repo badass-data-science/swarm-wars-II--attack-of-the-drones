@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from ..config import CONFIG
+from ..research.study import DEFAULT_PROTOCOL, DRONE_VALUE_ITEM, PROTOCOLS, SCREEN_POLICIES, TLX_SCALES
 from ..swarm.comms import COMMS_MODES
 from ..swarm.squad import AUTONOMY, AUTONOMY_LABEL
 from . import debrief
@@ -63,6 +64,31 @@ def wrap(cv: Canvas, text: str, x: float, y: float, w: float, c: Any, size: floa
 
 
 @dataclass
+class Slider:
+    """A menu row holding a number (NASA-TLX scales): left/right or a click on its bar sets it."""
+
+    get: Callable[[], float | None]  # None: not answered yet
+    set: Callable[[float], None]
+    lo: float = 0
+    hi: float = 100
+    step: float = 5
+    lo_label: str = 'low'
+    hi_label: str = 'high'
+    unit: str = ''
+
+    def nudge(self, k: int) -> None:
+        """Move one step (k = ±1); an unanswered slider starts from the middle."""
+        v = self.get()
+        v = (self.lo + self.hi) / 2 if v is None else v + k * self.step
+        self.set(max(self.lo, min(self.hi, v)))
+
+    def at(self, frac: float) -> None:
+        """Set from a position along the bar (0..1), snapped to the step."""
+        v = self.lo + max(0.0, min(1.0, frac)) * (self.hi - self.lo)
+        self.set(round(v / self.step) * self.step)
+
+
+@dataclass
 class Screen:
     """One panel: title, optional subtitle, buttons (label, action), optional body; wide panels put the body
     beside the buttons."""
@@ -75,6 +101,9 @@ class Screen:
     wide: bool = False
     row_h: float = 36  # button pitch in pixels
     rects: list[tuple[float, float, float, float]] = field(default_factory=list)
+    width: float | None = None  # panel width in pixels (default 640, wide 1180)
+    sliders: dict[int, Slider] = field(default_factory=dict)  # row index → slider
+    bar_x: float = 0.55  # where a slider's bar starts, as a fraction of the row's width
 
 
 class Menus:
@@ -87,7 +116,14 @@ class Menus:
         self.focus = 0
         self._nav = 0.0
         self._fire_was = True  # ignore a fire button still held when a menu opens
-        self.entry: str | None = None  # text being typed (seed), None when not editing
+        self.entry: str | None = None  # text being typed, None when not editing
+        self.entry_row = -1  # the row being edited
+        self.entry_prompt = ''
+        self.entry_digits = True
+        self.entry_max = 10
+        self._entry_done: Callable[[str], None] = lambda text: None
+        self._slide = 0.0
+        self.study_form: dict[str, str] = {'id': '', 'protocol': DEFAULT_PROTOCOL['name'], 'error': ''}
         self.capture_status = ''
         self.focus_before_clear = 0
         self._clear: Callable[[], None] = lambda: None
@@ -105,6 +141,17 @@ class Menus:
         self.focus = max(0, min(focus, len(screen.items) - 1))
         self._fire_was = True
         self.entry = None
+        self.entry_row = -1
+
+    def edit(self, row: int, prompt: str, done: Callable[[str], None], digits: bool = True, max_len: int = 10,
+             initial: str = '') -> None:
+        """Start typing into a row: Enter applies (done(text)), Escape cancels."""
+        self.entry = initial
+        self.entry_row = row
+        self.entry_prompt = prompt
+        self.entry_digits = digits
+        self.entry_max = max_len
+        self._entry_done = done
 
     def hide(self) -> None:
         """Close the menu."""
@@ -135,6 +182,17 @@ class Menus:
                 self._nav = 0.22
             if not (up or down):
                 self._nav = min(self._nav, 0.0)
+            sl = sc.sliders.get(self.focus)
+            if sl is not None:
+                x = inp.axes['roll']
+                left = x < -0.6 or 'squadFormUp' in pressed
+                right = x > 0.6 or 'squadRecall' in pressed
+                self._slide -= dt
+                if (left or right) and (self._slide <= 0 or 'squadFormUp' in pressed or 'squadRecall' in pressed):
+                    sl.nudge(1 if right else -1)
+                    self._slide = 0.12
+                if not (left or right):
+                    self._slide = min(self._slide, 0.0)
             fire = inp.is_down('fire')
             if (fire and not self._fire_was) or 'restart' in pressed:
                 self._pick(self.focus)
@@ -171,9 +229,15 @@ class Menus:
         pos = self._mouse()
         if self.screen is None or pos is None or self.entry is not None or self.app.input.capturing:
             return
-        for i, (x, y, w, h) in enumerate(self.screen.rects):
+        sc = self.screen
+        for i, (x, y, w, h) in enumerate(sc.rects):
             if x <= pos[0] <= x + w and y <= pos[1] <= y + h:
                 self.focus = i
+                sl = sc.sliders.get(i)
+                if sl is not None:
+                    bx = x + w * sc.bar_x + 4
+                    sl.at((pos[0] - bx) / (x + w - 64 - bx))
+                    return
                 self._pick(i)
                 return
 
@@ -185,17 +249,18 @@ class Menus:
                 self.focus_before_clear = self.focus
                 self._clear()
             return
-        if ch.isdigit() and len(self.entry) < 10:
-            self.entry += ch
-        elif ch == '\b':
-            self.entry = self.entry[:-1]
-        elif ch in ('\r', '\n'):
-            if self.entry:
-                self.app.set_next_seed(int(self.entry))
+        if ch in ('\r', '\n'):
+            text = self.entry
             self.entry = None
-            self.main(self.focus)
+            self.entry_row = -1
+            self._entry_done(text)
         elif ch == '\x1b':
             self.entry = None
+            self.entry_row = -1
+        elif ch in ('\b', '\x7f'):
+            self.entry = self.entry[:-1]
+        elif (ch.isdigit() if self.entry_digits else ch.isprintable()) and len(self.entry) < self.entry_max:
+            self.entry += ch
 
     # ------------------------------------------------------------------ drawing
     def draw(self) -> None:
@@ -208,7 +273,7 @@ class Menus:
             return
         W, H = self.app.win.get_x_size(), self.app.win.get_y_size()
         cv.fill_rect(0, 0, W, H, (0, 0, 0, 0.55))
-        pw = min(W - 40, 1180 if sc.wide else 640)
+        pw = min(W - 40, sc.width or (1180 if sc.wide else 640))
         px = (W - pw) / 2
         py = max(20.0, H * 0.06)
         n_tris, n_lines = len(cv.tris), len(cv.lines)
@@ -216,7 +281,8 @@ class Menus:
         y = py + 62
         if sc.subtitle:
             y += wrap(cv, sc.subtitle, px + 30, y, pw - 60, css('#79c9ff'), 13) + 8
-        bw = 340 if sc.wide else pw - 60
+        longest = max((len(label) for label, _ in sc.items), default=0)
+        bw = min(pw * 0.45, max(340.0, longest * 8.7 + 28)) if sc.wide else pw - 60  # 14 px monospace ≈ 8.7 px a character
         sc.rects = []
         mouse = self._mouse()
         by = y + 6
@@ -230,9 +296,14 @@ class Menus:
             cv.fill_rect(*r, css('#7dffc4', 0.22) if on else css('#7dffc4', 0.06))
             cv.rect(*r, css('#7dffc4', 0.9) if on else css('#7dffc4', 0.25))
             text = label
-            if self.entry is not None and label.startswith('Next mission seed'):
-                text = f'Next mission seed: {self.entry}▌  (Enter to set, Esc to cancel)'
-            cv.text(text, px + 42, by + bh / 2, css('#e8fff5') if on else css('#cfe9ff', 0.85), 14 if bh >= 26 else 12)
+            if self.entry is not None and i == self.entry_row:
+                text = f'{self.entry_prompt}: {self.entry}▌  (Enter to set, Esc to cancel)'
+            sl = sc.sliders.get(i)
+            col = css('#e8fff5') if on else css('#cfe9ff', 0.85)
+            if sl is None:
+                cv.text(text, px + 42, by + bh / 2, col, 14 if bh >= 26 else 12)
+            else:
+                self._draw_slider(cv, sl, label, r, sc.bar_x, col, on)
             sc.rects.append(r)
             by += sc.row_h
         bottom = by
@@ -249,6 +320,29 @@ class Menus:
         cv.tris += body_tris
         cv.lines += body_lines
         cv.end()
+
+    def _draw_slider(self, cv: Canvas, sl: Slider, label: str, r: tuple[float, float, float, float], bar_x: float,
+                     col: Any, on: bool) -> None:
+        """A slider row: its label (a second line, after a newline, is the hint), then lo label, bar, hi label, value."""
+        x, y, w, h = r
+        head, _, hint = label.partition('\n')
+        cv.text(head, x + 12, y + (h * 0.3 if hint else h / 2), col, 14)
+        if hint:
+            wrap(cv, hint, x + 12, y + h * 0.48, w * bar_x - 70, css('#cfe9ff', 0.55), 10, 1.25)
+        bs, be = x + w * bar_x + 4, x + w - 64
+        cy = y + h / 2
+        v = sl.get()
+        cv.text(sl.lo_label, bs - 10, cy, css('#cfe9ff', 0.6), 10, 'right')
+        cv.text(sl.hi_label, be + 10, cy - 8, css('#cfe9ff', 0.6), 10)
+        cv.line(bs, cy, be, cy, css('#79c9ff', 0.5))
+        for k in range(11):  # ticks every tenth of the range
+            tx = bs + (be - bs) * k / 10
+            cv.line(tx, cy - (5 if k % 5 == 0 else 3), tx, cy + (5 if k % 5 == 0 else 3), css('#79c9ff', 0.4))
+        if v is not None:
+            fx = bs + (be - bs) * (v - sl.lo) / (sl.hi - sl.lo)
+            cv.line(bs, cy, fx, cy, css('#7dffc4', 0.9))
+            cv.fill_rect(fx - 4, cy - 8, 8, 16, css('#7dffc4') if on else css('#7dffc4', 0.7))
+        cv.text('—' if v is None else f'{v:g}{sl.unit}', be + 10, cy + 9, col, 12)
 
     # ------------------------------------------------------------------ screens
     def splash(self) -> None:
@@ -274,7 +368,11 @@ class Menus:
             return go
 
         def edit_seed() -> None:
-            self.entry = ''
+            def done(text: str) -> None:
+                if text:
+                    a.set_next_seed(int(text))
+                self.main(self.focus)
+            self.edit(self.focus, 'Next mission seed', done)
 
         items: list[tuple[str, Callable[[], None]]] = [
             ('Mission briefing (the story so far)', self.story),
@@ -286,7 +384,8 @@ class Menus:
         if s['wing']:
             items += [(f"Wing autonomy: {AUTONOMY_LABEL.get(s['autonomy'], s['autonomy'])}  (change)", cycle('autonomy', AUTONOMY)),
                       (f"Wing comms (C2): {COMMS_MODES[s['comms']]['label']}  (change)", cycle('comms', list(COMMS_MODES)))]
-        items += [(f'Next mission seed: {a.game.next_seed}  (set…)', edit_seed),
+        items += [('Research study mode…', self.study_start),
+                  (f'Next mission seed: {a.game.next_seed}  (set…)', edit_seed),
                   ('Settings & controls', lambda: self.controls('main'))]
         if a.last_recording() is not None:
             items.append(('Watch last replay', lambda: a.watch_replay(a.last_recording())))
@@ -314,6 +413,12 @@ class Menus:
         a = self.app
         g = a.game
         items: list[tuple[str, Callable[[], None]]] = [('Resume', a.resume)]
+        if g.study is not None:  # a study trial: nothing that would leave or restart it, except aborting the study
+            st = g.study
+            items += [('Settings & controls', lambda: self.controls('pause')), ('Abort study (keeps data)', a.abort_study)]
+            self.show(Screen('pause', 'PAUSED', f'Study trial {st.index + 1} of {len(st.order)} — participant {st.participant}',
+                             items, lambda cv, x, y, w: wrap(cv, a.input.status, x, y, w, css('#cfe9ff', 0.6), 12)))
+            return
         if g.scenario is not None and g.scenario.kind == 'school':
             def skip() -> None:
                 g.act('skipLesson')
@@ -391,6 +496,207 @@ class Menus:
                 cv, 'While watching: throttle up/down = speed · target buttons = camera (chase, orbit, tactical, cockpit) · '
                     'map and F3 scopes as in a mission.', x, y + 60, w, css('#cfe9ff', 0.45), 11) + 40
         self.show(Screen('spectate', 'TRIAL ENDED' if ended else 'TRIAL PAUSED', sub, items, body))
+
+    # ------------------------------------------------------------------ study mode
+    def study_start(self, focus: int = 0) -> None:
+        """Study start: participant ID (typed) and protocol."""
+        a = self.app
+        f = self.study_form
+        names = list(PROTOCOLS)
+
+        def edit_id() -> None:
+            def done(text: str) -> None:
+                f['id'] = text.strip()
+                f['error'] = ''
+                self.study_start(0)
+            self.edit(0, 'Participant ID', done, digits=False, max_len=24, initial=f['id'])
+
+        def protocol() -> None:
+            f['protocol'] = names[(names.index(f['protocol']) + 1) % len(names)]
+            self.study_start(1)
+
+        def begin() -> None:
+            if not f['id']:
+                f['error'] = 'Enter a participant ID.'
+                self.study_start(0)
+                return
+            a.start_study(f['id'], PROTOCOLS[f['protocol']])
+
+        items: list[tuple[str, Callable[[], None]]] = [
+            (f"Participant ID: {f['id'] or '—'}  (type…)", edit_id), (f"Protocol: {f['protocol']}  (change)", protocol),
+            ('Begin', begin), ('Back', self.main)]
+
+        def body(cv: Canvas, x: float, y: float, w: float) -> float:
+            h = 0.0
+            if f['error']:
+                h += wrap(cv, f['error'], x, y, w, css('#ffc04d'), 14) + 8
+            h += wrap(cv, PROTOCOLS[f['protocol']]['description'], x, y + h, w, css('#cfe9ff', 0.9), 13) + 10
+            h += wrap(cv, 'Each participant flies the protocol\'s trials in a counterbalanced order (balanced Latin square '
+                          'keyed to the participant number), then rates workload on the NASA-TLX. Scenarios use fixed seeds, '
+                          'so every participant faces the same engagements. The session, with a full deterministic replay of '
+                          'each trial, is saved after every trial in ' + str(a.study_dir()) + ' and exported as one JSON file '
+                          'to ' + str(a.downloads()) + ' at the end.', x, y + h, w, css('#cfe9ff', 0.6), 12) + 8
+            h += wrap(cv, 'Recommended: complete Flight School first.', x, y + h, w, css('#cfe9ff', 0.6), 12)
+            return h
+        self.show(Screen('study', 'RESEARCH STUDY', 'Human–swarm interaction protocol', items, body), focus)
+
+    def study_brief(self) -> None:
+        """Briefing before each study trial: what the wing's autonomy level means (or the screen-policy choice)."""
+        a = self.app
+        st = a.game.study
+        if st is None:
+            self.main()
+            return
+        if st.done:
+            self.study_done()
+            return
+        c = st.current
+        auto = {
+            'adaptive': 'Your wing is ADAPTIVE: it chooses its own orders. Any order you give takes priority for 20 seconds.',
+            'veto': 'Your wing is in VETO mode: it announces orders and carries them out after 5 seconds unless you give any order.',
+            'consent': 'Your wing is in CONSENT mode: it requests orders; press the matching wing-order direction to approve. '
+                       'Requests expire after 10 seconds.',
+            'manual': 'Your wing is MANUAL: it does only what you order (wing-order buttons / keys 1–4).',
+        }.get(c['autonomy'], '')
+        title = f"TRIAL {st.index + 1} OF {len(st.order)}"
+        sub = f'Participant {st.participant}'
+        abort = ('Abort study (keeps data)', a.abort_study)
+        if st.protocol.get('choosePolicy'):
+            self._policy_brief(st, auto, title, sub, abort)
+            return
+        P = st.protocol
+
+        def body(cv: Canvas, x: float, y: float, w: float) -> float:
+            h = wrap(cv, auto, x, y, w, css('#cfe9ff', 0.9), 14) + 10
+            return h + wrap(cv, f"Survive and destroy as many enemies as you can in {P['trialSeconds']} seconds. "
+                                'Radio conditions may vary between trials.', x, y + h, w, css('#cfe9ff', 0.9), 14)
+        self.show(Screen('studyBrief', title, sub, [('Start trial', a.start_study_trial), abort], body))
+
+    def _policy_brief(self, st: Any, auto: str, title: str, sub: str, abort: tuple[str, Callable[[], None]]) -> None:
+        """Revealed value-of-drones protocol: intel on the attack, then the operator picks a screen policy (which
+        starts the trial)."""
+        a = self.app
+        c = st.current
+        P = st.protocol
+        show = bool(P.get('showExpected') and c.get('expected'))
+        pol = {p['id']: p for p in SCREEN_POLICIES}
+
+        def choose(pid: str) -> Callable[[], None]:
+            def go() -> None:
+                st.choose_policy(pid)
+                a.start_study_trial()
+            return go
+        items: list[tuple[str, Callable[[], None]]] = [(pol[i]['label'], choose(i)) for i in st.policy_order] + [abort]
+        key = a.input.label('cyclePolicy', long=True) if P.get('policySwitch') else None
+        how = (f'{key} (or the C key)' if key else
+               'the C key (on a controller, bind "Cycle split policy" in Settings & controls → Controller bindings)')
+
+        def body(cv: Canvas, x: float, y: float, w: float) -> float:
+            dim = css('#cfe9ff', 0.6)
+            h = wrap(cv, f"Intel: {c['intel']}", x, y, w, css('#ffc04d'), 14) + 8
+            h += wrap(cv, auto, x, y + h, w, css('#cfe9ff', 0.9), 13) + 8
+            h += wrap(cv, 'Choose how the wing screens you against the swarm.'
+                      + (' Expected results for this attack (averages from many simulated engagements):' if show else ''),
+                      x, y + h, w, css('#cfe9ff', 0.9), 13) + 10
+            if show:
+                cv.text('screen', x, y + h + 6, css('#79c9ff'), 12)
+                cv.text('damage to you (of 200)', x + w * 0.55, y + h + 6, css('#79c9ff'), 12)
+                cv.text('drones lost', x + w * 0.85, y + h + 6, css('#79c9ff'), 12)
+                h += 22
+            for i in st.policy_order:
+                p = pol[i]
+                cv.text(p['label'], x, y + h + 7, css('#e8fff5'), 13)
+                if show:
+                    d, lost = c['expected'][i]
+                    cv.text(f'{d:g}', x + w * 0.55, y + h + 7, css('#e8fff5'), 13)
+                    cv.text(f'{lost:g}', x + w * 0.85, y + h + 7, css('#e8fff5'), 13)
+                h += 18
+                h += wrap(cv, p['hint'], x + 12, y + h, w * (0.52 if show else 1) - 12, dim, 11) + 6
+            h += 6 + wrap(cv, f"The trial ends when the attack is cleared, after at most {P['trialSeconds']} seconds.",
+                          x, y + h + 6, w, css('#cfe9ff', 0.9), 13)
+            if P.get('policySwitch'):
+                h += 8 + wrap(cv, f'During the trial you can switch to the next screen policy with {how}.',
+                              x, y + h + 8, w, css('#cfe9ff', 0.9), 13)
+            return h + 8
+        self.show(Screen('studyBrief', title, sub, items, body, wide=True))
+
+    def tlx(self) -> None:
+        """NASA-TLX workload ratings after a study trial, plus the optional stated value of a drone (λ)."""
+        a = self.app
+        st = a.game.study
+        assert st is not None
+        vals: dict[str, float] = {sc['id']: 50 for sc in TLX_SCALES}
+        answer: dict[str, Any] = {'drone': None, 'comment': ''}
+        items: list[tuple[str, Callable[[], None]]] = []
+        sliders: dict[int, Slider] = {}
+
+        def next_row() -> None:
+            self.focus = min(self.focus + 1, len(items) - 1)
+
+        def setter(k: str) -> Callable[[float], None]:
+            def put(v: float) -> None:
+                vals[k] = int(v)
+            return put
+
+        def getter(k: str) -> Callable[[], float | None]:
+            return lambda: vals[k]
+        for sc in TLX_SCALES:
+            perf = sc['id'] == 'performance'  # runs from "perfect" to "failure"; the others from "low" to "high"
+            sliders[len(items)] = Slider(getter(sc['id']), setter(sc['id']), 0, 100, 5,
+                                         'perfect' if perf else 'low', 'failure' if perf else 'high')
+            items.append((f"{sc['label']}\n{sc['hint']}", next_row))
+        D = DRONE_VALUE_ITEM
+
+        def put_drone(v: float) -> None:
+            answer['drone'] = int(v)
+        # Recorded only if the participant moves it (no default answer).
+        sliders[len(items)] = Slider(lambda: answer['drone'], put_drone, D['min'], D['max'], D['step'],
+                                     str(D['min']), str(D['max']), ' pts')
+        items.append((f"{D['label']}\n{D['hint']}", next_row))
+        comment_row = len(items)
+
+        def comment() -> None:
+            def done(text: str) -> None:
+                answer['comment'] = text
+                rows = self.screen
+                if rows is not None:
+                    rows.items[comment_row] = (f"Comments: {text or '— (optional)'}  (type…)", comment)
+                    self.focus = comment_row + 1
+            self.edit(comment_row, 'Comments', done, digits=False, max_len=300, initial=answer['comment'])
+        items.append(('Comments: — (optional)  (type…)', comment))
+
+        def submit() -> None:
+            st.record_tlx(dict(vals), answer['comment'], answer['drone'])
+            a.save_study()
+            self.study_brief()
+        items.append(('Submit ratings', submit))
+        r = st.trials[-1]['result']
+        sub = (f"Trial {st.index + 1} complete — {'survived' if r['survived'] else 'destroyed'}, {r['kills']} kills. "
+               'Rate the trial you just flew: up/down picks a scale, left/right (or a click on the bar) sets it.')
+        self.show(Screen('tlx', 'WORKLOAD (NASA-TLX)', sub, items, None, row_h=60, width=1120, sliders=sliders, bar_x=0.58))
+
+    def study_done(self) -> None:
+        """End of the study: a summary of the trials; the study data are exported automatically."""
+        a = self.app
+        st = a.game.study
+        assert st is not None
+        a.download_study()
+
+        def body(cv: Canvas, x: float, y: float, w: float) -> float:
+            cols = [('#', 0), ('condition', 0.06), ('survived', 0.34), ('kills', 0.5), ('cmds/min', 0.62), ('Raw TLX', 0.8)]
+            for name, fx in cols:
+                cv.text(name, x + w * fx, y + 6, css('#79c9ff'), 12)
+            h = 22.0
+            for t in st.trials:
+                r = t['result']
+                row = [str(t['index'] + 1), t['condition']['id'], 'yes' if r['survived'] else 'no', str(r['kills']),
+                       f"{r['commandsPerMin']:g}", f"{t['tlx']['raw']:.0f}" if t['tlx'] else '—']
+                for (_, fx), v in zip(cols, row):
+                    cv.text(v, x + w * fx, y + h + 6, css('#e8fff5'), 12)
+                h += 18
+            return h + 8
+        self.show(Screen('studyDone', 'STUDY COMPLETE', f'Thank you, participant {st.participant}.',
+                         [('Export study data again (JSON)', a.download_study), ('Main menu', a.to_main_menu)], body))
 
     def replays(self) -> None:
         """Recent recordings (this front end's and the browser's downloads) to watch."""

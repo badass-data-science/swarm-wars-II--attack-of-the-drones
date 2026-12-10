@@ -27,8 +27,7 @@ reference until the port is complete and validated.
 | `game/Game.js`, simulation side (runs, pilot actions, `simStep`, scoring, run results, replays, counterfactual replays, study trials) | `game/game.py` (headless `Game`) | identical replays of browser runs |
 | `game/Waves.js`, `research/Telemetry.js`, `research/Study.js` | `game/waves.py`, `research/telemetry.py`, `research/study.py` | identical (telemetry number for number) |
 | `game/FlightSchool.js` (all ten lessons, the ring course and its course frame) | `game/flight_school.py` | identical replays of browser runs |
-| presentation: renderer, cockpit, HUD, input devices, sound, voice, head look, tactical map, scopes, menus, settings, debrief | `frontend/` (Panda3D) | replays browser recordings verified |
-| study mode (briefings, NASA-TLX) | not yet | |
+| presentation: renderer, cockpit, HUD, input devices, sound, voice, head look, tactical map, scopes, menus, settings, debrief, study mode (briefings, NASA-TLX) | `frontend/` (Panda3D) | replays browser recordings verified |
 
 "Bit-identical" means checked against the JavaScript trace, which covers:
 
@@ -63,7 +62,7 @@ summary (all four special modes checked; `scripts/check.sh` runs one query). Res
 same simulation fingerprint (`research/version.py` computes it from the JavaScript sources and
 the Python CONFIG, whose `JSON.stringify` text matches the JavaScript's byte for byte).
 
-Next: study mode in the Panda3D front end, so the browser game can retire;
+Everything the browser offers now has a Python counterpart, so the browser game can retire;
 the long-run aim is Python, built on the scientific stack, in place of every line of JavaScript.
 
 ## Playing in a window (Panda3D, trial build)
@@ -125,7 +124,17 @@ and `Game.act`, so runs are recorded and replay exactly; recordings go to `.smok
 - **Speed:** with 8 drones, raiders and a locust wave, about 1.2 ms of simulation and 0.9 ms of drawing per
   frame on an RTX 2080 SUPER (60 fps needs 16.7 ms); 2–3 frames in 150 s take 14–20 ms.
 
-Not yet: study mode.
+- **Study mode** (main menu → *Research study mode…*, or `--study 7 --protocol loa-4level`): participant ID and
+  protocol, a briefing before each trial (or the screen-policy choice with its intel and expected results), the
+  NASA-TLX after each trial (sliders: up/down picks a scale, left/right or a click sets it; the drone-value item
+  stays unanswered until moved; a typed comment), and a summary at the end. The session is saved after every
+  trial and rating to `$XDG_DATA_HOME/swarm-wars-ii/studies/` (the browser's localStorage) and exported to
+  ~/Downloads as `starfighter-study-<protocol>-P<id>.json`, the browser's bundle, which `analysis/analyze_study.py`
+  reads. During a trial the pause menu offers only settings and *Abort study (keeps data)*. One difference: a
+  trial in which the pilot is destroyed ends on the tick of the death (the browser lets 2.5 s of wall-clock
+  aftermath run first), so its recording ends at the same tick on every machine; the world stands still under
+  the TLX form, as in the browser. `SWARMWARS_OFFSCREEN=1 scripts/test_py.sh` also runs a whole session
+  offscreen (needs OpenGL).
 
 ## The game in Python (headless)
 
