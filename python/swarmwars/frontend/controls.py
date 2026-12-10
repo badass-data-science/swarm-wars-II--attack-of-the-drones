@@ -337,6 +337,10 @@ class DeviceInput:
         """Is the action held (PlayerController's view)?"""
         return bool(self.down.get(action))
 
+    def pressed_now(self, action: str) -> bool:
+        """Was the action (held kind too, e.g. throttleUp) pressed this frame?"""
+        return bool(self.down.get(action)) and not self._prev.get(action)
+
     def just_pressed(self) -> list[str]:
         """Return the actions pressed this frame, in ACTIONS order."""
         return [a for a in ACTIONS if self.down.get(a) and not self._prev.get(a)]

@@ -192,6 +192,9 @@ class SwarmWarsApp(ShowBase):
         self._saved: Recording | None = None
         self._fov_size = (0, 0)
         self._gates_key: Any = None
+        self.spectate_opts: dict[str, Any] | None = None
+        self.speed = 1.0  # spectating: simulated seconds per real second
+        self._ext: dict[str, Any] | None = None  # orbit / tactical camera state
         self._hud_t = 0.0
         self._sys_t = 0.0
         self._fps = 0.0
@@ -208,7 +211,9 @@ class SwarmWarsApp(ShowBase):
 
         for kind, stats in (('player', 'player'), ('raider', 'enemy'), ('drone', 'drone'), ('locust', 'locust'), ('target', 'enemy')):
             self._template(kind, CONFIG[stats]['radius']).prepare_scene(self.win.get_gsg())  # no first-use hitch
-        if args.replay:
+        if args.spectate is not None:
+            self.start_spectate(spectate_options(args.spectate))
+        elif args.replay:
             self.watch_replay(Path(args.replay))
         elif args.school or args.autopilot or args.presim or args.screenshot or args.seed is not None or args.time_limit:
             self.start_run('school' if args.school else 'combat')
@@ -261,6 +266,17 @@ class SwarmWarsApp(ShowBase):
         self.cam_mode = 'chase'
         self._after_start()
         self._message(f"REPLAY {src.name if isinstance(src, Path) else 'of the last run'}", '#79c9ff')
+
+    def start_spectate(self, opts: dict[str, Any]) -> None:
+        """Watch a Swarm Lab trial in 3D (the same engagement the lab measures, step for step)."""
+        self.save_recording()
+        self.replay = None
+        self.spectate_opts = dict(opts)
+        self.game.start_spectate(opts)
+        self.cam_mode = 'chase'
+        self.speed = 1.0
+        self._after_start()
+        self.messages = self.messages[-2:]  # keep the trial's title lines, not the launch line
 
     def resume(self) -> None:
         """Close the menu and carry on."""
@@ -370,6 +386,7 @@ class SwarmWarsApp(ShowBase):
         self.menus.hide()
         self._saved = None
         self._gates_key = None
+        self._ext = None
         self.autopilot = FighterAI(world=self.world, skill=0.6, rng_key='autopilot') if self.args.autopilot else None
         for np_ in list(self.ship_nodes.values()):
             np_.remove_node()
@@ -561,9 +578,13 @@ class SwarmWarsApp(ShowBase):
         else:
             for a in pressed:
                 self._handle(a)
+            if g.mode == 'spectate':
+                self._spectate_speed()
             self._check_end()
         if not self.paused and g.mode != 'menu':
-            if self.replay is not None:
+            if g.mode == 'spectate':
+                self._spectate_steps(dt)
+            elif self.replay is not None:
                 self._replay_steps(dt)
             elif g.mode in ('playing', 'dead', 'studyBreak'):
                 self.acc += dt
@@ -579,9 +600,32 @@ class SwarmWarsApp(ShowBase):
         self._sync(dt)
         return task.cont
 
+    def _spectate_steps(self, dt: float) -> None:
+        """Advance a spectated trial at the chosen speed; announce its outcome and offer the menu after it ends."""
+        tr = self.game.spectate
+        self.acc += dt * self.speed
+        steps = 0
+        while self.acc >= H and steps < 60 and not tr.done:
+            tr.step(1)
+            self.systems.after_step()
+            self.acc -= H
+            steps += 1
+        if steps == 60:
+            self.acc = 0.0
+        if tr.done:
+            if self._end_t is None:
+                self._end_t = time.monotonic()
+                o = tr.outcome
+                self._message('TRIAL OUTCOME: WIN' if o == 'win' else 'TRIAL OUTCOME: LEADER LOST' if o == 'loss' else 'TRIAL OUTCOME: TIME',
+                              '#7dffc4' if o == 'win' else '#ff5040')
+            elif time.monotonic() - self._end_t > 3 and not self.menus.active:
+                self.menus.spectate_menu(True)
+
     def _check_end(self) -> None:
         """Open the end-of-run menu a moment after the run (or replay) ends, as the browser."""
         g = self.game
+        if g.mode == 'spectate':
+            return
         ended = (g.mode == 'dead' and self.replay is None) or (self.replay is not None and g._verified)
         if not ended:
             self._end_t = None
@@ -632,6 +676,9 @@ class SwarmWarsApp(ShowBase):
     def _handle(self, action: str) -> None:
         """A pressed action: the app's own (pause, camera, diagnostics, restart) or a pilot action."""
         g = self.game
+        if g.mode == 'spectate':
+            self._spectate_action(action)
+            return
         if action == 'pause':
             if g.mode == 'playing' and self.replay is None:
                 self.paused = True
@@ -659,6 +706,63 @@ class SwarmWarsApp(ShowBase):
         if g.mode == 'playing' and self.replay is None and action not in ('restart',):
             g.act(action)
 
+    def _spectate_action(self, action: str) -> None:
+        """Keys while watching a trial: pause menu, cameras (target buttons), views, F1/F2/F3."""
+        g = self.game
+        if action == 'pause':
+            self.paused = True
+            self.menus.spectate_menu(bool(g.spectate.done))
+        elif action in ('targetNext', 'targetNearest', 'camera'):
+            modes = ['chase', 'orbit', 'tactical', 'cockpit']
+            self.cam_mode = modes[(modes.index(self.cam_mode) + 1) % len(modes)] if self.cam_mode in modes else 'chase'
+            self._ext = None
+            self._message(f'CAMERA: {self.cam_mode.upper()}', '#79c9ff')
+        elif action == 'toggleMap':
+            g.views['map'] = not g.views['map']
+        elif action == 'toggleScope':
+            self.systems.cycle_scope()
+        elif action == 'diagnostics':
+            self.show_diag = not self.show_diag
+
+    def _spectate_speed(self) -> None:
+        """Throttle up / down while watching: faster or slower (0.25× to 8×)."""
+        speeds = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0]
+        for action, k in (('throttleUp', 1), ('throttleDown', -1)):
+            if self.input.pressed_now(action):
+                i = speeds.index(self.speed) if self.speed in speeds else 2
+                self.speed = speeds[max(0, min(len(speeds) - 1, i + k))]
+                self._message(f'SPEED ×{self.speed:g}', '#79c9ff')
+
+    def _external_camera(self, dt: float, p: Any) -> None:
+        """Orbit (circling the leader) or tactical (overhead the fight's centroid) cameras, damped
+        (Game._externalCamera)."""
+        ext = self._ext
+        if ext is None:
+            ext = self._ext = {'t': 0.0, 'pos': None, 'look': None}
+        ext['t'] += dt
+        if self.cam_mode == 'orbit':
+            a = ext['t'] * 0.25
+            desired = SimVec3(math.cos(a) * 150, 45, math.sin(a) * 150).add(p.position)
+            look = p.position.clone()
+        else:
+            look = p.position.clone()
+            n = 1
+            for s in self.world.ships:
+                if s.alive and s is not p and s.position.distance_to(p.position) < 2500:
+                    look.add(s.position)
+                    n += 1
+            look.divide_scalar(n)
+            desired = SimVec3(0, 1300, 700).add(look)
+        if ext['pos'] is None:
+            ext['pos'], ext['look'] = desired, look
+        else:
+            k = 1 - math.exp(-2.5 * dt)
+            ext['pos'].lerp(desired, k)
+            ext['look'].lerp(look, k)
+        self.camera.reparent_to(self.render)
+        self.camera.set_pos(*coords.pos(ext['pos']))
+        self.camera.look_at(Point3(*coords.pos(ext['look'])), Vec3(0, 0, 1))
+
     # ------------------------------------------------------------------ drawing
     def _sync(self, dt: float) -> None:
         """Move every node to the simulation's state; update camera, cockpit, effects and HUD."""
@@ -684,7 +788,9 @@ class SwarmWarsApp(ShowBase):
             if pnode is not None:
                 pnode.hide() if cockpit else pnode.show()
             self.camera.reparent_to(self.player_np)
-            if cockpit:
+            if self.cam_mode in ('orbit', 'tactical'):
+                self._external_camera(dt, p)
+            elif cockpit:
                 self.camera.set_pos(0, 0, 0)
                 head = self._head_quat(dt, p)
                 self.camera.set_quat(head)
@@ -844,7 +950,8 @@ class SwarmWarsApp(ShowBase):
         w = self.world
         self.t_info.setText(f'{self._fps:4.0f} fps · {self.input.status} · {"bloom" if self.bloom else "no bloom"}\n'
                             f't {w.time:6.1f} s · tick {w.tick} · seed {g.run.get("seed")}'
-                            + (' · AUTOPILOT' if self.autopilot else '') + (' · REPLAY' if self.replay else ''))
+                            + (' · AUTOPILOT' if self.autopilot else '') + (' · REPLAY' if self.replay else '')
+                            + (f' · SPECTATING ×{self.speed:g} · {self.cam_mode} camera' if g.mode == 'spectate' else ''))
         self.t_diag.setText(self.input.diagnostics() if self.show_diag else '')
         if p is None or g.mode == 'menu':
             for t in (self.t_left, self.t_right, self.t_wing, self.t_lesson, self.t_center):
@@ -926,6 +1033,36 @@ def _square(parent: NodePath, half: float, color: tuple[float, float, float, flo
     return np_
 
 
+def spectate_options(query: str) -> dict[str, Any]:
+    """Return trial options from a spectate query (src/main.js ?spectate): seed, drones, order, comms, raiders,
+    locusts, rskill, lskill, maxTime, flak, operator and screen settings, and any Swarm Lab SWEEPABLE key."""
+    from urllib.parse import parse_qsl
+
+    from ..research.experiment import SWEEPABLE
+    q = dict(parse_qsl(query.lstrip('?'), keep_blank_values=True))
+
+    def num(k: str, d: float) -> float:
+        return float(q[k]) if k in q and q[k] != '' else d
+
+    sp: dict[str, Any] = {'seed': int(num('seed', 1001)), 'drones': int(num('drones', 8)), 'order': q.get('order') or 'defend',
+                          'comms': q.get('comms') or 'ideal', 'raiders': int(num('raiders', 2)), 'locusts': int(num('locusts', 16)),
+                          'raiderSkill': num('rskill', 0.6), 'leaderSkill': num('lskill', 0.6), 'maxTime': num('maxTime', 180)}
+    if 'flak' in q:
+        sp['flak'] = q['flak'] != '0'
+    for k, d in (('opLatency', 2.5), ('screenRange', 500), ('screenSpacing', 34), ('screenHold', 220),
+                 ('screenContractAfter', 8), ('opAccept', 0.8)):
+        if k in q:
+            sp[k] = num(k, d)
+    for k, spec in SWEEPABLE.items():
+        if k in q:
+            try:
+                v = float(q[k])
+            except ValueError:
+                continue
+            spec['apply'](sp, v)
+    return sp
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Return the command-line options."""
     ap = argparse.ArgumentParser(description='Swarm Wars II, Python + Panda3D (trial build)')
@@ -937,6 +1074,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument('--school', action='store_true', help='Flight School instead of combat')
     ap.add_argument('--time-limit', type=float, default=0, help='end the run after this many seconds')
     ap.add_argument('--replay', default=None, help='watch a recording (.json, browser or Python)')
+    ap.add_argument('--spectate', default=None, metavar='QUERY',
+                    help='watch a Swarm Lab trial, e.g. "seed=1001&drones=12&order=screen&locusts=32" (a lab ▶ link\'s query)')
     ap.add_argument('--autopilot', action='store_true', help='an AI pilot flies (through the input path)')
     ap.add_argument('--invert-pitch', action='store_true', help='invert the controller pitch axis')
     ap.add_argument('--camera', default='cockpit', choices=['cockpit', 'chase'])

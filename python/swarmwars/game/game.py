@@ -58,6 +58,8 @@ class Game:
         self._seed_cursor = self.base_seed  # seed of the next fresh mission; replays, fly-again and study trials don't advance it
         self.world = World(self.base_seed)
         self.world.obstacles = shared_obstacles()
+        self._field = self.world.obstacles
+        self.spectate: Any = None  # the Swarm Lab Trial being watched
         self.input: Input = inp if inp is not None else ScriptedInput()
         self.telemetry = Telemetry(self.world)
         self.difficulty_id = difficulty
@@ -124,6 +126,8 @@ class Game:
         firstWave, swarm, endAfterWave, screenPolicy, policySwitch, policyOrder, …), replay (a Recording)}."""
         opts = self.last_start if opts is None else opts
         replay: Recording | None = opts.get('replay')
+        self.world.obstacles = self._field  # a spectated trial may have run without asteroids
+        self.spectate = None
         if replay is None:
             self.last_start = opts
         w = self.world
@@ -192,6 +196,31 @@ class Game:
         if run.get('wing', 0) > 0:
             self.deploy_wing(run['wing'])
 
+    def start_spectate(self, opts: dict[str, Any]) -> Any:
+        """Watch a Swarm Lab trial (Game.startSpectate): the same deterministic engagement the lab measures, run
+        in this game's world with its AI leader as the player. Step it with self.spectate.step(1); returns it."""
+        from ..research.experiment import Trial
+        if self.scenario is not None:
+            self.scenario.dispose()
+        self.scenario = None
+        self.replay_rec = None
+        self.recording = None
+        self.world.obstacles = self._field
+        trial = Trial(dict(opts), world=self.world)
+        self.spectate = trial
+        self.player = trial.leader
+        self.squad = trial.squad
+        self.player_controller = None
+        self.targeting = Targeting(CONFIG['player']['missiles'])
+        self.stats = {'score': 0, 'kills': 0, 'shots': 0, 'hits': 0}
+        self.run = {'seed': opts.get('seed'), 'spectate': True, 'simVersion': sim_version()['id']}
+        self.views['map'] = False
+        self.mode = 'spectate'
+        self.on_message('SWARM LAB TRIAL', '#79c9ff')
+        self.on_message(f"seed {opts.get('seed')} · {opts.get('drones')} drones · {opts.get('order')} · "
+                        f"{opts.get('comms') or 'ideal'} comms", '#79c9ff')
+        return trial
+
     def to_main_menu(self) -> None:
         """Leave the run for the main menu (Game.toMainMenu): keep the recording as the last one, clear the ships."""
         if self.recording is not None:
@@ -201,6 +230,8 @@ class Game:
         self.scenario = None
         self.squad = None
         self.world.clear_ships()
+        self.world.obstacles = self._field
+        self.spectate = None
         self.player = None
         self.mode = 'menu'
 

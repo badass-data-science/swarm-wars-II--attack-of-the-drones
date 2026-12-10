@@ -370,6 +370,26 @@ class Menus:
                   ('Main menu', a.to_main_menu)]
         self.show(Screen('replay', 'REPLAY ENDED' if ended else 'REPLAY PAUSED', sub, items))
 
+    def spectate_menu(self, ended: bool) -> None:
+        """Watching a Swarm Lab trial: paused, or ended with its outcome."""
+        a = self.app
+        tr = a.game.spectate
+        sub = None
+        if ended and tr is not None:
+            r = tr.result()
+            sub = (f"Outcome: {r['outcome']} · {r['time']:.1f} s · raiders killed {r.get('raidersKilled', '—')} · "
+                   f"drones lost {r.get('dronesLost', '—')}")
+        items: list[tuple[str, Callable[[], None]]] = [] if ended else [('Resume', a.resume)]
+        items += [('Watch this trial again', lambda: a.start_spectate(a.spectate_opts or {})), ('Main menu', a.to_main_menu)]
+
+        def body(cv: Canvas, x: float, y: float, w: float) -> float:
+            o = a.spectate_opts or {}
+            return wrap(cv, 'Trial options: ' + ' · '.join(f'{k}={v}' for k, v in o.items() if not isinstance(v, (dict, list))),
+                        x, y, w, css('#cfe9ff', 0.6), 12) + wrap(
+                cv, 'While watching: throttle up/down = speed · target buttons = camera (chase, orbit, tactical, cockpit) · '
+                    'map and F3 scopes as in a mission.', x, y + 60, w, css('#cfe9ff', 0.45), 11) + 40
+        self.show(Screen('spectate', 'TRIAL ENDED' if ended else 'TRIAL PAUSED', sub, items, body))
+
     def replays(self) -> None:
         """Recent recordings (this front end's and the browser's downloads) to watch."""
         a = self.app

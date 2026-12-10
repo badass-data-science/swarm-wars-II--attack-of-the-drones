@@ -27,7 +27,7 @@ reference until the port is complete and validated.
 | `game/Waves.js`, `research/Telemetry.js`, `research/Study.js` | `game/waves.py`, `research/telemetry.py`, `research/study.py` | identical (telemetry number for number) |
 | `game/FlightSchool.js` (all ten lessons, the ring course and its course frame) | `game/flight_school.py` | identical replays of browser runs |
 | presentation: renderer, cockpit, HUD, input devices, sound, voice, head look, tactical map, scopes, menus, settings, debrief | `frontend/` (Panda3D) | replays browser recordings verified |
-| study mode (briefings, NASA-TLX), spectating lab trials, replay branching, the Swarm Lab page | not yet | |
+| study mode (briefings, NASA-TLX), replay branching, the Swarm Lab page | not yet | |
 
 "Bit-identical" means checked against the JavaScript trace, which covers:
 
@@ -62,7 +62,7 @@ summary (all four special modes checked; `scripts/check.sh` runs one query). Res
 same simulation fingerprint (`research/version.py` computes it from the JavaScript sources and
 the Python CONFIG, whose `JSON.stringify` text matches the JavaScript's byte for byte).
 
-Next: the rest of the Panda3D front end (study mode, spectating), then the Swarm Lab page, so the browser game can retire;
+Next: the rest of the Panda3D front end (study mode, replay branching), then the Swarm Lab page, so the browser game can retire;
 the long-run aim is Python, built on the scientific stack, in place of every line of JavaScript.
 
 ## Playing in a window (Panda3D, trial build)
@@ -73,6 +73,8 @@ scripts/play_py.sh --seed 42            # straight into combat; --wing, --autono
 scripts/play_py.sh --school             # straight into Flight School
 scripts/play_py.sh --autopilot          # an AI pilot flies your ship through the same input path
 scripts/play_py.sh --replay FILE.json   # watch a recording (browser or Python), state hash checked at its end
+scripts/play_py.sh --spectate 'seed=1001&drones=12&order=screen&locusts=32'   # watch a Swarm Lab trial in 3D
+scripts/lab_py.sh --watch "<query>"     # the lab, plus a --spectate command per condition (the lab page's ▶)
 ```
 
 `python/requirements-frontend.txt` adds Panda3D (a C++ engine with a Python API; all of our code is Python).
@@ -109,12 +111,17 @@ and `Game.act`, so runs are recorded and replay exactly; recordings go to `.smok
   under the browser's file names.
 - **Debrief** (`frontend/debrief.py`): the browser's summary table and timelines (hull and shield, G and
   strain, hostiles and drones, wing orders), computed from telemetry with pandas.
+- **Spectating** a Swarm Lab trial: the lab's `Trial` runs in the game's world (`Game.start_spectate`, as the
+  browser's), so what you watch is the trial the lab measures, result for result (`tests/test_lab.py`
+  checks a hosted trial against a headless one and the `--watch` command against the lab's own trial).
+  Throttle up/down sets the speed (0.25–8×); the target buttons cycle chase, orbit, tactical and cockpit
+  cameras; pause opens the trial menu, which shows the outcome at the end.
 - **Head look:** right stick, springing back; the view lags the ship's rotation under G and shakes on hits.
 - **Coordinates:** the simulation keeps +Y up and −Z forward; `frontend/coords.py` converts at the boundary.
 - **Speed:** with 8 drones, raiders and a locust wave, about 1.2 ms of simulation and 0.9 ms of drawing per
   frame on an RTX 2080 SUPER (60 fps needs 16.7 ms); 2–3 frames in 150 s take 14–20 ms.
 
-Not yet: study mode, spectating Swarm Lab trials, taking control in a replay.
+Not yet: study mode, taking control in a replay, the Swarm Lab page.
 
 ## The game in Python (headless)
 

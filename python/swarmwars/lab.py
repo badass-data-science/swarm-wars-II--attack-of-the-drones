@@ -123,6 +123,19 @@ class Lab:
                         out.append({'drones': drones, 'order': order, 'comms': comms, 'sweep': sv})
         return out
 
+    def watch_query(self, c: dict[str, Any]) -> str:
+        """Return the spectate query for a cell's first seed (lab.js watchURL; scripts/play_py.sh --spectate)."""
+        from urllib.parse import urlencode
+        d = self.d
+        q: dict[str, Any] = {'seed': '1001', 'drones': c['drones'], 'order': c['order'], 'comms': c['comms'],
+                             'raiders': d['raiders'], 'locusts': d['locusts'], 'rskill': d['raiderSkill'],
+                             'lskill': d['leaderSkill'], 'maxTime': d['maxTime']}
+        for k, v in self.fixed:
+            q[k] = v
+        if c['sweep'] is not None and d['sweepParam']:
+            q[d['sweepParam']] = c['sweep']
+        return urlencode({k: js_str(v) if isinstance(v, (int, float)) else v for k, v in q.items()})
+
     def trial_opts(self, cell: dict[str, Any], s: int) -> dict[str, Any]:
         """Return the trial options of a cell at seed index s, with ?set= and the sweep value applied."""
         d = self.d
@@ -371,6 +384,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument('--jobs', '-j', type=int, default=None, help='worker processes (default: half the logical CPUs)')
     ap.add_argument('--out', type=Path, default=None, help='write labresult.json, labpaired.json, labtrials.json here')
     ap.add_argument('--quiet', '-q', action='store_true', help='no progress on stderr')
+    ap.add_argument('--watch', action='store_true',
+                    help='also print, per condition, the command that watches its first seed in 3D (the lab page\'s ▶)')
     a = ap.parse_args(argv)
     t0 = time.time()
 
@@ -388,6 +403,10 @@ def main(argv: list[str] | None = None) -> int:
             (a.out / f'{k}.json').write_text(js_json(v), encoding='utf-8')
     for line in summary_lines(out):
         print(line)
+    if a.watch:
+        print('-- watch in 3D (first seed of each condition)')
+        for c in lab.cells():
+            print(f"  scripts/play_py.sh --spectate '{lab.watch_query(c)}'")
     return 0
 
 
