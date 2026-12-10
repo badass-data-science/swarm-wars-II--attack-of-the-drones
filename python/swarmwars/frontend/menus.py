@@ -5,6 +5,7 @@ localStorage)."""
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import textwrap
@@ -17,14 +18,15 @@ from ..config import CONFIG
 from ..swarm.comms import COMMS_MODES
 from ..swarm.squad import AUTONOMY, AUTONOMY_LABEL
 from . import debrief
-from .controls import DUAL_ACTION_BUTTONS, KEYBOARD
+from .controls import AXIS_ACTIONS, BUTTON_ACTIONS, DUAL_ACTION_BUTTONS, KEYBOARD
 from .story import BOOKS, STORY, SUBTITLE, TEASER, TITLE
 from .systems import Canvas, css
 
 Body = Callable[[Canvas, float, float, float], float]  # draws at (x, y) in width w; returns the height used
 
 DEFAULT_SETTINGS: dict[str, Any] = {'difficulty': 'normal', 'wing': 8, 'autonomy': 'adaptive', 'comms': 'ideal',
-                                    'volume': 0.6, 'voice': True, 'bloom': True, 'invertPitch': False}
+                                    'volume': 0.6, 'voice': True, 'bloom': True, 'invertPitch': False,
+                                    'bindings': {}}  # controller profile key → bindings (controls.py)
 
 
 def settings_path() -> Path:
@@ -39,7 +41,7 @@ def load_settings() -> dict[str, Any]:
         saved = json.loads(settings_path().read_text())
     except (OSError, ValueError):
         saved = {}
-    return {**DEFAULT_SETTINGS, **{k: v for k, v in saved.items() if k in DEFAULT_SETTINGS or k == 'nextSeed'}}
+    return copy.deepcopy({**DEFAULT_SETTINGS, **{k: v for k, v in saved.items() if k in DEFAULT_SETTINGS or k == 'nextSeed'}})
 
 
 def save_settings(s: dict[str, Any]) -> None:
@@ -71,6 +73,7 @@ class Screen:
     items: list[tuple[str, Callable[[], None]]]
     body: Body | None = None
     wide: bool = False
+    row_h: float = 36  # button pitch in pixels
     rects: list[tuple[float, float, float, float]] = field(default_factory=list)
 
 
@@ -85,6 +88,9 @@ class Menus:
         self._nav = 0.0
         self._fire_was = True  # ignore a fire button still held when a menu opens
         self.entry: str | None = None  # text being typed (seed), None when not editing
+        self.capture_status = ''
+        self.focus_before_clear = 0
+        self._clear: Callable[[], None] = lambda: None
         app.accept('mouse1', self._click)
         app.accept('keystroke', self._key)
 
@@ -113,6 +119,12 @@ class Menus:
         if sc is None:
             return
         inp = self.app.input
+        if inp.capturing:
+            if inp.escape_down():
+                inp.cancel_capture()
+                self.capture_status = 'Cancelled.'
+            self.draw()
+            return
         if self.entry is None and sc.items:
             y = inp.axes['pitch']  # pull back / arrow down = +1 = down the list
             down = y > 0.6 or 'squadDefend' in pressed
@@ -157,7 +169,7 @@ class Menus:
     def _click(self) -> None:
         """Mouse click: pick the button under the pointer."""
         pos = self._mouse()
-        if self.screen is None or pos is None or self.entry is not None:
+        if self.screen is None or pos is None or self.entry is not None or self.app.input.capturing:
             return
         for i, (x, y, w, h) in enumerate(self.screen.rects):
             if x <= pos[0] <= x + w and y <= pos[1] <= y + h:
@@ -166,8 +178,12 @@ class Menus:
                 return
 
     def _key(self, ch: str) -> None:
-        """Typed characters while editing the seed: digits, Backspace, Enter (apply), Escape (cancel)."""
+        """Typed characters while editing the seed: digits, Backspace, Enter (apply), Escape (cancel); on the
+        bindings screen Delete or Backspace clears the focused row."""
         if self.entry is None:
+            if self.screen is not None and self.screen.name == 'bindings' and ch in ('\b', '\x7f') and not self.app.input.capturing:
+                self.focus_before_clear = self.focus
+                self._clear()
             return
         if ch.isdigit() and len(self.entry) < 10:
             self.entry += ch
@@ -204,8 +220,9 @@ class Menus:
         sc.rects = []
         mouse = self._mouse()
         by = y + 6
+        bh = sc.row_h - 6
         for i, (label, _) in enumerate(sc.items):
-            r = (px + 30, by, bw, 30)
+            r = (px + 30, by, bw, bh)
             hover = mouse is not None and r[0] <= mouse[0] <= r[0] + r[2] and r[1] <= mouse[1] <= r[1] + r[3]
             if hover and not (self.app.input.axes['pitch'] and abs(self.app.input.axes['pitch']) > 0.6):
                 self.focus = i
@@ -215,9 +232,9 @@ class Menus:
             text = label
             if self.entry is not None and label.startswith('Next mission seed'):
                 text = f'Next mission seed: {self.entry}▌  (Enter to set, Esc to cancel)'
-            cv.text(text, px + 42, by + 15, css('#e8fff5') if on else css('#cfe9ff', 0.85), 14)
+            cv.text(text, px + 42, by + bh / 2, css('#e8fff5') if on else css('#cfe9ff', 0.85), 14 if bh >= 26 else 12)
             sc.rects.append(r)
-            by += 36
+            by += sc.row_h
         bottom = by
         if sc.body is not None:
             if sc.wide:
@@ -391,6 +408,7 @@ class Menus:
             (f"Voice warnings & wing radio: {'on' if s['voice'] else 'off'}", toggle('voice')),
             (f"Bloom: {'on' if s['bloom'] else 'off'}", toggle('bloom')),
             (f"Invert stick pitch: {'yes' if s['invertPitch'] else 'no'}", toggle('invertPitch')),
+            ('Controller bindings…', lambda: self.bindings(back)),
             ('Back', self.pause if back == 'pause' else self.main)]
 
         def body(cv: Canvas, x: float, y: float, w: float) -> float:
@@ -424,8 +442,7 @@ class Menus:
                 cv.text(pad, x + 220, y2 + 6, css('#e8fff5'), 12)
                 cv.text(keys, x + 480, y2 + 6, css('#cfe9ff', 0.8), 12)
                 y2 += 17
-            cv.text('Rebinding buttons is not in the Python front end yet.', x, y2 + 10, css('#ffc04d', 0.7), 11)
-            return y2 - y + 20
+            return y2 - y
         self.show(Screen('controls', 'SETTINGS & CONTROLS', None, items, body, wide=True), self.focus if self.screen and self.screen.name == 'controls' else 0)
 
     def _refresh_controls(self, back: str) -> None:
@@ -435,10 +452,105 @@ class Menus:
         self.focus = f
 
 
+    def bindings(self, back: str, focus: int = 0) -> None:
+        """Controller bindings: pick a row, then press the button (or move the stick the way asked) to bind it."""
+        a = self.app
+        inp = a.input
+        b = inp.bindings
+        items: list[tuple[str, Callable[[], None]]] = []
+
+        def capture(group: str, action: str, label: str, how: str) -> Callable[[], None]:
+            def go() -> None:
+                f = self.focus
+                self.capture_status = f'{label}: {how}…  (Esc to cancel)'
+
+                def done(binding: Any) -> None:
+                    self.capture_status = f'{label} → {inp.binding_label(binding)}' if binding else 'No controller connected.'
+                    self.bindings(back, f)
+                inp.start_capture(group, action, done)
+            return go
+
+        for action, label, how in AXIS_ACTIONS:
+            items.append((f"{label:<24}{inp.binding_label(b['axes'].get(action))}", capture('axes', action, label, how)))
+        for action, label in BUTTON_ACTIONS:
+            items.append((f"{label:<24}{inp.binding_label(b['buttons'].get(action))}",
+                          capture('buttons', action, label, 'press the button')))
+        dz = (b['axes'].get('pitch') or {}).get('deadzone', 0.08)
+
+        def deadzone() -> None:
+            nxt = round(dz + 0.04, 2) if dz < 0.19 else 0.04
+            for k in ('pitch', 'roll'):
+                if b['axes'].get(k):
+                    inp.set_binding('axes', k, {**b['axes'][k], 'deadzone': nxt})
+            self.capture_status = f'Stick deadzone {round(nxt * 100)}%'
+            self.bindings(back, self.focus)
+
+        def clear() -> None:
+            i = self.focus_before_clear
+            if i < len(AXIS_ACTIONS):
+                inp.set_binding('axes', AXIS_ACTIONS[i][0], None)
+            elif i < len(AXIS_ACTIONS) + len(BUTTON_ACTIONS):
+                inp.set_binding('buttons', BUTTON_ACTIONS[i - len(AXIS_ACTIONS)][0], None)
+            self.bindings(back, i)
+
+        def reset() -> None:
+            inp.reset_bindings()
+            self.capture_status = 'Bindings reset to the defaults for this controller.'
+            self.bindings(back, self.focus)
+
+        items += [(f'Stick deadzone: {round(dz * 100)}%  (change)', deadzone), ('Reset to defaults', reset),
+                  ('Back', lambda: self._leave_bindings(back))]
+
+        def body(cv: Canvas, x: float, y: float, w: float) -> float:
+            dim = css('#cfe9ff', 0.6)
+            h = wrap(cv, inp.status, x, y, w, dim, 12)
+            if inp.device is None:
+                h += wrap(cv, 'No controller connected: plug one in to bind it. The keyboard keys are fixed (see the '
+                              'Settings & controls screen).', x, y + h + 8, w, css('#ffc04d'), 13) + 8
+                return h
+            h += wrap(cv, 'Pick an action, then press the button for it, or move the stick the way asked (that sets '
+                          'its direction). Bindings are saved per controller. The keyboard keys are fixed.',
+                      x, y + h + 8, w, dim, 12) + 8
+            if self.capture_status:
+                h += wrap(cv, self.capture_status, x, y + h + 12, w, css('#ffc04d') if inp.capturing else css('#7dffc4'), 15) + 12
+            d = inp.device
+            ax = inp.axes
+            y2 = y + h + 20
+            cv.text('LIVE', x, y2, css('#79c9ff'), 12)
+            for i, axis in enumerate(d.axes):
+                cx = x + (i % 2) * w / 2
+                yy = y2 + 16 + (i // 2) * 18
+                tw = w / 2 - 70
+                cv.text(f'axis {i}', cx, yy + 6, dim, 11)
+                cv.rect(cx + 50, yy, tw, 12, css('#7dffc4', 0.3))
+                v = max(-1.0, min(1.0, axis.value))
+                cv.fill_rect(cx + 50 + tw / 2 + min(0.0, v) * tw / 2, yy + 1, abs(v) * tw / 2, 10, css('#7dffc4'))
+            y2 += 16 + ((len(d.axes) + 1) // 2) * 18 + 8
+            held = [inp.binding_label({'button': i}, long=False) for i, bt in enumerate(d.buttons) if bt.pressed]
+            cv.text(f"held: {', '.join(held) or '—'}", x, y2, dim, 12)
+            cv.text(f"→ pitch {ax['pitch']:+.2f}  roll {ax['roll']:+.2f}  look {ax['lookX']:+.2f},{ax['lookY']:+.2f}",
+                    x, y2 + 20, css('#7dffc4'), 12)
+            cv.text('Delete / Backspace on a row clears it.', x, y2 + 44, dim, 11)
+            return y2 + 56 - y
+        self.focus_before_clear = 0
+        self._clear = clear
+        self.show(Screen('bindings', 'CONTROLLER BINDINGS', None, items, body, wide=True, row_h=27), focus)
+
+    def _leave_bindings(self, back: str) -> None:
+        """Back to Settings & controls."""
+        self.app.input.cancel_capture()
+        self.capture_status = ''
+        self.controls(back)
+
 def reference_rows(app: Any) -> list[tuple[str, str, str]]:
     """Return (action, controller, keyboard) rows for the controls reference."""
-    da = DUAL_ACTION_BUTTONS
-    b = lambda name: str(da[name] + 1)  # noqa: E731  (printed numbers are index + 1)
+    inp = app.input
+
+    def b(name: str) -> str:
+        """The bound control's short name (the Dual Action's printed number when no controller is connected)."""
+        if inp.device is None:
+            return str(DUAL_ACTION_BUTTONS[name] + 1) if name in DUAL_ACTION_BUTTONS else '—'
+        return (inp.label(name, long=False) or '—').replace('button ', '')
     k = lambda name: ' / '.join(x.replace('arrow_', '').upper() if len(x) > 1 else x.upper() for x in KEYBOARD.get(name, []))  # noqa: E731
     return [
         ('Pitch / roll', 'left stick', 'arrows (↑ = nose down), Q / E roll'),
@@ -449,7 +561,7 @@ def reference_rows(app: Any) -> list[tuple[str, str, str]]:
         ('Afterburner', b('boost'), 'SHIFT / TAB'),
         ('Head look', 'right stick', '—'),
         ('Flight assist on/off', b('toggleAssist'), k('toggleAssist')),
-        ('Wing orders', 'D-pad ↑ atk ↓ def ← form → recall', 'keys 1–4'),
+        ('Wing orders', ' · '.join(b(x) for x in ('squadAttack', 'squadDefend', 'squadFormUp', 'squadRecall')), 'keys 1–4'),
         ('Tactical map', b('toggleMap'), 'M (F3: scopes)'),
         ('Pause / menu', b('pause'), 'ESC / P'),
         ('Camera · diagnostics', '—', 'F1 · F2'),

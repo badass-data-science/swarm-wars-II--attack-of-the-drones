@@ -27,7 +27,7 @@ reference until the port is complete and validated.
 | `game/Waves.js`, `research/Telemetry.js`, `research/Study.js` | `game/waves.py`, `research/telemetry.py`, `research/study.py` | identical (telemetry number for number) |
 | `game/FlightSchool.js` (all ten lessons, the ring course and its course frame) | `game/flight_school.py` | identical replays of browser runs |
 | presentation: renderer, cockpit, HUD, input devices, sound, voice, head look, tactical map, scopes, menus, settings, debrief | `frontend/` (Panda3D) | replays browser recordings verified |
-| button rebinding, study mode (briefings, NASA-TLX), spectating lab trials, replay branching, the Swarm Lab page | not yet | |
+| study mode (briefings, NASA-TLX), spectating lab trials, replay branching, the Swarm Lab page | not yet | |
 
 "Bit-identical" means checked against the JavaScript trace, which covers:
 
@@ -62,7 +62,7 @@ summary (all four special modes checked; `scripts/check.sh` runs one query). Res
 same simulation fingerprint (`research/version.py` computes it from the JavaScript sources and
 the Python CONFIG, whose `JSON.stringify` text matches the JavaScript's byte for byte).
 
-Next: the rest of the Panda3D front end (rebinding, study mode, spectating), then the Swarm Lab page, so the browser game can retire;
+Next: the rest of the Panda3D front end (study mode, spectating), then the Swarm Lab page, so the browser game can retire;
 the long-run aim is Python, built on the scientific stack, in place of every line of JavaScript.
 
 ## Playing in a window (Panda3D, trial build)
@@ -102,7 +102,9 @@ and `Game.act`, so runs are recorded and replay exactly; recordings go to `.smok
 - **Menus** (`frontend/menus.py`): splash, main menu (briefing, Flight School, combat, difficulty, wing size,
   autonomy, comms, next seed, recent replays), pause, game over, replay ended, and settings & controls
   (volume, voice, bloom, stick pitch inversion, live input, controls reference). The stick, D-pad, arrows or
-  mouse move the focus; fire, Enter or a click picks; the pause button goes back. Settings are saved in
+  mouse move the focus; fire, Enter or a click picks; the pause button goes back. **Controller bindings**
+  (Settings & controls → Controller bindings…): pick an action, then press its button or move the stick the way
+  asked (which sets the axis direction); Delete clears; stick deadzone; reset to defaults. Saved per controller. Settings are saved in
   `~/.config/swarm-wars-ii/settings.json`; command-line options override them. Exports go to `~/Downloads`
   under the browser's file names.
 - **Debrief** (`frontend/debrief.py`): the browser's summary table and timelines (hull and shield, G and
@@ -112,7 +114,7 @@ and `Game.act`, so runs are recorded and replay exactly; recordings go to `.smok
 - **Speed:** with 8 drones, raiders and a locust wave, about 1.2 ms of simulation and 0.9 ms of drawing per
   frame on an RTX 2080 SUPER (60 fps needs 16.7 ms); 2–3 frames in 150 s take 14–20 ms.
 
-Not yet: button rebinding, study mode, spectating Swarm Lab trials, taking control in a replay.
+Not yet: study mode, spectating Swarm Lab trials, taking control in a replay.
 
 ## The game in Python (headless)
 

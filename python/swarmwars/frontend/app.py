@@ -16,6 +16,7 @@ Esc pause (Q quits while paused), Enter fly again after a run ends.
 from __future__ import annotations
 
 import argparse
+import copy
 import gc
 import json
 import math
@@ -153,7 +154,7 @@ class SwarmWarsApp(ShowBase):
         # Saved settings (not for offscreen runs, which must not depend on this machine's choices), then the
         # command line on top.
         self.persist = not args.offscreen
-        self.settings = load_settings() if self.persist else dict(DEFAULT_SETTINGS)
+        self.settings = load_settings() if self.persist else copy.deepcopy(DEFAULT_SETTINGS)
         for key, val in (('wing', args.wing), ('autonomy', args.autonomy), ('comms', args.comms), ('difficulty', args.difficulty)):
             if val is not None:
                 self.settings[key] = val
@@ -163,7 +164,8 @@ class SwarmWarsApp(ShowBase):
             self.settings['bloom'] = False
         if args.no_voice:
             self.settings['voice'] = False
-        self.input = DeviceInput(self, invert_pitch=self.settings['invertPitch'])
+        self.input = DeviceInput(self, invert_pitch=self.settings['invertPitch'], store=self.settings['bindings'],
+                                 on_change=lambda: self._save_settings())
         st = self.settings
         self.game = FrontGame(seed=args.seed if args.seed is not None else int(time.time()) & 0x7FFFFFFF,
                               inp=self.input, difficulty=st['difficulty'],

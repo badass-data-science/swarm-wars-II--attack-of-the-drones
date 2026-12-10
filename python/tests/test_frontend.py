@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import importlib.util
 import unittest
+from typing import Any
 
 import numpy as np
 
@@ -145,6 +146,65 @@ class TestControls(unittest.TestCase):
                     del os.environ['XDG_CONFIG_HOME']
                 else:
                     os.environ['XDG_CONFIG_HOME'] = old
+
+    def test_bindings_and_capture(self) -> None:
+        """Defaults per controller, capture of a button and of an axis (direction sets inversion), saving, reset."""
+        from types import SimpleNamespace as NS
+
+        from panda3d.core import InputDevice
+
+        from swarmwars.frontend.controls import DeviceInput, default_bindings, profile_key
+
+        def device(dual: bool) -> NS:
+            names = (['trigger'] + [f'joystick{i}' for i in range(2, 13)] + ['hat_left', 'hat_right', 'hat_up', 'hat_down']
+                     if dual else ['face_a', 'face_b', 'face_x', 'face_y', 'lshoulder', 'rshoulder', 'back', 'start',
+                                   'lstick', 'rstick', 'dpad_up', 'dpad_down', 'dpad_left', 'dpad_right'])
+            axes = ['roll', 'pitch', 'throttle', 'yaw', 'none', 'none'] if dual else \
+                ['left_x', 'left_y', 'right_x', 'right_y', 'left_trigger', 'right_trigger']
+            return NS(name='pad', vendor_id=0x046D if dual else 0x045E, product_id=0xC216 if dual else 0x028E,
+                      device_class=InputDevice.DeviceClass.flight_stick if dual else InputDevice.DeviceClass.gamepad,
+                      buttons=[NS(handle=n, pressed=False) for n in names],
+                      axes=[NS(value=0.0, axis=NS(name=n)) for n in axes])
+
+        dual, pad = device(True), device(False)
+        d = default_bindings(dual)
+        self.assertEqual(d['buttons']['fire'], {'button': 1})
+        self.assertEqual(d['buttons']['squadAttack'], {'button': 14})  # hat_up
+        g = default_bindings(pad)
+        self.assertEqual((g['axes']['pitch'] or {}).get('invert'), True)
+        self.assertEqual(g['buttons']['throttleUp'], {'axis': 5, 'dir': 1})
+        self.assertEqual(g['buttons']['squadRecall'], {'button': 13})
+
+        saves = []
+        store: dict = {}
+        base = NS(devices=NS(get_devices=lambda: [dual]), accept=lambda *a: None, attach_input_device=lambda d: None,
+                  detach_input_device=lambda d: None, mouseWatcherNode=None)
+        inp = DeviceInput(base, store=store, on_change=lambda: saves.append(1))
+        self.assertEqual(inp.label('fire', long=False), 'button 2')
+        self.assertEqual(inp.label('squadAttack'), 'D-pad up')
+        got: list[Any] = []
+        inp.start_capture('buttons', 'fire', got.append)
+        for _ in range(3):
+            inp.poll()
+        dual.buttons[6].pressed = True
+        inp.poll()
+        self.assertEqual(got, [{'button': 6}])
+        self.assertEqual(store[profile_key(dual)]['buttons']['fire'], {'button': 6})
+        dual.buttons[6].pressed = False
+        inp.start_capture('axes', 'pitch', got.append)
+        for _ in range(3):
+            inp.poll()
+        dual.axes[3].value = -0.9  # pulled back reads negative on this axis → inverted
+        inp.poll()
+        self.assertEqual((got[-1]['axis'], got[-1]['invert']), (3, True))
+        inp.poll()
+        self.assertGreater(inp.axes['pitch'], 0.8)  # pulled back = nose up
+        inp.set_binding('buttons', 'missile', None)
+        self.assertIsNone(inp.label('missile'))
+        inp.reset_bindings()
+        self.assertNotIn(profile_key(dual), store)
+        self.assertEqual(inp.bindings['buttons']['fire'], {'button': 1})
+        self.assertEqual(len(saves), 4)
 
     def test_shape_axis(self) -> None:
         """Deadzone removed and rescaled, expo blend, inversion, clamping."""
