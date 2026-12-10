@@ -575,19 +575,52 @@ export function goldenRuns(game) {
       game.simStep(1 / 60);
     }
     clear();
-    const live = game.runResult('golden');
-    const recording = JSON.parse(JSON.stringify(rec));
-    const same = game.counterfactualReplay(recording);
-    const tel = game.telemetry.toJSON();
-    const telemetry = { meta: { ...tel.meta, createdAt: undefined }, actions: tel.actions, snapshots: tel.snapshots.filter((_, k) => k % 10 === 0), events: tel.events };
-    /** @type {any} */
-    const row = { name: R.name, recording, live, replayPlayerId: game.player.id, same, telemetry };
-    if (R.variants) {
-      row.drop = game.counterfactualReplay(recording, { dropSquad: true });
-      row.hold5 = game.counterfactualReplay(recording, { hold: 5 });
+    out.push(goldenRecord(game, R.name, R.variants));
+  }
+  // Flight School: the autopilot student's whole course, then a run that flies out of the training area at full
+  // throttle and skips to the ring course, which is then laid out back toward the area (FlightSchool._courseFrame).
+  const lessons = school(game);
+  out.push({ ...goldenRecord(game, 'school-student', false), lessonsPassed: lessons.map((l) => l.ok) });
+  game.startGame({ scenario: 'school' });
+  {
+    const sc = game.scenario, c = emptyControls();
+    let turned = null;
+    for (let i = 0; i < 60 * 70; i++) {
+      clear();
+      if (i < 60 * 16) { dn.throttleUp = true; ax.pitch = i < 120 ? 0.3 : 0; }
+      else if (sc.data.waypoint) {
+        steerToward(game.player, sc.data.waypoint, c, 2.5); ax.pitch = c.pitch; ax.yaw = c.yaw; ax.roll = c.roll;
+        dn.throttleDown = game.player.controls.throttle > 0.5; dn.throttleUp = game.player.controls.throttle < 0.45;
+      }
+      if (i >= 60 * 16 && i < 60 * 16 + 4) game._act('skipLesson');
+      game.simStep(1 / 60);
+      if (i === 60 * 16 + 4) turned = { lesson: sc.lesson.title, courseTurned: !!sc.data.courseTurned };
     }
-    out.push(JSON.parse(JSON.stringify(row)));
+    clear();
+    out.push({ ...goldenRecord(game, 'school-turned-course', false), turned, gatesPassed: sc.lessonIndex > 4 ? 6 : sc.data.gi });
   }
   game.mode = 'menu';
   return { runs: out, simVersion: game.run && game.run.simVersion };
+}
+
+/**
+ * Close the current run's recording (at the current tick if it has not ended) and return the golden row: the
+ * recording, the live run result, and its re-simulations (unchanged with telemetry, and optionally without wing
+ * orders and with every order held 5 s).
+ */
+function goldenRecord(game, name, variants) {
+  const rec = game.recording, w = game.world;
+  if (rec.endTick === null) { rec.endTick = w.tick; rec.endHash = stateHash(w); }
+  const live = game.runResult('golden');
+  const recording = JSON.parse(JSON.stringify(rec));
+  const same = game.counterfactualReplay(recording);
+  const tel = game.telemetry.toJSON();
+  const telemetry = { meta: { ...tel.meta, createdAt: undefined }, actions: tel.actions, snapshots: tel.snapshots.filter((_, k) => k % 10 === 0), events: tel.events };
+  /** @type {any} */
+  const row = { name, recording, live, replayPlayerId: game.player.id, same, telemetry };
+  if (variants) {
+    row.drop = game.counterfactualReplay(recording, { dropSquad: true });
+    row.hold5 = game.counterfactualReplay(recording, { hold: 5 });
+  }
+  return JSON.parse(JSON.stringify(row));
 }

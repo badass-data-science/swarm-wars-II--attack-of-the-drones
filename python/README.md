@@ -25,7 +25,7 @@ reference until the port is complete and validated.
 | `research/Replay.js`, `research/version.js`, the asteroid field | `research/replay.py`, `version.py`, `world/environment.py` | identical |
 | `game/Game.js`, simulation side (runs, pilot actions, `simStep`, scoring, run results, replays, counterfactual replays, study trials) | `game/game.py` (headless `Game`) | identical replays of browser runs |
 | `game/Waves.js`, `research/Telemetry.js`, `research/Study.js` | `game/waves.py`, `research/telemetry.py`, `research/study.py` | identical (telemetry number for number) |
-| `game/FlightSchool.js` | not yet | |
+| `game/FlightSchool.js` (all ten lessons, the ring course and its course frame) | `game/flight_school.py` | identical replays of browser runs |
 | presentation: renderer, cockpit, HUD, audio, input devices, menus, the Swarm Lab page | not yet (needs a Python front end) | |
 
 "Bit-identical" means checked against the JavaScript trace, which covers:
@@ -46,10 +46,12 @@ reference until the port is complete and validated.
   models), plus an open-loop replay and counterfactual branches: the full `result()` JSON is
   byte-identical.
 
-- five combat runs flown in the real game (`scripts/golden_runs.sh`, the `goldenRuns` devtest): an AI pilot
+- seven runs flown in the real game (`scripts/golden_runs.sh`, the `goldenRuns` devtest): an AI pilot
   or a scripted stick through the input layer, scripted pilot actions, every difficulty preset, 0–12 drones,
   every automation level, degraded and contested comms, staggered multi-axis swarms, end-after-wave, screen
-  policies with mid-fight switching, the time limit and the pilot's death. Python replays each recording
+  policies with mid-fight switching, the time limit and the pilot's death; and Flight School twice: the
+  autopilot student's whole course (all ten lessons passed) and a run that leaves the training area, so the
+  ring course is laid out back toward it, then flies all six gates. Python replays each recording
   (unchanged, without wing orders, every order held 5 s) and matches the end-state hash, every run-result
   field and every telemetry snapshot and event.
 
@@ -59,7 +61,7 @@ summary (all four special modes checked; `scripts/check.sh` runs one query). Res
 same simulation fingerprint (`research/version.py` computes it from the JavaScript sources and
 the Python CONFIG, whose `JSON.stringify` text matches the JavaScript's byte for byte).
 
-Next: Flight School, then a Python front end (window, input, HUD, audio) so the browser game can retire;
+Next: the Python front end, in Panda3D (window, input, cockpit, HUD, audio), so the browser game can retire;
 the long-run aim is Python, built on the scientific stack, in place of every line of JavaScript.
 
 ## The game in Python (headless)
@@ -84,7 +86,8 @@ Game().replay(Recording.from_json(json.load(open('starfighter-replay-….json'))
 
 Recordings, telemetry files and study bundles are the browser's formats, so a replay exported from the
 browser plays in Python and the other way round. `start_study(participant, protocol)` and
-`start_study_trial()` run the study protocols; one difference from the browser: a trial in which the pilot
+`start_study_trial()` run the study protocols, and `start_game({'scenario': 'school'})` runs Flight School
+(lesson text through `hud_info()`; a front end supplies control names by overriding `action_label`); one difference from the browser: a trial in which the pilot
 dies ends on that tick, where the browser lets the aftermath run 2.5 s of wall-clock time first.
 
 ## The Swarm Lab in Python

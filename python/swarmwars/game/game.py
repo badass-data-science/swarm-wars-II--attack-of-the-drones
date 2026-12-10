@@ -32,6 +32,7 @@ from ..swarm.flock import Flock
 from ..swarm.squad import Squad
 from ..world.environment import shared_obstacles
 from .factory import create_drone, create_locust, create_raider
+from .flight_school import FlightSchool
 from .waves import Waves
 
 NATO = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel', 'India', 'Juliet', 'Kilo', 'Lima']
@@ -46,7 +47,7 @@ def _fx(x: float, d: int) -> float:
 
 
 class Game:
-    """Runs, recordings, replays and the fixed-step simulation of the combat game. `mode` is 'menu', 'playing',
+    """Runs, recordings, replays and the fixed-step simulation of the game (combat and Flight School). `mode` is 'menu', 'playing',
     'dead' (the player was destroyed or the time ran out), 'replay' or 'studyBreak'."""
 
     def __init__(self, seed: int | None = None, inp: Input | None = None, difficulty: str = 'normal',
@@ -102,6 +103,19 @@ class Game:
         """Choose the seed of the next mission; later missions continue from it (n + 1, n + 2, …)."""
         self._seed_cursor = u32(n)
 
+    # Names of bound controls for lesson texts (input/labels.js in the browser); a front end overrides these.
+    def action_label(self, action: str, long: bool = True) -> str | None:
+        """Return the name of the control bound to an action on the connected device, or None."""
+        return None
+
+    def axis_label(self, axis: str) -> str | None:
+        """Return the name of the stick axis bound to an axis action, or None."""
+        return None
+
+    def pad_style(self, gp: Any) -> str | None:
+        """Return the connected gamepad's style ('dualAction', 'xbox', …), or None."""
+        return None
+
     # ------------------------------------------------------------------ runs
     def start_game(self, opts: dict[str, Any] | None = None) -> None:
         """Start a run: opts {scenario 'combat', wing, overrides (seed, difficulty, autonomy, comms, timeLimit,
@@ -129,8 +143,6 @@ class Game:
             }
             if 'seed' not in overrides:
                 self._seed_cursor = u32(self._seed_cursor + 1)
-        if run.get('scenario') == 'school':
-            raise NotImplementedError('Flight School is not ported to Python yet')
         self._run_ended = False
         self._end_hash_pending = False
         self.run = run
@@ -141,9 +153,10 @@ class Game:
                               **({'replayOf': replay.header.get('createdAt')} if replay is not None else {}),
                               'pageSimVersion': sim_version()['id']})
         self.stats = {'score': 0, 'kills': 0, 'shots': 0, 'hits': 0}
-        diff = CONFIG['difficulty'].get(run.get('difficulty')) or self.difficulty
+        school = run.get('scenario') == 'school'
+        diff = CONFIG['difficulty']['trainee'] if school else CONFIG['difficulty'].get(run.get('difficulty')) or self.difficulty
         self.telemetry.meta['scenario'] = run['scenario']
-        self.telemetry.meta['difficulty'] = run.get('difficulty')
+        self.telemetry.meta['difficulty'] = 'school' if school else run.get('difficulty')
 
         self.replay_rec = replay
         self.recording = None if replay is not None else Recording(run)
@@ -156,7 +169,7 @@ class Game:
             assert self.recording is not None
             pc = RecordingController(live, self.recording)
         player = Ship(world=w, team='blue', kind='player', name='You', stats=CONFIG['player'], controller=pc,
-                      pilot={**CONFIG['pilot'], 'tolerance': diff['pilotTolerance']})
+                      pilot={**CONFIG['pilot'], 'tolerance': CONFIG['pilot']['tolerance'] if school else diff['pilotTolerance']})
         player.shield_regen *= diff['playerShieldRegen']
         player.object.position.set(0, 0, 800)
         player.lasers = LaserCannons(CONFIG['player']['lasers'])  # type: ignore[attr-defined]
@@ -171,7 +184,7 @@ class Game:
         self._verified = False
         self.replay_verified = None
         self.views['map'] = False
-        self.scenario = Waves(self, diff)
+        self.scenario = FlightSchool(self) if school else Waves(self, diff)
         self.scenario.start()
         self.squad = None
         if run.get('wing', 0) > 0:

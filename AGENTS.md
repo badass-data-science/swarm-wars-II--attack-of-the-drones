@@ -131,7 +131,7 @@ ui/Menus             DOM menus and the controls/calibration screen
 - **Change a ported JS module, change the Python too.** `scripts/check.sh` records a fresh
   JavaScript trace (`scripts/trace.sh`, `tests/trace/trace.js`) and fails if the Python no longer
   matches. Then re-run `scripts/trace.sh` to update `python/tests/golden/`. The game layer (the simulation side of
-  `Game.js`, `Waves.js`, `Telemetry.js`, `Replay.js`, `Study.js`) is checked the same way with browser runs
+  `Game.js`, `Waves.js`, `FlightSchool.js`, `Telemetry.js`, `Replay.js`, `Study.js`) is checked the same way with browser runs
   (`scripts/golden_runs.sh`, devtest `goldenRuns`, `python/tests/test_game.py`).
 - Port operation for operation: same order of arithmetic, Three.js formulas from `core/vec.py`,
   `core/jsnum.py` for integer bit operations, `Math.round` and `toFixed`. Extend

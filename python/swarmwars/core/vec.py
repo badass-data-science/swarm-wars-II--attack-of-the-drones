@@ -285,6 +285,58 @@ class Quat:
         self.w = c1 * c2 * c3 + s1 * s2 * s3
         return self
 
+    def identity(self) -> Quat:
+        """Set to the identity rotation; returns self."""
+        self.x, self.y, self.z, self.w = 0.0, 0.0, 0.0, 1.0
+        return self
+
+    def set_from_look_at(self, eye: Vec3, target: Vec3, up: Vec3) -> Quat:
+        """Set to the rotation whose −Z axis points from eye to target (Three.js Matrix4.lookAt followed by
+        Quaternion.setFromRotationMatrix); returns self."""
+        z = Vec3().sub_vectors(eye, target)
+        if z.length_sq() == 0:
+            z.z = 1
+        z.normalize()
+        x = Vec3().cross_vectors(up, z)
+        if x.length_sq() == 0:
+            if abs(up.z) == 1:
+                z.x += 0.0001
+            else:
+                z.z += 0.0001
+            z.normalize()
+            x.cross_vectors(up, z)
+        x.normalize()
+        y = Vec3().cross_vectors(z, x)
+        m11, m12, m13 = x.x, y.x, z.x
+        m21, m22, m23 = x.y, y.y, z.y
+        m31, m32, m33 = x.z, y.z, z.z
+        trace = m11 + m22 + m33
+        if trace > 0:
+            s = 0.5 / math.sqrt(trace + 1.0)
+            self.w = 0.25 / s
+            self.x = (m32 - m23) * s
+            self.y = (m13 - m31) * s
+            self.z = (m21 - m12) * s
+        elif m11 > m22 and m11 > m33:
+            s = 2.0 * math.sqrt(1.0 + m11 - m22 - m33)
+            self.w = (m32 - m23) / s
+            self.x = 0.25 * s
+            self.y = (m12 + m21) / s
+            self.z = (m13 + m31) / s
+        elif m22 > m33:
+            s = 2.0 * math.sqrt(1.0 + m22 - m11 - m33)
+            self.w = (m13 - m31) / s
+            self.x = (m12 + m21) / s
+            self.y = 0.25 * s
+            self.z = (m23 + m32) / s
+        else:
+            s = 2.0 * math.sqrt(1.0 + m33 - m11 - m22)
+            self.w = (m21 - m12) / s
+            self.x = (m13 + m31) / s
+            self.y = (m23 + m32) / s
+            self.z = 0.25 * s
+        return self
+
     def set_from_unit_vectors(self, v_from: Vec3, v_to: Vec3) -> Quat:
         """Set to the shortest rotation taking unit vector v_from to unit vector v_to; returns self."""
         r = v_from.dot(v_to) + 1

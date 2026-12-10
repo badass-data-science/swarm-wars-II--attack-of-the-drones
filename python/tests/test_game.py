@@ -61,7 +61,7 @@ class TestGoldenRuns(unittest.TestCase):
     """Browser recordings replay identically in Python."""
 
     def test_runs(self) -> None:
-        """Every run: hash verified, results and telemetry identical to the browser's."""
+        """Every run (combat and Flight School): hash verified, results and telemetry identical to the browser's."""
         d = load_runs()
         self.assertEqual(d['simVersion'], sim_version()['id'], 'golden runs recorded by another simulation version')
         with ProcessPoolExecutor(max_workers=min(len(d['runs']), os.cpu_count() or 1)) as ex:
@@ -144,6 +144,42 @@ class TestPythonRuns(unittest.TestCase):
         self.assertTrue(all(t['tlx']['raw'] == 40 and t['droneValue'] == 15 for t in b['trials']))
         self.assertTrue(all(t['result']['reason'] in ('time', 'destroyed') for t in b['trials']))
         self.assertIs(Game(seed=1).replay(Recording.from_json(b['trials'][1]['replay'])), True)
+
+    def test_flight_school(self) -> None:
+        """Flight School in Python: lessons in order, the ring course turned back into the training area when the
+        student is far out, the wing lesson's drones, and a replay that verifies."""
+        from swarmwars.game.flight_school import START
+
+        g = Game(seed=3)
+        g.start_game({'scenario': 'school'})
+        sc = g.scenario
+        self.assertEqual(g.run['wing'], 0)
+        self.assertEqual([lesson.title for lesson in sc.lessons][:5], ['Throttle', 'Pitch', 'Roll', 'Rudder (yaw)', 'Gates'])
+        inp: Any = g.input
+        for i in range(60 * 16):  # full throttle away from the start
+            inp.down['throttleUp'] = True
+            g.sim_step(1 / 60)
+        far = g.player.position.distance_to(START)
+        self.assertGreater(far, 2000)
+        for _ in range(4):
+            g.act('skipLesson')
+        self.assertEqual(sc.lesson.title, 'Gates')
+        self.assertTrue(sc.data['courseTurned'])
+        self.assertTrue(all(gt['pos'].distance_to(START) <= max(4600, far) + 1e-6 for gt in sc.gates))
+        self.assertEqual(len(sc.hud_info()['lines']), 4)  # with the "course turned" line
+        for _ in range(4):  # → the wing lesson
+            g.act('skipLesson')
+        self.assertEqual(sc.lesson.title, 'Commanding your drone wing')
+        self.assertEqual(len(g.squad.alive), 4)
+        g.act('toggleMap')
+        g.act('squadFormUp')
+        g.sim_step(1 / 60)  # the lesson checks one step per tick: map open, then FORM UP
+        g.sim_step(1 / 60)
+        self.assertEqual(sc.data['step'], 2)
+        rec = g.recording
+        assert rec is not None
+        rec.end_tick, rec.end_hash = g.world.tick, state_hash(g.world)
+        self.assertIs(Game(seed=8).replay(Recording.from_json(json.loads(js_json(rec.to_json())))), True)
 
     def test_revealed_switch_overrides(self) -> None:
         """Revealed protocol with switching: chosen policy and per-participant policy order reach the run."""

@@ -119,7 +119,9 @@ class Telemetry:
                 'c': [_r(c.pitch), _r(c.yaw), _r(c.roll), _r(c.throttle), 1 if c.fire_primary else 0],
             }
             ctl = s.controller
-            if ctl is not None:
+            if ctl is None:  # JavaScript: null && … is null, written as "state": null
+                row['state'] = None
+            else:  # an undefined state is left out
                 state = 'formation' if getattr(ctl, 'mode', None) == 'formation' else getattr(ctl, 'state', None)
                 if state is not None:
                     row['state'] = state
