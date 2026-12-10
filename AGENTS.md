@@ -145,6 +145,11 @@ ui/Menus             DOM menus and the controls/calibration screen
   (different summation order). Analysis of results goes in `swarmwars/analysis.py` (pandas, SciPy); the lab's
   own statistics stay byte-identical to the browser's.
 - `scripts/test_py.sh` runs the Python tests (also in CI).
+- The windowed front end is `python/swarmwars/frontend/` (Panda3D, `python/requirements-frontend.txt`,
+  `scripts/play_py.sh`). It reads simulation state and feeds input only through `Game.input` and `Game.act`;
+  keep gameplay logic out of it, as out of the browser's `updateVisuals`. The simulation keeps its axes
+  (+Y up, −Z forward); convert only in `frontend/coords.py`. Check rendering headless with
+  `scripts/play_py.sh --offscreen --presim 30 --screenshot .smoke/py.png`.
 - The Swarm Lab is ported too (`research/experiment.py`, `lab.py`; `scripts/lab_py.sh`). A change to
   `src/research/Experiment.js` or `lab/lab.js` (options, SWEEPABLE, result fields, row formats) needs the same
   change there; `scripts/check.sh` runs `scripts/lab_compare.sh`, which requires byte-identical lab output.

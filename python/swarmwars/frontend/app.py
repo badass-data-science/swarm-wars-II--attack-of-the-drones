@@ -1,0 +1,757 @@
+"""Swarm Wars II in a Panda3D window, driven by the Python simulation (trial build).
+
+    scripts/play_py.sh [--wing 8 --autonomy adaptive --comms ideal --difficulty normal --seed N | --school]
+    scripts/play_py.sh --replay .smoke/replays/<file>.json      # watch a recording (verified at its end)
+    scripts/play_py.sh --offscreen --presim 20 --screenshot .smoke/py.png [--camera chase]
+
+The simulation advances only in Game.sim_step at a fixed 1/60 s (at most 6 steps per frame, as the browser);
+pilot input reaches it through Game.input (held controls) and Game.act (discrete actions), so every run is
+recorded. Recordings are written to .smoke/replays/ when a run ends or the window closes.
+
+Keys: W/S throttle, arrows or Q/E stick, A/D rudder, Space guns, F missile, R/T targets, V flight assist,
+Shift afterburner, 1–4 wing orders, N skip lesson, F1 cockpit/chase camera, F2 controller diagnostics,
+Esc pause (Q quits while paused), Enter fly again after a run ends.
+"""
+
+from __future__ import annotations
+
+import argparse
+import gc
+import json
+import math
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from direct.filter.CommonFilters import CommonFilters
+from direct.gui.OnscreenText import OnscreenText
+from direct.showbase.ShowBase import ShowBase
+from panda3d.core import (AmbientLight, CardMaker, ClockObject, DirectionalLight, Geom, GeomLines, GeomNode, GeomPoints,
+                          GeomTriangles, GeomVertexArrayFormat, GeomVertexData, GeomVertexFormat, InternalName, LineSegs,
+                          NodePath, PerspectiveLens, Point2, Point3, Quat, TextNode, TransparencyAttrib, Vec3,
+                          loadPrcFileData)
+
+from ..ai.fighter_ai import FighterAI
+from ..config import CONFIG
+from ..core.jsnum import js_json
+from ..game.game import Game
+from ..research.replay import Recording
+from . import coords, geometry
+from .controls import DeviceInput
+from .geometry import Mesh, hex_rgba
+
+H = 1 / 60
+FOV_V = 75.0  # vertical field of view (degrees), as the browser
+SUN_DIR = np.array([0.55, 0.35, -0.75]) / np.linalg.norm([0.55, 0.35, -0.75])  # world/Environment.js (simulation axes)
+ROOT = Path(__file__).resolve().parents[3]
+
+
+# ---------------------------------------------------------------------- NumPy → Panda3D geometry
+def _vertex_format() -> GeomVertexFormat:
+    """Return the vertex format of geometry.Mesh.interleaved(): position, normal, RGBA (float32)."""
+    arr = GeomVertexArrayFormat()
+    arr.add_column(InternalName.get_vertex(), 3, Geom.NT_float32, Geom.C_point)
+    arr.add_column(InternalName.get_normal(), 3, Geom.NT_float32, Geom.C_normal)
+    arr.add_column(InternalName.get_color(), 4, Geom.NT_float32, Geom.C_color)
+    return GeomVertexFormat.register_format(arr)
+
+
+FMT = _vertex_format()
+
+
+def _fill(vdata: GeomVertexData, rows: np.ndarray) -> None:
+    """Copy float32 rows (N×10) into a vertex table."""
+    vdata.unclean_set_num_rows(len(rows))
+    if len(rows):
+        memoryview(vdata.modify_array(0)).cast('B').cast('f')[:] = np.ascontiguousarray(rows, dtype=np.float32).ravel()
+
+
+def mesh_node(name: str, mesh: Mesh) -> NodePath:
+    """Return a static node drawing the mesh's triangles."""
+    vdata = GeomVertexData(name, FMT, Geom.UH_static)
+    _fill(vdata, mesh.interleaved())
+    prim = GeomTriangles(Geom.UH_static)
+    prim.add_consecutive_vertices(0, len(mesh.p))
+    geom = Geom(vdata)
+    geom.add_primitive(prim)
+    node = GeomNode(name)
+    node.add_geom(geom)
+    return NodePath(node)
+
+
+class DynamicLines:
+    """Line segments (or points) rebuilt every frame from NumPy arrays: bolts, missiles, flak."""
+
+    def __init__(self, parent: NodePath, name: str, thickness: float, points: bool = False) -> None:
+        self.vdata = GeomVertexData(name, FMT, Geom.UH_dynamic)
+        self.prim = GeomPoints(Geom.UH_dynamic) if points else GeomLines(Geom.UH_dynamic)
+        geom = Geom(self.vdata)
+        geom.add_primitive(self.prim)
+        node = GeomNode(name)
+        node.add_geom(geom)
+        self.np = parent.attach_new_node(node)
+        self.np.set_light_off()
+        self.np.set_render_mode_thickness(thickness)
+        self.np.node().set_bounds_type(0)
+        self.np.node().set_final(True)
+
+    def set(self, p: np.ndarray, c: np.ndarray) -> None:
+        """Draw vertices p (N×3, consecutive pairs for lines) with colours c (N×4)."""
+        n = len(p)
+        rows = np.zeros((n, 10), dtype=np.float32)
+        if n:
+            rows[:, 0:3] = p
+            rows[:, 6:10] = c
+        _fill(self.vdata, rows)
+        self.prim.clear_vertices()
+        if n:
+            self.prim.add_consecutive_vertices(0, n)
+        self.np.node().mark_bounds_stale()
+        if n:
+            self.np.show()
+        else:
+            self.np.hide()
+
+
+class FrontGame(Game):
+    """The game, with control names for lesson texts taken from the connected controller."""
+
+    def action_label(self, action: str, long: bool = True) -> str | None:
+        """Return the control bound to an action as printed on the controller."""
+        inp = self.input
+        return inp.label(action, long) if isinstance(inp, DeviceInput) else None
+
+    def pad_style(self, gp: Any) -> str | None:
+        """Return 'dualAction' for the Logitech Dual Action."""
+        return 'dualAction' if gp is not None else None
+
+
+# ---------------------------------------------------------------------- the app
+class SwarmWarsApp(ShowBase):
+    """Window, scene, cockpit, HUD and the fixed-step loop around a FrontGame."""
+
+    def __init__(self, args: argparse.Namespace) -> None:
+        loadPrcFileData('', f'window-title Swarm Wars II (Python, Panda3D trial)\nwin-size {args.size}\n'
+                            'framebuffer-multisample 1\nmultisamples 4\nsync-video 1\naudio-library-name null\n'
+                            'notify-level-glxdisplay error\nnotify-level warning\n'
+                            + ('window-type offscreen\n' if args.offscreen else ''))
+        super().__init__()
+        self.args = args
+        self.disable_mouse()
+        self.set_background_color(0.01, 0.012, 0.022, 1)
+        self.input = DeviceInput(self, invert_pitch=args.invert_pitch)
+        settings = {'wing': args.wing, 'autonomy': args.autonomy, 'comms': args.comms}
+        self.game = FrontGame(seed=args.seed if args.seed is not None else int(time.time()) & 0x7FFFFFFF,
+                              inp=self.input, difficulty=args.difficulty, settings=settings)
+        self.messages: list[tuple[str, tuple[float, float, float, float], float]] = []
+        self.game.on_message = self._message
+        self.world = self.game.world
+        self.world.events.on('shipDestroyed', self._on_destroyed)
+        self.paused = False
+        self.acc = 0.0
+        self.cam_mode = args.camera
+        self.show_diag = False
+        self.autopilot: FighterAI | None = None
+        self.replay: Recording | None = None
+        self._saved: Recording | None = None
+        self._fov_size = (0, 0)
+        self._hud_t = 0.0
+        self._fps = 0.0
+
+        self._build_lights()
+        self._build_world()
+        self._build_cockpit()
+        self._build_hud()
+        self.filters = CommonFilters(self.win, self.cam)
+        self.bloom = (not args.no_bloom) and bool(self.filters.set_bloom(
+            blend=(0.3, 0.4, 0.3, 0.0), mintrigger=0.72, maxtrigger=1.0, desat=0.4, intensity=1.6, size='medium'))
+
+        for kind, stats in (('player', 'player'), ('raider', 'enemy'), ('drone', 'drone'), ('locust', 'locust'), ('target', 'enemy')):
+            self._template(kind, CONFIG[stats]['radius']).prepare_scene(self.win.get_gsg())  # no first-use hitch
+        if args.replay:
+            self.start_replay(Path(args.replay))
+        else:
+            self.start_run()
+        self.task_mgr.add(self._update, 'update')
+        gc.collect()
+        gc.freeze()  # the scene and asteroid field are permanent: keep them out of full collections
+
+    # ------------------------------------------------------------------ runs
+    def start_run(self) -> None:
+        """Start a combat run or Flight School with the command-line settings."""
+        a = self.args
+        overrides: dict[str, Any] = {}
+        if a.seed is not None:
+            overrides['seed'] = a.seed
+        if a.time_limit:
+            overrides['timeLimit'] = a.time_limit
+        self.replay = None
+        self.game.start_game({'scenario': 'school' if a.school else 'combat', 'overrides': overrides})
+        self._after_start()
+
+    def start_replay(self, path: Path) -> None:
+        """Watch a recording (browser or Python); the state hash is checked at its recorded end."""
+        self.replay = Recording.from_json(json.loads(path.read_text()))
+        self.game.start_game({'replay': self.replay})
+        self.cam_mode = 'chase'
+        self._message(f'REPLAY {path.name}', '#79c9ff')
+        self._after_start()
+
+    def _after_start(self) -> None:
+        """Reset per-run front-end state."""
+        self.acc = 0.0
+        self._saved = None
+        self._gates_key: Any = None
+        self.autopilot = FighterAI(world=self.world, skill=0.6, rng_key='autopilot') if self.args.autopilot else None
+        for np_ in list(self.ship_nodes.values()):
+            np_.remove_node()
+        self.ship_nodes.clear()
+        g = self.game
+        self._message(f"{'FLIGHT SCHOOL' if g.run.get('scenario') == 'school' else 'LAUNCH'} · seed {g.run['seed']}", '#7dffc4')
+
+    def save_recording(self) -> Path | None:
+        """Write the current live run's recording to .smoke/replays/ (once per run)."""
+        g = self.game
+        rec = g.recording
+        if rec is None or rec is self._saved or not rec.controls:
+            return None
+        if rec.end_tick is None:
+            from ..research.replay import state_hash
+            rec.end_tick, rec.end_hash = g.world.tick, state_hash(g.world)
+        out = ROOT / '.smoke' / 'replays'
+        out.mkdir(parents=True, exist_ok=True)
+        path = out / f"py-replay-{rec.header['seed']}-{int(time.time())}.json"
+        path.write_text(js_json(rec.to_json()))
+        self._saved = rec
+        print(f'recording saved: {path}')
+        return path
+
+    # ------------------------------------------------------------------ scene
+    def _build_lights(self) -> None:
+        """Sun and ambient light for the world."""
+        sun = DirectionalLight('sun')
+        sun.set_color((1.25, 1.18, 1.08, 1))
+        self.sun_np = self.render.attach_new_node(sun)
+        sx, sy, sz = SUN_DIR
+        self.sun_np.look_at(Vec3(-sx, sz, -sy))  # shines from the sun toward the scene (Panda3D axes)
+        amb = AmbientLight('ambient')
+        amb.set_color((0.16, 0.19, 0.26, 1))
+        self.render.set_light(self.sun_np)
+        self.render.set_light(self.render.attach_new_node(amb))
+
+    def _build_world(self) -> None:
+        """Stars, the asteroid field, projectile layers and ship templates."""
+        p, c = geometry.stars()
+        rows = np.zeros((len(p), 10), dtype=np.float32)
+        rows[:, 0:3], rows[:, 6:10] = p, c
+        vdata = GeomVertexData('stars', FMT, Geom.UH_static)
+        _fill(vdata, rows)
+        prim = GeomPoints(Geom.UH_static)
+        prim.add_consecutive_vertices(0, len(p))
+        geom = Geom(vdata)
+        geom.add_primitive(prim)
+        gn = GeomNode('stars')
+        gn.add_geom(geom)
+        self.stars = self.camera.attach_new_node(gn)
+        self.stars.set_compass()
+        self.stars.set_light_off()
+        self.stars.set_bin('background', 0)
+        self.stars.set_depth_write(False)
+        self.stars.set_depth_test(False)
+        self.stars.set_render_mode_thickness(2)
+
+        obs = self.world.obstacles
+        centers = np.array([coords.pos(o.position) for o in obs], dtype=float)
+        radii = np.array([o.radius for o in obs], dtype=float)
+        self.asteroids = mesh_node('asteroids', geometry.asteroid_field(centers, radii))
+        self.asteroids.reparent_to(self.render)
+
+        self.bolts = DynamicLines(self.render, 'bolts', 2.5)
+        self.trails = DynamicLines(self.render, 'missiles', 3.0)
+        self.flak = DynamicLines(self.render, 'flak', 6.0, points=True)
+        self.ship_nodes: dict[int, NodePath] = {}
+        self._templates: dict[tuple[str, float], NodePath] = {}
+        self.gate_root = self.render.attach_new_node('gates')
+        self.fx_root = self.render.attach_new_node('fx')
+        self.fx_root.set_light_off()
+        self.fx_root.set_transparency(TransparencyAttrib.M_alpha)
+        self.fx_root.set_depth_write(False)
+        self.fx: list[tuple[NodePath, float, float]] = []
+        v, f = geometry.icosphere(1)
+        self._boom = mesh_node('boom', geometry.triangles(v, f, hex_rgba(0xffb060)))
+        self.player_np = self.render.attach_new_node('player-frame')
+
+        self.cam_lens = self.camLens
+        self.cam_lens.set_near_far(0.5, 60000)
+
+    def _template(self, kind: str, radius: float) -> NodePath:
+        """Return the model for a ship kind and size (built once)."""
+        key = (kind, radius)
+        if key not in self._templates:
+            body, glow = geometry.ship(kind, radius)
+            root = NodePath(f'ship-{kind}')
+            mesh_node('body', body).reparent_to(root)
+            g = mesh_node('glow', glow)
+            g.reparent_to(root)
+            g.set_light_off()
+            self._templates[key] = root
+        return self._templates[key]
+
+    def _build_cockpit(self) -> None:
+        """A separate cockpit scene drawn after the world with the depth buffer cleared (as the browser)."""
+        self.cockpit = NodePath('cockpit')
+        lens = PerspectiveLens()
+        lens.set_near_far(0.05, 50)
+        self.cockpit_lens = lens
+        cam = self.cockpit.attach_new_node(_camera_node('cockpit-cam', lens))
+        dr = self.win.make_display_region()
+        dr.set_sort(5)  # after the world (0), before the 2D HUD layer (10)
+        dr.set_clear_depth_active(True)
+        dr.set_camera(cam)
+        self.cockpit_dr = dr
+        dark, frame, screen = hex_rgba(0x1a1e24), hex_rgba(0x2a3038), hex_rgba(0x0b2a1a)
+        parts = [geometry.box((0, 1.45, -0.86), (2.9, 0.9, 0.5), dark),
+                 geometry.box((-0.62, 0.99, -0.74), (0.44, 0.03, 0.2), screen),
+                 geometry.box((0.62, 0.99, -0.74), (0.44, 0.03, 0.2), screen),
+                 geometry.box((0, 0.99, -0.76), (0.5, 0.03, 0.17), screen),
+                 _strut((-1.3, 1.0, -0.62), (-0.78, 1.95, 1.08), 0.045, frame),
+                 _strut((1.3, 1.0, -0.62), (0.78, 1.95, 1.08), 0.045, frame),
+                 _strut((-0.78, 1.95, 1.08), (0.78, 1.95, 1.08), 0.045, frame)]
+        mesh_node('cockpit', Mesh.concat(parts)).reparent_to(self.cockpit)
+        sun = DirectionalLight('cockpit-sun')
+        sun.set_color((0.9, 0.85, 0.8, 1))
+        self.cockpit_sun = self.cockpit.attach_new_node(sun)
+        amb = AmbientLight('cockpit-amb')
+        amb.set_color((0.22, 0.24, 0.3, 1))
+        self.cockpit.set_light(self.cockpit_sun)
+        self.cockpit.set_light(self.cockpit.attach_new_node(amb))
+
+    def _build_hud(self) -> None:
+        """Text panels, crosshair, target and waypoint markers, the G-vision overlay."""
+        font = None
+        for path in ('/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf', '/usr/share/fonts/TTF/DejaVuSansMono.ttf'):
+            if Path(path).exists():
+                font = self.loader.load_font(path)
+                font.set_pixels_per_unit(48)
+                break
+
+        def text(pos: tuple[float, float], parent: NodePath, align: int, scale: float = 0.045, wrap: float | None = None) -> OnscreenText:
+            return OnscreenText(text='', pos=pos, parent=parent, align=align, scale=scale, fg=(0.49, 1, 0.77, 0.95),
+                                shadow=(0, 0, 0, 0.8), mayChange=True, font=font, wordwrap=wrap)
+        self.t_left = text((0.06, 0.22), self.a2dBottomLeft, TextNode.A_left)
+        self.t_right = text((-0.06, 0.22), self.a2dBottomRight, TextNode.A_right)
+        self.t_wing = text((0, 0.1), self.a2dBottomCenter, TextNode.A_center)
+        self.t_info = text((0.05, -0.07), self.a2dTopLeft, TextNode.A_left, 0.035)
+        self.t_msg = text((0, -0.15), self.a2dTopCenter, TextNode.A_center, 0.055)
+        self.t_lesson = text((0.05, -0.2), self.a2dTopLeft, TextNode.A_left, 0.036, wrap=34)
+        self.t_center = text((0, 0.25), self.aspect2d, TextNode.A_center, 0.08)
+        self.t_diag = text((0.05, -0.3), self.a2dTopLeft, TextNode.A_left, 0.035)
+        OnscreenText(text='+', pos=(0, -0.015), scale=0.06, fg=(0.49, 1, 0.77, 0.8), parent=self.aspect2d)
+        self.marker = _square(self.aspect2d, 0.045, (1, 0.55, 0.2, 1))
+        self.waypoint = _square(self.aspect2d, 0.035, (0.2, 0.87, 1, 1))
+        self.waypoint.set_r(45)
+        cm = CardMaker('vision')
+        cm.set_frame(-1, 1, -1, 1)
+        self.vision = self.render2d.attach_new_node(cm.generate())
+        self.vision.set_transparency(TransparencyAttrib.M_alpha)
+        self.vision.set_color(0, 0, 0, 0)
+
+    # ------------------------------------------------------------------ events
+    def _message(self, text: str, colour: str) -> None:
+        """Show a HUD line for 3 s (the browser's hud.message)."""
+        c = colour.lstrip('#')
+        rgba = (int(c[0:2], 16) / 255, int(c[2:4], 16) / 255, int(c[4:6], 16) / 255, 1.0) if len(c) == 6 else (0.49, 1, 0.77, 0.7)
+        self.messages.append((text, rgba, time.monotonic() + 3))
+        self.messages = self.messages[-4:]
+
+    def _on_destroyed(self, p: dict[str, Any]) -> None:
+        """An explosion flash where a ship died."""
+        s = p['ship']
+        size = 2.0 if s is self.game.player else 0.6 if s.kind == 'locust' else 1.4
+        node = self._boom.copy_to(self.fx_root)
+        node.set_pos(*coords.pos(s.position))
+        self.fx.append((node, time.monotonic(), size * s.radius))
+
+    # ------------------------------------------------------------------ loop
+    def _update(self, task: Any) -> Any:
+        """One frame: input, actions, fixed simulation steps, then the scene and HUD."""
+        dt = min(0.1, ClockObject.get_global_clock().get_dt())
+        g = self.game
+        self.input.poll()
+        if self.autopilot is not None and g.player is not None and g.player.alive and g.mode == 'playing':
+            self._fly_autopilot()
+        for a in self.input.just_pressed():
+            self._handle(a)
+        if not self.paused:
+            if self.replay is not None:
+                self._replay_steps(dt)
+            elif g.mode in ('playing', 'dead', 'studyBreak'):
+                self.acc += dt
+                steps = 0
+                while self.acc >= H and steps < 6:
+                    g.sim_step(H)
+                    self.acc -= H
+                    steps += 1
+                if steps == 6:
+                    self.acc = 0.0
+                if g.recording is not None and g.recording.end_tick is not None and self._saved is not g.recording:
+                    self.save_recording()
+        self._sync(dt)
+        return task.cont
+
+    def _replay_steps(self, dt: float) -> None:
+        """Advance a replay in real time: recorded actions at their ticks, hash check at the recorded end."""
+        g, rec, w = self.game, self.replay, self.world
+        assert rec is not None
+        end = rec.end_tick if rec.end_tick is not None else len(rec.controls)
+        self.acc += dt
+        steps = 0
+        while self.acc >= H and steps < 6 and w.tick < end:
+            for a in rec.actions:
+                if a['tick'] == w.tick:
+                    g.act(a['type'])
+            g.sim_step(H)
+            self.acc -= H
+            steps += 1
+        if w.tick >= end and not g._verified:
+            g._verify_replay()
+            ok = g.replay_verified
+            self._message('REPLAY VERIFIED: deterministic' if ok else 'REPLAY DIVERGED' if ok is False else 'REPLAY END',
+                          '#7dffc4' if ok else '#ff5040')
+
+    def _fly_autopilot(self) -> None:
+        """Let an AI pilot hold the stick (through the same input path as a human)."""
+        g = self.game
+        assert self.autopilot is not None
+        c = self.autopilot.update(g.player, H)
+        ax, dn = self.input.axes, self.input.down
+        ax['pitch'], ax['yaw'], ax['roll'] = c.pitch, c.yaw, c.roll
+        th = g.player_controller.throttle
+        dn['fire'], dn['boost'] = c.fire_primary, c.boost
+        dn['throttleUp'], dn['throttleDown'] = c.throttle > th + 0.02, c.throttle < th - 0.02
+
+    def _handle(self, action: str) -> None:
+        """A pressed action: the app's own (pause, camera, diagnostics, restart) or a pilot action."""
+        g = self.game
+        if action == 'pause':
+            self.paused = not self.paused
+            return
+        if action == 'camera':
+            self.cam_mode = 'chase' if self.cam_mode == 'cockpit' else 'cockpit'
+            return
+        if action == 'diagnostics':
+            self.show_diag = not self.show_diag
+            return
+        if action == 'restart' and (g.mode != 'playing' or self.replay is not None):
+            self.save_recording()
+            if self.replay is not None:
+                self.args.replay = None
+            if g.run and self.replay is None:
+                g.fly_again()
+                self._after_start()
+            else:
+                self.start_run()
+            return
+        if self.paused and action == 'toggleMap':
+            return
+        if g.mode == 'playing' and self.replay is None and action not in ('restart',):
+            g.act(action)
+
+    # ------------------------------------------------------------------ drawing
+    def _sync(self, dt: float) -> None:
+        """Move every node to the simulation's state; update camera, cockpit, effects and HUD."""
+        g, w = self.game, self.world
+        p = g.player
+        alive_ids = set()
+        for s in w.ships:
+            if not s.alive:
+                continue
+            alive_ids.add(s.id)
+            node = self.ship_nodes.get(s.id)
+            if node is None:
+                node = self._template(s.kind, s.radius).copy_to(self.render)
+                self.ship_nodes[s.id] = node
+            node.set_pos_quat(Point3(*coords.pos(s.position)), Quat(*coords.quat(s.quaternion)))
+        for sid in [k for k in self.ship_nodes if k not in alive_ids]:
+            self.ship_nodes.pop(sid).remove_node()
+
+        if p is not None:
+            self.player_np.set_pos_quat(Point3(*coords.pos(p.position)), Quat(*coords.quat(p.quaternion)))
+            pnode = self.ship_nodes.get(p.id)
+            cockpit = self.cam_mode == 'cockpit' and p.alive
+            if pnode is not None:
+                pnode.hide() if cockpit else pnode.show()
+            self.camera.reparent_to(self.player_np)
+            if cockpit:
+                self.camera.set_pos(0, 0, 0)
+                self.camera.set_hpr(0, 0, 0)
+            else:
+                self.camera.set_pos(0, -42, 11)
+                self.camera.set_hpr(0, -10, 0)
+            self.cockpit_dr.set_active(cockpit)
+            self.cockpit_sun.set_quat(self.sun_np.get_quat(self.player_np))
+        self._sync_fov()
+        self._sync_projectiles()
+        self._sync_gates()
+        now = time.monotonic()
+        keep = []
+        for node, t0, size in self.fx:
+            k = (now - t0) / 0.7
+            if k >= 1:
+                node.remove_node()
+                continue
+            node.set_scale(size * (0.6 + 2.4 * k))
+            node.set_alpha_scale(1 - k)
+            keep.append((node, t0, size))
+        self.fx = keep
+        self._sync_hud(dt)
+
+    def _sync_fov(self) -> None:
+        """Keep a 75° vertical field of view for the window's aspect ratio (world and cockpit cameras)."""
+        size = (self.win.get_x_size(), self.win.get_y_size())
+        if size == self._fov_size or not size[1]:
+            return
+        self._fov_size = size
+        aspect = size[0] / size[1]
+        h = math.degrees(2 * math.atan(math.tan(math.radians(FOV_V / 2)) * aspect))
+        for lens in (self.cam_lens, self.cockpit_lens):
+            lens.set_fov(h, FOV_V)
+
+    def _sync_projectiles(self) -> None:
+        """Bolts as short streaks, missiles as smoke-white streaks, flak shells as points."""
+        pr = self.world.projectiles
+        bolts = [b for b in pr.bolts if b.active]
+        if bolts:
+            head = np.array([coords.pos(b.pos) for b in bolts])
+            vel = np.array([coords.pos(b.vel) for b in bolts])
+            pts = np.empty((2 * len(bolts), 3))
+            pts[0::2], pts[1::2] = head - vel * 0.03, head
+            blue = np.array([b.team == 'blue' for b in bolts])
+            col = np.where(blue[:, None], [0.55, 1.0, 0.87, 1.0], [1.0, 0.45, 0.25, 1.0])
+            self.bolts.set(pts, np.repeat(col, 2, axis=0))
+        else:
+            self.bolts.set(np.zeros((0, 3)), np.zeros((0, 4)))
+        ms = pr.missiles
+        if ms:
+            head = np.array([coords.pos(m.pos) for m in ms])
+            vel = np.array([coords.pos(m.vel) for m in ms])
+            pts = np.empty((2 * len(ms), 3))
+            pts[0::2], pts[1::2] = head - vel * 0.12, head
+            col = np.tile([[0.6, 0.6, 0.6, 1.0], [1.0, 0.95, 0.8, 1.0]], (len(ms), 1))
+            self.trails.set(pts, col)
+        else:
+            self.trails.set(np.zeros((0, 3)), np.zeros((0, 4)))
+        fl = pr.flak
+        if fl:
+            self.flak.set(np.array([coords.pos(f.pos) for f in fl]), np.tile([1.0, 0.85, 0.5, 1.0], (len(fl), 1)))
+        else:
+            self.flak.set(np.zeros((0, 3)), np.zeros((0, 4)))
+
+    def _sync_gates(self) -> None:
+        """Flight School rings: rebuilt when the lesson lays out a new course; the next ring brightest."""
+        sc = self.game.scenario
+        gates = getattr(sc, 'gates', None) or []
+        key = id(gates) if gates else None
+        if key != self._gates_key:
+            self.gate_root.get_children().detach()
+            ring = geometry.torus(32, 1.6, hex_rgba(0x33ddff))
+            for gt in gates:
+                n = mesh_node('gate', ring)
+                n.reparent_to(self.gate_root)
+                n.set_pos(*coords.pos(gt['pos']))
+                n.set_quat(Quat(*coords.quat(gt['quaternion'])))  # the ring's axis (±Y here) along the gate normal
+                n.set_light_off()
+            self.gate_root.set_transparency(TransparencyAttrib.M_alpha)
+            self._gates_key = key
+        if gates:
+            gi = sc.data.get('gi', 0)
+            for i, n in enumerate(self.gate_root.get_children()):
+                n.set_alpha_scale(1.0 if i == gi else 0.12 if i < gi else 0.35)
+
+    def _project(self, sim_point: Any, node: NodePath) -> None:
+        """Place a 2D marker over a world point (hidden if behind the camera)."""
+        p3 = self.cam.get_relative_point(self.render, Point3(*coords.pos(sim_point)))
+        p2 = Point2()
+        if p3.y > 0 and self.cam_lens.project(p3, p2):
+            node.show()
+            node.set_pos(p2.x * self.get_aspect_ratio(), 0, p2.y)
+        else:
+            node.hide()
+
+    def _sync_hud(self, dt: float) -> None:
+        """Text panels (10 Hz), markers and the G-vision overlay (every frame)."""
+        g = self.game
+        p = g.player
+        tg = g.targeting.target if g.targeting is not None else None
+        if p is not None and tg is not None and tg.alive:
+            self._project(tg.position, self.marker)
+            self.marker.set_color((1, 0.2, 0.15, 1) if g.targeting is not None and g.targeting.locked else (1, 0.55, 0.2, 1))
+        else:
+            self.marker.hide()
+        wp = getattr(g.scenario, 'data', {}).get('waypoint') if g.scenario is not None else None
+        if wp is not None:
+            self._project(wp, self.waypoint)
+        else:
+            self.waypoint.hide()
+        if p is not None and p.pilot is not None:
+            pil = p.pilot
+            a = 0.92 if not pil.conscious else max(0.0, min(0.85, (pil.strain - 0.55) * 2.2))
+            self.vision.set_color(0, 0, 0, a)
+        self._fps = 0.9 * self._fps + 0.1 * (1 / dt if dt > 0 else 0)
+        self._hud_t -= dt
+        if self._hud_t > 0:
+            return
+        self._hud_t = 0.1
+        now = time.monotonic()
+        self.messages = [m for m in self.messages if m[2] > now]
+        self.t_msg.setText('\n'.join(m[0] for m in self.messages))
+        if self.messages:
+            self.t_msg.setFg(self.messages[-1][1])
+        w = self.world
+        self.t_info.setText(f'{self._fps:4.0f} fps · {self.input.status} · {"bloom" if self.bloom else "no bloom"}\n'
+                            f't {w.time:6.1f} s · tick {w.tick} · seed {g.run.get("seed")}'
+                            + (' · AUTOPILOT' if self.autopilot else '') + (' · REPLAY' if self.replay else ''))
+        self.t_diag.setText(self.input.diagnostics() if self.show_diag else '')
+        if p is None:
+            return
+        f = p.flight
+        pc = g.player_controller
+        self.t_left.setText(f'SPD {f.speed:5.0f} m/s   THR {100 * p.controls.throttle:3.0f}%{"  AB" if f.boosting else ""}\n'
+                            f'G {f.g_load:4.1f}   strain {p.pilot.strain if p.pilot else 0:.2f}\n'
+                            f'ASSIST {"ON" if f.assist else "OFF"}   FUEL {getattr(pc, "boost_fuel", 0):3.0f}')
+        ms = getattr(p, 'missiles', None)
+        tgt = '' if tg is None or not tg.alive else f'\nTGT {tg.name}  {p.position.distance_to(tg.position):5.0f} m' \
+            + ('  LOCK' if g.targeting is not None and g.targeting.locked else '')
+        self.t_right.setText(f'SHIELD {max(0, p.shield):3.0f}   HULL {max(0, p.hull):3.0f}\n'
+                             f'MSL {ms.count if ms else 0}   WAVE {g.waves.wave}   KILLS {g.stats["kills"]}'
+                             f'   SCORE {g.stats["score"]}{tgt}')
+        sq = g.squad
+        if sq is not None:
+            st = sq.status()
+            prop = st['proposal']
+            self.t_wing.setText(f"WING {st['alive']}/{st['total']} · {st['label']}"
+                                + (f" ({st['formation']})" if st['order'] == 'formUp' else '')
+                                + f" · {st['autonomy']} · comms {st['comms']}"
+                                + (f"\nPROPOSAL: {prop['label']} ({prop['remaining']:.1f} s)" if prop else ''))
+        else:
+            self.t_wing.setText('')
+        info = g.scenario.hud_info(self.input.device) if g.scenario is not None and g.scenario.kind == 'school' else None
+        if info:
+            bar = '█' * round(10 * info['progress']) + '░' * (10 - round(10 * info['progress']))
+            self.t_lesson.setText(f"LESSON {info['index']}/{info['total']}: {info['title']}\n"
+                                  + '\n'.join(info['lines']) + f'\n{bar}')
+        else:
+            self.t_lesson.setText('')
+        if self.paused:
+            self.t_center.setText('PAUSED\nEsc: resume · Q: quit')
+        elif g.mode == 'dead' or g.mode == 'studyBreak' or (self.replay is not None and g._verified):
+            reason = 'FIGHTER DESTROYED' if not p.alive else 'TIME' if self.replay is None else 'REPLAY ENDED'
+            self.t_center.setText(f'{reason}\nEnter: fly again · Esc, Q: quit')
+        else:
+            self.t_center.setText('')
+        if self.paused and self.mouseWatcherNode is not None and self.mouseWatcherNode.is_button_down(_q_key()):
+            self.quit()
+
+    def quit(self) -> None:
+        """Save the recording and close."""
+        self.save_recording()
+        self.userExit()
+
+
+# ---------------------------------------------------------------------- helpers
+def _q_key() -> Any:
+    """The Q key."""
+    from panda3d.core import KeyboardButton
+    return KeyboardButton.ascii_key('q')
+
+
+def _camera_node(name: str, lens: PerspectiveLens) -> Any:
+    """Return a Camera node with this lens."""
+    from panda3d.core import Camera
+    cam = Camera(name)
+    cam.set_lens(lens)
+    return cam
+
+
+def _strut(a: tuple[float, float, float], b: tuple[float, float, float], w: float, color: np.ndarray) -> Mesh:
+    """Return a square bar of width w from a to b (cockpit frame)."""
+    pa, pb = np.array(a, dtype=float), np.array(b, dtype=float)
+    d = pb - pa
+    d /= np.linalg.norm(d)
+    u = np.cross(d, [0, 0, 1] if abs(d[2]) < 0.9 else [1, 0, 0])
+    u /= np.linalg.norm(u)
+    v = np.cross(d, u)
+    corners = [s * u * w / 2 + t * v * w / 2 for s in (-1, 1) for t in (-1, 1)]
+    pts = [tuple(pa + c) for c in corners] + [tuple(pb + c) for c in corners]
+    faces = [(0, 1, 3), (0, 3, 2), (4, 6, 7), (4, 7, 5), (0, 4, 5), (0, 5, 1), (2, 3, 7), (2, 7, 6),
+             (0, 2, 6), (0, 6, 4), (1, 5, 7), (1, 7, 3)]
+    return geometry.hull(pts, faces, color)
+
+
+def _square(parent: NodePath, half: float, color: tuple[float, float, float, float]) -> NodePath:
+    """Return a square outline marker in 2D."""
+    ls = LineSegs()
+    ls.set_thickness(2)
+    ls.set_color(1, 1, 1, 1)
+    ls.move_to(-half, 0, -half)
+    for x, z in ((half, -half), (half, half), (-half, half), (-half, -half)):
+        ls.draw_to(x, 0, z)
+    np_ = parent.attach_new_node(ls.create())
+    np_.set_color(*color)
+    np_.hide()
+    return np_
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Return the command-line options."""
+    ap = argparse.ArgumentParser(description='Swarm Wars II, Python + Panda3D (trial build)')
+    ap.add_argument('--seed', type=int, default=None, help='mission seed (default: from the clock)')
+    ap.add_argument('--wing', type=int, default=8, help='drones in the wing (0 = none)')
+    ap.add_argument('--autonomy', default='adaptive', choices=['manual', 'consent', 'veto', 'adaptive'])
+    ap.add_argument('--comms', default='ideal', choices=['ideal', 'degraded', 'contested'])
+    ap.add_argument('--difficulty', default='normal', choices=list(CONFIG['difficulty']))
+    ap.add_argument('--school', action='store_true', help='Flight School instead of combat')
+    ap.add_argument('--time-limit', type=float, default=0, help='end the run after this many seconds')
+    ap.add_argument('--replay', default=None, help='watch a recording (.json, browser or Python)')
+    ap.add_argument('--autopilot', action='store_true', help='an AI pilot flies (through the input path)')
+    ap.add_argument('--invert-pitch', action='store_true', help='invert the controller pitch axis')
+    ap.add_argument('--camera', default='cockpit', choices=['cockpit', 'chase'])
+    ap.add_argument('--size', default='1600 900', help='window size "W H"')
+    ap.add_argument('--no-bloom', action='store_true')
+    ap.add_argument('--offscreen', action='store_true', help='render without a window (with --screenshot)')
+    ap.add_argument('--presim', type=float, default=0, help='simulate this many seconds (autopilot) before showing')
+    ap.add_argument('--screenshot', default=None, help='save one frame to this file after --presim and exit')
+    return ap.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> None:
+    """Run the game (or, with --screenshot, render one frame and exit)."""
+    args = parse_args(argv)
+    if args.screenshot or args.presim:
+        args.autopilot = args.autopilot or bool(args.screenshot)
+    app = SwarmWarsApp(args)
+    if args.presim:
+        g = app.game
+        for _ in range(round(args.presim * 60)):
+            app.input.poll()
+            if app.autopilot is not None and g.player.alive:
+                app._fly_autopilot()
+            if g.mode not in ('playing', 'dead'):
+                break
+            g.sim_step(H)
+    if args.screenshot:
+        from panda3d.core import Filename
+        for _ in range(3):
+            app.task_mgr.step()
+        app.graphicsEngine.render_frame()
+        ok = app.win.save_screenshot(Filename.from_os_specific(str(Path(args.screenshot).resolve())))
+        print(f'screenshot {"saved" if ok else "FAILED"}: {args.screenshot} (fps n/a, bloom {app.bloom}, ships {len(app.world.ships)})')
+        app.destroy()
+        sys.exit(0 if ok else 1)
+    app.run()
+
+
+if __name__ == '__main__':
+    main()

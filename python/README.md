@@ -26,7 +26,8 @@ reference until the port is complete and validated.
 | `game/Game.js`, simulation side (runs, pilot actions, `simStep`, scoring, run results, replays, counterfactual replays, study trials) | `game/game.py` (headless `Game`) | identical replays of browser runs |
 | `game/Waves.js`, `research/Telemetry.js`, `research/Study.js` | `game/waves.py`, `research/telemetry.py`, `research/study.py` | identical (telemetry number for number) |
 | `game/FlightSchool.js` (all ten lessons, the ring course and its course frame) | `game/flight_school.py` | identical replays of browser runs |
-| presentation: renderer, cockpit, HUD, audio, input devices, menus, the Swarm Lab page | not yet (needs a Python front end) | |
+| presentation: renderer, cockpit, HUD, input devices | `frontend/` (Panda3D, trial build) | replays browser recordings verified |
+| audio, voice, menus, tactical map, scopes, debrief, the Swarm Lab page | not yet | |
 
 "Bit-identical" means checked against the JavaScript trace, which covers:
 
@@ -61,8 +62,37 @@ summary (all four special modes checked; `scripts/check.sh` runs one query). Res
 same simulation fingerprint (`research/version.py` computes it from the JavaScript sources and
 the Python CONFIG, whose `JSON.stringify` text matches the JavaScript's byte for byte).
 
-Next: the Python front end, in Panda3D (window, input, cockpit, HUD, audio), so the browser game can retire;
+Next: the rest of the Panda3D front end (audio, menus, tactical map, scopes), so the browser game can retire;
 the long-run aim is Python, built on the scientific stack, in place of every line of JavaScript.
+
+## Playing in a window (Panda3D, trial build)
+
+```bash
+scripts/play_py.sh                      # combat with 8 adaptive drones; --wing, --autonomy, --comms, --difficulty, --seed
+scripts/play_py.sh --school             # Flight School
+scripts/play_py.sh --autopilot          # an AI pilot flies your ship through the same input path
+scripts/play_py.sh --replay FILE.json   # watch a recording (browser or Python), state hash checked at its end
+```
+
+`python/requirements-frontend.txt` adds Panda3D (a C++ engine with a Python API; all of our code is Python).
+The front end (`swarmwars/frontend/`) only reads the simulation's state and feeds input through `Game.input`
+and `Game.act`, so runs are recorded and replay exactly; recordings go to `.smoke/replays/`.
+
+- **Scene:** stars, the asteroid field (procedural NumPy meshes, one draw call), ships, bolts, missiles and
+  flak (rebuilt each frame from NumPy arrays), explosion flashes, Flight School rings, bloom.
+- **Cockpit:** its own scene and camera, drawn after the world with the depth buffer cleared (as the
+  browser), lit by the sun in the ship's frame. F1 switches to a chase camera.
+- **HUD:** speed, throttle, G and strain, shield and hull, missiles, wave and score, target and lock,
+  wing status and proposals, lesson panel, messages, target and waypoint markers, G grey-out and G-LOC.
+- **Input:** keyboard as the browser; the Logitech Dual Action by raw index in the browser's layout
+  (buttons 1–12 as printed, D-pad = wing orders); other gamepads by Panda3D's names. F2 shows the raw
+  controller state. Panda3D only learns an axis's position from its first event, so axes are ignored until
+  they move; `--invert-pitch` flips the stick if pull-back pitches down.
+- **Coordinates:** the simulation keeps +Y up and −Z forward; `frontend/coords.py` converts at the boundary.
+- **Speed:** with 8 drones, raiders and a locust wave, about 1.2 ms of simulation and 0.9 ms of drawing per
+  frame on an RTX 2080 SUPER (60 fps needs 16.7 ms); 2–3 frames in 150 s take 14–20 ms.
+
+Not in the trial: audio and voice, menus and settings, the tactical map and scopes, head look, the debrief.
 
 ## The game in Python (headless)
 
