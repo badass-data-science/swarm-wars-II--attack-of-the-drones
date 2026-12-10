@@ -22,12 +22,13 @@ reference until the port is complete and validated.
 | `entities/PlayerController.js` | `entities/player_controller.py` (with `ScriptedInput`) | via recordings |
 | `research/Experiment.js` (trials, SWEEPABLE, operators, statistics) | `research/experiment.py` | byte-identical results |
 | `lab/lab.js` (the Swarm Lab page: design, modes, output rows) | `lab.py` (command line, parallel) | byte-identical output |
+| `lab/index.html` (the page: form, tables, chart, ▶ links, CSV/JSON) | `lab_ui.py` + `notebooks/swarm_lab.ipynb` (Jupyter), figures in `plots.py` | same numbers and exports |
 | `research/Replay.js`, `research/version.js`, the asteroid field | `research/replay.py`, `version.py`, `world/environment.py` | identical |
 | `game/Game.js`, simulation side (runs, pilot actions, `simStep`, scoring, run results, replays, counterfactual replays, study trials) | `game/game.py` (headless `Game`) | identical replays of browser runs |
 | `game/Waves.js`, `research/Telemetry.js`, `research/Study.js` | `game/waves.py`, `research/telemetry.py`, `research/study.py` | identical (telemetry number for number) |
 | `game/FlightSchool.js` (all ten lessons, the ring course and its course frame) | `game/flight_school.py` | identical replays of browser runs |
 | presentation: renderer, cockpit, HUD, input devices, sound, voice, head look, tactical map, scopes, menus, settings, debrief | `frontend/` (Panda3D) | replays browser recordings verified |
-| study mode (briefings, NASA-TLX), the Swarm Lab page | not yet | |
+| study mode (briefings, NASA-TLX) | not yet | |
 
 "Bit-identical" means checked against the JavaScript trace, which covers:
 
@@ -62,7 +63,7 @@ summary (all four special modes checked; `scripts/check.sh` runs one query). Res
 same simulation fingerprint (`research/version.py` computes it from the JavaScript sources and
 the Python CONFIG, whose `JSON.stringify` text matches the JavaScript's byte for byte).
 
-Next: the rest of the Panda3D front end (study mode), then the Swarm Lab page, so the browser game can retire;
+Next: study mode in the Panda3D front end, so the browser game can retire;
 the long-run aim is Python, built on the scientific stack, in place of every line of JavaScript.
 
 ## Playing in a window (Panda3D, trial build)
@@ -124,7 +125,7 @@ and `Game.act`, so runs are recorded and replay exactly; recordings go to `.smok
 - **Speed:** with 8 drones, raiders and a locust wave, about 1.2 ms of simulation and 0.9 ms of drawing per
   frame on an RTX 2080 SUPER (60 fps needs 16.7 ms); 2–3 frames in 150 s take 14–20 ms.
 
-Not yet: study mode, the Swarm Lab page.
+Not yet: study mode.
 
 ## The game in Python (headless)
 
@@ -198,6 +199,32 @@ On that run: the wing cuts pilot damage by 206 points (t-CI −215 to −197, bo
 survival goes from 2/14 to 14/14 (12 discordant pairs, McNemar p ≈ 0.0005). The lab's own statistics
 (`research/experiment.py`) stay byte-identical to the browser's, with the t-table and z = 1.96.
 
+## The Swarm Lab notebook and publication figures
+
+`scripts/lab_notebook.sh` opens `notebooks/swarm_lab.ipynb` in JupyterLab (`requirements-notebook.txt`): the lab
+page's form (any query option, sweeps from `SWEEPABLE`), a progress bar, the results and paired-comparison
+tables, an overview figure, a ▶ per condition that opens the 3D front end watching its first seed, and exports
+(the page's CSV and JSON, the figure as PDF + PNG). After a run, `ui.df`, `ui.out` and `ui.lab` feed the
+analysis cells.
+
+`swarmwars/plots.py` draws every figure from the trials frame, for print:
+
+- sizes are journal column widths, `plots.SINGLE` (89 mm) and `plots.DOUBLE` (183 mm), with 7–9 pt type;
+- `plots.save(fig, path, formats=('pdf', 'png'), dpi=600)` writes vector PDF / SVG with TrueType (Type 42)
+  fonts embedded (SVG text stays text) and raster PNG / TIFF at 600 dpi (`dpi=1200` for line art);
+- colour follows the condition (a fixed, colour-vision-deficiency-checked order; the no-drone baseline grey),
+  and every condition is also named on an axis or in a legend.
+
+```python
+from swarmwars import plots
+plots.plot_rates(df, 'survived')                  # dot plot, Wilson 95% CI, k/n per cell
+plots.plot_paired(df, 'leaderDamage')             # forest plot vs the baseline cell (t or BCa interval)
+plots.plot_sweep(df, 'loss', 'win')               # rate against a swept parameter, CI band
+plots.plot_paired_sweep(df, 'loss', 'dronesLost') # paired difference vs the baseline at each sweep value
+plots.plot_distribution(df, 'time')               # every trial, median and IQR
+plots.save(plots.lab_figure(df), 'figures/fig3')  # 2×2 overview → fig3.pdf, fig3.png
+```
+
 ## Performance
 
 Exact, but slower than V8. CPython runs this object-heavy code about 10–15 times slower than V8's JIT per
@@ -231,6 +258,7 @@ scripts/test_py.sh            # unit tests + equivalence with the committed trac
 scripts/trace.sh              # re-record the JavaScript trace after changing a ported module
 scripts/lab_py.sh "<query>"   # the Swarm Lab in Python
 scripts/lab_compare.sh "<q>"  # browser lab vs Python lab on a query: output must be identical
+scripts/lab_notebook.sh       # the Swarm Lab notebook in JupyterLab
 ```
 
 From Python, with `python/` on the path:

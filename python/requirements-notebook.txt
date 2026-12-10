@@ -1,0 +1,3 @@
+# The Swarm Lab notebook (notebooks/swarm_lab.ipynb, scripts/lab_notebook.sh), on top of requirements.txt.
+jupyterlab>=4
+ipywidgets>=8
