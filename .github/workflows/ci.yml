@@ -1,7 +1,7 @@
 # Continuous integration: the same checks a contributor runs before committing (AGENTS.md).
 # No build step and no dependencies to install: the game is static ES modules with Three.js
-# vendored, the test harness is headless Chrome, and the analysis scripts and the Python port
-# (python/) are stdlib Python.
+# vendored, the test harness is headless Chrome, and the analysis scripts are stdlib Python. The
+# Python port (python/) needs gmpy2 for correctly rounded math.
 name: CI
 
 on:
@@ -33,7 +33,9 @@ jobs:
           $(command -v chromium || command -v chromium-browser || command -v google-chrome) --version
       - name: Unit tests (tests/tests.js, headless)
         run: scripts/test.sh
-      - name: Python port tests (python/, stdlib only)
+      - name: Python port dependencies (python/pyproject.toml)
+        run: python -m pip install 'gmpy2>=2.1'
+      - name: Python port tests (python/)
         run: scripts/test_py.sh
       - name: Analysis scripts compile (stdlib only)
         run: python -m py_compile analysis/*.py
@@ -48,6 +50,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Python port dependencies (python/pyproject.toml)
+        run: python -m pip install 'gmpy2>=2.1'
       - name: Run scripts/check.sh
         run: |
           mkdir -p .smoke

@@ -1,0 +1,14 @@
+[project]
+name = "swarmwars"
+version = "0.1.0"
+description = "Python port of the Swarm Wars II simulation (human-swarm interaction testbed)"
+requires-python = ">=3.12"
+# gmpy2 (MPFR) gives correctly rounded sin, cos, atan2, ... matching V8 bit for bit (swarmwars/core/jsmath.py).
+dependencies = ["gmpy2>=2.1"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["swarmwars*"]

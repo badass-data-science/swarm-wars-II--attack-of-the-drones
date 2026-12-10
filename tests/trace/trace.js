@@ -11,6 +11,11 @@ import { FlightModel, makeFlightParams } from '../../src/flight/FlightModel.js';
 import { Pilot } from '../../src/flight/Pilot.js';
 import { CONFIG } from '../../src/config.js';
 import { SIM_VERSION } from '../../src/research/version.js';
+import { Ship } from '../../src/entities/Ship.js';
+import { Targeting } from '../../src/entities/Targeting.js';
+import { FighterAI } from '../../src/ai/FighterAI.js';
+import { LaserCannons, MissileRack, FlakGun } from '../../src/combat/Weapons.js';
+import { createRaider } from '../../src/game/factory.js';
 
 const v3 = (v) => [v.x, v.y, v.z];
 const q4 = (q) => [q.x, q.y, q.z, q.w];
@@ -53,6 +58,21 @@ function mathCase() {
     const c = { x: r.range(-10, 10), y: r.range(-10, 10), z: r.range(-10, 10) }, rad = r.range(0.5, 12);
     rows.push([clamp(a, -10, 10), lerp(a, b, t), dampFactor(Math.abs(a), Math.abs(t) / 60), smoothstep(-20, 30, a),
       segmentSphere(p0, p1, c, rad)]);
+  }
+  return rows;
+}
+
+/**
+ * Math functions the simulation uses, on random arguments over several scales. Pins down how this browser
+ * rounds them (Chromium 158: correctly rounded; Math.hypot by V8's own algorithm).
+ */
+function libmCase() {
+  const r = new Rng(2024), n = 1500, scales = [1e-3, 0.5, 1, 4, 40, 1e3];
+  const rows = { sin: [], cos: [], acos: [], atan2: [], exp: [], log: [], hypot: [] };
+  for (let i = 0; i < n; i++) {
+    const s = scales[i % scales.length], x = r.range(-s, s), y = r.range(-s, s), z = r.range(-s, s), u = r.range(-1, 1);
+    rows.sin.push(Math.sin(x)); rows.cos.push(Math.cos(x)); rows.acos.push(Math.acos(u)); rows.atan2.push(Math.atan2(y, x));
+    rows.exp.push(Math.exp(Math.min(x, 700))); rows.log.push(Math.log(Math.abs(x))); rows.hypot.push(Math.hypot(x, y, z));
   }
   return rows;
 }
@@ -120,9 +140,83 @@ function paramsCase() {
     locust: CONFIG.locust.flight, custom };
 }
 
+/** FighterAI plus the player's targeting: missiles fire on lock, flak (fireSecondary) inside 600 m. */
+class BlueAI extends FighterAI {
+  constructor(opts, rack) { super(opts); this.rack = rack; this.targeting = new Targeting(CONFIG.player.missiles); }
+  update(ship, dt) {
+    const c = super.update(ship, dt);
+    this.targeting.setTarget(this.target);
+    const locked = this.targeting.step(this.world, ship, dt);
+    if (this.rack) this.rack.lockTarget = locked;
+    c.fireSecondary = !!locked || (!!this.target && ship.distanceTo(this.target) < 600);
+    return c;
+  }
+}
+
+/**
+ * A 40 s fight: five raiders (FighterAI, crewed) against three crewed blue fighters with lasers and flak (BlueAI;
+ * missiles on Blue 1 only) and one uncrewed blue drone that starts on a collision course with Blue 3, among
+ * asteroids. Records every ship's state every 60 ticks, the projectile pool, and every event except the per-tick
+ * laserFired / missileTrail (counted instead).
+ */
+function combatRun(seed, { asteroids = true, ticks = 2400 } = {}) {
+  const w = new World({ add() {}, remove() {} }, seed), r = w.rng;
+  if (asteroids) {
+    for (let i = 0; i < 8; i++) {
+      w.obstacles.push({ position: new THREE.Vector3(r.range(-900, 900), r.range(-300, 300), r.range(-1500, -300)), radius: r.range(30, 120) });
+    }
+  }
+  for (let i = 0; i < 5; i++) {
+    const position = new THREE.Vector3(r.range(-600, 600), r.range(-200, 200), r.range(-2200, -1600));
+    w.addShip(createRaider(w, { position, lookAt: new THREE.Vector3(), skill: r.range(0.3, 1), wave: 1 + (i % 2), index: i,
+      d: i === 4 ? CONFIG.difficulty.ace : CONFIG.difficulty.normal, withMesh: false }));
+  }
+  for (let i = 0; i < 4; i++) {
+    const crewed = i < 3;
+    const rack = i === 0 ? new MissileRack(CONFIG.player.missiles) : null;
+    const ai = new BlueAI({ world: w, skill: r.range(0.5, 1), rngKey: `blue:${i}` }, rack);
+    const ship = new Ship({ world: w, team: 'blue', kind: crewed ? 'leader' : 'drone', name: `Blue ${i + 1}`,
+      stats: crewed ? CONFIG.player : CONFIG.drone, controller: ai, pilot: crewed ? CONFIG.pilot : null });
+    ship.object.position.set(r.range(-300, 300), r.range(-100, 100), r.range(-100, 100));
+    ship.velocity.set(0, 0, -80);
+    if (!crewed) { // start just ahead of Blue 3 and slower: a ship-ship collision in the first ticks
+      ship.object.position.copy(w.ships[w.ships.length - 1].position).add(new THREE.Vector3(0.5, 0, -6));
+      ship.velocity.set(0, 0, -20);
+    }
+    ship.weapons.push(new LaserCannons(crewed ? CONFIG.player.lasers : CONFIG.drone.lasers));
+    if (rack) ship.weapons.push(rack);
+    ship.weapons.push(new FlakGun(CONFIG.drone.flak));
+    w.addShip(ship);
+  }
+  const events = [], counts = { laserFired: 0, missileTrail: 0 };
+  const nm = (s) => (s && s.name) || null;
+  w.events.on('*', (type, p) => {
+    if (type in counts) { counts[type]++; return; }
+    events.push([w.tick, type, nm(p.ship || p.a), nm(p.source || p.victim || p.target || p.b),
+      p.amount ?? p.speed ?? null, p.hullDamage ?? null]);
+  });
+  const states = ['attack', 'breakoff', 'evade'], snaps = [];
+  for (let i = 0; i < ticks; i++) {
+    w.step(1 / 60);
+    if (i % 60 === 59) {
+      const ships = w.ships.map((s) => [+s.alive, ...v3(s.position), ...q4(s.quaternion), ...v3(s.velocity), s.shield, s.hull,
+        s.pilot ? s.pilot.strain : -1, states.indexOf(s.controller.state), s.weapons[0].energy]);
+      const P = w.projectiles, bolts = P.bolts.filter((b) => b.active);
+      snaps.push({ tick: w.tick, ships, cursor: P._boltCursor, bolts: bolts.length,
+        boltSum: bolts.reduce((a, b) => a + b.pos.x + b.pos.y + b.pos.z, 0),
+        missiles: P.missiles.map((m) => [...v3(m.pos), ...v3(m.vel), m.life]), flak: P.flak.map((f) => [...v3(f.pos), f.life]) });
+    }
+  }
+  return { seed, asteroids, ticks, names: w.ships.map((s) => s.name), events, counts, snaps };
+}
+
+function combatCase() {
+  return [combatRun(7), combatRun(2001), combatRun(31, { asteroids: false })];
+}
+
 let out;
 try {
-  out = { kind: 'swarmwars-trace', part: 'core-flight', simVersion: SIM_VERSION,
-    rng: rngCase(), stream: streamCase(), math: mathCase(), units: unitsCase(), params: paramsCase(), flight: flightCase() };
+  out = { kind: 'swarmwars-trace', part: 'core-flight-combat', simVersion: SIM_VERSION,
+    rng: rngCase(), stream: streamCase(), math: mathCase(), units: unitsCase(), libm: libmCase(), params: paramsCase(), flight: flightCase(), combat: combatCase() };
 } catch (e) { out = { error: String(e && e.stack || e) }; }
 document.getElementById('trace').textContent = JSON.stringify(out);

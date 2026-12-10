@@ -5,7 +5,8 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 ## 2026-12-10
 
 ### Added
-- Python port of the simulation, begun (`python/swarmwars/`, see python/README.md): the core (seeded RNG and keyed streams, math helpers, event bus, SI display formatting, Three.js vector and quaternion math), the flight model, the pilot G-tolerance model and CONFIG. It is bit-identical to the JavaScript: `scripts/trace.sh` records reference traces from the JavaScript in headless Chromium, and `scripts/test_py.sh` (also in CI and `scripts/check.sh`) requires identical numbers. `scripts/check.sh` also re-records the trace, so a change to a ported JavaScript module fails until the Python follows it.
+- Python port of the simulation, begun (`python/swarmwars/`, see python/README.md): the core (seeded RNG and keyed streams, math helpers, event bus, SI display formatting, Three.js vector and quaternion math, World with collisions), the flight model, the pilot G-tolerance model, CONFIG, and the combat layer (projectiles, lasers, missiles, flak, ballistics, guidance, Ship, Targeting, steering, FighterAI, the raider factory). It is bit-identical to the JavaScript: `scripts/trace.sh` records reference traces from the JavaScript in headless Chromium, including three 40 s fights, and `scripts/test_py.sh` (also in CI and `scripts/check.sh`) requires identical numbers. `scripts/check.sh` also re-records the trace, so a change to a ported JavaScript module fails until the Python follows it. The port needs gmpy2 for correctly rounded math.
+- docs/RESEARCH_NOTES.md §3 notes that a run depends on the browser's rounding of `Math.sin`, `atan2` and the like: Chromium 158 rounds them correctly, while Firefox and older Chromium use fdlibm, so the same seed can give a different trial in another browser.
 
 ## 2026-11-30
 

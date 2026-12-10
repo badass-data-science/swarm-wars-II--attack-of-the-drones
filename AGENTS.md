@@ -134,7 +134,9 @@ ui/Menus             DOM menus and the controls/calibration screen
 - Port operation for operation: same order of arithmetic, Three.js formulas from `core/vec.py`,
   `core/jsnum.py` for integer bit operations, `Math.round` and `toFixed`. Extend
   `tests/trace/trace.js` with each newly ported module.
-- Python names are snake_case; CONFIG keys stay camelCase. Stdlib only, type-hinted.
+- Never use `math.sin`, `cos`, `atan2`, `acos`, `exp`, `log` or `hypot` in simulation code: use
+  `swarmwars.core.jsmath` (correctly rounded via gmpy2/MPFR, as Chromium's V8; glibc is not).
+- Python names are snake_case; CONFIG keys stay camelCase. Type-hinted; the only dependency is gmpy2.
 - `scripts/test_py.sh` runs the Python tests (also in CI).
 
 ## Research docs

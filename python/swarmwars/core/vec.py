@@ -12,6 +12,9 @@ Only the methods the simulation uses are ported; add more by copying the Three.j
 from __future__ import annotations
 
 import math
+import sys
+
+from . import jsmath
 
 
 class Vec3:
@@ -133,6 +136,21 @@ class Vec3:
         """Return |self − v|."""
         return math.sqrt(self.distance_to_squared(v))
 
+    def lerp(self, v: Vec3, alpha: float) -> Vec3:
+        """Move toward v by the fraction alpha; returns self."""
+        self.x += (v.x - self.x) * alpha
+        self.y += (v.y - self.y) * alpha
+        self.z += (v.z - self.z) * alpha
+        return self
+
+    def angle_to(self, v: Vec3) -> float:
+        """Return the angle between self and v in radians (π/2 if either is zero)."""
+        denominator = math.sqrt(self.length_sq() * v.length_sq())
+        if denominator == 0:
+            return math.pi / 2
+        theta = self.dot(v) / denominator
+        return jsmath.acos(max(-1.0, min(1.0, theta)))
+
     def cross_vectors(self, a: Vec3, b: Vec3) -> Vec3:
         """self = a × b; returns self."""
         ax, ay, az = a.x, a.y, a.z
@@ -241,6 +259,22 @@ class Quat:
     def premultiply(self, q: Quat) -> Quat:
         """self = q ⊗ self; returns self."""
         return self.multiply_quaternions(q, self)
+
+    def set_from_unit_vectors(self, v_from: Vec3, v_to: Vec3) -> Quat:
+        """Set to the shortest rotation taking unit vector v_from to unit vector v_to; returns self."""
+        r = v_from.dot(v_to) + 1
+        if r < sys.float_info.epsilon:  # opposite vectors: any perpendicular axis
+            r = 0
+            if abs(v_from.x) > abs(v_from.z):
+                self.x, self.y, self.z, self.w = -v_from.y, v_from.x, 0.0, r
+            else:
+                self.x, self.y, self.z, self.w = 0.0, -v_from.z, v_from.y, r
+        else:
+            self.x = v_from.y * v_to.z - v_from.z * v_to.y
+            self.y = v_from.z * v_to.x - v_from.x * v_to.z
+            self.z = v_from.x * v_to.y - v_from.y * v_to.x
+            self.w = r
+        return self.normalize()
 
 
 class Body:

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 
+from . import jsmath
 from .jsnum import imul, u32
 from .vec import Vec3
 
@@ -53,7 +54,7 @@ class Rng:
         z = self.range(-1, 1)
         a = self.range(0, math.pi * 2)
         r = math.sqrt(1 - z * z)
-        return out.set(r * math.cos(a), r * math.sin(a), z)
+        return out.set(r * jsmath.cos(a), r * jsmath.sin(a), z)
 
 
 def keyed_seed(initial_seed: int, key: str) -> int:

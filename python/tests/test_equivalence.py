@@ -16,12 +16,19 @@ from pathlib import Path
 from typing import Any
 
 from swarmwars.config import CONFIG
+from swarmwars.core import jsmath
 from swarmwars.core.mathutil import clamp, damp_factor, lerp, segment_sphere, smoothstep
 from swarmwars.core.rng import Rng, keyed_seed
 from swarmwars.core.units import fmt_accel, fmt_angle, fmt_distance, fmt_force, fmt_g, fmt_mass, fmt_speed
 from swarmwars.core.vec import Body, Vec3
 from swarmwars.flight.flight_model import Controls, FlightModel, FlightParams, make_flight_params
 from swarmwars.flight.pilot import Pilot
+from swarmwars.ai.fighter_ai import FighterAI
+from swarmwars.combat.weapons import FlakGun, LaserCannons, MissileRack
+from swarmwars.core.world import Obstacle, World
+from swarmwars.entities.ship import Ship
+from swarmwars.entities.targeting import Targeting
+from swarmwars.game.factory import create_raider
 
 # SWARMWARS_TRACE points at a freshly recorded trace (scripts/check.sh does this to catch JavaScript changes
 # that the Python port has not followed); by default the committed one is used.
@@ -41,7 +48,9 @@ def trace() -> dict[str, Any]:
     """Return the recorded JavaScript trace (loaded once)."""
     global _trace
     if _trace is None:
-        _trace = json.loads(GOLDEN.read_text())
+        # JSON.stringify writes integral doubles without a decimal point (4.297e16 → "42970892671257130");
+        # as a Python int that is not the double's exact value, so long integers are read as floats.
+        _trace = json.loads(GOLDEN.read_text(), parse_int=lambda s: int(s) if len(s.lstrip('-')) < 16 else float(s))
     return _trace
 
 
@@ -99,6 +108,25 @@ class TestEquivalence(unittest.TestCase):
                      segment_sphere(p0, p1, c, rad)]
         self.assert_same([x for row in trace()['math'] for x in row], rows, 'math')
 
+    def test_libm(self) -> None:
+        """jsmath reproduces the browser's sin, cos, acos, atan2, exp, log and hypot on random arguments."""
+        self.assertTrue(jsmath.EXACT, 'gmpy2 is missing: jsmath falls back to glibc (pip install gmpy2)')
+        r = Rng(2024)
+        scales = [1e-3, 0.5, 1, 4, 40, 1e3]
+        rows: dict[str, list[float]] = {k: [] for k in ('sin', 'cos', 'acos', 'atan2', 'exp', 'log', 'hypot')}
+        for i in range(1500):
+            s = scales[i % len(scales)]
+            x, y, z, u = r.range(-s, s), r.range(-s, s), r.range(-s, s), r.range(-1, 1)
+            rows['sin'].append(jsmath.sin(x))
+            rows['cos'].append(jsmath.cos(x))
+            rows['acos'].append(jsmath.acos(u))
+            rows['atan2'].append(jsmath.atan2(y, x))
+            rows['exp'].append(jsmath.exp(min(x, 700)))
+            rows['log'].append(jsmath.log(abs(x)))
+            rows['hypot'].append(jsmath.hypot(x, y, z))
+        for k, js in trace()['libm'].items():
+            self.assert_same(js, rows[k], f'Math.{k}')
+
     def test_units(self) -> None:
         """Display strings match JavaScript formatting (toFixed and Math.round rounding)."""
         fns = [fmt_distance, fmt_speed, fmt_accel, fmt_g, fmt_mass, fmt_force, fmt_angle]
@@ -128,6 +156,115 @@ class TestEquivalence(unittest.TestCase):
                     if msg:
                         self.fail(f"{run['name']} tick {js_row[0]}: {msg}")
                 self.assertEqual([list(e) for e in events], run['events'])
+
+    def test_combat(self) -> None:
+        """A 40 s fight (raiders, fighters, drone; lasers, missiles, flak; asteroids, collisions) is identical."""
+        for run in trace()['combat']:
+            with self.subTest(seed=run['seed']):
+                py = combat_run(run['seed'], asteroids=run['asteroids'], ticks=run['ticks'])
+                self.assertEqual(py['names'], run['names'])
+                for js_snap, py_snap in zip(run['snaps'], py['snaps']):
+                    for name, js_row, py_row in zip(run['names'], js_snap['ships'], py_snap['ships']):
+                        msg = first_mismatch(js_row, py_row)
+                        if msg:
+                            self.fail(f"seed {run['seed']} tick {js_snap['tick']} {name}: {msg}")
+                    self.assertEqual(js_snap, py_snap, f"seed {run['seed']} tick {js_snap['tick']} projectiles")
+                self.assertEqual(len(py['snaps']), len(run['snaps']))
+                for js_ev, py_ev in zip(run['events'], py['events']):
+                    self.assertEqual(js_ev, py_ev, f"seed {run['seed']}")
+                self.assertEqual(len(py['events']), len(run['events']))
+                self.assertEqual(py['counts'], run['counts'])
+
+
+class BlueAI(FighterAI):
+    """FighterAI plus the player's targeting: missiles fire on lock, flak inside 600 m (as in trace.js)."""
+
+    def __init__(self, *, world: World, skill: float, rng_key: str, rack: MissileRack | None) -> None:
+        super().__init__(world=world, skill=skill, rng_key=rng_key)
+        self.rack = rack
+        self.targeting = Targeting(CONFIG['player']['missiles'])
+
+    def update(self, ship: Ship, dt: float) -> Controls:
+        """Return FighterAI controls with the secondary trigger set on lock or at flak range."""
+        c = super().update(ship, dt)
+        self.targeting.set_target(self.target)
+        locked = self.targeting.step(self.world, ship, dt)
+        if self.rack is not None:
+            self.rack.lock_target = locked
+        c.fire_secondary = locked is not None or (self.target is not None and ship.distance_to(self.target) < 600)
+        return c
+
+
+def combat_run(seed: int, asteroids: bool, ticks: int) -> dict[str, Any]:
+    """Return the record of one fight; mirrors combatRun in tests/trace/trace.js."""
+    w = World(seed)
+    r = w.rng
+    if asteroids:
+        for _ in range(8):
+            pos = Vec3(r.range(-900, 900), r.range(-300, 300), r.range(-1500, -300))
+            w.obstacles.append(Obstacle(pos, r.range(30, 120)))
+    for i in range(5):
+        position = Vec3(r.range(-600, 600), r.range(-200, 200), r.range(-2200, -1600))
+        d = CONFIG['difficulty']['ace' if i == 4 else 'normal']
+        w.add_ship(create_raider(w, position=position, look_at=Vec3(), skill=r.range(0.3, 1), wave=1 + i % 2, index=i,
+                                 d=d))
+    for i in range(4):
+        crewed = i < 3
+        rack = MissileRack(CONFIG['player']['missiles']) if i == 0 else None
+        ai = BlueAI(world=w, skill=r.range(0.5, 1), rng_key=f'blue:{i}', rack=rack)
+        ship = Ship(world=w, team='blue', kind='leader' if crewed else 'drone', name=f'Blue {i + 1}',
+                    stats=CONFIG['player' if crewed else 'drone'], controller=ai, pilot=CONFIG['pilot'] if crewed else None)
+        ship.object.position.set(r.range(-300, 300), r.range(-100, 100), r.range(-100, 100))
+        ship.velocity.set(0, 0, -80)
+        if not crewed:  # start just ahead of Blue 3 and slower: a ship-ship collision in the first ticks
+            ship.object.position.copy(w.ships[-1].position).add(Vec3(0.5, 0, -6))
+            ship.velocity.set(0, 0, -20)
+        ship.weapons.append(LaserCannons(CONFIG['player' if crewed else 'drone']['lasers']))
+        if rack is not None:
+            ship.weapons.append(rack)
+        ship.weapons.append(FlakGun(CONFIG['drone']['flak']))
+        w.add_ship(ship)
+    events: list[list[Any]] = []
+    counts = {'laserFired': 0, 'missileTrail': 0}
+
+    def nm(s: Any) -> str | None:
+        """Return a ship's name, or None."""
+        return s.name if s is not None else None
+
+    def first(p: dict[str, Any], *keys: str) -> Any:
+        """Return the first present, non-None payload value among keys (JavaScript's a || b)."""
+        for k in keys:
+            if p.get(k) is not None:
+                return p[k]
+        return None
+
+    def on_any(type_: str, p: dict[str, Any]) -> None:
+        """Record an event as trace.js does."""
+        if type_ in counts:
+            counts[type_] += 1
+            return
+        events.append([w.tick, type_, nm(first(p, 'ship', 'a')), nm(first(p, 'source', 'victim', 'target', 'b')),
+                       first(p, 'amount', 'speed'), p.get('hullDamage')])
+
+    w.events.on('*', on_any)
+    states = ['attack', 'breakoff', 'evade']
+    snaps = []
+    for i in range(ticks):
+        w.step(1 / 60)
+        if i % 60 == 59:
+            ships = [[int(s.alive), *s.position.to_list(), *s.quaternion.to_list(), *s.velocity.to_list(), s.shield,
+                      s.hull, s.pilot.strain if s.pilot else -1, states.index(s.controller.state), s.weapons[0].energy]
+                     for s in w.ships]
+            pr = w.projectiles
+            bolts = pr.active_bolts()
+            bolt_sum = 0.0
+            for b in bolts:
+                bolt_sum = bolt_sum + b.pos.x + b.pos.y + b.pos.z
+            snaps.append({'tick': w.tick, 'ships': ships, 'cursor': pr._bolt_cursor, 'bolts': len(bolts),
+                          'boltSum': bolt_sum if bolts else 0,
+                          'missiles': [[*m.pos.to_list(), *m.vel.to_list(), m.life] for m in pr.missiles],
+                          'flak': [[*f.pos.to_list(), f.life] for f in pr.flak]})
+    return {'names': [s.name for s in w.ships], 'events': events, 'counts': counts, 'snaps': snaps}
 
 
 def _run_params(name: str) -> FlightParams:

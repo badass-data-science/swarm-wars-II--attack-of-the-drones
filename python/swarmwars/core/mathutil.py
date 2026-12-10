@@ -5,6 +5,8 @@ from __future__ import annotations
 import math
 from typing import Protocol
 
+from . import jsmath
+
 
 class XYZ(Protocol):
     """Anything with x, y, z attributes (a Vec3 or a plain object)."""
@@ -26,7 +28,7 @@ def lerp(a: float, b: float, t: float) -> float:
 
 def damp_factor(lam: float, dt: float) -> float:
     """Return the frame-rate independent exponential smoothing factor 1 − e^(−λ·dt)."""
-    return 1 - math.exp(-lam * dt)
+    return 1 - jsmath.exp(-lam * dt)
 
 
 def smoothstep(e0: float, e1: float, x: float) -> float:
