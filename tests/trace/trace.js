@@ -15,7 +15,10 @@ import { Ship } from '../../src/entities/Ship.js';
 import { Targeting } from '../../src/entities/Targeting.js';
 import { FighterAI } from '../../src/ai/FighterAI.js';
 import { LaserCannons, MissileRack, FlakGun } from '../../src/combat/Weapons.js';
-import { createRaider } from '../../src/game/factory.js';
+import { createRaider, createDrone, createLocust } from '../../src/game/factory.js';
+import { Squad } from '../../src/swarm/Squad.js';
+import { Flock } from '../../src/swarm/Flock.js';
+import { orderParameters } from '../../src/swarm/metrics.js';
 
 const v3 = (v) => [v.x, v.y, v.z];
 const q4 = (q) => [q.x, q.y, q.z, q.w];
@@ -214,9 +217,113 @@ function combatCase() {
   return [combatRun(7), combatRun(2001), combatRun(31, { asteroids: false })];
 }
 
+/**
+ * A wing fight as the Swarm Lab steps it (world, then squad, then remove the dead): leader (FighterAI) with a
+ * drone wing under `cfg.squad` settings, raiders and locust groups, and scripted operator commands at given
+ * ticks. Records ships and squad state every 120 ticks, a position checksum every 30 ticks, and the events.
+ */
+function swarmRun(seed, cfg) {
+  const w = new World({ add() {}, remove() {} }, seed), r = w.rng, h = 1 / 60;
+  for (let i = 0; i < 6; i++) {
+    w.obstacles.push({ position: new THREE.Vector3(r.range(-1200, 1200), r.range(-300, 300), r.range(-2500, 0)), radius: r.range(30, 110) });
+  }
+  const leaderCtl = new FighterAI({ world: w, skill: 0.6, rngKey: 'leader' });
+  const leader = new Ship({ world: w, team: 'blue', kind: 'leader', name: 'Leader', stats: CONFIG.player, controller: leaderCtl, pilot: CONFIG.pilot });
+  leader.object.position.set(0, 0, 800); leader.velocity.set(0, 0, -60);
+  leader.weapons.push(new LaserCannons(CONFIG.player.lasers));
+  w.addShip(leader);
+  const squad = new Squad(w, leader, { comms: cfg.comms || 'ideal' });
+  for (const [k, v] of Object.entries(cfg.squad || {})) squad[k] = v;
+  for (let i = 0; i < cfg.drones; i++) {
+    const d = createDrone(w, { name: `D${i + 1}`, withMesh: false });
+    d.object.position.copy(leader.position).add(new THREE.Vector3(r.range(-80, 80), r.range(-30, 30), r.range(20, 120)));
+    d.velocity.set(0, 0, -60);
+    squad.add(d); w.addShip(d);
+  }
+  for (let i = 0; i < cfg.raiders; i++) {
+    const position = new THREE.Vector3(r.range(-700, 700), r.range(-200, 200), r.range(-2600, -1600));
+    w.addShip(createRaider(w, { position, lookAt: leader.position, skill: r.range(0.4, 0.9), index: i, withMesh: false }));
+  }
+  const flock = new Flock(w);
+  let idx = 0;
+  for (const g of cfg.groups || []) {
+    const center = new THREE.Vector3(Math.sin(g.bearing) * g.range, r.range(-100, 100), 800 - Math.cos(g.bearing) * g.range);
+    for (let i = 0; i < g.n; i++) {
+      const pos = center.clone().add(new THREE.Vector3(r.range(-120, 120), r.range(-60, 60), r.range(-120, 120)));
+      const l = createLocust(w, flock, { position: pos, lookAt: leader.position, index: idx++, withMesh: false });
+      if (g.prey) l.controller.preyDrones = true;
+      if (g.via) { const wp = new THREE.Vector3(...g.via); l.controller.via = () => wp; }
+      w.addShip(l);
+    }
+  }
+  const script = new Map((cfg.script || []).map(([t, c]) => [t, c]));
+  const events = [], counts = { laserFired: 0, missileTrail: 0 };
+  const nm = (x) => (x && x.name) || null;
+  w.events.on('*', (type, p) => {
+    if (type in counts) { counts[type]++; return; }
+    events.push([w.tick, type, nm(p.ship || p.a), nm(p.source || p.victim || p.target || p.b),
+      p.amount ?? p.speed ?? p.distance ?? null, p.command ?? p.how ?? null]);
+  });
+  const names = w.ships.map((x) => x.name), byName = new Map(w.ships.map((x) => [x.name, x]));
+  const snaps = [], chk = [];
+  for (let i = 0; i < cfg.ticks; i++) {
+    w.step(h);
+    squad.step(h);
+    if (script.has(w.tick)) squad.command(script.get(w.tick), leaderCtl.target);
+    for (const x of [...w.ships]) if (!x.alive && x !== leader) w.removeShip(x);
+    if (cfg.everyTick) chk.push(w.ships.map((x) => [x.name, ...v3(x.position), ...q4(x.quaternion), ...v3(x.velocity), ...v3(x.flight.angularVelocity)]));
+    else if (w.tick % 30 === 0) { let c = 0; for (const x of w.ships) c += x.position.x + x.position.y + x.position.z; chk.push(c); }
+    if (w.tick % 120 === 0) {
+      const ships = names.map((n) => { const x = byName.get(n); return [+x.alive, ...v3(x.position), ...v3(x.velocity), x.hull, x.shield]; });
+      const ctl = squad.drones.map((d) => [d.controller.mode, d.controller.safetyOverrides, d.controller.holdFires, d.controller.state]);
+      const op = orderParameters(squad.drones.filter((d) => d.alive));
+      const st = squad.proposalStats;
+      snaps.push({ tick: w.tick, ships, ctl,
+        squad: [squad.order, squad.formation, squad.version, squad.autoDecisions, squad.orderChanges, squad.retasks, squad.nearMisses,
+          squad.synced, squad.holdNow, squad.overrideTimer, squad.newAxisUpdates, squad.forwardUpdates, squad.net.sent, squad.net.lost,
+          squad.net.delivered, squad.net.inflight.length, st.proposed, st.accepted, st.vetoed, st.autoExecuted, st.expired],
+        axes: [...v3(squad.threatAxis), ...squad.screenAxes.flatMap(v3)],
+        assign: [...squad.assignments].map(([d, t]) => [d.name, t.name]),
+        metrics: op ? [op.polarization, op.milling, op.dispersion, op.nnd] : null });
+    }
+  }
+  return { seed, cfg: { ...cfg, squad: undefined }, names, events, counts, snaps, chk };
+}
+
+const HOLD = { ...CONFIG.holdAdapt, enabled: true };
+/** Swarm trace runs by seed (python/tests/test_equivalence.py _swarm_cfg mirrors this table). */
+const SWARM_CFGS = {
+  11: { drones: 8, comms: 'degraded', raiders: 3, ticks: 2400, squad: { safety: { ...CONFIG.safety, nearMiss: 60 } },
+      script: [[60, 'squadAttack'], [600, 'squadDefend'], [900, 'squadDefend'], [1300, 'squadFormUp'], [1400, 'squadFormUp'],
+        [1500, 'squadFormUp'], [1600, 'squadFormUp'], [1800, 'squadRecall'], [2100, 'squadDefend']] },
+  12: { drones: 12, raiders: 2, ticks: 3000, squad: { autonomy: 'adaptive', screenSplit: true, screenSplitRule: 'threat' },
+      groups: [{ bearing: 0, range: 2600, n: 14 }, { bearing: 1.6, range: 2400, n: 10 }, { bearing: -1.9, range: 3400, n: 8 }] },
+  13: { drones: 8, comms: 'contested', raiders: 3, ticks: 3000,
+      squad: { autonomy: 'adaptive', retaskDelay: 2, holdAdapt: HOLD, trackPeriod: 1, trackNoise: 20, sensorDelay: 1, screenSplit: true,
+        screenSplitRule: 'value', screenReserve: 2, forwardEscort: 0.25, overrideHold: 6, holdNow: 6 },
+      script: [[300, 'squadDefend'], [420, 'squadDefend'], [900, 'squadDefend'], [930, 'squadDefend'], [1500, 'squadAttack'], [1560, 'squadAttack']],
+      groups: [{ bearing: 0.3, range: 2700, n: 12, prey: true }, { bearing: -1.2, range: 3000, n: 12 }] },
+  14: { drones: 6, raiders: 4, ticks: 2400, squad: { autonomy: 'veto', screenSplit: true, screenHold: 300 },
+      script: [[200, 'squadDefend'], [1600, 'squadRecall'], [1900, 'squadDefend']],
+      groups: [{ bearing: 0.8, range: 2500, n: 6, via: [900, 0, -400] }, { bearing: -0.8, range: 2500, n: 6 }] },
+  15: { drones: 6, comms: 'degraded', raiders: 2, ticks: 2400,
+      squad: { autonomy: 'consent', screenSplit: true, screenSplitRule: 'valueThreshold', maxAxes: 3, openingHoldMode: 2, droneValue: 0 },
+      script: [[300, 'squadDefend'], [1500, 'squadAttack'], [1900, 'squadFormUp']],
+      groups: [{ bearing: 0, range: 2600, n: 10 }, { bearing: 2.4, range: 2600, n: 5 }] },
+};
+
+function swarmCase() { return Object.keys(SWARM_CFGS).map((seed) => swarmRun(+seed, SWARM_CFGS[seed])); }
+
 let out;
+const q = new URLSearchParams(location.search);
 try {
-  out = { kind: 'swarmwars-trace', part: 'core-flight-combat', simVersion: SIM_VERSION,
-    rng: rngCase(), stream: streamCase(), math: mathCase(), units: unitsCase(), libm: libmCase(), params: paramsCase(), flight: flightCase(), combat: combatCase() };
+  if (q.has('swarmSeed')) { // diagnostic: every ship's state every tick (scripts/trace.sh out.json.gz "swarmSeed=11&ticks=60")
+    const seed = +q.get('swarmSeed');
+    out = { kind: 'swarmwars-trace-debug', swarm: [swarmRun(seed, { ...SWARM_CFGS[seed], ticks: +(q.get('ticks') || 60), everyTick: true })] };
+  } else {
+    out = { kind: 'swarmwars-trace', part: 'core-flight-combat-swarm', simVersion: SIM_VERSION,
+      rng: rngCase(), stream: streamCase(), math: mathCase(), units: unitsCase(), libm: libmCase(), params: paramsCase(),
+      flight: flightCase(), combat: combatCase(), swarm: swarmCase() };
+  }
 } catch (e) { out = { error: String(e && e.stack || e) }; }
 document.getElementById('trace').textContent = JSON.stringify(out);

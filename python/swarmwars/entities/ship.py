@@ -69,6 +69,11 @@ class Ship:
         self.last_attacker: Ship | None = None
         # Crewed ships carry a Pilot (G-tolerance). Uncrewed drones: None.
         self.pilot = Pilot(pilot) if pilot is not None else None
+        # Set by the swarm code: a wing drone's Squad, its belief of the order and its task; a locust's Flock.
+        self.squad: Any = None
+        self.belief: Any = None
+        self.task: Any = None
+        self.flock: Any = None
 
     def __repr__(self) -> str:
         return f'Ship({self.name!r}, {self.team}, alive={self.alive})'

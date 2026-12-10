@@ -16,17 +16,26 @@ reference until the port is complete and validated.
 | `combat/` (Projectiles, Weapons, ballistics, guidance) | `combat/` | bit-identical |
 | `entities/Ship.js`, `Targeting.js` | `entities/ship.py`, `targeting.py` | bit-identical |
 | `ai/steering.js`, `FighterAI.js` | `ai/steering.py`, `fighter_ai.py` | bit-identical |
-| `game/factory.js` `createRaider` | `game/factory.py` | bit-identical |
+| `swarm/` (Squad, Comms, DroneController, Flock, metrics) | `swarm/` | bit-identical |
+| `game/factory.js` (raiders, drones, locusts) | `game/factory.py` | bit-identical |
 | `config.js` | `config.py` | flight params identical |
 | `entities/PlayerController.js` | not needed (input-driven; a window front end comes later) | |
-| `swarm/`, `game/factory.js` drones and locusts, `game/Waves`, `research/Experiment` | not yet | |
+| `game/Waves.js`, `research/Experiment.js` (Swarm Lab) | not yet | |
 
-"Bit-identical" means checked against the JavaScript trace: three 40-second fights (five raiders
-against three fighters and a drone, with lasers, missiles, flak, asteroids and collisions) match
-in every ship's state and every event.
+"Bit-identical" means checked against the JavaScript trace, which covers:
 
-Planned order: swarm (Comms, metrics, Flock, DroneController, Squad) → factory drones and locusts
-→ Waves → Experiment (Swarm Lab) with parallel trials.
+- three 40-second fights (five raiders against three fighters and a drone, with lasers, missiles,
+  flak, asteroids and collisions), matching in every ship's state and every event;
+- five 40–50-second wing fights (a FighterAI leader, 6–12 drones, raiders and up to three locust
+  groups), together covering scripted operator orders, every automation level (manual, consent,
+  veto, adaptive), the degraded and contested radio, re-tasking delay, the adaptive override hold,
+  the track and sensor pictures, every split-screen rule (proportional, threat-aware, value,
+  value threshold) with new-axis detection, the screen reserve, forward escort, the two-stage
+  screen, locusts that hunt drones or fly via a waypoint, and the safety layer. They match in every
+  ship's state, the drones' controller states, the squad's counters, threat and screen axes,
+  target assignments, order parameters, and every event.
+
+Planned order: Waves → Experiment (Swarm Lab) with parallel trials.
 
 ## Bit-for-bit equivalence
 
@@ -35,8 +44,11 @@ operation in the same order gives the same numbers. The port is held to that sta
 matches exactly, every JavaScript result (docs/FINDINGS.md) carries over unchanged.
 
 - `scripts/trace.sh` runs `tests/trace/trace.js` in headless Chromium and records the JavaScript's
-  results on fixed inputs to `python/tests/golden/core_flight.json` (RNG draws, keyed streams, math
-  helpers, display strings, and 1,800-tick flight and pilot trajectories for every ship type).
+  results on fixed inputs to `python/tests/golden/trace.json.gz` (RNG draws, keyed streams, math
+  helpers, display strings, 1,800-tick flight and pilot trajectories for every ship type, and the
+  combat and wing fights above).
+- When a swarm run diverges, `scripts/trace.sh .smoke/dbg.json.gz "swarmSeed=11&ticks=60"` records
+  every ship's state every tick of that run, to find the first differing tick and ship.
 - `python/tests/test_equivalence.py` rebuilds the same inputs and requires identical doubles.
 - `scripts/check.sh` records a fresh trace and compares again, so a change to a ported JavaScript
   module fails the suite until the Python follows it.
@@ -58,7 +70,10 @@ Things that keep it exact (see `core/jsmath.py`, `core/jsnum.py` and `core/vec.p
 - `Math.round` rounds halves up and `toFixed` rounds halves away from zero; Python's `round` does
   neither, so use `js_round` and `to_fixed`.
 - Iteration order: the world steps ships in list order, and projectiles are tested against ships
-  in that order; lists are mutated in the same places as in the JavaScript.
+  in that order; lists are mutated in the same places as in the JavaScript. JavaScript Maps become
+  insertion-ordered dicts, sorts are stable in both, and `reduce` ties resolve the same way.
+- Association: JavaScript's `c += a + b` is `c + (a + b)`; write it as `c += a + b` in Python too,
+  not `c = c + a + b`.
 
 ## Conventions
 

@@ -1,15 +1,17 @@
 """Equivalence of the Python port with the JavaScript simulation.
 
 Replays the inputs of tests/trace/trace.js and compares with the JavaScript results recorded in
-golden/core_flight.json (scripts/trace.sh). Numbers must be identical doubles, not merely close:
+golden/trace.json.gz (scripts/trace.sh). Numbers must be identical doubles, not merely close:
 a port that matches bit for bit inherits every JavaScript finding until the models change.
 """
 
 from __future__ import annotations
 
+import gzip
 import json
 import math
 import os
+import re
 import unittest
 from dataclasses import asdict
 from pathlib import Path
@@ -28,11 +30,14 @@ from swarmwars.combat.weapons import FlakGun, LaserCannons, MissileRack
 from swarmwars.core.world import Obstacle, World
 from swarmwars.entities.ship import Ship
 from swarmwars.entities.targeting import Targeting
-from swarmwars.game.factory import create_raider
+from swarmwars.game.factory import create_drone, create_locust, create_raider
+from swarmwars.swarm.flock import Flock
+from swarmwars.swarm.metrics import order_parameters
+from swarmwars.swarm.squad import Squad
 
 # SWARMWARS_TRACE points at a freshly recorded trace (scripts/check.sh does this to catch JavaScript changes
 # that the Python port has not followed); by default the committed one is used.
-GOLDEN = Path(os.environ.get('SWARMWARS_TRACE') or Path(__file__).parent / 'golden' / 'core_flight.json')
+GOLDEN = Path(os.environ.get('SWARMWARS_TRACE') or Path(__file__).parent / 'golden' / 'trace.json.gz')
 _trace: dict[str, Any] | None = None
 
 # FlightParams field (snake_case) for each JavaScript key.
@@ -50,7 +55,7 @@ def trace() -> dict[str, Any]:
     if _trace is None:
         # JSON.stringify writes integral doubles without a decimal point (4.297e16 → "42970892671257130");
         # as a Python int that is not the double's exact value, so long integers are read as floats.
-        _trace = json.loads(GOLDEN.read_text(), parse_int=lambda s: int(s) if len(s.lstrip('-')) < 16 else float(s))
+        _trace = json.loads(gzip.decompress(GOLDEN.read_bytes()).decode(), parse_int=lambda s: int(s) if len(s.lstrip('-')) < 16 else float(s))
     return _trace
 
 
@@ -175,6 +180,28 @@ class TestEquivalence(unittest.TestCase):
                 self.assertEqual(len(py['events']), len(run['events']))
                 self.assertEqual(py['counts'], run['counts'])
 
+    def test_swarm(self) -> None:
+        """Wing fights (every automation level, comms mode and split rule) match ships, squad state and events."""
+        for run in trace()['swarm']:
+            with self.subTest(seed=run['seed']):
+                py = swarm_run(run['seed'], _swarm_cfg(run['seed']))
+                self.assertEqual(py['names'], run['names'])
+                for i, (a, b) in enumerate(zip(run['chk'], py['chk'])):
+                    if a != b:
+                        self.fail(f"seed {run['seed']}: position checksum differs first at tick {30 * (i + 1)}: {b!r} != {a!r}")
+                self.assertEqual(len(py['chk']), len(run['chk']))
+                for js_snap, py_snap in zip(run['snaps'], py['snaps']):
+                    for name, js_row, py_row in zip(run['names'], js_snap['ships'], py_snap['ships']):
+                        msg = first_mismatch(js_row, py_row)
+                        if msg:
+                            self.fail(f"seed {run['seed']} tick {js_snap['tick']} {name}: {msg}")
+                    for key in ('ctl', 'squad', 'axes', 'assign', 'metrics'):
+                        self.assertEqual(js_snap[key], py_snap[key], f"seed {run['seed']} tick {js_snap['tick']} {key}")
+                for js_ev, py_ev in zip(run['events'], py['events']):
+                    self.assertEqual(js_ev, py_ev, f"seed {run['seed']}")
+                self.assertEqual(len(py['events']), len(run['events']))
+                self.assertEqual(py['counts'], run['counts'])
+
 
 class BlueAI(FighterAI):
     """FighterAI plus the player's targeting: missiles fire on lock, flak inside 600 m (as in trace.js)."""
@@ -265,6 +292,146 @@ def combat_run(seed: int, asteroids: bool, ticks: int) -> dict[str, Any]:
                           'missiles': [[*m.pos.to_list(), *m.vel.to_list(), m.life] for m in pr.missiles],
                           'flak': [[*f.pos.to_list(), f.life] for f in pr.flak]})
     return {'names': [s.name for s in w.ships], 'events': events, 'counts': counts, 'snaps': snaps}
+
+
+def _swarm_cfg(seed: int) -> dict[str, Any]:
+    """Return the configuration of a swarm trace run (as swarmCase in tests/trace/trace.js)."""
+    hold = {**CONFIG['holdAdapt'], 'enabled': True}
+    return {
+        11: {'drones': 8, 'comms': 'degraded', 'raiders': 3, 'ticks': 2400, 'squad': {'safety': {**CONFIG['safety'], 'nearMiss': 60}},
+             'script': [[60, 'squadAttack'], [600, 'squadDefend'], [900, 'squadDefend'], [1300, 'squadFormUp'],
+                        [1400, 'squadFormUp'], [1500, 'squadFormUp'], [1600, 'squadFormUp'], [1800, 'squadRecall'],
+                        [2100, 'squadDefend']]},
+        12: {'drones': 12, 'raiders': 2, 'ticks': 3000,
+             'squad': {'autonomy': 'adaptive', 'screenSplit': True, 'screenSplitRule': 'threat'},
+             'groups': [{'bearing': 0, 'range': 2600, 'n': 14}, {'bearing': 1.6, 'range': 2400, 'n': 10},
+                        {'bearing': -1.9, 'range': 3400, 'n': 8}]},
+        13: {'drones': 8, 'comms': 'contested', 'raiders': 3, 'ticks': 3000,
+             'squad': {'autonomy': 'adaptive', 'retaskDelay': 2, 'holdAdapt': hold, 'trackPeriod': 1, 'trackNoise': 20,
+                       'sensorDelay': 1, 'screenSplit': True, 'screenSplitRule': 'value', 'screenReserve': 2,
+                       'forwardEscort': 0.25, 'overrideHold': 6, 'holdNow': 6},
+             'script': [[300, 'squadDefend'], [420, 'squadDefend'], [900, 'squadDefend'], [930, 'squadDefend'],
+                        [1500, 'squadAttack'], [1560, 'squadAttack']],
+             'groups': [{'bearing': 0.3, 'range': 2700, 'n': 12, 'prey': True}, {'bearing': -1.2, 'range': 3000, 'n': 12}]},
+        14: {'drones': 6, 'raiders': 4, 'ticks': 2400, 'squad': {'autonomy': 'veto', 'screenSplit': True, 'screenHold': 300},
+             'script': [[200, 'squadDefend'], [1600, 'squadRecall'], [1900, 'squadDefend']],
+             'groups': [{'bearing': 0.8, 'range': 2500, 'n': 6, 'via': [900, 0, -400]}, {'bearing': -0.8, 'range': 2500, 'n': 6}]},
+        15: {'drones': 6, 'comms': 'degraded', 'raiders': 2, 'ticks': 2400,
+             'squad': {'autonomy': 'consent', 'screenSplit': True, 'screenSplitRule': 'valueThreshold', 'maxAxes': 3,
+                       'openingHoldMode': 2, 'droneValue': 0},
+             'script': [[300, 'squadDefend'], [1500, 'squadAttack'], [1900, 'squadFormUp']],
+             'groups': [{'bearing': 0, 'range': 2600, 'n': 10}, {'bearing': 2.4, 'range': 2600, 'n': 5}]},
+    }[seed]
+
+
+def snake(name: str) -> str:
+    """Return the Python attribute name for a JavaScript one (screenSplitRule → screen_split_rule)."""
+    return re.sub(r'([A-Z])', lambda m: '_' + m.group(1).lower(), name)
+
+
+def swarm_run(seed: int, cfg: dict[str, Any]) -> dict[str, Any]:
+    """Return the record of one wing fight; mirrors swarmRun in tests/trace/trace.js."""
+    w = World(seed)
+    r = w.rng
+    h = 1 / 60
+    for _ in range(6):
+        pos = Vec3(r.range(-1200, 1200), r.range(-300, 300), r.range(-2500, 0))
+        w.obstacles.append(Obstacle(pos, r.range(30, 110)))
+    leader_ctl = FighterAI(world=w, skill=0.6, rng_key='leader')
+    leader = Ship(world=w, team='blue', kind='leader', name='Leader', stats=CONFIG['player'], controller=leader_ctl,
+                  pilot=CONFIG['pilot'])
+    leader.object.position.set(0, 0, 800)
+    leader.velocity.set(0, 0, -60)
+    leader.weapons.append(LaserCannons(CONFIG['player']['lasers']))
+    w.add_ship(leader)
+    squad = Squad(w, leader, comms=cfg.get('comms', 'ideal'))
+    for k, v in cfg.get('squad', {}).items():
+        attr = snake(k)
+        assert hasattr(squad, attr), attr
+        setattr(squad, attr, v)
+    for i in range(cfg['drones']):
+        d = create_drone(w, name=f'D{i + 1}')
+        d.object.position.copy(leader.position).add(Vec3(r.range(-80, 80), r.range(-30, 30), r.range(20, 120)))
+        d.velocity.set(0, 0, -60)
+        squad.add(d)
+        w.add_ship(d)
+    for i in range(cfg['raiders']):
+        position = Vec3(r.range(-700, 700), r.range(-200, 200), r.range(-2600, -1600))
+        w.add_ship(create_raider(w, position=position, look_at=leader.position, skill=r.range(0.4, 0.9), index=i))
+    flock = Flock(w)
+    idx = 0
+    for g in cfg.get('groups', []):
+        center = Vec3(jsmath.sin(g['bearing']) * g['range'], r.range(-100, 100), 800 - jsmath.cos(g['bearing']) * g['range'])
+        for _ in range(g['n']):
+            pos = center.clone().add(Vec3(r.range(-120, 120), r.range(-60, 60), r.range(-120, 120)))
+            loc = create_locust(w, flock, position=pos, look_at=leader.position, index=idx)
+            idx += 1
+            if g.get('prey'):
+                loc.controller.prey_drones = True
+            if g.get('via'):
+                wp = Vec3(*g['via'])
+                loc.controller.via = lambda wp=wp: wp
+            w.add_ship(loc)
+    script = dict((t, c) for t, c in cfg.get('script', []))
+    events: list[list[Any]] = []
+    counts = {'laserFired': 0, 'missileTrail': 0}
+
+    def first(p: dict[str, Any], *keys: str) -> Any:
+        """Return the first present, non-None payload value among keys (JavaScript's a ?? b / a || b)."""
+        for k in keys:
+            if p.get(k) is not None:
+                return p[k]
+        return None
+
+    def on_any(type_: str, p: dict[str, Any]) -> None:
+        """Record an event as trace.js does."""
+        if type_ in counts:
+            counts[type_] += 1
+            return
+        a = first(p, 'ship', 'a')
+        b = first(p, 'source', 'victim', 'target', 'b')
+        events.append([w.tick, type_, a.name if a is not None else None, b.name if b is not None else None,
+                       first(p, 'amount', 'speed', 'distance'), first(p, 'command', 'how')])
+
+    w.events.on('*', on_any)
+    names = [x.name for x in w.ships]
+    by_name = {x.name: x for x in w.ships}
+    snaps = []
+    chk: list[Any] = []
+    for _ in range(cfg['ticks']):
+        w.step(h)
+        squad.step(h)
+        if w.tick in script:
+            squad.command(script[w.tick], leader_ctl.target)
+        for x in list(w.ships):
+            if not x.alive and x is not leader:
+                w.remove_ship(x)
+        if cfg.get('everyTick'):
+            chk.append([[x.name, *x.position.to_list(), *x.quaternion.to_list(), *x.velocity.to_list(),
+                         *x.flight.angular_velocity.to_list()] for x in w.ships])
+        elif w.tick % 30 == 0:
+            c = 0.0
+            for x in w.ships:
+                c += x.position.x + x.position.y + x.position.z  # c + (x + y + z), as JavaScript's c += …
+            chk.append(c)
+        if w.tick % 120 == 0:
+            ships = [[int(x.alive), *x.position.to_list(), *x.velocity.to_list(), x.hull, x.shield]
+                     for x in (by_name[n] for n in names)]
+            ctl = [[d.controller.mode, d.controller.safety_overrides, d.controller.hold_fires, d.controller.state]
+                   for d in squad.drones]
+            op = order_parameters([d for d in squad.drones if d.alive])
+            st = squad.proposal_stats
+            snaps.append({
+                'tick': w.tick, 'ships': ships, 'ctl': ctl,
+                'squad': [squad.order, squad.formation, squad.version, squad.auto_decisions, squad.order_changes,
+                          squad.retasks, squad.near_misses, squad.synced, squad.hold_now, squad.override_timer,
+                          squad.new_axis_updates, squad.forward_updates, squad.net.sent, squad.net.lost,
+                          squad.net.delivered, len(squad.net.inflight), st.proposed, st.accepted, st.vetoed,
+                          st.autoExecuted, st.expired],
+                'axes': [*squad.threat_axis.to_list(), *(c for v in squad.screen_axes for c in v.to_list())],
+                'assign': [[d.name, t.name] for d, t in squad.assignments.items()],
+                'metrics': [op['polarization'], op['milling'], op['dispersion'], op['nnd']] if op else None})
+    return {'names': names, 'events': events, 'counts': counts, 'snaps': snaps, 'chk': chk}
 
 
 def _run_params(name: str) -> FlightParams:

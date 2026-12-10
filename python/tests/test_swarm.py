@@ -1,0 +1,565 @@
+"""Unit tests of the swarm layer (ported from the C2, LOA, screen, split, safety and re-tasking tests in tests/tests.js)."""
+
+from __future__ import annotations
+
+import math
+import unittest
+from types import SimpleNamespace
+from typing import Any
+
+from swarmwars.core import jsmath
+from swarmwars.core.vec import Vec3
+from swarmwars.entities.ship import Ship
+from swarmwars.flight.flight_model import Controls
+from swarmwars.swarm.comms import CommsNet
+from swarmwars.swarm.drone_controller import DroneController
+from swarmwars.swarm.metrics import order_parameters
+from swarmwars.swarm.squad import Message, Squad
+from tests.test_combat import mini_world
+
+
+def msg(version: int) -> Message:
+    """Return a bare order message of a version (as the JavaScript tests' {version})."""
+    return Message(version, 'defend', 'wedge', None)
+
+
+def wing(n: int = 12, seed: int = 3) -> tuple[Any, Any, Squad, list[Ship]]:
+    """Return (world, mk, squad, drones): a leader at the origin and n drones 10 m on, screening with a split."""
+    w, mk = mini_world(seed)
+    lead = mk('blue', 'leader', 0)
+    ds = [mk('blue', 'drone', 10 + i) for i in range(n)]
+    sq = Squad(w, lead)
+    for d in ds:
+        sq.add(d)
+    sq.screen_split = True
+    return w, mk, sq, ds
+
+
+def line_groups(mk: Any, groups: list[tuple[float, int]]) -> None:
+    """Add n locusts in a line from x outward per (x, n), each flying toward the origin at 120 m/s."""
+    for x, n in groups:
+        sgn = 1 if x > 0 else -1
+        for i in range(n):
+            h = mk('red', 'locust', x + sgn * i * 5)
+            h.velocity.set(-sgn * 120, 0, 0)
+
+
+class TestMetrics(unittest.TestCase):
+    """Collective-motion order parameters."""
+
+    def test_order_parameters(self) -> None:
+        """An aligned flock has P = 1; a tangentially flying ring has M ≈ 1, P ≈ 0 and dispersion = radius."""
+        def mk(p: list[float], v: list[float]) -> Any:
+            return SimpleNamespace(position=Vec3(*p), velocity=Vec3(*v))
+
+        aligned = [mk([0, 0, 0], [1, 0, 0]), mk([10, 0, 0], [2, 0, 0]), mk([0, 10, 0], [5, 0, 0])]
+        self.assertAlmostEqual(order_parameters(aligned)['polarization'], 1, places=9)  # type: ignore[index]
+        ring = []
+        for i in range(12):
+            a = (i / 12) * math.pi * 2
+            ring.append(mk([jsmath.cos(a) * 50, 0, jsmath.sin(a) * 50], [-jsmath.sin(a), 0, jsmath.cos(a)]))
+        o = order_parameters(ring)
+        assert o is not None
+        self.assertAlmostEqual(o['milling'], 1, places=9)
+        self.assertAlmostEqual(o['polarization'], 0, places=9)
+        self.assertAlmostEqual(o['dispersion'], 50, places=9)
+
+
+class TestComms(unittest.TestCase):
+    """The C2 radio network."""
+
+    def test_latency_range_relay(self) -> None:
+        """Latency delays delivery; range limits it; a relay hop reaches a drone out of the leader's range."""
+        w, mk = mini_world()
+        lead, a, b = mk('blue', 'leader', 0), mk('blue', 'drone', 500), mk('blue', 'drone', 1000)
+        for n in (a, b):
+            n.belief = msg(0)
+        net = CommsNet(w, 'ideal')
+        net.configure({'range': 600, 'latency': 1, 'loss': 0, 'relay': True})
+        net.broadcast(lead, [a, b], msg(1))
+        self.assertEqual(a.belief.version, 0, 'not yet delivered')
+        w.time = 1.01
+        net._hb = 99
+        net.step(0.01, lead, [a, b], msg(1))
+        self.assertEqual(a.belief.version, 1, 'a delivered after latency')
+        self.assertEqual(b.belief.version, 0, 'b out of leader range, relay pending')
+        w.time = 2.02
+        net.step(0.01, lead, [a, b], msg(1))
+        self.assertEqual(b.belief.version, 1, 'b reached by relay from a')
+
+    def test_loss_own_stream(self) -> None:
+        """Loss draws from the network's own stream: deterministic, and the world RNG is untouched."""
+        def run() -> tuple[int, bool]:
+            w, mk = mini_world(9)
+            lead = mk('blue', 'leader', 0)
+            ds = [mk('blue', 'drone', i * 10) for i in range(1, 6)]
+            for d in ds:
+                d.belief = msg(0)
+            net = CommsNet(w, 'ideal')
+            net.configure({'loss': 0.5, 'latency': 0, 'range': math.inf, 'relay': False})
+            before = w.rng.state
+            for v in range(1, 21):
+                net.broadcast(lead, ds, msg(v))
+            return net.lost, w.rng.state == before
+
+        r1, r2 = run(), run()
+        self.assertEqual(r1, r2)
+        self.assertTrue(20 < r1[0] < 80, r1)
+        self.assertTrue(r1[1], 'world RNG not consumed by comms')
+
+
+class TestAutomation(unittest.TestCase):
+    """Levels of automation, re-tasking and the adaptive override hold."""
+
+    def test_consent_and_veto(self) -> None:
+        """Consent: a matching order approves the proposal; veto: it executes after the window."""
+        for mode in ('consent', 'veto'):
+            w, mk = mini_world()
+            lead = mk('blue', 'leader', 0)
+            mk('blue', 'drone', 30)
+            sq = Squad(w, lead)
+            sq.add(w.ships[1])
+            sq.autonomy = mode
+            sq.order = 'defend'
+            sq.step(0.5)  # no hostiles → the policy recommends formUp
+            self.assertTrue(sq.proposal is not None and sq.proposal.order == 'formUp', mode)
+            if mode == 'consent':
+                w.time += 2
+                sq.command('squadFormUp', None)
+                st = sq.proposal_stats
+                self.assertTrue(sq.order == 'formUp' and st.accepted == 1 and abs(st.latencies[0] - 2) < 1e-9)
+            else:
+                w.time += 5.1
+                sq._assign_timer = 0
+                sq.step(0.01)
+                self.assertTrue(sq.order == 'formUp' and sq.proposal_stats.autoExecuted == 1)
+
+    def test_other_order_vetoes(self) -> None:
+        """Any other order vetoes a pending proposal."""
+        w, mk = mini_world()
+        lead = mk('blue', 'leader', 0)
+        d = mk('blue', 'drone', 30)
+        sq = Squad(w, lead)
+        sq.add(d)
+        sq.autonomy = 'veto'
+        sq.order = 'defend'
+        sq.step(0.5)
+        sq.command('squadRecall', None)
+        self.assertTrue(sq.order == 'recall' and sq.proposal is None and sq.proposal_stats.vetoed == 1)
+
+    def test_retask_delay(self) -> None:
+        """A drone keeps its old task for τ s; same-order changes and switching back cost nothing."""
+        w, mk = mini_world()
+        lead, d = mk('blue', 'leader', 0), mk('blue', 'drone', 50)
+        sq = Squad(w, lead)
+        sq.add(d)
+        sq.retask_delay = 3
+
+        def brief(order: str) -> None:
+            sq.order = order
+            sq.version += 1
+            d.belief = sq.message
+
+        def tick(t: float) -> None:
+            w.time = t
+            sq._update_tasks()
+
+        brief('defend')
+        tick(0)
+        self.assertTrue(sq.order_of(d) == 'defend' and not sq.is_retasking(d), 'initial task')
+        brief('attack')
+        tick(1)
+        self.assertTrue(sq.order_of(d) == 'defend' and sq.is_retasking(d), 'old task while re-tasking')
+        sq.focus = lead
+        sq.version += 1
+        d.belief = sq.message
+        tick(2)
+        self.assertTrue(sq.order_of(d) == 'defend' and sq.retasks == 1, 'pending details: clock not restarted')
+        tick(4.01)
+        self.assertTrue(sq.order_of(d) == 'attack' and not sq.is_retasking(d), 'new task after τ')
+        brief('screen')
+        tick(5)
+        brief('attack')
+        tick(5.5)
+        self.assertTrue(sq.order_of(d) == 'attack' and not sq.is_retasking(d) and sq.retasks == 2, 'switch back: free')
+        sq.retask_delay = 0
+        brief('defend')
+        self.assertEqual(sq.order_of(d), 'defend', 'τ = 0: belief used directly')
+
+    def test_adaptive_hold(self) -> None:
+        """Re-issuing a reverted order doubles the hold, letting it go halves it; bounded; off = fixed."""
+        w, mk = mini_world()
+        lead = mk('blue', 'leader', 0)
+        mk('blue', 'drone', 50)
+        sq = Squad(w, lead)
+        sq.add(w.ships[1])
+        sq.autonomy = 'adaptive'
+        sq.hold_adapt['enabled'] = True
+        sq.hold_now = 10
+
+        def revert(t: float, to: str) -> None:
+            w.time = t
+            sq._op_order = sq.order
+            sq.override_timer = 0
+            sq._recommend = lambda: {'order': to, 'focus': None}  # type: ignore[method-assign]
+            sq._automate()
+
+        sq.set_order('attack')
+        sq.command('squadDefend')
+        self.assertTrue(sq.order == 'defend' and sq.override_timer == 10)
+        revert(10, 'screen')
+        self.assertTrue(sq.order == 'screen' and sq._reverted is not None and sq._reverted.order == 'defend')
+        w.time = 14
+        sq.command('squadDefend')
+        self.assertTrue(sq.hold_now == 20 and sq.override_timer == 20 and sq.hold_stats['insist'] == 1)
+        revert(40, 'screen')
+        w.time = 51
+        sq.step(0)
+        self.assertTrue(sq.hold_now == 10 and sq.hold_stats['noise'] == 1)
+        for k in range(4):
+            sq.command('squadAttack')
+            revert(100 + 20 * k, 'screen')
+            w.time = 111 + 20 * k
+            sq.step(0)
+        self.assertEqual(sq.hold_now, 2.5, 'bounded below')
+        sq.command('squadAttack')
+        revert(300, 'screen')
+        w.time = 302
+        sq.command('squadDefend')
+        sq.command('squadDefend')
+        w.time = 305
+        sq.command('squadAttack')
+        self.assertEqual(sq.hold_now, 5, 'a two-press order in between is not evidence; the re-issue counts')
+        sq2 = Squad(w, lead)
+        sq2.override_hold = 20
+        sq2.command('squadAttack')
+        self.assertTrue(sq2.override_timer == 20 and sq2._reverted is None, 'disabled: fixed hold')
+
+
+class TestScreen(unittest.TestCase):
+    """Screen geometry and the split-screen rules."""
+
+    def test_disk(self) -> None:
+        """Screen slots lie on a disk perpendicular to the threat axis at screen_range."""
+        w, mk, sq, ds = wing(6)
+        sq.screen_split = False
+        mk('red', 'locust', 2000)
+        sq.set_order('screen')
+        for _ in range(30):
+            sq._update_threat_axis(w.hostiles_of('blue'))
+        for d in ds:
+            self.assertAlmostEqual(sq.slot_for(d, Vec3()).x, sq.screen_range, delta=1)
+
+    def test_two_stage(self) -> None:
+        """The range ramps from screen_range to screen_hold on schedule."""
+        w, mk = mini_world()
+        sq = Squad(w, mk('blue', 'leader', 0))
+        sq.add(mk('blue', 'drone', 10))
+        sq.screen_range, sq.screen_hold, sq.screen_contract_after, sq.screen_contract_time = 500, 200, 8, 3
+        self.assertAlmostEqual(sq.screen_range_now(), 500, places=9)
+        sq.set_order('screen')
+        w.time = 1
+        sq.step(0)
+        for t, r in ((9, 500), (10.5, 350), (21, 200)):
+            w.time = t
+            self.assertAlmostEqual(sq.screen_range_now(), r, places=9)
+        sq.screen_hold = None
+        self.assertAlmostEqual(sq.screen_range_now(), 500, places=9)
+
+    def test_proportional_split_and_gate(self) -> None:
+        """Two opposite clusters get one disk each, drones split by size; the gate and the switch work."""
+        w, mk, sq, ds = wing(6)
+        for x in (2000, 2010, -2000, -2010):
+            mk('red', 'locust', x)
+        sq.set_order('screen')
+        sq._update_screen_split(w.hostiles_of('blue'))
+        self.assertEqual(len(sq.screen_axes), 2)
+        xs = [sq.slot_for(d, Vec3()).x for d in ds]
+        self.assertEqual(len([x for x in xs if abs(x - sq.screen_range) < 1]), 3)
+        self.assertEqual(len([x for x in xs if abs(x + sq.screen_range) < 1]), 3)
+        sq.screen_split_min = 4
+        sq._update_screen_split(w.hostiles_of('blue'))
+        self.assertTrue(not sq.screen_axes and not sq._screen_group, 'gate: 3 per disk < 4 → single disk')
+        sq.screen_split_min = 3
+        sq._update_screen_split(w.hostiles_of('blue'))
+        self.assertEqual(len(sq.screen_axes), 2)
+        sq.screen_split = False
+        sq._update_screen_split(w.hostiles_of('blue'))
+        self.assertTrue(not sq.screen_axes and not sq._screen_group)
+
+    def _split(self, groups: list[tuple[float, int]], rule: str = 'threat', **attrs: Any) -> Squad:
+        """Return a 12-drone screening squad after one split update against line groups."""
+        w, mk, sq, _ = wing()
+        line_groups(mk, groups)
+        sq.screen_split_rule = rule
+        for k, v in attrs.items():
+            setattr(sq, k, v)
+        sq.set_order('screen')
+        sq._update_screen_split(w.hostiles_of('blue'))
+        return sq
+
+    def test_threat_aware(self) -> None:
+        """The threat-aware split ignores decoys and later waves and splits for big simultaneous groups."""
+        self.assertEqual(len(self._split([(1200, 16), (-1200, 3)]).screen_axes), 0)
+        both = self._split([(1200, 10), (-1300, 10)])
+        self.assertTrue(len(both.screen_axes) == 2 and len(both._screen_group) == 12)
+        self.assertEqual(len(self._split([(800, 10), (-2400, 10)]).screen_axes), 0)
+        self.assertEqual(len(self._split([(1200, 10), (-1300, 10)], 'proportional').screen_axes), 2)
+
+    def test_value_selector(self) -> None:
+        """λ picks the urgency split, threat-aware, narrow or single screen at the breakpoints."""
+        w, mk, sq, _ = wing()
+        line_groups(mk, [(1200, 16), (-1300, 3)])
+        sq.screen_split_rule = 'value'
+        sq.set_order('screen')
+        sq.drone_value_model = {**sq.drone_value_model, 'breaks': [6.5, 21]}
+
+        def at(lam: float) -> tuple[str, int]:
+            sq.drone_value = lam
+            sq.screen_axes = []
+            sq._update_screen_split(w.hostiles_of('blue'))
+            return sq.value_policy(), len(sq.screen_axes)
+
+        self.assertEqual(at(0), ('urgency', 2))
+        self.assertEqual(at(10), ('threat', 0))
+        self.assertEqual(at(30), ('single', 0))
+        model = {**sq.drone_value_model, 'breaks': [6.5, 18, 47], 'narrowOverlap': 2}
+        together: list[tuple[float, int]] = [(1200, 10), (-1300, 10)]
+        staggered: list[tuple[float, int]] = [(1200, 10), (-1700, 10)]
+
+        def four(groups: list[tuple[float, int]], lam: float) -> Squad:
+            return self._split(groups, 'value', drone_value_model=dict(model), drone_value=lam)
+
+        self.assertEqual(four(together, 30).value_policy(), 'narrow')
+        self.assertEqual(len(four(together, 30).screen_axes), 2)
+        self.assertEqual(len(four(staggered, 30).screen_axes), 0)
+        self.assertEqual(len(four(staggered, 10).screen_axes), 2)
+        self.assertEqual(four(together, 50).value_policy(), 'single')
+
+    def test_value_threshold(self) -> None:
+        """n* = (λ·c0 − a0)/(a − λ·c1); λ = 0 covers every group, a large λ keeps one screen."""
+        def setup(groups: list[tuple[float, int]], lam: float) -> Squad:
+            return self._split(groups, 'valueThreshold', drone_value_model={'a0': 0, 'a': 1, 'c0': 1, 'c1': 0.1},
+                               drone_value=lam)
+
+        sq = setup([], 5)
+        self.assertAlmostEqual(sq._value_threshold(), 10, places=9)
+        sq.drone_value = 10
+        self.assertEqual(sq._value_threshold(), math.inf)
+        sq.drone_value = 0
+        self.assertEqual(sq._value_threshold(), 1)
+        sq.drone_value_model = {'a0': -4, 'a': 1, 'c0': 1, 'c1': 0}
+        sq.drone_value = 2
+        self.assertAlmostEqual(sq._value_threshold(), 6, places=9)
+        self.assertEqual(len(setup([(1200, 16), (-1300, 3)], 0).screen_axes), 2)
+        self.assertEqual(len(setup([(1200, 16), (-1300, 3)], 5).screen_axes), 0)
+        self.assertEqual(len(setup([(1200, 12), (-1300, 12)], 5).screen_axes), 2)
+        self.assertEqual(len(setup([(800, 12), (-2400, 12)], 5).screen_axes), 2)
+        self.assertEqual(len(setup([(1200, 12), (-1300, 12)], 50).screen_axes), 0)
+
+    def test_new_contact(self) -> None:
+        """A group appearing mid-fight gets a disk at once; the same groups present from the start do not."""
+        def run(staggered: bool) -> int:
+            w, mk, sq, _ = wing()
+            sq.screen_split_rule = 'threat'
+            sq.set_order('screen')
+            sq.split_threat = {**sq.split_threat, 'minShare': 0, 'minN': 1, 'horizon': 15, 'overlap': 6, 'newContact': 2}
+            line_groups(mk, [(800, 10)])
+            if not staggered:
+                line_groups(mk, [(-2400, 10)])
+            sq._update_screen_split(w.hostiles_of('blue'))
+            if staggered:
+                w.time = 5
+                line_groups(mk, [(-2400, 10)])
+                sq._update_screen_split(w.hostiles_of('blue'))
+            return len(sq.screen_axes)
+
+        self.assertEqual(run(False), 0)
+        self.assertEqual(run(True), 2)
+
+    def test_new_axis_and_defaults(self) -> None:
+        """A small group off every known axis gets a disk mid-fight; split defaults match the JavaScript."""
+        def run(new_axis: float, dist: float = 1500) -> int:
+            w, mk, sq, _ = wing()
+            sq.screen_split_rule = 'threat'
+            sq.set_order('screen')
+            sq.max_axes = 4
+            sq.split_threat = {**sq.split_threat, 'newAxis': new_axis}
+            line_groups(mk, [(1200, 10), (-1200, 10)])
+            sq._update_screen_split(w.hostiles_of('blue'))
+            for i in range(4):
+                h = mk('red', 'locust', 0)
+                h.position.set(i * 5, 0, -dist)
+                h.velocity.set(0, 0, 120)
+            w.time = 1
+            sq._update_screen_split(w.hostiles_of('blue'))
+            return len(sq.screen_axes)
+
+        self.assertEqual(run(0), 2)
+        self.assertEqual(run(45), 3)
+        self.assertEqual(run(45, 800), 2)
+        w, mk = mini_world()
+        sq = Squad(w, mk('blue', 'leader', 0))
+        self.assertEqual((sq.split_threat['newAxis'], sq.split_threat['newContact'], sq.swarm_exit), (45, 4, 300))
+        self.assertEqual(sq.axes_cap, 3)
+        sq.screen_split_rule = 'threat'
+        self.assertEqual(sq.axes_cap, 4)
+        sq.max_axes = 3
+        self.assertEqual(sq.axes_cap, 3)
+
+    def test_map_gate_and_latch(self) -> None:
+        """minGroups 3 splits against three directions but not two; minDrones keeps small wings on one screen;
+        the latch keeps a split going when a group is depleted."""
+        def ring(mk: Any, angles: list[float]) -> list[list[Ship]]:
+            out = []
+            for a in angles:
+                g = []
+                for i in range(10):
+                    h = mk('red', 'locust', 0)
+                    r = 1250 + i * 5
+                    h.object.position.set(jsmath.cos(a) * r, 0, jsmath.sin(a) * r)
+                    h.velocity.set(-jsmath.cos(a) * 120, 0, -jsmath.sin(a) * 120)
+                    g.append(h)
+                out.append(g)
+            return out
+
+        def setup(angles: list[float], drones: int = 12, T: dict[str, Any] | None = None) -> int:
+            w, mk, sq, _ = wing(drones)
+            ring(mk, angles)
+            sq.screen_split_rule = 'threat'
+            sq.set_order('screen')
+            sq.split_threat.update(T or {})
+            sq._update_screen_split(w.hostiles_of('blue'))
+            return len(sq.screen_axes)
+
+        two, three = [0, math.pi], [0, 2 * math.pi / 3, 4 * math.pi / 3]
+        gate = {'minGroups': 3, 'minDrones': 8}
+        self.assertEqual((setup(two), setup(three)), (2, 3))
+        self.assertEqual(setup(two, 12, gate), 0)
+        self.assertEqual(setup(three, 12, gate), 3)
+        self.assertEqual(setup(three, 6, gate), 0)
+        w, mk = mini_world()
+        lead = mk('blue', 'leader', 0)
+        ds = [mk('blue', 'drone', 10 + i) for i in range(12)]
+        groups = ring(mk, three)
+
+        def latched(latch: bool) -> tuple[int, int]:
+            sq = Squad(w, lead)
+            for d in ds:
+                sq.add(d)
+            sq.screen_split = True
+            sq.screen_split_rule = 'threat'
+            sq.set_order('screen')
+            sq.split_threat.update({**gate, 'latch': latch})
+            sq._update_screen_split(w.hostiles_of('blue'))
+            first = len(sq.screen_axes)
+            for h in groups[2]:
+                h.alive = False
+            sq._update_screen_split(w.hostiles_of('blue'))
+            for h in groups[2]:
+                h.alive = True
+            return first, len(sq.screen_axes)
+
+        self.assertEqual(latched(False), (3, 0))
+        self.assertEqual(latched(True), (3, 2))
+
+    def test_policy_switch(self) -> None:
+        """set_screen_policy logs valid changes and ignores unknown or unchanged ones."""
+        w, mk = mini_world()
+        sq = Squad(w, mk('blue', 'leader', 0))
+        sq.screen_policy = 'single'
+        w.time = 3
+        self.assertTrue(sq.set_screen_policy('urgency') and sq.screen_policy == 'urgency')
+        self.assertFalse(sq.set_screen_policy('urgency') or sq.set_screen_policy('bogus'))
+        self.assertEqual(sq.policy_log, [{'t': 3, 'from': 'single', 'to': 'urgency'}])
+
+    def test_track_picture(self) -> None:
+        """Tracks are scanned every track_period s and extrapolated; new contacts wait for the next scan."""
+        w, mk = mini_world()
+        lead = mk('blue', 'leader', 0)
+        sq = Squad(w, lead)
+        sq.track_period = 1
+        a = mk('red', 'locust', 1000)
+        a.velocity.set(-100, 0, 0)
+        pic = sq._picture(w.hostiles_of('blue'))
+        self.assertTrue(len(pic) == 1 and pic[0].position.x == 1000 and pic[0].ref is a)
+        w.tick += 1
+        w.time = 0.5
+        a.object.position.x = 950
+        b = mk('red', 'locust', 1200)
+        pic = sq._picture(w.hostiles_of('blue'))
+        self.assertTrue(len(pic) == 1 and abs(pic[0].position.x - 950) < 1e-9)
+        w.tick += 1
+        w.time = 1.0
+        pic = sq._picture(w.hostiles_of('blue'))
+        self.assertTrue(len(pic) == 2 and any(t.ref is b for t in pic))
+        a.destroy(None)
+        w.tick += 1
+        self.assertTrue(all(t.ref is not a for t in sq._picture(w.hostiles_of('blue'))))
+        self.assertTrue(all(isinstance(h, Ship) for h in Squad(w, lead)._picture(w.hostiles_of('blue'))))
+
+    def test_sensor_picture(self) -> None:
+        """track_range limits split clustering; sensor_delay hides a locust until its own delay has passed."""
+        def setup(**attrs: Any) -> tuple[Any, Squad]:
+            w, mk, sq, _ = wing()
+            sq.set_order('screen')
+            for x in (1000, -3000):
+                sgn = 1 if x > 0 else -1
+                for i in range(10):
+                    mk('red', 'locust', x + sgn * i * 5)
+            for k, v in attrs.items():
+                setattr(sq, k, v)
+            return w, sq
+
+        w, sq = setup()
+        self.assertEqual((sq.track_range, sq.sensor_delay), (2500, 0))
+        sq._update_screen_split(w.hostiles_of('blue'))
+        self.assertEqual(len(sq.screen_axes), 0)
+        w, sq = setup(track_range=4000, contact_range=4000)
+        sq._update_screen_split(w.hostiles_of('blue'))
+        self.assertEqual(len(sq.screen_axes), 2)
+        w, sq = setup(track_range=4000, contact_range=4000, sensor_delay=5)
+        sq._update_screen_split(w.hostiles_of('blue'))
+        self.assertEqual(len(sq.screen_axes), 0)
+        w.time = 200
+        sq._update_screen_split(w.hostiles_of('blue'))
+        self.assertEqual(len(sq.screen_axes), 2)
+
+
+class TestSafety(unittest.TestCase):
+    """The drone safety layer around the leader."""
+
+    def test_safety_layer(self) -> None:
+        """Dodges a collision course, ignores a safe pass, holds fire across the leader, can be disabled."""
+        w, mk = mini_world()
+        lead = mk('blue', 'leader', 0)
+        d = mk('blue', 'drone', 0)
+        d.object.position.set(0, 0, 200)
+        d.velocity.set(0, 0, -100)
+        dc = DroneController(world=w)
+        d.controller = dc
+        sq = Squad(w, lead)
+        sq.add(d)
+
+        def neutral() -> Controls:
+            return Controls(pitch=0, yaw=0, roll=0, throttle=0.5, boost=False, fire_primary=True, fire_secondary=False)
+
+        c = dc._safety(d, neutral())
+        self.assertTrue(dc.safety_active and abs(c.pitch) + abs(c.yaw) > 0.1, 'head-on: dodge')
+        self.assertTrue(not c.fire_primary and dc.hold_fires == 1, 'leader dead ahead: hold fire')
+        d.object.position.set(300, 0, 200)
+        c = dc._safety(d, neutral())
+        self.assertTrue(not dc.safety_active and c.fire_primary, 'safe pass')
+        d.object.position.set(0, 0, 60)
+        d.velocity.set(0, 0, 100)
+        dc._safety(d, neutral())
+        self.assertFalse(dc.safety_active, 'receding')
+        sq.safety['enabled'] = False
+        d.object.position.set(0, 0, 200)
+        d.velocity.set(0, 0, -100)
+        dc._safety(d, neutral())
+        self.assertFalse(dc.safety_active, 'disabled')
+
+
+if __name__ == '__main__':
+    unittest.main()
