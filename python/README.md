@@ -26,8 +26,8 @@ reference until the port is complete and validated.
 | `game/Game.js`, simulation side (runs, pilot actions, `simStep`, scoring, run results, replays, counterfactual replays, study trials) | `game/game.py` (headless `Game`) | identical replays of browser runs |
 | `game/Waves.js`, `research/Telemetry.js`, `research/Study.js` | `game/waves.py`, `research/telemetry.py`, `research/study.py` | identical (telemetry number for number) |
 | `game/FlightSchool.js` (all ten lessons, the ring course and its course frame) | `game/flight_school.py` | identical replays of browser runs |
-| presentation: renderer, cockpit, HUD, input devices | `frontend/` (Panda3D, trial build) | replays browser recordings verified |
-| audio, voice, menus, tactical map, scopes, debrief, the Swarm Lab page | not yet | |
+| presentation: renderer, cockpit, HUD, input devices, sound, voice, head look | `frontend/` (Panda3D) | replays browser recordings verified |
+| menus, tactical map, scopes, debrief, the Swarm Lab page | not yet | |
 
 "Bit-identical" means checked against the JavaScript trace, which covers:
 
@@ -62,7 +62,7 @@ summary (all four special modes checked; `scripts/check.sh` runs one query). Res
 same simulation fingerprint (`research/version.py` computes it from the JavaScript sources and
 the Python CONFIG, whose `JSON.stringify` text matches the JavaScript's byte for byte).
 
-Next: the rest of the Panda3D front end (audio, menus, tactical map, scopes), so the browser game can retire;
+Next: the rest of the Panda3D front end (menus, tactical map, scopes, debrief), so the browser game can retire;
 the long-run aim is Python, built on the scientific stack, in place of every line of JavaScript.
 
 ## Playing in a window (Panda3D, trial build)
@@ -88,11 +88,18 @@ and `Game.act`, so runs are recorded and replay exactly; recordings go to `.smok
   (buttons 1–12 as printed, D-pad = wing orders); other gamepads by Panda3D's names. F2 shows the raw
   controller state. Panda3D only learns an axis's position from its first event, so axes are ignored until
   they move; `--invert-pitch` flips the stick if pull-back pitches down.
+- **Sound:** the browser's WebAudio recipes (oscillators, noise, swept biquad filters, exponential
+  envelopes) rendered once with NumPy and SciPy (`frontend/sounds.py`, cached in `.smoke/sounds/`) and
+  played through OpenAL with per-shot gain, pitch and stereo pan; a looping engine that follows throttle and
+  afterburner; the missile-lock tone. `frontend/cues.py` maps events to sounds as the browser's Game does.
+- **Voice:** the warning and wing-radio callouts, queued by priority with cooldowns, spoken by
+  speech-dispatcher (`spd-say`, as Chromium on Linux). `--no-voice` or `--mute` to turn off.
+- **Head look:** right stick, springing back; the view lags the ship's rotation under G and shakes on hits.
 - **Coordinates:** the simulation keeps +Y up and −Z forward; `frontend/coords.py` converts at the boundary.
 - **Speed:** with 8 drones, raiders and a locust wave, about 1.2 ms of simulation and 0.9 ms of drawing per
   frame on an RTX 2080 SUPER (60 fps needs 16.7 ms); 2–3 frames in 150 s take 14–20 ms.
 
-Not in the trial: audio and voice, menus and settings, the tactical map and scopes, head look, the debrief.
+Not yet: menus and settings, the tactical map and scopes, the debrief.
 
 ## The game in Python (headless)
 

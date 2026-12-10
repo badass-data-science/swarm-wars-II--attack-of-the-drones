@@ -81,6 +81,8 @@ class Game:
         self.views = {'map': False}
         # HUD lines (text, colour): the browser shows them; a front end may set this.
         self.on_message: Callable[[str, str], None] = lambda text, colour: None
+        # Presentation cues with no world event (wave started, wing order, lesson passed, …): sounds and voice.
+        self.on_cue: Callable[[str, dict[str, Any]], None] = lambda cue, info: None
         self._wire_events()
 
     # ------------------------------------------------------------------ settings
@@ -244,6 +246,8 @@ class Game:
     def on_wave_started(self, wave: int, n: int, locusts: int = 0) -> None:
         """Announce a new wave."""
         self.on_message(f'WAVE {wave}', '#ff5040')
+        self.on_message(f'{n} hostile raiders inbound', '#ffc04d')
+        self.on_cue('waveStarted', {'wave': wave, 'raiders': n, 'locusts': locusts})
         if locusts:
             self.on_message(f'SWARM WARNING: {locusts} kamikaze locusts', '#ff5040')
 
@@ -253,9 +257,12 @@ class Game:
         self.stats['score'] += 250 * wave
         p.missiles.rearm()
         p.hull = min(p.max_hull, p.hull + 30)
-        if self.squad is not None:
-            self.deploy_wing(self.squad.size)
+        made = self.deploy_wing(self.squad.size) if self.squad is not None else 0
         self.on_message('WAVE CLEARED', '#7dffc4')
+        self.on_message('Missiles rearmed, hull repaired +30', '#79c9ff')
+        if made:
+            self.on_message(f'WING RESUPPLIED: +{made} DRONES', '#7dffc4')
+        self.on_cue('waveCleared', {'wave': wave})
 
     # ------------------------------------------------------------------ pilot actions
     def act(self, type_: str) -> None:
@@ -273,6 +280,8 @@ class Game:
             self.targeting.cycle(w, p)
         elif type_ == 'toggleAssist':
             p.flight.assist = not p.flight.assist
+            self.on_message('FLIGHT ASSIST ON' if p.flight.assist else 'FLIGHT ASSIST OFF — Newtonian drift',
+                            '#7dffc4' if p.flight.assist else '#ffc04d')
         elif type_ == 'skipLesson':
             skip = getattr(self.scenario, 'skip', None)
             if skip is not None:
@@ -300,6 +309,7 @@ class Game:
         assert self.targeting is not None
         ack = self.squad.command(cmd, self.targeting.target)
         self.on_message(f'WING: {ack}', '#7dffc4')
+        self.on_cue('squadCommand', {'command': cmd, 'formation': self.squad.formation})
 
     # ------------------------------------------------------------------ events
     def _wire_events(self) -> None:

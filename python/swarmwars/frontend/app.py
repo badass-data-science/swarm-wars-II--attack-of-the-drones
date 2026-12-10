@@ -19,6 +19,7 @@ import argparse
 import gc
 import json
 import math
+import random
 import sys
 import time
 from pathlib import Path
@@ -36,11 +37,15 @@ from panda3d.core import (AmbientLight, CardMaker, ClockObject, DirectionalLight
 from ..ai.fighter_ai import FighterAI
 from ..config import CONFIG
 from ..core.jsnum import js_json
+from ..core.vec import Quat as SimQuat
 from ..game.game import Game
 from ..research.replay import Recording
 from . import coords, geometry
+from .audio import Audio
 from .controls import DeviceInput
+from .cues import Cues
 from .geometry import Mesh, hex_rgba
+from .voice import Voice
 
 H = 1 / 60
 FOV_V = 75.0  # vertical field of view (degrees), as the browser
@@ -134,7 +139,8 @@ class SwarmWarsApp(ShowBase):
 
     def __init__(self, args: argparse.Namespace) -> None:
         loadPrcFileData('', f'window-title Swarm Wars II (Python, Panda3D trial)\nwin-size {args.size}\n'
-                            'framebuffer-multisample 1\nmultisamples 4\nsync-video 1\naudio-library-name null\n'
+                            'framebuffer-multisample 1\nmultisamples 4\nsync-video 1\n'
+                            f"audio-library-name {'null' if args.offscreen or args.mute else 'p3openal_audio'}\n"
                             'notify-level-glxdisplay error\nnotify-level warning\n'
                             + ('window-type offscreen\n' if args.offscreen else ''))
         super().__init__()
@@ -149,9 +155,13 @@ class SwarmWarsApp(ShowBase):
         self.game.on_message = self._message
         self.world = self.game.world
         self.world.events.on('shipDestroyed', self._on_destroyed)
+        self.audio = Audio(self, ROOT / '.smoke' / 'sounds')
+        self.voice = Voice(enabled=not (args.offscreen or args.mute or args.no_voice))
+        self.cues = Cues(self.game, self.audio, self.voice)
         self.paused = False
         self.acc = 0.0
         self.cam_mode = args.camera
+        self.head = [0.0, 0.0]  # head look yaw, pitch (rad)
         self.show_diag = False
         self.autopilot: FighterAI | None = None
         self.replay: Recording | None = None
@@ -306,6 +316,7 @@ class SwarmWarsApp(ShowBase):
         lens.set_near_far(0.05, 50)
         self.cockpit_lens = lens
         cam = self.cockpit.attach_new_node(_camera_node('cockpit-cam', lens))
+        self.cockpit_cam = cam
         dr = self.win.make_display_region()
         dr.set_sort(5)  # after the world (0), before the 2D HUD layer (10)
         dr.set_clear_depth_active(True)
@@ -344,7 +355,7 @@ class SwarmWarsApp(ShowBase):
         self.t_right = text((-0.06, 0.22), self.a2dBottomRight, TextNode.A_right)
         self.t_wing = text((0, 0.1), self.a2dBottomCenter, TextNode.A_center)
         self.t_info = text((0.05, -0.07), self.a2dTopLeft, TextNode.A_left, 0.035)
-        self.t_msg = text((0, -0.15), self.a2dTopCenter, TextNode.A_center, 0.055)
+        self.t_msgs = [text((0, -0.15 - 0.065 * i), self.a2dTopCenter, TextNode.A_center, 0.055) for i in range(4)]
         self.t_lesson = text((0.05, -0.2), self.a2dTopLeft, TextNode.A_left, 0.036, wrap=34)
         self.t_center = text((0, 0.25), self.aspect2d, TextNode.A_center, 0.08)
         self.t_diag = text((0.05, -0.3), self.a2dTopLeft, TextNode.A_left, 0.035)
@@ -486,7 +497,9 @@ class SwarmWarsApp(ShowBase):
             self.camera.reparent_to(self.player_np)
             if cockpit:
                 self.camera.set_pos(0, 0, 0)
-                self.camera.set_hpr(0, 0, 0)
+                head = self._head_quat(dt, p)
+                self.camera.set_quat(head)
+                self.cockpit_cam.set_quat(head)
             else:
                 self.camera.set_pos(0, -42, 11)
                 self.camera.set_hpr(0, -10, 0)
@@ -507,6 +520,21 @@ class SwarmWarsApp(ShowBase):
             keep.append((node, t0, size))
         self.fx = keep
         self._sync_hud(dt)
+        inc = len(w.projectiles.incoming_for(p)) if p is not None and p.alive else 0
+        self.cues.update(dt, {'incoming': inc, 'bounds': g.bounds_status() if p is not None else {'out': False}})
+
+    def _head_quat(self, dt: float, p: Any) -> Quat:
+        """Return the head's rotation in the cockpit (the browser's updateVisuals): head look with spring-back
+        (right stick), lag behind the ship's rotation under G, and shake from hits. Cosmetic (Python's random)."""
+        k = 1 - math.exp(-8 * dt)  # dampFactor(8, dt)
+        self.head[0] += (-self.input.axes['lookX'] * 1.7 - self.head[0]) * k
+        self.head[1] += (-self.input.axes['lookY'] * 0.9 - self.head[1]) * k
+        av = p.flight.angular_velocity
+        sh = self.cues.shake * self.cues.shake * 0.03
+        q = SimQuat().set_from_euler_yxz(self.head[1] - av.x * 0.025 + (random.random() - 0.5) * sh,
+                                        self.head[0] - av.y * 0.025 + (random.random() - 0.5) * sh,
+                                        -av.z * 0.012 + (random.random() - 0.5) * sh * 0.5)
+        return Quat(*coords.quat(q))
 
     def _sync_fov(self) -> None:
         """Keep a 75° vertical field of view for the window's aspect ratio (world and cockpit cameras)."""
@@ -606,9 +634,12 @@ class SwarmWarsApp(ShowBase):
         self._hud_t = 0.1
         now = time.monotonic()
         self.messages = [m for m in self.messages if m[2] > now]
-        self.t_msg.setText('\n'.join(m[0] for m in self.messages))
-        if self.messages:
-            self.t_msg.setFg(self.messages[-1][1])
+        for i, t in enumerate(self.t_msgs):
+            if i < len(self.messages):
+                t.setText(self.messages[i][0])
+                t.setFg(self.messages[i][1])
+            else:
+                t.setText('')
         w = self.world
         self.t_info.setText(f'{self._fps:4.0f} fps · {self.input.status} · {"bloom" if self.bloom else "no bloom"}\n'
                             f't {w.time:6.1f} s · tick {w.tick} · seed {g.run.get("seed")}'
@@ -720,6 +751,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument('--camera', default='cockpit', choices=['cockpit', 'chase'])
     ap.add_argument('--size', default='1600 900', help='window size "W H"')
     ap.add_argument('--no-bloom', action='store_true')
+    ap.add_argument('--mute', action='store_true', help='no sound or voice')
+    ap.add_argument('--no-voice', action='store_true', help='sound effects but no spoken callouts')
     ap.add_argument('--offscreen', action='store_true', help='render without a window (with --screenshot)')
     ap.add_argument('--presim', type=float, default=0, help='simulate this many seconds (autopilot) before showing')
     ap.add_argument('--screenshot', default=None, help='save one frame to this file after --presim and exit')

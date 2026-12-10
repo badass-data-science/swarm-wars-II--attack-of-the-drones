@@ -65,6 +65,31 @@ class TestGeometry(unittest.TestCase):
         np.testing.assert_allclose(np.linalg.norm(p, axis=1), 40000, rtol=1e-5)
 
 
+class TestSounds(unittest.TestCase):
+    """Synthesized clips (NumPy + SciPy) follow the browser's WebAudio recipes."""
+
+    def test_envelope(self) -> None:
+        """Exponential attack–decay: 0.0001 at start, the peak at the attack time, 0.0001 at the end, then 0."""
+        from swarmwars.frontend import sounds
+        e = sounds.env(int(0.2 * sounds.SR), 0.01, 0.5, 0.1)
+        self.assertAlmostEqual(e[0], 0.0001)
+        self.assertAlmostEqual(e[int(0.01 * sounds.SR)], 0.5, places=6)
+        self.assertAlmostEqual(e[int(0.1 * sounds.SR)], 0.0001, places=6)
+        self.assertEqual(e[-1], 0)
+
+    def test_catalogue(self) -> None:
+        """Every clip is finite, normalized, and as long as its recipe; the laser sweeps down in pitch."""
+        from swarmwars.frontend import sounds
+        clips = sounds.catalogue()
+        self.assertEqual(len(clips), 8 + len(sounds.BLIPS))
+        for x in clips.values():
+            self.assertTrue(np.isfinite(x).all())
+            self.assertAlmostEqual(float(np.abs(x).max()), 0.9)
+        self.assertEqual(len(clips['explosion']), int(1.7 * sounds.SR))
+        z = np.flatnonzero(np.diff(np.sign(sounds.osc('square', sounds.sweep(1400, 180, 0.12, 7056), 7056))))
+        self.assertLess(np.diff(z[:5]).mean(), np.diff(z[-5:]).mean())
+
+
 @unittest.skipUnless(importlib.util.find_spec('panda3d'), 'Panda3D not installed (python/requirements-frontend.txt)')
 class TestControls(unittest.TestCase):
     """Axis shaping as the browser's axisMath.js."""

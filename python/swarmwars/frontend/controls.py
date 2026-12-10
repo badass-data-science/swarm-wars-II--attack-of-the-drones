@@ -90,7 +90,8 @@ class DeviceInput:
         self.base = base
         self.invert_pitch = invert_pitch
         self.device: Any = None
-        self.axes: dict[str, Any] = {'pitch': 0.0, 'yaw': 0.0, 'roll': 0.0, 'throttle': None, 'throttleRate': 0.0}
+        self.axes: dict[str, Any] = {'pitch': 0.0, 'yaw': 0.0, 'roll': 0.0, 'throttle': None, 'throttleRate': 0.0,
+                                     'lookX': 0.0, 'lookY': 0.0}
         self.throttle_moved = False
         self.down: dict[str, bool] = {}
         self._prev: dict[str, bool] = {}
@@ -161,10 +162,12 @@ class DeviceInput:
         self._prev = dict(self.down)
         down: dict[str, bool] = {a: self._key_down(a) for a in (*HELD, *ACTIONS)}
         d = self.device
-        pitch = roll = 0.0
+        pitch = roll = look_x = look_y = 0.0
         if d is not None and is_dual_action(d):
             roll = shape_axis(self._axis(0))
             pitch = shape_axis(self._axis(1), invert=self.invert_pitch)
+            look_x = shape_axis(self._axis(2), deadzone=0.15, expo=0)
+            look_y = shape_axis(self._axis(3), deadzone=0.15, expo=0)
             for action, i in DUAL_ACTION_BUTTONS.items():
                 if i < len(d.buttons) and d.buttons[i].pressed:
                     down[action] = True
@@ -173,6 +176,8 @@ class DeviceInput:
         elif d is not None:
             roll = shape_axis(self._axis_named('left_x'))
             pitch = shape_axis(-self._axis_named('left_y'), invert=self.invert_pitch)  # Panda3D: stick up is +
+            look_x = shape_axis(self._axis_named('right_x'), deadzone=0.15, expo=0)
+            look_y = shape_axis(-self._axis_named('right_y'), deadzone=0.15, expo=0)
             for action, name in GAMEPAD_BUTTONS.items():
                 down[action] = down[action] or self._button(name)
             down['throttleDown'] = down['throttleDown'] or self._axis_named('left_trigger') > 0.5
@@ -182,6 +187,8 @@ class DeviceInput:
         self.axes['pitch'] = max(-1.0, min(1.0, pitch + kp))
         self.axes['roll'] = max(-1.0, min(1.0, roll + kr))
         self.axes['yaw'] = (1.0 if down['yawRight'] else 0.0) - (1.0 if down['yawLeft'] else 0.0)
+        self.axes['lookX'] = look_x
+        self.axes['lookY'] = look_y
         self.down = down
 
     def _axis_named(self, name: str) -> float:

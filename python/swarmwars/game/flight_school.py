@@ -108,6 +108,7 @@ class FlightSchool:
         if L.setup is not None:
             L.setup()
         self.game.on_message(f'LESSON {self.lesson_index + 1}: {L.title.upper()}', '#79c9ff')
+        self.game.on_cue('lessonStarted', {'index': self.lesson_index})
 
     def skip(self) -> None:
         """Skip the current lesson."""
@@ -129,6 +130,7 @@ class FlightSchool:
         if self.progress >= 1:
             self.done_timer = 2.2
             self.game.on_message('WELL DONE', '#7dffc4')
+            self.game.on_cue('lessonPassed', {'index': self.lesson_index})
         # Keep the student near the school area if they wander off.
         if p.position.distance_to(START) > CONFIG['school']['returnRadius']:
             self.game.on_message('Returning you to the training area', '#ffc04d')
@@ -295,6 +297,7 @@ class FlightSchool:
                     gate['passed'] = True
                     d.data['gi'] += 1
                     g.on_message(f"GATE {d.data['gi']}/{len(gates)}", '#33ddff')
+                    g.on_cue('gatePassed', {'gate': d.data['gi']})
                 else:
                     g.on_message('Missed — come around and try again', '#ffc04d')
             d.data['lastSide'] = side
