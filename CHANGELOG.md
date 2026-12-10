@@ -2,6 +2,11 @@
 
 All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfighter"), the cockpit combat game and human–swarm research testbed. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project has no numbered releases yet, so entries are grouped by date, newest first. Research results behind each change are in [docs/FINDINGS.md](docs/FINDINGS.md) and [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md).
 
+## 2026-12-10
+
+### Added
+- Python port of the simulation, begun (`python/swarmwars/`, see python/README.md): the core (seeded RNG and keyed streams, math helpers, event bus, SI display formatting, Three.js vector and quaternion math), the flight model, the pilot G-tolerance model and CONFIG. It is bit-identical to the JavaScript: `scripts/trace.sh` records reference traces from the JavaScript in headless Chromium, and `scripts/test_py.sh` (also in CI and `scripts/check.sh`) requires identical numbers. `scripts/check.sh` also re-records the trace, so a change to a ported JavaScript module fails until the Python follows it.
+
 ## 2026-11-30
 
 ### Changed

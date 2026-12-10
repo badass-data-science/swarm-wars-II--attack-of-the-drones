@@ -125,6 +125,18 @@ ui/Menus             DOM menus and the controls/calibration screen
   `acorn`, ignoring positions and comments), or compare outputs byte for byte (analysis reports, Swarm
   Lab `#labtrials`/`#labresult`/`#labpaired`).
 
+## Python port (python/)
+`python/swarmwars/` is a port of the simulation, held **bit-identical** to the JavaScript
+(python/README.md lists what is ported). While both exist, the JavaScript is the reference.
+- **Change a ported JS module, change the Python too.** `scripts/check.sh` records a fresh
+  JavaScript trace (`scripts/trace.sh`, `tests/trace/trace.js`) and fails if the Python no longer
+  matches. Then re-run `scripts/trace.sh` to update `python/tests/golden/`.
+- Port operation for operation: same order of arithmetic, Three.js formulas from `core/vec.py`,
+  `core/jsnum.py` for integer bit operations, `Math.round` and `toFixed`. Extend
+  `tests/trace/trace.js` with each newly ported module.
+- Python names are snake_case; CONFIG keys stay camelCase. Stdlib only, type-hinted.
+- `scripts/test_py.sh` runs the Python tests (also in CI).
+
 ## Research docs
 `docs/RESEARCH_NOTES.md` is the white-paper source of truth for models and results.
 When you change a model or parameter, update its equations and table there.

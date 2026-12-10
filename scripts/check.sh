@@ -5,6 +5,8 @@ cd "$(dirname "$0")/.."
 fail=0
 step() { echo "== $1"; }
 step "unit tests";            scripts/test.sh | tail -1 | grep -q ', 0 failed' && echo ok || { echo FAIL; fail=1; }
+step "Python port tests (python/, stdlib only)"; scripts/test_py.sh 2>&1 | tail -1 | grep -q '^OK' && echo ok || { scripts/test_py.sh; fail=1; }
+step "Python port matches the JavaScript bit for bit (fresh trace)"; scripts/trace.sh .smoke/trace.json > /dev/null && SWARMWARS_TRACE=.smoke/trace.json scripts/test_py.sh -k test_equivalence 2>&1 | tail -1 | grep -q '^OK' && echo ok || { echo "FAIL: a ported JavaScript module changed; port the change to python/ and re-run scripts/trace.sh"; fail=1; }
 step "combat boot";           out=$(scripts/smoke.sh "&wing=4&presim=8" | head -1); echo "$out"; echo "$out" | grep -q '"errors":\[\]' || fail=1
 step "flight school boot";    out=$(scripts/smoke.sh "&school&presim=2" | head -1); echo "$out"; echo "$out" | grep -q '"errors":\[\]' || fail=1
 step "replay determinism";    out=$(scripts/smoke.sh "&wing=8&comms=degraded&autonomy=adaptive&presim=40&replaycheck" | head -1); echo "$out"; echo "$out" | grep -q '"replayVerified":true' || fail=1

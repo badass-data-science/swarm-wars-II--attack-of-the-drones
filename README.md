@@ -445,6 +445,7 @@ scripts/check.sh   # everything below, plus the replay-determinism and Flight Sc
 scripts/test.sh    # unit tests (physics, control, pilot model, input), headless Chromium
 scripts/smoke.sh   # boots the game headless, prints an error/status report, saves .smoke/smoke.png
 scripts/devtest.sh school   # "autopilot student" completes every Flight School lesson via the input layer
+scripts/test_py.sh # Python port (python/): unit tests and bit-for-bit equivalence with the JavaScript
 ```
 
 **Continuous integration.** GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `main` and every pull request: first the unit tests and a compile check of the analysis scripts, then the full `scripts/check.sh` suite in headless Chrome. The suite's logs and screenshots (`.smoke/`) are uploaded as a build artifact, so a failure can be inspected without rerunning it. The CI badge at the top shows the state of `main`.
@@ -463,7 +464,8 @@ The JavaScript gets the same two kinds of check, also in the Lint workflow:
 Yes, for this scale. WebGL comfortably handles the cockpit, dozens of ships,
 hundreds of asteroids, particles and bloom at 60+ fps. Large swarms (thousands
 of agents) would need instancing, Web Workers or WASM. The simulation code is
-plain JavaScript, so porting it elsewhere is also feasible.
+plain JavaScript, so porting it elsewhere is also feasible. A Python port of the simulation, for
+research with the Python data stack, is under way in [python/](python/README.md).
 
 ## Layout
 

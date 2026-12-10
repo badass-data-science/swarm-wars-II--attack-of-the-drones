@@ -1,0 +1,253 @@
+"""Vectors and quaternions with the exact arithmetic of Three.js r170.
+
+The JavaScript simulation does its vector math through Three.js. Floating-point results depend
+on the order of operations, so each method here repeats the Three.js formula term for term
+(for example ``divide_scalar`` multiplies by ``1/s`` rather than dividing, as Three.js does).
+That keeps Python trajectories bit-identical to JavaScript ones. Methods mutate in place and
+return ``self`` so chains read like the JavaScript (``v.copy(a).sub(b).normalize()``).
+
+Only the methods the simulation uses are ported; add more by copying the Three.js formula.
+"""
+
+from __future__ import annotations
+
+import math
+
+
+class Vec3:
+    """A mutable 3-vector (Three.js ``Vector3``)."""
+
+    __slots__ = ('x', 'y', 'z')
+
+    def __init__(self, x: float = 0.0, y: float = 0.0, z: float = 0.0) -> None:
+        self.x = x
+        self.y = y
+        self.z = z
+
+    def __repr__(self) -> str:
+        return f'Vec3({self.x!r}, {self.y!r}, {self.z!r})'
+
+    def set(self, x: float, y: float, z: float) -> Vec3:
+        """Set the components; returns self."""
+        self.x = x
+        self.y = y
+        self.z = z
+        return self
+
+    def copy(self, v: Vec3) -> Vec3:
+        """Copy another vector's components into this one; returns self."""
+        self.x = v.x
+        self.y = v.y
+        self.z = v.z
+        return self
+
+    def clone(self) -> Vec3:
+        """Return a new vector with the same components."""
+        return Vec3(self.x, self.y, self.z)
+
+    def to_list(self) -> list[float]:
+        """Return [x, y, z]."""
+        return [self.x, self.y, self.z]
+
+    def add(self, v: Vec3) -> Vec3:
+        """self += v; returns self."""
+        self.x += v.x
+        self.y += v.y
+        self.z += v.z
+        return self
+
+    def sub(self, v: Vec3) -> Vec3:
+        """self -= v; returns self."""
+        self.x -= v.x
+        self.y -= v.y
+        self.z -= v.z
+        return self
+
+    def add_vectors(self, a: Vec3, b: Vec3) -> Vec3:
+        """self = a + b; returns self."""
+        self.x = a.x + b.x
+        self.y = a.y + b.y
+        self.z = a.z + b.z
+        return self
+
+    def sub_vectors(self, a: Vec3, b: Vec3) -> Vec3:
+        """self = a − b; returns self."""
+        self.x = a.x - b.x
+        self.y = a.y - b.y
+        self.z = a.z - b.z
+        return self
+
+    def add_scaled_vector(self, v: Vec3, s: float) -> Vec3:
+        """self += v·s; returns self."""
+        self.x += v.x * s
+        self.y += v.y * s
+        self.z += v.z * s
+        return self
+
+    def multiply_scalar(self, s: float) -> Vec3:
+        """self *= s; returns self."""
+        self.x *= s
+        self.y *= s
+        self.z *= s
+        return self
+
+    def divide_scalar(self, s: float) -> Vec3:
+        """self *= 1/s (Three.js multiplies by the reciprocal); returns self."""
+        return self.multiply_scalar(1 / s if s != 0 else math.copysign(math.inf, s))
+
+    def negate(self) -> Vec3:
+        """self = −self; returns self."""
+        self.x = -self.x
+        self.y = -self.y
+        self.z = -self.z
+        return self
+
+    def dot(self, v: Vec3) -> float:
+        """Return self · v."""
+        return self.x * v.x + self.y * v.y + self.z * v.z
+
+    def length_sq(self) -> float:
+        """Return |self|²."""
+        return self.x * self.x + self.y * self.y + self.z * self.z
+
+    def length(self) -> float:
+        """Return |self|."""
+        return math.sqrt(self.x * self.x + self.y * self.y + self.z * self.z)
+
+    def normalize(self) -> Vec3:
+        """Scale to unit length (a zero vector stays zero); returns self."""
+        return self.divide_scalar(self.length() or 1)
+
+    def set_length(self, s: float) -> Vec3:
+        """Scale to length s; returns self."""
+        return self.normalize().multiply_scalar(s)
+
+    def distance_to_squared(self, v: Vec3) -> float:
+        """Return |self − v|²."""
+        dx = self.x - v.x
+        dy = self.y - v.y
+        dz = self.z - v.z
+        return dx * dx + dy * dy + dz * dz
+
+    def distance_to(self, v: Vec3) -> float:
+        """Return |self − v|."""
+        return math.sqrt(self.distance_to_squared(v))
+
+    def cross_vectors(self, a: Vec3, b: Vec3) -> Vec3:
+        """self = a × b; returns self."""
+        ax, ay, az = a.x, a.y, a.z
+        bx, by, bz = b.x, b.y, b.z
+        self.x = ay * bz - az * by
+        self.y = az * bx - ax * bz
+        self.z = ax * by - ay * bx
+        return self
+
+    def cross(self, v: Vec3) -> Vec3:
+        """self = self × v; returns self."""
+        return self.cross_vectors(self, v)
+
+    def apply_quaternion(self, q: Quat) -> Vec3:
+        """Rotate by the unit quaternion q (Three.js r170 formula: v + 2w(q×v) + 2q×(q×v)); returns self."""
+        vx, vy, vz = self.x, self.y, self.z
+        qx, qy, qz, qw = q.x, q.y, q.z, q.w
+        tx = 2 * (qy * vz - qz * vy)
+        ty = 2 * (qz * vx - qx * vz)
+        tz = 2 * (qx * vy - qy * vx)
+        self.x = vx + qw * tx + qy * tz - qz * ty
+        self.y = vy + qw * ty + qz * tx - qx * tz
+        self.z = vz + qw * tz + qx * ty - qy * tx
+        return self
+
+
+class Quat:
+    """A mutable quaternion (Three.js ``Quaternion``), components x, y, z (vector part) and w."""
+
+    __slots__ = ('x', 'y', 'z', 'w')
+
+    def __init__(self, x: float = 0.0, y: float = 0.0, z: float = 0.0, w: float = 1.0) -> None:
+        self.x = x
+        self.y = y
+        self.z = z
+        self.w = w
+
+    def __repr__(self) -> str:
+        return f'Quat({self.x!r}, {self.y!r}, {self.z!r}, {self.w!r})'
+
+    def set(self, x: float, y: float, z: float, w: float) -> Quat:
+        """Set the components; returns self."""
+        self.x = x
+        self.y = y
+        self.z = z
+        self.w = w
+        return self
+
+    def copy(self, q: Quat) -> Quat:
+        """Copy another quaternion; returns self."""
+        self.x = q.x
+        self.y = q.y
+        self.z = q.z
+        self.w = q.w
+        return self
+
+    def clone(self) -> Quat:
+        """Return a new quaternion with the same components."""
+        return Quat(self.x, self.y, self.z, self.w)
+
+    def to_list(self) -> list[float]:
+        """Return [x, y, z, w]."""
+        return [self.x, self.y, self.z, self.w]
+
+    def length(self) -> float:
+        """Return the quaternion norm."""
+        return math.sqrt(self.x * self.x + self.y * self.y + self.z * self.z + self.w * self.w)
+
+    def normalize(self) -> Quat:
+        """Scale to unit norm (zero becomes the identity); returns self."""
+        n = self.length()
+        if n == 0:
+            self.x = 0.0
+            self.y = 0.0
+            self.z = 0.0
+            self.w = 1.0
+        else:
+            n = 1 / n
+            self.x = self.x * n
+            self.y = self.y * n
+            self.z = self.z * n
+            self.w = self.w * n
+        return self
+
+    def invert(self) -> Quat:
+        """Conjugate (the inverse of a unit quaternion, as in Three.js); returns self."""
+        self.x *= -1
+        self.y *= -1
+        self.z *= -1
+        return self
+
+    def multiply_quaternions(self, a: Quat, b: Quat) -> Quat:
+        """self = a ⊗ b; returns self."""
+        ax, ay, az, aw = a.x, a.y, a.z, a.w
+        bx, by, bz, bw = b.x, b.y, b.z, b.w
+        self.x = ax * bw + aw * bx + ay * bz - az * by
+        self.y = ay * bw + aw * by + az * bx - ax * bz
+        self.z = az * bw + aw * bz + ax * by - ay * bx
+        self.w = aw * bw - ax * bx - ay * by - az * bz
+        return self
+
+    def multiply(self, q: Quat) -> Quat:
+        """self = self ⊗ q; returns self."""
+        return self.multiply_quaternions(self, q)
+
+    def premultiply(self, q: Quat) -> Quat:
+        """self = q ⊗ self; returns self."""
+        return self.multiply_quaternions(q, self)
+
+
+class Body:
+    """Position and attitude of a simulated object (the parts of a Three.js ``Object3D`` the simulation uses)."""
+
+    __slots__ = ('position', 'quaternion')
+
+    def __init__(self) -> None:
+        self.position = Vec3()
+        self.quaternion = Quat()
