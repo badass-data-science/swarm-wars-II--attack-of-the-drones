@@ -2001,7 +2001,8 @@ on neglect benevolence in human–swarm control.
   decision). `swarmExit` H: in screen, swarmNow also while ≥ 1 locust within R_trig + H (H = 0 default).
   Defaults changed: `splitThreat.newAxis` 45°; `Squad.maxAxes` null → `axesCap` = 4 for the threat and
   value rules, 3 otherwise; `CONFIG.retask.leadSpeed` 230 m/s (acts only with τ > 0). Reproduce earlier
-  results with `set=splitNewAxis:0,maxAxes:3` (and `retaskLead:0` where τ > 0). `gameOpening`: `comms`,
+  results with `set=splitNewAxis:0,maxAxes:3` (and `retaskLead:0` where τ > 0); add `splitNewAxis:0` only where a split
+  is set, because on its own it turns the threat-aware split on. `gameOpening`: `comms`,
   `retask` (τ), arms h:mode:lead.
 - *S9a:* raiders only, hold 6 − 0: (3, 0.37) −22.1, (3, 0.6) −25.7, (6, 0.37) −35.9, (6, 0.6) −40.7;
   raiders main effect −14.4 [−22.3, −6.6], skill −4.2 [−12.1, +3.6], interaction −1.2. Mode 3: game ≡ no

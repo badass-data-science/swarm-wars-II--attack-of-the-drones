@@ -1754,7 +1754,7 @@ Section 36's detector (a bearing cluster more than 45° from every cluster prese
 - **No misfires:** no feint −1.3 [−4.4, +1.8]; staggered 5 s +0.1 [−1.7, +1.9]. Both upper limits lie below +3.
 - **Adopted by the decision rule:**
   - `Squad.splitThreat.newAxis` = 45, and the split allows 4 bearing clusters (`Squad.axesCap`) for the threat-aware and value rules; the proportional split keeps 3.
-  - Swarm Lab `set=splitNewAxis:0,maxAxes:3` reproduces earlier results exactly (checked against the saved outputs; only the spectate links differ).
+  - Swarm Lab `set=splitNewAxis:0,maxAxes:3` reproduces earlier results exactly (checked against the saved outputs; only the spectate links differ). Add `splitNewAxis:0` only to designs that already use a split: on its own it turns the threat-aware split on, and without a split the detector has no effect anyway.
   - The game's split screen is off by default, so the normal game is unchanged. The revealed drone-value protocol's value rule now uses the detector.
 
 ### S9c. Dead-time compensation works in the game's own waves and is adopted

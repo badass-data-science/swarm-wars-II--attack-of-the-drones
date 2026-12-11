@@ -115,7 +115,7 @@ export const SWEEPABLE = {
     }
   },
   splitNewContact: {
-    label: 'new contact: a group that appears more than G s after the first contact gets its own disk at once (G in s; default 4 for the threat-aware and value rules; 0 = off)',
+    label: 'new contact: a group that appears more than G s after the first contact gets its own disk at once (G in s; default 4 for the threat-aware and value rules; 0 = off). With no split set, any value, 0 included, also turns on the threat-aware split',
     apply: (o, v) => {
       if (!o.screenSplit) {
         o.screenSplit = true;
@@ -125,7 +125,7 @@ export const SWEEPABLE = {
     }
   },
   splitNewAxis: {
-    label: 'new axis: a bearing cluster more than θ° from every cluster at the first split counts as a new contact (θ in °; 0 = off)',
+    label: 'new axis: a bearing cluster more than θ° from every cluster at the first split counts as a new contact (θ in °; default 45 for the threat-aware and value rules; 0 = off). With no split set, any value, 0 included, also turns on the threat-aware split',
     apply: (o, v) => {
       if (!o.screenSplit) {
         o.screenSplit = true;
