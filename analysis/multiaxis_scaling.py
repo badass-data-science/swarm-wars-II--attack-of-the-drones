@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Swarm-size scaling with several attack directions, single screen vs split (NumPy, SciPy).
 
-  python3 analysis/multiaxis_scaling.py DIR [ONE_AXIS_DIR]
+Usage: python3 analysis/multiaxis_scaling.py DIR [ONE_AXIS_DIR]
 
 DIR holds b_K<directions>_<single|split>_d<drones>_b*.json from .smoke/grs/queue.sh: the FINDINGS §22
 grid (wings of 0–24 drones × swarms of 8–48 locusts, 2 raiders, autoScreen, seeds 6001–6080) with 2 or 3
@@ -13,65 +13,68 @@ J(10, c) = pilot damage + 10 * drones lost + c * drones fielded: c is a cost per
 fight (purchase, maintenance, risk), in pilot-damage points.
 """
 
-import json
-import os
 import sys
 from collections import defaultdict
+from collections.abc import Callable
 
 import numpy as np
+from labdata import BySeed, Row, rows
 from scipy import stats
 
-from statkit import mean, mean_ci
+from statkit import Interval, mean, mean_ci
+
+Cells = dict[tuple[int, int], BySeed]
+"""One configuration's grid: {(drones, locusts): {seed: row}}."""
 
 DRONES = (0, 4, 8, 12, 16, 20, 24)
 LOCUSTS = (8, 16, 24, 32, 40, 48)
 COSTS = (0, 1, 2, 5)
+"""Costs c per drone fielded (pilot-damage points) for the best-wing-size table."""
 
 
-def read_json(path):
-    """Parse the JSON file at path (the file is closed afterwards)."""
-    with open(path) as fh:
-        return json.load(fh)
-
-
-def load(d, prefix):
-    """Rows of DIR/<prefix>*.json keyed {(drones, locusts): {seed: row}} (sweep = locusts)."""
-    cells = defaultdict(dict)
-    for f in sorted(os.listdir(d)):
-        if f.startswith(prefix) and f.endswith(".json") and os.path.getsize(os.path.join(d, f)):
-            for r in read_json(os.path.join(d, f)):
-                cells[(r["drones"], r["sweep"])][r["seed"]] = r
+def load(d: str, prefix: str) -> Cells:
+    """Return the rows of DIR/<prefix>*.json keyed {(drones, locusts): {seed: row}} (sweep = locusts)."""
+    cells: Cells = defaultdict(dict)
+    for r in rows(d, prefix):
+        cells[(r["drones"], r["sweep"])][r["seed"]] = r
     return cells
 
 
-def configs(d, one_axis):
-    """{name: cells} for every policy and direction count present; a split with 0 drones is the single screen."""
-    out = {}
+def configs(d: str, one_axis: str | None) -> dict[str, Cells]:
+    """Return {name: cells} for every policy and direction count present.
+
+    A wing of 0 drones has nothing to split, so the split grid borrows the single screen's 0-drone row.
+    Configurations without data are left out.
+    """
+    out: dict[str, Cells] = {}
     if one_axis:
         out["1 direction, single"] = load(one_axis, "b_d")
     for K in (2, 3):
         single = load(d, f"b_K{K}_single_")
         out[f"{K} directions, single"] = single
         split = load(d, f"b_K{K}_split_")
-        for key, rows in single.items():
+        for key, rs in single.items():
             if key[0] == 0:
-                split[key] = rows
+                split[key] = rs
         out[f"{K} directions, split"] = split
     return {k: v for k, v in out.items() if v}
 
 
-def J(r, c=0.0):
-    """J(10, c) = pilot damage + 10 * drones lost + c * drones fielded."""
-    return r["leaderDamage"] + 10 * r["dronesLost"] + c * r["drones"]
+def J(r: Row, c: float = 0.0) -> float:
+    """Return the cost with a price c per drone: pilot damage + 10 * drones lost + c * drones fielded."""
+    return float(r["leaderDamage"] + 10 * r["dronesLost"] + c * r["drones"])
 
 
-def ci(x):
-    """Mean with a 95% normal-approximation interval: (mean, low, high)."""
+def ci(x: list[float]) -> Interval:
+    """Return the mean with a 95% normal-approximation interval: (mean, low, high).
+
+    A single value gives the point itself as its interval (this study's published method).
+    """
     return mean_ci(x, single="zero")
 
 
-def table(name, cells, f, fmt):
-    """Print a drones × locusts table of f(rows of a cell)."""
+def table(name: str, cells: Cells, f: Callable[[list[Row]], float], fmt: Callable[[float], str]) -> None:
+    """Print a drones × locusts table of fmt(f(rows of a cell)); '—' for an empty cell."""
     print(f"\n   {name}")
     print("      drones \\ locusts" + "".join(f"{n:>8}" for n in LOCUSTS))
     for dr in DRONES:
@@ -84,9 +87,14 @@ def table(name, cells, f, fmt):
         )
 
 
-def threshold(cells):
-    """{locusts: wing size at a 50% win rate (linear interpolation), or None} and the power-law exponent."""
-    thr = {}
+def threshold(cells: Cells) -> tuple[dict[int, float | None], float | None]:
+    """Return the wing size at a 50% win rate per swarm size, and the power-law exponent of that threshold.
+
+    For each swarm size M the threshold N50 is interpolated linearly between the first pair of adjacent wing
+    sizes whose win rate crosses 50% from below (None if it never does). The exponent b of N50 ∝ M^b is the
+    least-squares slope of log N50 on log M, if at least three swarm sizes have a threshold.
+    """
+    thr: dict[int, float | None] = {}
     for n in LOCUSTS:
         xs = [dr for dr in DRONES if cells.get((dr, n))]
         ws = [mean([r["outcome"] == "win" for r in cells[(dr, n)].values()]) for dr in xs]
@@ -102,7 +110,7 @@ def threshold(cells):
     return thr, b
 
 
-def main(d, one_axis=None):
+def main(d: str, one_axis: str | None = None) -> None:
     """Print the maps, thresholds, split − single differences and the cost-of-fielding optimum."""
     C = configs(d, one_axis)
     for name, cells in C.items():
@@ -121,7 +129,8 @@ def main(d, one_axis=None):
         )
 
     print(
-        "\n== Split − single screen, same directions and seeds: ΔJ(10) [95% CI] per cell (negative = split better)"
+        "\n== Split − single screen, same directions and seeds: ΔJ(10) [95% CI] per cell"
+        " (negative = split better)"
     )
     for K in (2, 3):
         a, s = C.get(f"{K} directions, split"), C.get(f"{K} directions, single")
@@ -133,7 +142,7 @@ def main(d, one_axis=None):
             row = []
             for n in LOCUSTS:
                 A, S = a.get((dr, n), {}), s.get((dr, n), {})
-                xs = [x for x in A if x in S]
+                xs = [x for x in A if x in S]  # seeds run under both policies
                 if len(xs) < 2:
                     row.append("—")
                     continue
@@ -146,6 +155,7 @@ def main(d, one_axis=None):
         for c in COSTS:
             best = []
             for n in LOCUSTS:
+                # (mean J, wing size) per wing size: min() picks the lowest J, ties to the smaller wing.
                 opts = [
                     (mean([J(r, c) for r in cells[(dr, n)].values()]), dr)
                     for dr in DRONES

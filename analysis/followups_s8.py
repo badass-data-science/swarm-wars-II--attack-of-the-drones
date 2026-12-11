@@ -1,109 +1,62 @@
 #!/usr/bin/env python3
-"""Eighth batch: why the per-wave hold hurts in the game, a new-axis detector for the early split, dead-time compensation.
+"""Eighth batch: why the per-wave hold hurts, a new-axis detector for the early split, dead-time compensation.
 
-  python3 analysis/followups_s8.py s8a DIR    the game's waves traced: no hold vs mode-2 holds of 2, 4, 6 s
-  python3 analysis/followups_s8.py s8b DIR    new axis (45°, 4 axes) vs the early split; misfire checks
-  python3 analysis/followups_s8.py s8c DIR    dead-time compensation (lead speed v) for a late wing, τ = 2 s
-  python3 analysis/followups_s8.py all DIR
+Usage: python3 analysis/followups_s8.py {s8a|s8b|s8c|all} DIR
+
+  s8a   the game's waves traced: no hold vs mode-2 holds of 2, 4, 6 s
+  s8b   new axis (45°, 4 axes) vs the early split; misfire checks
+  s8c   dead-time compensation (lead speed v) for a late wing, τ = 2 s
+  all   all three
 
 DIR is .smoke/s8. Pre-registered in docs/PREREGISTRATION.md (eighth batch, 2026-11-30); results in FINDINGS
-§36. J(10) = pilot damage + 10 · drones lost; negative differences favour the first-named arm. NumPy and SciPy (statkit.py).
+§36. J(10) = pilot damage + 10 · drones lost; negative differences favour the first-named arm. NumPy and
+SciPy (statkit.py).
+
+Game rows in s8a carry `samples`, one per second of the run (written by `gameOpening` with trace=1 in
+tests/devtests.js): [cumulative pilot damage, nearest raider (m), drones' mean distance from the pilot (m;
+None with no drone alive), raiders alive, wave, cumulative drone hold-fire ticks]. This script reads columns
+0, 2 and 5.
 """
 
-import json
 import math
-import os
 import sys
 from collections import defaultdict
-from typing import Any
 
+import labdata
 import numpy as np
+from labdata import BySeed, J, Row, by_sweep, fmt_ci, lateness, lost, rows
 
-from statkit import mean, mean_ci, sign_p
-
-Row = dict[str, Any]
-Interval = tuple[float, float, float]
-
-
-def read_json(path: str) -> Any:
-    """Parse the JSON file at path (the file is closed afterwards)."""
-    with open(path) as fh:
-        return json.load(fh)
-
-
-def rows(d: str, prefix: str) -> list[Row]:
-    """All rows of DIR/<prefix>*.json (non-empty files holding a list) as one list."""
-    out: list[Row] = []
-    for f in sorted(os.listdir(d)):
-        if f.startswith(prefix) and f.endswith(".json") and os.path.getsize(os.path.join(d, f)):
-            data = read_json(os.path.join(d, f))
-            if isinstance(data, list):
-                out += data
-    return out
-
-
-def J(r: Row) -> float:
-    """Engagement cost J(10) = pilot damage + 10 · drones lost."""
-    return r["leaderDamage"] + 10 * r["dronesLost"]
-
-
-def lost(r: Row) -> bool:
-    """True if the pilot was killed."""
-    return r["outcome"] == "loss"
+from statkit import Interval, mean, mean_ci
 
 
 def ci(x: list[float]) -> Interval:
-    """Mean with a 95% normal-approximation interval: (mean, low, high); NaNs for fewer than 2 values."""
+    """Return the mean with a 95% normal-approximation interval: (mean, low, high).
+
+    The interval is NaN for fewer than two values (the published method of this batch).
+    """
     return mean_ci(x)
 
 
-def fmt(t: Interval, p: int = 1) -> str:
-    """Format (mean, low, high) as '+m [+lo, +hi]'."""
-    return f"{t[0]:+.{p}f} [{t[1]:+.{p}f}, {t[2]:+.{p}f}]"
-
-
-def compare(label: str, A: dict[Any, Row], B: dict[Any, Row]) -> Interval | None:
-    """Print ΔJ(10), Δdamage, Δdrones lost and pilots saved/lost for matched rows a − b; return the ΔJ interval."""
-    pr = [(A[k], B[k]) for k in A if k in B]
-    if not pr:
-        print(f"   {label:<40} no data")
-        return None
-    dJ = ci([J(a) - J(b) for a, b in pr])
-    dD = ci([a["leaderDamage"] - b["leaderDamage"] for a, b in pr])
-    dL = ci([a["dronesLost"] - b["dronesLost"] for a, b in pr])
-    s = sum(lost(b) and not lost(a) for a, b in pr)
-    k = sum(lost(a) and not lost(b) for a, b in pr)
-    same = sum(J(a) == J(b) and a["time"] == b["time"] for a, b in pr)
-    print(
-        f"   {label:<40} n = {len(pr):4}  ΔJ(10) {fmt(dJ)}  Δdamage {fmt(dD)}  Δlost {fmt(dL, 2)}"
-        f"  pilot saved/lost {s}/{k} (p = {sign_p(s, k):.3g})  identical {same}"
-    )
-    return dJ
-
-
-def by_sweep(rs: list[Row]) -> dict[float, dict[Any, Row]]:
-    """{sweep value: {seed: row}}."""
-    out: dict[float, dict[Any, Row]] = defaultdict(dict)
-    for r in rs:
-        out[r["sweep"]][r["seed"]] = r
-    return out
+def compare(label: str, A: BySeed, B: BySeed) -> Interval | None:
+    """Print the paired comparison A − B (labdata.compare, this batch's label width); return ΔJ."""
+    return labdata.compare(label, A, B, width=40, identical=True)
 
 
 def dmg_at(r: Row, t: float) -> float:
-    """Cumulative pilot damage at time t (s) from the per-second samples (the run's total after it ended)."""
+    """Return the cumulative pilot damage at time t (s): second ⌊t⌋'s sample, or the run's total after it."""
     S = r["samples"]
     k = int(t)
-    return S[k][0] if k < len(S) else r["leaderDamage"]
+    return float(S[k][0] if k < len(S) else r["leaderDamage"])
 
 
 def col_at(r: Row, t: float, col: int) -> float:
-    """One sample column at time t (s), from the last sample if the run ended earlier."""
+    """Return one sample column at second ⌊t⌋, holding the last sample if the run ended earlier."""
     S = r["samples"]
-    return S[min(int(t), len(S) - 1)][col]
+    return float(S[min(int(t), len(S) - 1)][col])
 
 
 def window(r: Row, t0: float, t1: float, col: int) -> list[float]:
-    """Values of one sample column for the samples taken in [t0, t1) s (None values dropped)."""
+    """Return one sample column over the whole seconds in [t0, t1), skipping missing (None) values."""
     S = r["samples"]
     return [
         S[k][col] for k in range(max(0, math.ceil(t0)), min(len(S), math.ceil(t1))) if S[k][col] is not None
@@ -111,23 +64,34 @@ def window(r: Row, t0: float, t1: float, col: int) -> list[float]:
 
 
 def s8a(d: str) -> None:
-    """The game's waves traced: per-arm totals, raider closure during holds, kill ranges, where the damage accrues."""
-    A: dict[float, dict[Any, Row]] = defaultdict(dict)
+    """Print study S8a, the game's waves traced: totals, raider closure in holds, kill ranges, damage timing.
+
+    Rows carry the hold h (0 = none, else a mode-2 hold in s), the raider kills ({t, r, by}: time, range from
+    the pilot in m, killer), the hold episodes (holdLog: {t0, t1, r0, r1, wave}: start and end times, nearest
+    raider at start and end in m, wave number) and the per-second samples. P1–P4 are the pre-registered
+    predictions of FINDINGS §36.
+    """
+    A: dict[float, BySeed] = defaultdict(dict)  # hold → {seed: row}
     for r in rows(d, "s8a_game_"):
         A[r["h"]][r["seed"]] = r
     none = A.get(0, {})
     print(
-        "S8a. The game's own waves traced (normal, 8 drones, AI pilot, to wave 3 cleared or 300 s); seeds 34001–34400"
+        "S8a. The game's own waves traced (normal, 8 drones, AI pilot, to wave 3 cleared or 300 s); "
+        "seeds 34001–34400"
     )
     for h in sorted(A):
         rs = list(A[h].values())
         drone_kills = [k for r in rs for k in r["kills"] if k["by"] == "drone"]
         all_kills = [k for r in rs for k in r["kills"]]
+        kill_range = np.median([k["r"] for k in drone_kills]) if drone_kills else float("nan")
         print(
-            f"   hold {h:g} s{' (mode 2)' if h else '         '}  J(10) {mean([J(r) for r in rs]):6.1f}  pilot lost {mean([lost(r) for r in rs]):5.1%}"
-            f"  cleared {mean([r['outcome'] == 'cleared' for r in rs]):5.1%}  holds/run {mean([r['holds'] for r in rs]):.2f}"
-            f"  raider kills/run {len(all_kills) / len(rs):.2f} (drones {len(drone_kills) / max(1, len(all_kills)):.0%})"
-            f"  drone-kill range median {np.median([k['r'] for k in drone_kills]) if drone_kills else float('nan'):.0f} m  (n {len(rs)})"
+            f"   hold {h:g} s{' (mode 2)' if h else '         '}  J(10) {mean([J(r) for r in rs]):6.1f}"
+            f"  pilot lost {mean([lost(r) for r in rs]):5.1%}"
+            f"  cleared {mean([r['outcome'] == 'cleared' for r in rs]):5.1%}"
+            f"  holds/run {mean([r['holds'] for r in rs]):.2f}"
+            f"  raider kills/run {len(all_kills) / len(rs):.2f}"
+            f" (drones {len(drone_kills) / max(1, len(all_kills)):.0%})"
+            f"  drone-kill range median {kill_range:.0f} m  (n {len(rs)})"
         )
     print("  P4 dose-response (each − no hold):")
     for h in sorted(A):
@@ -145,25 +109,27 @@ def s8a(d: str) -> None:
         ]
         if ep:
             print(
-                f"   hold {h:g} s: {len(ep)} episodes; nearest raider {mean([e['r0'] for e in ep]):.0f} m → {mean([e['r1'] for e in ep]):.0f} m"
-                f" (closes {mean([e['r0'] - e['r1'] for e in ep]):.0f} m); first-wave episodes {sum(e['wave'] == 1 for e in ep)}"
+                f"   hold {h:g} s: {len(ep)} episodes; nearest raider {mean([e['r0'] for e in ep]):.0f} m"
+                f" → {mean([e['r1'] for e in ep]):.0f} m"
+                f" (closes {mean([e['r0'] - e['r1'] for e in ep]):.0f} m);"
+                f" first-wave episodes {sum(e['wave'] == 1 for e in ep)}"
             )
     print("  P2/P3 the first hold, paired with no hold on the same seed (identical up to the hold's start):")
     for h in sorted(A):
         if not h:
             continue
-        pre, during, after30, rest, dist_h, dist_n, hf_h, hf_n, first_kill_h, first_kill_n = (
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-            [],
-        )
+        # Differences (held − not held) on the same seed, split into time windows around the first hold
+        # [t0, t1]: before it, during it, the 30 s after it, and the rest of the run.
+        pre: list[float] = []
+        during: list[float] = []
+        after30: list[float] = []
+        rest: list[float] = []
+        dist_h: list[float] = []  # drones' distance from the pilot during the hold, held run
+        dist_n: list[float] = []  # the same seconds of the run without a hold
+        hf_h: list[float] = []  # drone hold-fire ticks from the hold's start to 30 s after it ends, held run
+        hf_n: list[float] = []
+        first_kill_h: list[float] = []  # first raider kill after the hold's start (s), held run
+        first_kill_n: list[float] = []
         for s, r in A[h].items():
             if s not in none or not r["holdLog"] or "t1" not in r["holdLog"][0]:
                 continue
@@ -185,18 +151,22 @@ def s8a(d: str) -> None:
         if not pre:
             continue
         print(
-            f"   hold {h:g} s (n {len(pre)}): Δdamage before the hold {fmt(ci(pre))}; during {fmt(ci(during))};"
-            f" next 30 s {fmt(ci(after30))}; later {fmt(ci(rest))}"
+            f"   hold {h:g} s (n {len(pre)}): Δdamage before the hold {fmt_ci(ci(pre))};"
+            f" during {fmt_ci(ci(during))}; next 30 s {fmt_ci(ci(after30))}; later {fmt_ci(ci(rest))}"
         )
         print(
-            f"      drones' mean distance from the pilot during the hold {mean(dist_h):.0f} m vs {mean(dist_n):.0f} m without;"
+            f"      drones' mean distance from the pilot during the hold {mean(dist_h):.0f} m"
+            f" vs {mean(dist_n):.0f} m without;"
             f" drone hold-fire ticks from hold start to 30 s after {mean(hf_h):.0f} vs {mean(hf_n):.0f};"
-            f" first raider kill {np.median(first_kill_h):.1f} s vs {np.median(first_kill_n):.1f} s after the hold starts (median)"
+            f" first raider kill {np.median(first_kill_h):.1f} s vs {np.median(first_kill_n):.1f} s"
+            " after the hold starts (median)"
         )
     print("  P2 range from the pilot at which drones kill raiders (all kills after the first hold's start):")
     for h in sorted(A):
         rr = []
         for s, r in A[h].items():
+            # Every arm uses the start of the longest hold's first episode on the same seed, so all arms
+            # count kills over the same time span.
             ref = A[max(A)].get(s)
             t0 = ref["holdLog"][0]["t0"] if ref and ref["holdLog"] else 0
             rr += [k["r"] for k in r["kills"] if k["by"] == "drone" and k["t"] >= t0]
@@ -205,11 +175,31 @@ def s8a(d: str) -> None:
             print(f"   hold {h:g} s: median {np.median(rr):.0f} m, inside 500 m {near:.0%} (n {len(rr)})")
 
 
-def s8b(d: str) -> None:
-    """New axis + 4 axes vs the early split (primary), vs 4 axes alone; misfire checks; new-contact structural check."""
+def group3(R: BySeed, key: str) -> str:
+    """Return the mean of one field of locust group 3 (the half that re-routed) over the rows that have it.
 
-    def arm(prefix: str, v: float) -> dict[Any, Row]:
-        """Rows of one file group at one sweep value, by seed."""
+    Formatted to 2 decimals; "—" if no row has a group 3 with that field.
+    """
+    v = [
+        ((r.get("diag") or {}).get("groups") or [{}] * 4)[3].get(key)
+        for r in R.values()
+        if len((r.get("diag") or {}).get("groups") or []) > 3
+    ]
+    v = [x for x in v if x is not None]
+    return f"{mean(v):.2f}" if v else "—"
+
+
+def s8b(d: str) -> None:
+    """Print study S8b: the new-axis detector against the early split, misfire checks and a structural check.
+
+    The detector (sweep 45: a new contact 45° off every axis, beyond 1000 m) runs with 4 screen axes. Primary:
+    new axis + 4 axes − default. It is adopted only if the primary is confirmed and neither misfire check (a
+    scenario where it should not fire) costs more than +3. The structural check expects new contact G = 4 to
+    change nothing in the early split.
+    """
+
+    def arm(prefix: str, v: float) -> BySeed:
+        """Return the rows of one file group at one sweep value, by seed."""
         return by_sweep(rows(d, prefix)).get(v, {})
 
     default, ax4, na = arm("s8b_split_def_", 0), arm("s8b_split_ax4_", 0), arm("s8b_split_ax4_", 45)
@@ -218,28 +208,19 @@ def s8b(d: str) -> None:
         if R:
             rs = list(R.values())
             print(
-                f"   {name:<20} J(10) {mean([J(r) for r in rs]):6.1f}  pilot lost {mean([lost(r) for r in rs]):5.1%}"
+                f"   {name:<20} J(10) {mean([J(r) for r in rs]):6.1f}"
+                f"  pilot lost {mean([lost(r) for r in rs]):5.1%}"
                 f"  rule fired in {sum(bool(r.get('newAxisUpdates')) for r in rs)}/{len(rs)}  (n {len(rs)})"
             )
     prim = compare("new axis + 4 axes − default (PRIMARY)", na, default)
     compare("new axis + 4 axes − 4 axes", na, ax4)
     compare("4 axes − default", ax4, default)
-
-    def g3(R: dict[Any, Row], key: str) -> str:
-        """Mean of one field of diagnostic group 3 (the re-routed half) over the rows that have it."""
-        v = [
-            ((r.get("diag") or {}).get("groups") or [{}] * 4)[3].get(key)
-            for r in R.values()
-            if len((r.get("diag") or {}).get("groups") or []) > 3
-        ]
-        v = [x for x in v if x is not None]
-        return f"{mean(v):.2f}" if v else "—"
-
     for name, R in (("default", default), ("4 axes", ax4), ("new axis + 4 axes", na)):
         print(
-            f"   re-routed half, {name:<18} pilot damage {g3(R, 'dmg'):>6}  cover inbound {g3(R, 'cover'):>5}  killed by drones {g3(R, 'killedDrone'):>5}"
+            f"   re-routed half, {name:<18} pilot damage {group3(R, 'dmg'):>6}"
+            f"  cover inbound {group3(R, 'cover'):>5}  killed by drones {group3(R, 'killedDrone'):>5}"
         )
-    ok = []
+    ok = []  # one entry per misfire check: ΔJ upper bound below +3
     print("  Misfire checks (new axis + 4 axes − default):")
     for k, name in (("sim", "no feint, 3 simultaneous axes"), ("stag", "staggered, 5 s")):
         A, B = arm(f"s8b_{k}_ax4_", 45), arm(f"s8b_{k}_def_", 0)
@@ -250,38 +231,38 @@ def s8b(d: str) -> None:
     C = by_sweep(rows(d, "s8b_nc_"))
     compare("G 4 − G 0", C.get(4, {}), C.get(0, {}))
     if prim:
-        print(f"  PRIMARY (pre-registered): {fmt(prim)} → {'confirmed' if prim[2] < 0 else 'not confirmed'}")
         print(
-            f"  DECISION RULE: {'ADOPT in the threat-aware defaults' if prim[2] < 0 and all(ok) else 'keep off'}"
+            f"  PRIMARY (pre-registered): {fmt_ci(prim)} → {'confirmed' if prim[2] < 0 else 'not confirmed'}"
         )
-
-
-def lateness(r: Row) -> float | None:
-    """Screen on station minus first locust arrival (s; positive = late), or None."""
-    o = r.get("ooda") or {}
-    if o.get("onStation") is None or o.get("arrival") is None:
-        return None
-    return o["onStation"] - o["arrival"]
+        adopt = prim[2] < 0 and all(ok)
+        print(f"  DECISION RULE: {'ADOPT in the threat-aware defaults' if adopt else 'keep off'}")
 
 
 def s8c(d: str) -> None:
-    """Dead-time compensation for a late wing: per-arm totals and lateness, each lead speed − none."""
+    """Print study S8c, dead-time compensation for a late wing: each lead speed's totals and lateness.
+
+    The screen trigger distance is increased by v·τ (sweep = lead speed v in m/s, τ = 2 s), so the order goes
+    out earlier by the radio dead time. Primary (pre-registered): v = 230 m/s − none.
+    """
     C = by_sweep(rows(d, "s8c_"))
     none = C.get(0, {})
     print(
-        "S8c. Swarm only (32 locusts at 25 s), degraded comms, τ = 2 s, lead speed v (trigger + v·τ); seeds 37001–37400"
+        "S8c. Swarm only (32 locusts at 25 s), degraded comms, τ = 2 s, lead speed v (trigger + v·τ); "
+        "seeds 37001–37400"
     )
     for v in sorted(C):
         R = C[v]
         rs = list(R.values())
         lt = [x for x in (lateness(r) for r in rs) if x is not None]
+        timing = (
+            f"  on station in {len(lt)}/{len(rs)}, median {np.median(lt):+.1f} s vs first arrival,"
+            f" late in {sum(x > 0 for x in lt)}"
+            if lt
+            else "  never on station"
+        )
         print(
-            f"   v = {v:3g} m/s (+{2 * v:3g} m)  J(10) {mean([J(r) for r in rs]):6.1f}  pilot lost {mean([lost(r) for r in rs]):5.1%}"
-            + (
-                f"  on station in {len(lt)}/{len(rs)}, median {np.median(lt):+.1f} s vs first arrival, late in {sum(x > 0 for x in lt)}"
-                if lt
-                else "  never on station"
-            )
+            f"   v = {v:3g} m/s (+{2 * v:3g} m)  J(10) {mean([J(r) for r in rs]):6.1f}"
+            f"  pilot lost {mean([lost(r) for r in rs]):5.1%}" + timing
         )
     prim = None
     for v in sorted(C):
@@ -290,7 +271,9 @@ def s8c(d: str) -> None:
             if v == 230:
                 prim = dj
     if prim:
-        print(f"  PRIMARY (pre-registered): {fmt(prim)} → {'confirmed' if prim[2] < 0 else 'not confirmed'}")
+        print(
+            f"  PRIMARY (pre-registered): {fmt_ci(prim)} → {'confirmed' if prim[2] < 0 else 'not confirmed'}"
+        )
 
 
 if __name__ == "__main__":
