@@ -12,11 +12,12 @@ J(10) = pilot damage + 10 * drones lost; negative differences favour the map rul
 """
 
 import json
-import math
 import os
-import statistics as st
 import sys
 from collections import defaultdict
+
+from statkit import mean, mean_ci, sign_p
+
 
 RULES = {0: 'single', 2: 'gate 4', 3: 'threat-aware', 5: 'map rule'}
 CELLS = [(K, w, L) for K in (2, 3) for w in (8, 12, 24) for L in (24, 48)]
@@ -52,22 +53,12 @@ def lost(r):
 
 def ci(x, z=1.96):
     """Mean with a normal-approximation interval of half-width z·SE: (mean, low, high)."""
-    m = st.mean(x)
-    h = z * st.stdev(x) / math.sqrt(len(x)) if len(x) > 1 else 0
-    return m, m - h, m + h
+    return mean_ci(x, z, single='zero')
 
 
 def fmt(t, p=1):
     """Format (mean, low, high) as '+m [+lo, +hi]'."""
     return f"{t[0]:+.{p}f} [{t[1]:+.{p}f}, {t[2]:+.{p}f}]"
-
-
-def sign_p(a, b):
-    """Two-sided exact sign (McNemar) test p-value for a vs b discordant pairs."""
-    n = a + b
-    if not n:
-        return 1.0
-    return min(1.0, 2 * sum(math.comb(n, i) for i in range(min(a, b) + 1)) / 2**n)
 
 
 def paired(C, a, b, cells):
@@ -106,7 +97,7 @@ def main(d):
         row = []
         for name in RULES.values():
             rs = list(C[c].get(name, {}).values())
-            row.append(f"{st.mean(r['leaderDamage'] for r in rs):5.0f} / {st.mean(r['dronesLost'] for r in rs):3.1f} / {st.mean(lost(r) for r in rs):3.0%}" if rs else '—')
+            row.append(f"{mean([r['leaderDamage'] for r in rs]):5.0f} / {mean([r['dronesLost'] for r in rs]):3.1f} / {mean([lost(r) for r in rs]):3.0%}" if rs else '—')
         print(f"   {f'{c[0]} dir, {c[1]} drones, {c[2]} loc':<22}" + ''.join(f"{v:>22}" for v in row))
     two = [c for c in CELLS if c[0] == 2]
     print("\n  CO-PRIMARY (pre-registered, 97.5% intervals):")

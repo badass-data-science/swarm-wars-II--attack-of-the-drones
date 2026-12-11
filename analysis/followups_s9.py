@@ -11,16 +11,18 @@ a chatter audit.
   python3 analysis/followups_s9.py all DIR
 
 DIR is .smoke/s9. Pre-registered in docs/PREREGISTRATION.md (ninth batch, 2026-11-30); results in FINDINGS
-§37. J(10) = pilot damage + 10 · drones lost; negative differences favour the first-named arm. Stdlib only.
+§37. J(10) = pilot damage + 10 · drones lost; negative differences favour the first-named arm. NumPy and SciPy (statkit.py).
 """
 
 import json
 import math
 import os
-import statistics as st
 import sys
 from collections import defaultdict
 from typing import Any
+
+from statkit import mean, sd, mean_ci, sign_p
+
 
 Row = dict[str, Any]
 Interval = tuple[float, float, float]
@@ -55,24 +57,12 @@ def lost(r: Row) -> bool:
 
 def ci(x: list[float]) -> Interval:
     """Mean with a 95% normal-approximation interval: (mean, low, high); NaNs for fewer than 2 values."""
-    if len(x) < 2:
-        return (st.mean(x) if x else float('nan'), float('nan'), float('nan'))
-    m = st.mean(x)
-    h = 1.96 * st.stdev(x) / math.sqrt(len(x))
-    return m, m - h, m + h
+    return mean_ci(x)
 
 
 def fmt(t: Interval, p: int = 1) -> str:
     """Format (mean, low, high) as '+m [+lo, +hi]'."""
     return f"{t[0]:+.{p}f} [{t[1]:+.{p}f}, {t[2]:+.{p}f}]"
-
-
-def sign_p(a: int, b: int) -> float:
-    """Two-sided exact sign (McNemar) test p-value for a vs b discordant pairs."""
-    n = a + b
-    if not n:
-        return 1.0
-    return min(1.0, 2 * sum(math.comb(n, i) for i in range(min(a, b) + 1)) / 2**n)
 
 
 def compare(label: str, A: dict[Any, Row], B: dict[Any, Row]) -> Interval | None:
@@ -112,12 +102,12 @@ def s9a(d: str) -> None:
             A, B = C.get(6, {}), C.get(0, {})
             if B:
                 rs = list(B.values())
-                print(f"   {R} raiders, skill {K}: no-hold J(10) {st.mean(J(r) for r in rs):6.1f}, pilot lost {st.mean(lost(r) for r in rs):5.1%}")
+                print(f"   {R} raiders, skill {K}: no-hold J(10) {mean([J(r) for r in rs]):6.1f}, pilot lost {mean([lost(r) for r in rs]):5.1%}")
             compare(f'   hold 6 − none ({R} raiders, skill {K})', A, B)
             diffs[(R, K)] = [J(A[s]) - J(B[s]) for s in A if s in B]
     if all(diffs.get(k) for k in diffs) and len(diffs) == 4:
-        m = {k: st.mean(v) for k, v in diffs.items()}
-        se = {k: st.stdev(v) / math.sqrt(len(v)) for k, v in diffs.items()}
+        m = {k: mean(v) for k, v in diffs.items()}
+        se = {k: sd(v) / math.sqrt(len(v)) for k, v in diffs.items()}
 
         def contrast(label: str, w: dict[tuple[int, str], float]) -> None:
             """Print a linear contrast of the four cells' hold effects with a 95% interval."""
@@ -135,8 +125,8 @@ def s9a(d: str) -> None:
     for name, arm_rows in (('no hold', none), ('6 s, mode 1 (default)', m1), ('6 s, mode 3', m3)):
         if arm_rows:
             rs = list(arm_rows.values())
-            print(f"   {name:<22} J(10) {st.mean(J(r) for r in rs):6.1f}  pilot lost {st.mean(lost(r) for r in rs):5.1%}"
-                  f"  cleared {st.mean(r['outcome'] == 'cleared' for r in rs):5.1%}  holds per run {st.mean(r['holds'] for r in rs):.2f}  (n {len(rs)})")
+            print(f"   {name:<22} J(10) {mean([J(r) for r in rs]):6.1f}  pilot lost {mean([lost(r) for r in rs]):5.1%}"
+                  f"  cleared {mean([r['outcome'] == 'cleared' for r in rs]):5.1%}  holds per run {mean([r['holds'] for r in rs]):.2f}  (n {len(rs)})")
     prim = compare('mode 3 − mode 1 (PRIMARY)', m3, m1)
     compare('mode 3 − no hold', m3, none)
     compare('mode 1 − no hold', m1, none)
@@ -184,9 +174,9 @@ def s9c(d: str) -> None:
     print("S9c. Game waves, degraded comms, τ = 2 s, default hold; lead 0 vs 230 m/s; seeds 40001–40400")
     for v in sorted(G):
         rs = list(G[v].values())
-        print(f"   lead {v:3g} m/s  J(10) {st.mean(J(r) for r in rs):6.1f}  pilot lost {st.mean(lost(r) for r in rs):5.1%}"
-              f"  wave 3 cleared {st.mean(r['outcome'] == 'cleared' for r in rs):5.1%}  re-tasks/run {st.mean(r['retasks'] for r in rs):.1f}"
-              f"  decisions/run {st.mean(len(r['decisions']) for r in rs):.1f}  (n {len(rs)})")
+        print(f"   lead {v:3g} m/s  J(10) {mean([J(r) for r in rs]):6.1f}  pilot lost {mean([lost(r) for r in rs]):5.1%}"
+              f"  wave 3 cleared {mean([r['outcome'] == 'cleared' for r in rs]):5.1%}  re-tasks/run {mean([r['retasks'] for r in rs]):.1f}"
+              f"  decisions/run {mean([len(r['decisions']) for r in rs]):.1f}  (n {len(rs)})")
     prim = compare('lead 230 − lead 0 (PRIMARY)', G.get(230, {}), G.get(0, {}))
     if prim:
         print(f"  PRIMARY (pre-registered): {fmt(prim)} → {'confirmed' if prim[2] < 0 else 'not confirmed'}")
@@ -215,7 +205,7 @@ def audit(label: str, rs: list[Row]) -> None:
             kinds[tuple(sorted((a, b)))] += 1  # type: ignore[index]
     top = ', '.join(f"{a}↔{b} {n}" for (a, b), n in sorted(kinds.items(), key=lambda t: -t[1])[:3]) or '—'
     nd = [len(r.get('decisions') or []) for r in rs]
-    print(f"   {label:<34} n {len(rs):4}  decisions/fight {st.mean(nd):5.1f} (max {max(nd):3})  flip-flops/fight {st.mean(len(f) for f in ff):4.2f}"
+    print(f"   {label:<34} n {len(rs):4}  decisions/fight {mean(nd):5.1f} (max {max(nd):3})  flip-flops/fight {mean([len(f) for f in ff]):4.2f}"
           f"  chattering {chat / len(rs):5.1%}{'  ← CHATTERS' if chat / len(rs) >= 0.05 else ''}  [{top}]")
 
 
@@ -243,8 +233,8 @@ def s9e(d: str) -> None:
     for name, arm_rows in (('no hold', none), ('6 s, mode 2', m2), ('6 s, mode 4 (escort)', m4)):
         if arm_rows:
             rs = list(arm_rows.values())
-            print(f"   {name:<22} J(10) {st.mean(J(r) for r in rs):6.1f}  pilot lost {st.mean(lost(r) for r in rs):5.1%}"
-                  f"  cleared {st.mean(r['outcome'] == 'cleared' for r in rs):5.1%}  holds per run {st.mean(r['holds'] for r in rs):.2f}  (n {len(rs)})")
+            print(f"   {name:<22} J(10) {mean([J(r) for r in rs]):6.1f}  pilot lost {mean([lost(r) for r in rs]):5.1%}"
+                  f"  cleared {mean([r['outcome'] == 'cleared' for r in rs]):5.1%}  holds per run {mean([r['holds'] for r in rs]):.2f}  (n {len(rs)})")
     prim = compare('mode 4 − no hold (PRIMARY)', m4, none)
     compare('mode 4 − mode 2', m4, m2)
     compare('mode 2 − no hold', m2, none)

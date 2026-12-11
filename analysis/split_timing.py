@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Timing-aware split rule (stdlib only).
+"""Timing-aware split rule (NumPy, SciPy).
 
   python3 analysis/split_timing.py decompose DIR      A1: which threat-aware filter saves drones
   python3 analysis/split_timing.py grid DIR           A2: timing grid → rule H(λ), W(λ) chosen on training seeds
@@ -15,9 +15,13 @@ test files t_<scen>_*.json, seeds 5001–5080. Scenarios: the seven of FINDINGS 
 J(λ) = pilot damage + λ·drones lost.
 """
 
-import json, math, os, statistics as st, sys
+import json, os, sys
 from collections import defaultdict
 from collections.abc import Callable
+
+import numpy as np
+
+from statkit import mean, mean_ci, sign_p
 
 
 def read_json(path):
@@ -52,9 +56,7 @@ def load(d, prefix):
 
 def ci(x):
     """Mean with a 95% normal-approximation confidence interval (±1.96 SE): returns (mean, low, high)."""
-    m = st.mean(x)
-    h = 1.96 * st.stdev(x) / math.sqrt(len(x)) if len(x) > 1 else 0
-    return m, m - h, m + h
+    return mean_ci(x, single='zero')
 
 
 def fmt(t, p=1):
@@ -70,15 +72,6 @@ def J(r, lam):
 def lost(r):
     """1 if the pilot was killed in this engagement, else 0."""
     return 1.0 if r['outcome'] == 'loss' else 0.0
-
-
-def sign_p(a, b):
-    """Exact two-sided McNemar on discordant counts."""
-    n = a + b
-    if not n:
-        return 1.0
-    k = min(a, b)
-    return min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2**n)
 
 
 def decompose(d):
@@ -103,7 +96,7 @@ def decompose(d):
         print(
             f"   {SCEN_LABEL[s]:<26}"
             + ''.join(
-                f"{st.mean(r['leaderDamage'] for r in x.values()):>9.1f} / {st.mean(r['dronesLost'] for r in x.values()):3.1f} /{st.mean(lost(r) for r in x.values()):4.0%}"
+                f"{mean([r['leaderDamage'] for r in x.values()]):>9.1f} / {mean([r['dronesLost'] for r in x.values()]):3.1f} /{mean([lost(r) for r in x.values()]):4.0%}"
                 if x
                 else f"{'—':>20}"
                 for x in cells
@@ -113,7 +106,7 @@ def decompose(d):
     print(
         f"   {'pooled':<26}"
         + ''.join(
-            f"{st.mean(r['leaderDamage'] for r in x):>9.1f} / {st.mean(r['dronesLost'] for r in x):3.1f} /{st.mean(lost(r) for r in x):4.0%}"
+            f"{mean([r['leaderDamage'] for r in x]):>9.1f} / {mean([r['dronesLost'] for r in x]):3.1f} /{mean([lost(r) for r in x]):4.0%}"
             for x in [[r for s in data for r in single[s].values()]] + [pooled(m) for m in masks]
         )
     )
@@ -133,7 +126,7 @@ def decompose(d):
         on = [m for m in range(8) if m & bit]
         off = [m ^ bit for m in on]
         eff = lambda f: [
-            st.mean(f(data[s][a][seed]) - f(data[s][b][seed]) for a, b in zip(on, off)) for s, seed in units
+            mean([f(data[s][a][seed]) - f(data[s][b][seed]) for a, b in zip(on, off)]) for s, seed in units
         ]
         dD = ci(eff(lambda r: r['leaderDamage']))
         dL = ci(eff(lambda r: r['dronesLost']))
@@ -146,19 +139,19 @@ def decompose(d):
             us = [u for u in units if u[0] == s]
             e1 = ci(
                 [
-                    st.mean(
+                    mean([
                         data[s][a][seed]['leaderDamage'] - data[s][b][seed]['leaderDamage']
                         for a, b in zip(on, off)
-                    )
+                    ])
                     for _, seed in us
                 ]
             )
             e2 = ci(
                 [
-                    st.mean(
+                    mean([
                         data[s][a][seed]['dronesLost'] - data[s][b][seed]['dronesLost']
                         for a, b in zip(on, off)
-                    )
+                    ])
                     for _, seed in us
                 ]
             )
@@ -168,19 +161,19 @@ def decompose(d):
     for b1, b2, name in ((1, 2, 'size × horizon'), (1, 4, 'size × overlap'), (2, 4, 'horizon × overlap')):
         other = 7 ^ b1 ^ b2
         x = [
-            st.mean(
+            mean([
                 (data[s][m | b1 | b2][seed]['dronesLost'] - data[s][m | b2][seed]['dronesLost'])
                 - (data[s][m | b1][seed]['dronesLost'] - data[s][m][seed]['dronesLost'])
                 for m in (0, other)
-            )
+            ])
             for s, seed in units
         ]
         y = [
-            st.mean(
+            mean([
                 (data[s][m | b1 | b2][seed]['leaderDamage'] - data[s][m | b2][seed]['leaderDamage'])
                 - (data[s][m | b1][seed]['leaderDamage'] - data[s][m][seed]['leaderDamage'])
                 for m in (0, other)
-            )
+            ])
             for s, seed in units
         ]
         print(f"   {name:<20} drones lost {fmt(ci(x), 2)}   damage {fmt(ci(y))}")
@@ -227,8 +220,8 @@ def grid(d, quiet=False):
     units = lambda cell: [(s, seed) for s in SCEN for seed in cell[s]]
     pm = {
         k: (
-            st.mean(r['leaderDamage'] for s in SCEN for r in v[s].values()),
-            st.mean(r['dronesLost'] for s in SCEN for r in v[s].values()),
+            mean([r['leaderDamage'] for s in SCEN for r in v[s].values()]),
+            mean([r['dronesLost'] for s in SCEN for r in v[s].values()]),
         )
         for k, v in g.items()
     }
@@ -312,7 +305,7 @@ def test(d):
     print(
         "   fixed policies, pooled: "
         + '   '.join(
-            f"{n} {st.mean(fix[s][k][seed]['leaderDamage'] for s, seed in units):.1f} / {st.mean(fix[s][k][seed]['dronesLost'] for s, seed in units):.2f}"
+            f"{n} {mean([fix[s][k][seed]['leaderDamage'] for s, seed in units]):.1f} / {mean([fix[s][k][seed]['dronesLost'] for s, seed in units]):.2f}"
             for k, n in ((0, 'single'), (3, 'threat-aware'), (4, 'urgency split'))
         )
     )
@@ -331,7 +324,7 @@ def test(d):
         print(
             '      per scenario, timing only − urgency split (Δdamage / Δdrones lost): '
             + '; '.join(
-                f"{s} {st.mean(flt[s][6][x]['leaderDamage'] - fix[s][4][x]['leaderDamage'] for x in fix[s][4]):+.1f} / {st.mean(flt[s][6][x]['dronesLost'] - fix[s][4][x]['dronesLost'] for x in fix[s][4]):+.2f}"
+                f"{s} {mean([flt[s][6][x]['leaderDamage'] - fix[s][4][x]['leaderDamage'] for x in fix[s][4]]):+.1f} / {mean([flt[s][6][x]['dronesLost'] - fix[s][4][x]['dronesLost'] for x in fix[s][4]]):+.2f}"
                 for s in ok
             )
         )
@@ -350,15 +343,15 @@ def test(d):
             n: (lambda s, seed, kk=kk, lam=lam: J(fix[s][kk][seed], lam))
             for kk, n in ((4, 'urgency'), (3, 'threat'), (0, 'single'))
         }
-        means = {n: st.mean(f(s, seed) for s, seed in units) for n, f in jf.items()}
+        means = {n: mean([f(s, seed) for s, seed in units]) for n, f in jf.items()}
         bestn = min(means, key=means.get)
         d1 = ci([jt(s, seed) - jv(s, seed) for s, seed in units])
         d2 = ci([jt(s, seed) - jf[bestn](s, seed) for s, seed in units])
         print(
-            f"   {lam:<4g} H {lab(k[0]):>3}, W {lab(k[1]):>3}          {st.mean(jt(s, seed) for s, seed in units):8.1f}     {st.mean(jv(s, seed) for s, seed in units):8.1f}   {means['urgency']:8.1f}   {means['threat']:8.1f}   {means['single']:8.1f}   {fmt(d1)}   {fmt(d2)} vs {bestn}"
+            f"   {lam:<4g} H {lab(k[0]):>3}, W {lab(k[1]):>3}          {mean([jt(s, seed) for s, seed in units]):8.1f}     {mean([jv(s, seed) for s, seed in units]):8.1f}   {means['urgency']:8.1f}   {means['threat']:8.1f}   {means['single']:8.1f}   {fmt(d1)}   {fmt(d2)} vs {bestn}"
         )
-        tot['timing'].append(st.mean(jt(s, seed) for s, seed in units))
-        tot['selector'].append(st.mean(jv(s, seed) for s, seed in units))
+        tot['timing'].append(mean([jt(s, seed) for s, seed in units]))
+        tot['selector'].append(mean([jv(s, seed) for s, seed in units]))
     print('   Per scenario at λ = 10 (timing rule − λ selector, ΔJ):')
     lam = 10
     k = choice[lam]
@@ -395,8 +388,8 @@ def breaks(d, d3=None):
 
     def be(us, a, b):
         """Break-even λ between policies a and b over units us: λ* = −Δdamage / Δdrones lost (∞ if a doesn't save drones); returns (λ*, Δdamage, Δdrones lost)."""
-        dD = st.mean(u[a]['leaderDamage'] - u[b]['leaderDamage'] for u in us)
-        dL = st.mean(u[a]['dronesLost'] - u[b]['dronesLost'] for u in us)
+        dD = mean([u[a]['leaderDamage'] - u[b]['leaderDamage'] for u in us])
+        dL = mean([u[a]['dronesLost'] - u[b]['dronesLost'] for u in us])
         return (-dD / dL if dL < 0 else float('inf')), dD, dL
 
     rng = random.Random(3)
@@ -411,7 +404,11 @@ def breaks(d, d3=None):
             (2, 0, 'threat-aware → single'),
         ):
             x, dD, dL = be(us, a, b)
-            bs = sorted(be([us[rng.randrange(len(us))] for _ in us], a, b)[0] for _ in range(2000))
+            # 2000 resamples of the engagements, drawn one at a time from the seeded stream in the published order
+            idx = np.array([[rng.randrange(len(us)) for _ in us] for _ in range(2000)])
+            bD = np.array([u[a]['leaderDamage'] - u[b]['leaderDamage'] for u in us])[idx].mean(axis=1)
+            bL = np.array([u[a]['dronesLost'] - u[b]['dronesLost'] for u in us])[idx].mean(axis=1)
+            bs = np.sort(np.where(bL < 0, -bD / np.where(bL < 0, bL, -1), np.inf))
             parts.append(
                 f"{lab_} {x:5.1f} [{bs[50]:5.1f}, {bs[1949]:6.1f}] (Δdamage {dD:+.1f}, Δlost {dL:+.2f})"
             )

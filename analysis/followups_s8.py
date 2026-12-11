@@ -7,16 +7,20 @@
   python3 analysis/followups_s8.py all DIR
 
 DIR is .smoke/s8. Pre-registered in docs/PREREGISTRATION.md (eighth batch, 2026-11-30); results in FINDINGS
-§36. J(10) = pilot damage + 10 · drones lost; negative differences favour the first-named arm. Stdlib only.
+§36. J(10) = pilot damage + 10 · drones lost; negative differences favour the first-named arm. NumPy and SciPy (statkit.py).
 """
 
 import json
 import math
 import os
-import statistics as st
 import sys
 from collections import defaultdict
 from typing import Any
+
+import numpy as np
+
+from statkit import mean, mean_ci, sign_p
+
 
 Row = dict[str, Any]
 Interval = tuple[float, float, float]
@@ -51,24 +55,12 @@ def lost(r: Row) -> bool:
 
 def ci(x: list[float]) -> Interval:
     """Mean with a 95% normal-approximation interval: (mean, low, high); NaNs for fewer than 2 values."""
-    if len(x) < 2:
-        return (st.mean(x) if x else float('nan'), float('nan'), float('nan'))
-    m = st.mean(x)
-    h = 1.96 * st.stdev(x) / math.sqrt(len(x))
-    return m, m - h, m + h
+    return mean_ci(x)
 
 
 def fmt(t: Interval, p: int = 1) -> str:
     """Format (mean, low, high) as '+m [+lo, +hi]'."""
     return f"{t[0]:+.{p}f} [{t[1]:+.{p}f}, {t[2]:+.{p}f}]"
-
-
-def sign_p(a: int, b: int) -> float:
-    """Two-sided exact sign (McNemar) test p-value for a vs b discordant pairs."""
-    n = a + b
-    if not n:
-        return 1.0
-    return min(1.0, 2 * sum(math.comb(n, i) for i in range(min(a, b) + 1)) / 2**n)
 
 
 def compare(label: str, A: dict[Any, Row], B: dict[Any, Row]) -> Interval | None:
@@ -128,10 +120,10 @@ def s8a(d: str) -> None:
         rs = list(A[h].values())
         drone_kills = [k for r in rs for k in r['kills'] if k['by'] == 'drone']
         all_kills = [k for r in rs for k in r['kills']]
-        print(f"   hold {h:g} s{' (mode 2)' if h else '         '}  J(10) {st.mean(J(r) for r in rs):6.1f}  pilot lost {st.mean(lost(r) for r in rs):5.1%}"
-              f"  cleared {st.mean(r['outcome'] == 'cleared' for r in rs):5.1%}  holds/run {st.mean(r['holds'] for r in rs):.2f}"
+        print(f"   hold {h:g} s{' (mode 2)' if h else '         '}  J(10) {mean([J(r) for r in rs]):6.1f}  pilot lost {mean([lost(r) for r in rs]):5.1%}"
+              f"  cleared {mean([r['outcome'] == 'cleared' for r in rs]):5.1%}  holds/run {mean([r['holds'] for r in rs]):.2f}"
               f"  raider kills/run {len(all_kills) / len(rs):.2f} (drones {len(drone_kills) / max(1, len(all_kills)):.0%})"
-              f"  drone-kill range median {st.median(k['r'] for k in drone_kills) if drone_kills else float('nan'):.0f} m  (n {len(rs)})")
+              f"  drone-kill range median {np.median([k['r'] for k in drone_kills]) if drone_kills else float('nan'):.0f} m  (n {len(rs)})")
     print("  P4 dose-response (each − no hold):")
     for h in sorted(A):
         if h:
@@ -142,8 +134,8 @@ def s8a(d: str) -> None:
             continue
         ep = [e for r in A[h].values() for e in r['holdLog'] if e.get('r0') is not None and e.get('r1') is not None]
         if ep:
-            print(f"   hold {h:g} s: {len(ep)} episodes; nearest raider {st.mean(e['r0'] for e in ep):.0f} m → {st.mean(e['r1'] for e in ep):.0f} m"
-                  f" (closes {st.mean(e['r0'] - e['r1'] for e in ep):.0f} m); first-wave episodes {sum(e['wave'] == 1 for e in ep)}")
+            print(f"   hold {h:g} s: {len(ep)} episodes; nearest raider {mean([e['r0'] for e in ep]):.0f} m → {mean([e['r1'] for e in ep]):.0f} m"
+                  f" (closes {mean([e['r0'] - e['r1'] for e in ep]):.0f} m); first-wave episodes {sum(e['wave'] == 1 for e in ep)}")
     print("  P2/P3 the first hold, paired with no hold on the same seed (identical up to the hold's start):")
     for h in sorted(A):
         if not h:
@@ -171,9 +163,9 @@ def s8a(d: str) -> None:
             continue
         print(f"   hold {h:g} s (n {len(pre)}): Δdamage before the hold {fmt(ci(pre))}; during {fmt(ci(during))};"
               f" next 30 s {fmt(ci(after30))}; later {fmt(ci(rest))}")
-        print(f"      drones' mean distance from the pilot during the hold {st.mean(dist_h):.0f} m vs {st.mean(dist_n):.0f} m without;"
-              f" drone hold-fire ticks from hold start to 30 s after {st.mean(hf_h):.0f} vs {st.mean(hf_n):.0f};"
-              f" first raider kill {st.median(first_kill_h):.1f} s vs {st.median(first_kill_n):.1f} s after the hold starts (median)")
+        print(f"      drones' mean distance from the pilot during the hold {mean(dist_h):.0f} m vs {mean(dist_n):.0f} m without;"
+              f" drone hold-fire ticks from hold start to 30 s after {mean(hf_h):.0f} vs {mean(hf_n):.0f};"
+              f" first raider kill {np.median(first_kill_h):.1f} s vs {np.median(first_kill_n):.1f} s after the hold starts (median)")
     print("  P2 range from the pilot at which drones kill raiders (all kills after the first hold's start):")
     for h in sorted(A):
         rr = []
@@ -183,7 +175,7 @@ def s8a(d: str) -> None:
             rr += [k['r'] for k in r['kills'] if k['by'] == 'drone' and k['t'] >= t0]
         if rr:
             near = sum(x < 500 for x in rr) / len(rr)
-            print(f"   hold {h:g} s: median {st.median(rr):.0f} m, inside 500 m {near:.0%} (n {len(rr)})")
+            print(f"   hold {h:g} s: median {np.median(rr):.0f} m, inside 500 m {near:.0%} (n {len(rr)})")
 
 
 def s8b(d: str) -> None:
@@ -197,7 +189,7 @@ def s8b(d: str) -> None:
     for name, R in (('default', default), ('4 axes', ax4), ('new axis + 4 axes', na)):
         if R:
             rs = list(R.values())
-            print(f"   {name:<20} J(10) {st.mean(J(r) for r in rs):6.1f}  pilot lost {st.mean(lost(r) for r in rs):5.1%}"
+            print(f"   {name:<20} J(10) {mean([J(r) for r in rs]):6.1f}  pilot lost {mean([lost(r) for r in rs]):5.1%}"
                   f"  rule fired in {sum(bool(r.get('newAxisUpdates')) for r in rs)}/{len(rs)}  (n {len(rs)})")
     prim = compare('new axis + 4 axes − default (PRIMARY)', na, default)
     compare('new axis + 4 axes − 4 axes', na, ax4)
@@ -207,7 +199,7 @@ def s8b(d: str) -> None:
         """Mean of one field of diagnostic group 3 (the re-routed half) over the rows that have it."""
         v = [((r.get('diag') or {}).get('groups') or [{}] * 4)[3].get(key) for r in R.values() if len((r.get('diag') or {}).get('groups') or []) > 3]
         v = [x for x in v if x is not None]
-        return f"{st.mean(v):.2f}" if v else "—"
+        return f"{mean(v):.2f}" if v else "—"
     for name, R in (('default', default), ('4 axes', ax4), ('new axis + 4 axes', na)):
         print(f"   re-routed half, {name:<18} pilot damage {g3(R, 'dmg'):>6}  cover inbound {g3(R, 'cover'):>5}  killed by drones {g3(R, 'killedDrone'):>5}")
     ok = []
@@ -242,8 +234,8 @@ def s8c(d: str) -> None:
         R = C[v]
         rs = list(R.values())
         lt = [x for x in (lateness(r) for r in rs) if x is not None]
-        print(f"   v = {v:3g} m/s (+{2 * v:3g} m)  J(10) {st.mean(J(r) for r in rs):6.1f}  pilot lost {st.mean(lost(r) for r in rs):5.1%}"
-              + (f"  on station in {len(lt)}/{len(rs)}, median {st.median(lt):+.1f} s vs first arrival, late in {sum(x > 0 for x in lt)}" if lt else "  never on station"))
+        print(f"   v = {v:3g} m/s (+{2 * v:3g} m)  J(10) {mean([J(r) for r in rs]):6.1f}  pilot lost {mean([lost(r) for r in rs]):5.1%}"
+              + (f"  on station in {len(lt)}/{len(rs)}, median {np.median(lt):+.1f} s vs first arrival, late in {sum(x > 0 for x in lt)}" if lt else "  never on station"))
     prim = None
     for v in sorted(C):
         if v:

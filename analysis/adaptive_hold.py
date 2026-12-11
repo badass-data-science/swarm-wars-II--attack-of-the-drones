@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Adaptive override hold vs fixed holds (stdlib only).
+"""Adaptive override hold vs fixed holds (NumPy, SciPy).
 
   python3 analysis/adaptive_hold.py FIXED_DIR ADAPTIVE_DIR [LAMBDA] [START_HOLD]
 
@@ -9,8 +9,10 @@ hold on, starting at START_HOLD s, default 20). Same seeds, so every comparison 
 J = pilot damage + λ × drones lost (λ = 10 by default).
 """
 
-import json, math, os, sys
+import json, os, sys
 from collections import defaultdict
+
+from statkit import mean, mean_ci, sign_p
 
 
 def read_json(path):
@@ -26,17 +28,7 @@ HOLDS = (2.5, 5, 10, 20, 40)
 
 def ci(ds):
     """Mean of paired differences with a 95% t confidence interval: returns (mean, low, high)."""
-    n = len(ds)
-    m = sum(ds) / n
-    s = math.sqrt(sum((d - m) ** 2 for d in ds) / (n - 1)) if n > 1 else 0
-    h = (1.98 if n > 100 else 2.02) * s / math.sqrt(n)
-    return m, m - h, m + h
-
-
-def mcnemar(b, c):
-    """Two-sided exact McNemar p-value for b vs c discordant pairs (binomial, p = 1/2)."""
-    n = b + c
-    return 1.0 if not n else min(1.0, 2 * sum(math.comb(n, k) for k in range(0, min(b, c) + 1)) / 2**n)
+    return mean_ci(ds, lambda n: 1.98 if n > 100 else 2.02, single='zero')
 
 
 def fixed(d, op, tau):
@@ -82,20 +74,20 @@ def main(fd, ad, lam=10.0, start=20.0):
             F = fixed(fd, op, tau)
             a = A[tau]
             seeds = sorted(set(a) & set(F[20]))
-            ja = sum(J(a[s]) for s in seeds) / len(seeds)
-            fj = {h: sum(J(F[h][s]) for s in seeds) / len(seeds) for h in HOLDS}
+            ja = mean([J(a[s]) for s in seeds])
+            fj = {h: mean([J(F[h][s]) for s in seeds]) for h in HOLDS}
             best = min(fj, key=fj.get)
             d20 = ci([J(a[s]) - J(F[20][s]) for s in seeds])
             d25 = ci([J(a[s]) - J(F[2.5][s]) for s in seeds])
             db = ci([J(a[s]) - J(F[best][s]) for s in seeds])
             b = sum(lost(a[s]) and not lost(F[20][s]) for s in seeds)
             c = sum(lost(F[20][s]) and not lost(a[s]) for s in seeds)
-            hend = sum(a[s]['holdEnd'] for s in seeds) / len(seeds)
-            ins = sum(a[s]['holdInsist'] for s in seeds) / len(seeds)
-            noi = sum(a[s]['holdNoise'] for s in seeds) / len(seeds)
+            hend = mean([a[s]['holdEnd'] for s in seeds])
+            ins = mean([a[s]['holdInsist'] for s in seeds])
+            noi = mean([a[s]['holdNoise'] for s in seeds])
             f = lambda x: f"{x[0]:+6.1f} [{x[1]:+6.1f}, {x[2]:+6.1f}]"
             print(
-                f"   {tau}   {ja:9.1f}   {hend:10.1f} s        {ins:4.2f}/{noi:4.2f}    {best:>4g} s ({fj[best]:6.1f})   {f(d20)}   {f(d25)}   {f(db)}   {b}/{c} ({mcnemar(b, c):.3f})"
+                f"   {tau}   {ja:9.1f}   {hend:10.1f} s        {ins:4.2f}/{noi:4.2f}    {best:>4g} s ({fj[best]:6.1f})   {f(d20)}   {f(d25)}   {f(db)}   {b}/{c} ({sign_p(b, c):.3f})"
             )
             for h in HOLDS:
                 ds = [J(a[s]) - J(F[h][s]) for s in seeds]
@@ -111,7 +103,7 @@ def main(fd, ad, lam=10.0, start=20.0):
         b, c = pooled_s[(h, 'all')]
         per = '  '.join(f"{OPS[o]} {ci(pooled[(h, o)])[0]:+5.1f}" for o in OPS)
         print(
-            f"   vs {h:>4g} s: ΔJ {m:+6.1f} [{lo:+6.1f}, {hi:+6.1f}]   pilot lost b/c {b}/{c} (p = {mcnemar(b, c):.3f})   by operator: {per}"
+            f"   vs {h:>4g} s: ΔJ {m:+6.1f} [{lo:+6.1f}, {hi:+6.1f}]   pilot lost b/c {b}/{c} (p = {sign_p(b, c):.3f})   by operator: {per}"
         )
 
 

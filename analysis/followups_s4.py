@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fourth batch: the map rule with 8 drones, a gap feint, decision criticality (stdlib only).
+"""Fourth batch: the map rule with 8 drones, a gap feint, decision criticality (NumPy, SciPy).
 
   python3 analysis/followups_s4.py s4b DIR    threat-aware vs map rule vs latched map rule, 3 directions, 8 drones
   python3 analysis/followups_s4.py s4c DIR    feint through the gap vs through the weakest disk vs none
@@ -14,9 +14,10 @@ lost; negative differences favour the first-named policy.
 import json
 import math
 import os
-import statistics as st
 import sys
 from collections import defaultdict
+
+from statkit import mean, var, mean_ci, sign_p
 
 
 def read_json(path):
@@ -46,24 +47,12 @@ def lost(r):
 
 def ci(x):
     """Mean with a 95% normal-approximation interval: (mean, low, high)."""
-    if len(x) < 2:
-        return (st.mean(x) if x else float('nan'), float('nan'), float('nan'))
-    m = st.mean(x)
-    h = 1.96 * st.stdev(x) / math.sqrt(len(x))
-    return m, m - h, m + h
+    return mean_ci(x)
 
 
 def fmt(t, p=1):
     """Format (mean, low, high) as '+m [+lo, +hi]'."""
     return f"{t[0]:+.{p}f} [{t[1]:+.{p}f}, {t[2]:+.{p}f}]"
-
-
-def sign_p(a, b):
-    """Two-sided exact sign (McNemar) test p-value for a vs b discordant pairs."""
-    n = a + b
-    if not n:
-        return 1.0
-    return min(1.0, 2 * sum(math.comb(n, i) for i in range(min(a, b) + 1)) / 2**n)
 
 
 def compare(label, A, B):
@@ -91,7 +80,7 @@ def s4b(d):
     for k, n in names.items():
         rs = list(C.get(k, {}).values())
         if rs:
-            print(f"   {n:<20} pilot damage {st.mean(r['leaderDamage'] for r in rs):5.1f}  drones lost {st.mean(r['dronesLost'] for r in rs):4.2f}  pilot lost {st.mean(lost(r) for r in rs):4.1%}  (n {len(rs)})")
+            print(f"   {n:<20} pilot damage {mean([r['leaderDamage'] for r in rs]):5.1f}  drones lost {mean([r['dronesLost'] for r in rs]):4.2f}  pilot lost {mean([lost(r) for r in rs]):4.1%}  (n {len(rs)})")
     print("  PRIMARY (pre-registered): threat-aware − map rule (pilot losses, pooled)")
     compare('threat-aware − map rule', C.get(3, {}), C.get(5, {}))
     print("  Secondary:")
@@ -135,10 +124,10 @@ def s4d(d):
     scr = [J(r) - J(fact[r['seed']]) for r in held if r['to'] == 'screen']
     oth = [J(r) - J(fact[r['seed']]) for r in held if r['to'] != 'screen']
     if scr and oth:
-        diff = st.mean(scr) - st.mean(oth)
-        se = math.sqrt(st.variance(scr) / len(scr) + st.variance(oth) / len(oth))
+        diff = mean(scr) - mean(oth)
+        se = math.sqrt(var(scr) / len(scr) + var(oth) / len(oth))
         print(f"  PRIMARY (pre-registered, H3): mean ΔJ(→ screen) − mean ΔJ(other decisions) = {diff:+.1f} [{diff - 1.96 * se:+.1f}, {diff + 1.96 * se:+.1f}]"
-              f"  (screen {st.mean(scr):+.1f}, n {len(scr)}; other {st.mean(oth):+.1f}, n {len(oth)})")
+              f"  (screen {mean(scr):+.1f}, n {len(scr)}; other {mean(oth):+.1f}, n {len(oth)})")
 
 
 if __name__ == '__main__':

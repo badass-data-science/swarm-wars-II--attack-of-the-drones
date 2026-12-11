@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Why the new-contact gain vanishes at game spawn distances: per-group diagnostic (stdlib only).
+"""Why the new-contact gain vanishes at game spawn distances: per-group diagnostic (NumPy, SciPy).
 
   python3 analysis/staggered_diag.py DIR [PREFIX SPAWNS]
 
@@ -15,8 +15,10 @@ arrival (a locust within 300 m of the pilot) times; screening drones on its bear
 arrival; the angle between its bearing at arrival and group 0's (offAxis); pilot damage it did.
 """
 
-import json, math, os, statistics as st, sys
+import json, os, sys
 from collections import defaultdict
+
+from statkit import mean, mean_ci
 
 
 def read_json(path):
@@ -48,21 +50,12 @@ def J(r):
 
 def ci(x):
     """Mean with a 95% normal-approximation confidence interval (±1.96 SE): returns (mean, low, high). NaNs for an empty list."""
-    if not x:
-        return (float('nan'),) * 3
-    m = st.mean(x)
-    h = 1.96 * st.stdev(x) / math.sqrt(len(x)) if len(x) > 1 else 0
-    return m, m - h, m + h
+    return mean_ci(x, single='zero')
 
 
 def fmt(t, p=1):
     """Format a (mean, low, high) triple as '+m [+lo, +hi]' with p decimals."""
     return f"{t[0]:+.{p}f} [{t[1]:+.{p}f}, {t[2]:+.{p}f}]"
-
-
-def mean(x):
-    """Mean of x, or NaN for an empty list."""
-    return st.mean(x) if x else float('nan')
 
 
 def G(r):

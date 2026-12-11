@@ -7,16 +7,19 @@
   python3 analysis/followups_s6.py all DIR
 
 DIR is .smoke/s6. Pre-registered in docs/PREREGISTRATION.md (sixth batch, 2026-11-30); results in FINDINGS §34.
-J(10) = pilot damage + 10 · drones lost; negative differences favour the first-named arm. Stdlib only.
+J(10) = pilot damage + 10 · drones lost; negative differences favour the first-named arm. NumPy and SciPy (statkit.py).
 """
 
 import json
-import math
 import os
-import statistics as st
 import sys
 from collections import defaultdict
 from typing import Any
+
+import numpy as np
+
+from statkit import mean, mean_ci, sign_p
+
 
 Row = dict[str, Any]
 Interval = tuple[float, float, float]
@@ -49,24 +52,12 @@ def lost(r: Row) -> bool:
 
 def ci(x: list[float]) -> Interval:
     """Mean with a 95% normal-approximation interval: (mean, low, high); NaNs for fewer than 2 values."""
-    if len(x) < 2:
-        return (st.mean(x) if x else float('nan'), float('nan'), float('nan'))
-    m = st.mean(x)
-    h = 1.96 * st.stdev(x) / math.sqrt(len(x))
-    return m, m - h, m + h
+    return mean_ci(x)
 
 
 def fmt(t: Interval, p: int = 1) -> str:
     """Format (mean, low, high) as '+m [+lo, +hi]'."""
     return f"{t[0]:+.{p}f} [{t[1]:+.{p}f}, {t[2]:+.{p}f}]"
-
-
-def sign_p(a: int, b: int) -> float:
-    """Two-sided exact sign (McNemar) test p-value for a vs b discordant pairs."""
-    n = a + b
-    if not n:
-        return 1.0
-    return min(1.0, 2 * sum(math.comb(n, i) for i in range(min(a, b) + 1)) / 2**n)
 
 
 def by_sweep(rs: list[Row]) -> dict[float, dict[Any, Row]]:
@@ -116,13 +107,13 @@ def mech(label: str, R: dict[Any, Row]) -> None:
             dmgR.append(r['diag']['dmgRaider'])
             dmgO.append(r['diag']['dmgOther'])
     parts = [
-        f"first raider kill {st.median(first):.1f} s (median)" if first else "no raider kills",
-        f"drone kills at {st.median(dist):.0f} m from the pilot (median)" if dist else "",
-        f"raiders killed before 25 s {st.mean(early):.2f}",
-        f"share killed by drones {st.mean(byDrone):.0%}",
+        f"first raider kill {np.median(first):.1f} s (median)" if first else "no raider kills",
+        f"drone kills at {np.median(dist):.0f} m from the pilot (median)" if dist else "",
+        f"raiders killed before 25 s {mean(early):.2f}",
+        f"share killed by drones {mean(byDrone):.0%}",
     ]
     if dmgR:
-        parts.append(f"pilot damage from raiders {st.mean(dmgR):.1f}, from locusts/other {st.mean(dmgO):.1f}")
+        parts.append(f"pilot damage from raiders {mean(dmgR):.1f}, from locusts/other {mean(dmgO):.1f}")
     print(f"   {label:<14} " + '; '.join(p for p in parts if p))
 
 

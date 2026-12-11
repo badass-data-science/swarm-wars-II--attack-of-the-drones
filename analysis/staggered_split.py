@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Late release for staggered attacks (stdlib only).
+"""Late release for staggered attacks (NumPy, SciPy).
 
   python3 analysis/staggered_split.py train DIR     training grid (seeds 4001–4080)
   python3 analysis/staggered_split.py choose DIR    print "H L" of the rule with the lowest pooled J(10)
@@ -15,9 +15,11 @@ FINDINGS §12 plus 3-group attacks staggered 5 s (S5) and 20 s (S20).
 J(λ) = pilot damage + λ·drones lost; the pre-registered λ is 10.
 """
 
-import json, math, os, statistics as st, sys
+import json, os, sys
 from collections import defaultdict
 from collections.abc import Callable
+
+from statkit import mean, mean_ci, sign_p
 
 
 def read_json(path):
@@ -85,22 +87,12 @@ def lost(r):
 
 def ci(x):
     """Mean with a 95% normal-approximation confidence interval (±1.96 SE): returns (mean, low, high)."""
-    m = st.mean(x)
-    h = 1.96 * st.stdev(x) / math.sqrt(len(x)) if len(x) > 1 else 0
-    return m, m - h, m + h
+    return mean_ci(x, single='zero')
 
 
 def fmt(t, p=1):
     """Format a (mean, low, high) triple as '+m [+lo, +hi]' with p decimals."""
     return f"{t[0]:+.{p}f} [{t[1]:+.{p}f}, {t[2]:+.{p}f}]"
-
-
-def sign_p(a, b):
-    """Two-sided exact sign (McNemar) test p-value for a vs b discordant pairs."""
-    n = a + b
-    if not n:
-        return 1.0
-    return min(1.0, 2 * sum(math.comb(n, i) for i in range(min(a, b) + 1)) / 2**n)
 
 
 def policies(d, test=False):
@@ -149,10 +141,10 @@ def summary(P, keys):
         print(
             f"   {name(k):<30}"
             + ''.join(
-                f"{st.mean(r['leaderDamage'] for r in c):>9.1f} / {st.mean(r['dronesLost'] for r in c):4.2f}"
+                f"{mean([r['leaderDamage'] for r in c]):>9.1f} / {mean([r['dronesLost'] for r in c]):4.2f}"
                 for c in cells
             )
-            + f"{st.mean(r['leaderDamage'] for r in allr):>9.1f} / {st.mean(r['dronesLost'] for r in allr):4.2f}{st.mean(J(r) for r in allr):>8.1f}"
+            + f"{mean([r['leaderDamage'] for r in allr]):>9.1f} / {mean([r['dronesLost'] for r in allr]):4.2f}{mean([J(r) for r in allr]):>8.1f}"
         )
 
 
@@ -181,7 +173,7 @@ def train(d):
 def choose(d, quiet=False):
     """Rule (H, L) with the lowest pooled J(10) on the training seeds; prints 'H L' unless quiet."""
     P = policies(d)
-    pooled = {k: st.mean(J(r) for s in SCEN for r in P[k][s].values()) for k in GRID if k in P}
+    pooled = {k: mean([J(r) for s in SCEN for r in P[k][s].values()]) for k in GRID if k in P}
     best = min(pooled, key=pooled.get)
     if not quiet:
         print(best[0], best[1])
@@ -227,7 +219,7 @@ def test(d):
         print(
             f"      {k:<16}"
             + ''.join(
-                f"   Δ {dt:>2} s: {st.mean(r['leaderDamage'] for r in P[k][s].values()):5.1f} / {st.mean(r['dronesLost'] for r in P[k][s].values()):4.2f} / {st.mean(lost(r) for r in P[k][s].values()):4.0%}"
+                f"   Δ {dt:>2} s: {mean([r['leaderDamage'] for r in P[k][s].values()]):5.1f} / {mean([r['dronesLost'] for r in P[k][s].values()]):4.2f} / {mean([lost(r) for r in P[k][s].values()]):4.0%}"
                 for s, dt in (('A12', 0), ('S5', 5), ('B', 10), ('S20', 20))
             )
         )

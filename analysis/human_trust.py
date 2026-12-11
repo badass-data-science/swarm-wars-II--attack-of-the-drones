@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Policy-level trust for human operators from open-loop replays (stdlib only).
+"""Policy-level trust for human operators from open-loop replays (NumPy, SciPy).
 
   python3 analysis/human_trust.py validate HUM_DIR TP_DIR [LAMBDA]
   python3 analysis/human_trust.py bundles counterfactuals.json [LAMBDA]
@@ -16,8 +16,12 @@ participant's open-loop trust record and the hold policy it would choose.
 J = pilot damage + λ·drones lost (λ = 10).
 """
 
-import json, math, os, random, statistics as st, sys
+import json, math, os, random, sys
 from collections import defaultdict
+
+import numpy as np
+
+from statkit import mean, sd, var, line
 
 
 def read_json(path):
@@ -41,15 +45,12 @@ def rows(d, prefix):
 
 def mse(x):
     """Mean and standard error of x: returns (mean, se)."""
-    return st.mean(x), st.stdev(x) / math.sqrt(len(x))
+    return mean(x), sd(x) / math.sqrt(len(x))
 
 
 def fit(xs, ys):
     """Least-squares line y = b·x + a through the points: returns (slope b, intercept a, Pearson r)."""
-    mx, my = st.mean(xs), st.mean(ys)
-    sxx = sum((x - mx) ** 2 for x in xs)
-    b = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sxx
-    return b, my - b * mx, st.correlation(xs, ys)
+    return line(xs, ys)
 
 
 def validate(hd, tp, lam=10.0):
@@ -95,16 +96,16 @@ def validate(hd, tp, lam=10.0):
                 and ol[s]['factual']['time'] == cl[20][s]['time']
                 for s in seeds
             )
-            olad = {a: [J(ol[s][a]) - J(ol[s]['factual']) for s in seeds] for a in ('ignore', 5)}
+            olad = {a: np.array([J(ol[s][a]) - J(ol[s]['factual']) for s in seeds]) for a in ('ignore', 5)}
             clad = {
-                'ignore': [J(pol0[s]) - J(cl[20][s]) for s in seeds],
-                5: [J(cl[5][s]) - J(cl[20][s]) for s in seeds],
+                'ignore': np.array([J(pol0[s]) - J(cl[20][s]) for s in seeds]),
+                5: np.array([J(cl[5][s]) - J(cl[20][s]) for s in seeds]),
             }
             ts = sorted(set(test0) & set(te[20]) & set(te[5]))
             tj = {
-                'ignore': st.mean(J(test0[s]) for s in ts),
-                5: st.mean(J(te[5][s]) for s in ts),
-                20: st.mean(J(te[20][s]) for s in ts),
+                'ignore': mean([J(test0[s]) for s in ts]),
+                5: mean([J(te[5][s]) for s in ts]),
+                20: mean([J(te[20][s]) for s in ts]),
             }
             cells[(tau, op)] = dict(
                 seeds=seeds,
@@ -113,7 +114,7 @@ def validate(hd, tp, lam=10.0):
                 tj=tj,
                 same20=same20,
                 factual_cl=factual_cl,
-                ovr=st.mean(ol[s]['factual']['overrides'] for s in seeds),
+                ovr=mean([ol[s]['factual']['overrides'] for s in seeds]),
             )
     print(
         f'J = pilot damage + {lam:g} × drones lost. d = J(arm) − J(as recorded, 20 s hold); negative = the arm would have been better.'
@@ -132,8 +133,8 @@ def validate(hd, tp, lam=10.0):
             mc, sc = mse(c['clad'][a])
             tt = c['tj'][a] - c['tj'][20]
             r = (
-                st.correlation(c['olad'][a], c['clad'][a])
-                if st.pstdev(c['olad'][a]) and st.pstdev(c['clad'][a])
+                float(np.corrcoef(c['olad'][a], c['clad'][a])[0, 1])
+                if np.std(c['olad'][a]) and np.std(c['clad'][a])
                 else float('nan')
             )
             print(
@@ -157,8 +158,8 @@ def validate(hd, tp, lam=10.0):
         """The override arm ('ignore', 5 s, or the 20 s default) with the lowest mean advantage in c[src]."""
         best, bv = 20, 0.0
         for a in ('ignore', 5):
-            x = c[src][a] if idx is None else [c[src][a][i] for i in idx]
-            v = st.mean(x)
+            x = c[src][a] if idx is None else c[src][a][idx]
+            v = mean(x)
             if v < bv:
                 best, bv = a, v
         return best
@@ -170,7 +171,7 @@ def validate(hd, tp, lam=10.0):
         cs = [c for (t, op), c in cells.items() if tau == 'all' or t == tau]
         if not cs:
             continue
-        f = lambda g: st.mean(c['tj'][g(c)] for c in cs)
+        f = lambda g: mean([c['tj'][g(c)] for c in cs])
         print(
             f"      τ = {tau}: open-loop record {f(lambda c: pick(c, 'olad')):6.1f}   closed-loop record {f(lambda c: pick(c, 'clad')):6.1f}   "
             f"always 20 s {f(lambda c: 20):6.1f}   always ignore {f(lambda c: 'ignore'):6.1f}   hindsight {f(lambda c: min(ARMS, key=c['tj'].get)):6.1f}"
@@ -190,16 +191,16 @@ def validate(hd, tp, lam=10.0):
             persons = [
                 (op, rng.sample(range(len(c['seeds'])), k)) for _ in range(600) for op, c in cs.items()
             ]
-            means = [
-                {a: st.mean(cs[op]['olad'][a][i] for i in idx) for a in ('ignore', 5)} for op, idx in persons
-            ]
+            # One row per simulated participant: the open-loop advantages of their k scored trials, per arm.
+            X = {a: np.stack([cs[op]['olad'][a][idx] for op, idx in persons]) for a in ('ignore', 5)}
+            mu = {a: X[a].mean(axis=1) for a in X}
+            means = [{a: float(mu[a][i]) for a in X} for i in range(len(persons))]
             # Empirical Bayes across persons, per arm: shrink each person's mean toward the population mean.
             post = []
             for a in ('ignore', 5):
-                m = [x[a] for x in means]
-                pm = st.mean(m)
-                within = st.mean(st.variance([cs[op]['olad'][a][i] for i in idx]) / k for op, idx in persons)
-                B = max(0.0, st.variance(m) - within)
+                pm = mean(mu[a])
+                within = mean(X[a].var(axis=1, ddof=1) / k)
+                B = max(0.0, var(mu[a]) - within)
                 post.append((a, pm, B, within))
 
             def choice(x, rule):
@@ -211,7 +212,7 @@ def validate(hd, tp, lam=10.0):
                         b, bv = a, v
                 return b
 
-            pop_arm = min(ARMS, key=lambda a: 0.0 if a == 20 else st.mean(x[a] for x in means))
+            pop_arm = min(ARMS, key=lambda a: 0.0 if a == 20 else mean([x[a] for x in means]))
             res = {}
             for name, g in (
                 ('per-person', lambda i: choice(means[i], 'raw')),
@@ -221,8 +222,8 @@ def validate(hd, tp, lam=10.0):
             ):
                 Js = [cs[op]['tj'][g(i)] for i, (op, _) in enumerate(persons)]
                 regs = [cs[op]['tj'][g(i)] - cs[op]['tj'][best[op]] for i, (op, _) in enumerate(persons)]
-                res[name] = (st.mean(Js), st.mean(regs))
-            right = st.mean(choice(means[i], 'shrunk') == best[op] for i, (op, _) in enumerate(persons))
+                res[name] = (mean(Js), mean(regs))
+            right = mean([choice(means[i], 'shrunk') == best[op] for i, (op, _) in enumerate(persons)])
             print(
                 f"   τ = {tau}, k = {k:>2}: "
                 + '   '.join(f"{n} {v[0]:6.1f} (+{v[1]:.1f})" for n, v in res.items())
@@ -246,9 +247,9 @@ def bundles(path, lam=10.0):
         ok = all(r['same'].get('verified') is not False for r in rs)
         di = [J(r['drop']) - J(r['factual']) for r in rs if r['commands']]
         d5 = [J(r['hold5']) - J(r['factual']) for r in rs if r['commands'] and r['autonomy'] == 'adaptive']
-        f = lambda x: f"{st.mean(x):+6.1f} (n={len(x)})" if x else '   —'
+        f = lambda x: f"{mean(x):+6.1f} (n={len(x)})" if x else '   —'
         arm = min(
-            (('ignore', st.mean(di) if di else 0.0), (5, st.mean(d5) if d5 else 0.0), (20, 0.0)),
+            (('ignore', mean(di) if di else 0.0), (5, mean(d5) if d5 else 0.0), (20, 0.0)),
             key=lambda t: t[1],
         )[0]
         print(

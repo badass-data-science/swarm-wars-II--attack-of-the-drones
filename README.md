@@ -336,8 +336,8 @@ protocol for human–swarm interaction experiments:
 Participants should complete Flight School first. `scripts/devtest.sh study`
 runs a whole simulated session as a check.
 
-Analyze bundles with `python3 analysis/analyze_study.py bundles/*.json -o out/`
-(standard library only). It writes tidy CSVs, per-condition means with 95% CIs,
+Analyze bundles with `scripts/analyze.sh analyze_study bundles/*.json -o out/`
+(pandas and SciPy, from `python/requirements.txt`). It writes tidy CSVs, per-condition means with 95% CIs,
 within-subject main effects for the 2×2, and paired differences against a baseline
 condition for any protocol.
 

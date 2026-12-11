@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pooled trust calibration (stdlib only).
+"""Pooled trust calibration (NumPy, SciPy).
 
   python3 analysis/trust_pooled.py DIR [LAMBDA]
 
@@ -19,8 +19,12 @@ always 20 s, 5 s, ignore; hindsight = best arm on the test seeds.
 J = pilot damage + λ·drones lost (λ = 10).
 """
 
-import json, math, os, random, statistics as st, sys
+import json, math, os, random, sys
 from collections import defaultdict
+
+import numpy as np
+
+from statkit import mean, sd, var, line
 
 
 def read_json(path):
@@ -35,9 +39,7 @@ ARMS = ('ignore', 5, 20)
 
 def ci(x):
     """Mean and standard error of x: returns (mean, se)."""
-    m = st.mean(x)
-    se = st.stdev(x) / math.sqrt(len(x))
-    return m, se
+    return mean(x), sd(x) / math.sqrt(len(x))
 
 
 def load_rows(d, prefix):
@@ -87,9 +89,9 @@ def main(d, lam=10.0):
                         )
             test_seeds = sorted(set(none) & set(te[20]) & set(te[5]))
             tj = {
-                'ignore': st.mean(J(none[s]) for s in test_seeds),
-                5: st.mean(J(te[5][s]) for s in test_seeds),
-                20: st.mean(J(te[20][s]) for s in test_seeds),
+                'ignore': mean([J(none[s]) for s in test_seeds]),
+                5: mean([J(te[5][s]) for s in test_seeds]),
+                20: mean([J(te[20][s]) for s in test_seeds]),
             }
             tdiff = {
                 a: ci([J((none if a == 'ignore' else te[a])[s]) - J(te[20][s]) for s in test_seeds])
@@ -111,22 +113,22 @@ def main(d, lam=10.0):
                 else None
             )
             cells[(tau, op)] = dict(
-                adv=adv,
-                padv=padv,
+                adv={a: np.array(v) for a, v in adv.items()},
+                padv={a: np.array(v) for a, v in padv.items()} if padv else None,
                 events=events,
                 tj=tj,
                 tdiff=tdiff,
                 ntrain=len(fact),
                 ntest=len(test_seeds),
                 per=len(events) / max(1, len(fact)),
-                jtrain20=st.mean(J(f) for f in fact.values()),
+                jtrain20=mean([J(f) for f in fact.values()]),
             )
     if not cells:
         print('no complete cells yet')
         return
     # Empirical-Bayes prior variance of the true advantages, across all (τ, operator, arm) estimates.
     est = [(k, a, *ci(c['adv'][a])) for k, c in cells.items() for a in ('ignore', 5)]
-    A2 = max(0.0, st.variance([m for *_, m, se in est]) - st.mean([se * se for *_, m, se in est]))
+    A2 = max(0.0, var([m for *_, m, se in est]) - mean([se * se for *_, m, se in est]))
     print(
         f'J = pilot damage + {lam:g} × drones lost. Advantage d = J(arm) − J(default 20 s hold); negative = the arm is better.'
     )
@@ -146,7 +148,7 @@ def main(d, lam=10.0):
             return None
         best, bestv = 20, 0.0
         for a in ('ignore', 5):
-            x = c[src][a] if idx is None else [c[src][a][i] for i in idx]
+            x = c[src][a] if idx is None else c[src][a][idx]
             m, se = ci(x)
             if rule == 'raw':
                 v = m
@@ -177,7 +179,7 @@ def main(d, lam=10.0):
         print(
             '   value of trusting one override (ignored − held), by order: '
             + '; '.join(
-                f"{o} {st.mean(v):+.1f} (n={len(v)})"
+                f"{o} {mean(v):+.1f} (n={len(v)})"
                 for o, v in sorted(byo.items(), key=lambda x: -len(x[1]))
                 if len(v) >= 5
             )
@@ -206,13 +208,9 @@ def main(d, lam=10.0):
     # Calibration of the trust record: regress test effect on training estimate.
     def calib_line(name, pairs):
         """Print the calibration line (slope, intercept, r) of true against estimated advantages."""
-        xs = [m for m, _ in pairs]
-        ys = [t for _, t in pairs]
-        mx, my = st.mean(xs), st.mean(ys)
-        sxx = sum((x - mx) ** 2 for x in xs)
-        slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sxx if sxx else float('nan')
+        slope, intercept, r = line([m for m, _ in pairs], [t for _, t in pairs])
         print(
-            f"   {name:<34} slope {slope:.2f}, intercept {my - slope * mx:+.1f}, correlation {st.correlation(xs, ys):+.2f} ({len(xs)} cell-arms)"
+            f"   {name:<34} slope {slope:.2f}, intercept {intercept:+.1f}, correlation {r:+.2f} ({len(pairs)} cell-arms)"
         )
 
     print('\nCalibration: test effect vs training estimate')
@@ -235,7 +233,7 @@ def main(d, lam=10.0):
     names = list(next(iter(cells.values()))['picks'].keys())
     for tau in list(taus) + ['all']:
         cs = [c for (t, op), c in cells.items() if tau == 'all' or t == tau]
-        f = lambda pick: st.mean(c['tj'][pick(c)] for c in cs)
+        f = lambda pick: mean([c['tj'][pick(c)] for c in cs])
         parts = [
             f"{n} {f(lambda c, n=n: c['picks'][n]):6.1f}"
             for n in names
@@ -272,7 +270,7 @@ def main(d, lam=10.0):
                 for _ in range(100 if n < N else 1):
                     idx = rng.sample(range(N), n)
                     regs.append(c['tj'][choose(c, rule, idx, src)] - c['tj'][c['best']])
-            out[('policy ' if src == 'padv' else '') + rule] = st.mean(regs) if regs else float('nan')
+            out[('policy ' if src == 'padv' else '') + rule] = mean(regs) if regs else float('nan')
         print(f"   n = {n:>3}: " + '   '.join(f"{r} {v:+5.1f}" for r, v in out.items()))
 
 

@@ -116,6 +116,12 @@ ui/Menus             DOM menus and the controls/calibration screen
   one statement per line. Layout as produced by
   `uvx ruff@0.8.4 format --isolated --line-length 110 --config "format.quote-style='preserve'" analysis/`
   (a one-off tool, not enforced in CI).
+- **Analysis numerics** use the scientific stack (NumPy, SciPy, pandas; run with `scripts/analyze.sh NAME …`
+  or a `python3` that has `python/requirements.txt`). Means, SDs, intervals, sign tests and fits come from
+  `analysis/statkit.py`, not the `statistics` module or hand-written sums; vectorize grids, permutations and
+  bootstraps with arrays. Keep each script's published method (its critical values, its seeded
+  `random.Random` draws, in the same order): the reports in docs/FINDINGS.md and docs/RESEARCH_NOTES.md must
+  still reproduce. `statkit.mean` is exactly rounded, so a printed mean does not depend on summation order.
 - **JavaScript:** a doc comment on each exported function, class and non-trivial method; keep lines
   under about 160 characters except data tables, shader source and prose strings.
 - **Simulation files** (`SIM_FILES` in `src/research/version.js`): the fingerprint hashes their source
@@ -162,7 +168,7 @@ ui/Menus             DOM menus and the controls/calibration screen
 ## Research docs
 `docs/RESEARCH_NOTES.md` is the white-paper source of truth for models and results.
 When you change a model or parameter, update its equations and table there.
-`analysis/analyze_study.py` consumes study bundles (stdlib only).
+`analysis/analyze_study.py` consumes study bundles (pandas, SciPy).
 
 ## Automation levels
 `Squad.autonomy` ∈ manual | consent | veto | adaptive. The adaptive policy is

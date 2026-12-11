@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Order-switching cost × override hold time (stdlib only).
+"""Order-switching cost × override hold time (NumPy, SciPy).
 
 Reads per-trial rows from `LAB_TRIALS=DIR/g_op<o>_tau<τ>.json scripts/lab.sh …`
 (sweep = overrideHold) and prints, per simulated operator and re-tasking delay τ:
@@ -13,7 +13,11 @@ LAMBDA (default 10) is the value of a drone in pilot damage points for the
 combined cost J = damage + λ·drones lost (docs/FINDINGS.md §13).
 """
 
-import json, math, os, sys
+import json, os, sys
+
+import numpy as np
+
+from statkit import mean, mean_ci, sign_p
 
 
 def read_json(path):
@@ -28,19 +32,7 @@ T975 = {39: 2.023, 79: 1.990, 119: 1.980}
 
 def ci(ds):
     """Mean of paired differences with a 95% t confidence interval: returns (mean, low, high)."""
-    n = len(ds)
-    m = sum(ds) / n
-    s = math.sqrt(sum((d - m) ** 2 for d in ds) / (n - 1)) if n > 1 else 0
-    h = T975.get(n - 1, 1.96) * s / math.sqrt(n)
-    return m, m - h, m + h
-
-
-def mcnemar(b, c):
-    """Two-sided exact McNemar p-value for b vs c discordant pairs (binomial, p = 1/2)."""
-    n = b + c
-    if not n:
-        return 1.0
-    return min(1.0, 2 * sum(math.comb(n, k) for k in range(0, min(b, c) + 1)) / 2**n)
+    return mean_ci(ds, lambda n: T975.get(n - 1, 1.96), single='zero')
 
 
 def load(d, op, tau):
@@ -57,11 +49,8 @@ def load(d, op, tau):
 
 def corr(x, y):
     """Pearson correlation of x and y (NaN if either is constant)."""
-    mx, my = sum(x) / len(x), sum(y) / len(y)
-    sxy = sum((a - mx) * (b - my) for a, b in zip(x, y))
-    sxx = sum((a - mx) ** 2 for a in x)
-    syy = sum((b - my) ** 2 for b in y)
-    return sxy / math.sqrt(sxx * syy) if sxx and syy else float('nan')
+    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
+    return float(np.corrcoef(x, y)[0, 1]) if np.ptp(x) and np.ptp(y) else float('nan')
 
 
 def main(d, lam=10.0):
@@ -91,15 +80,15 @@ def main(d, lam=10.0):
             for hold in sorted(c):
                 rows = list(c[hold].values())
                 n = len(rows)
-                mean = lambda k: sum(r[k] for r in rows) / n
-                line = f"   {hold:>4g}  {mean('leaderDamage'):7.1f} {mean('dronesLost'):5.2f}  {sum(map(lost, rows)) / n:9.0%}  {sum(r['outcome'] == 'win' for r in rows) / n:4.0%}  {mean('overrides'):9.1f}  {mean('orderChanges'):13.1f}  {mean('retasks'):8.1f}"
+                avg = lambda k: mean([r[k] for r in rows])
+                line = f"   {hold:>4g}  {avg('leaderDamage'):7.1f} {avg('dronesLost'):5.2f}  {sum(map(lost, rows)) / n:9.0%}  {sum(r['outcome'] == 'win' for r in rows) / n:4.0%}  {avg('overrides'):9.1f}  {avg('orderChanges'):13.1f}  {avg('retasks'):8.1f}"
                 if op != 0 and base:
                     b0 = next(iter(base.values()))
                     seeds = sorted(set(c[hold]) & set(b0))
                     m, lo, hi = ci([J(c[hold][s]) - J(b0[s]) for s in seeds])
                     bb = sum(lost(c[hold][s]) and not lost(b0[s]) for s in seeds)
                     cc = sum(lost(b0[s]) and not lost(c[hold][s]) for s in seeds)
-                    line += f"   {m:+7.1f} [{lo:+6.1f}, {hi:+6.1f}]      {bb}/{cc} ({mcnemar(bb, cc):.3f})"
+                    line += f"   {m:+7.1f} [{lo:+6.1f}, {hi:+6.1f}]      {bb}/{cc} ({sign_p(bb, cc):.3f})"
                 print(line)
     # Effect of the switching cost itself: τ vs τ = 0 at each hold, per operator.
     if 0 in taus:
@@ -143,9 +132,9 @@ def main(d, lam=10.0):
                 continue
             hs = sorted(c)
             seeds = sorted(set.intersection(*[set(c[h]) for h in hs]))
-            mx = sum(hs) / len(hs)
-            sxx = sum((h - mx) ** 2 for h in hs)
-            slopes = [10 * sum((h - mx) * J(c[h][s]) for h in hs) / sxx for s in seeds]
+            x = np.array(hs, dtype=float) - mean(hs)  # centred hold times
+            Y = np.array([[J(c[h][s]) for h in hs] for s in seeds])  # one row of J per seed
+            slopes = 10 * (Y @ x) / (x @ x)  # least-squares slope of each seed's J on hold, per 10 s
             m, lo, hi = ci(slopes)
             best = min(hs, key=lambda h: sum(J(r) for r in c[h].values()))
             print(
@@ -176,14 +165,14 @@ def lead(d, lam=10.0):
             seeds = sorted(set(C) & set(nolead) & set(base0))
             rows = [C[s] for s in seeds]
             n = len(rows)
-            line = f"   {tau}   {v:>6g}     {(1800 + v * tau) / 1000:5.2f}    {sum(r['leaderDamage'] for r in rows) / n:6.1f} {sum(r['dronesLost'] for r in rows) / n:5.2f}  {sum(map(lost, rows)) / n:9.0%}  {sum(r['outcome'] == 'win' for r in rows) / n:4.0%}"
+            line = f"   {tau}   {v:>6g}     {(1800 + v * tau) / 1000:5.2f}    {mean([r['leaderDamage'] for r in rows]):6.1f} {mean([r['dronesLost'] for r in rows]):5.2f}  {sum(map(lost, rows)) / n:9.0%}  {sum(r['outcome'] == 'win' for r in rows) / n:4.0%}"
             if not v:
                 line += '   ' + '—'.center(40)
             for ref in ((nolead,) if v else ()) + (base0,):
                 m, lo, hi = ci([J(C[s]) - J(ref[s]) for s in seeds])
                 b = sum(lost(C[s]) and not lost(ref[s]) for s in seeds)
                 c = sum(lost(ref[s]) and not lost(C[s]) for s in seeds)
-                line += f"   {m:+6.1f} [{lo:+6.1f}, {hi:+6.1f}]   {b:>2}/{c:<2} ({mcnemar(b, c):.3f})"
+                line += f"   {m:+6.1f} [{lo:+6.1f}, {hi:+6.1f}]   {b:>2}/{c:<2} ({sign_p(b, c):.3f})"
             print(line)
 
 

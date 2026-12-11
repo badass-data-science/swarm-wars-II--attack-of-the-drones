@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Swarm-size scaling with several attack directions, single screen vs split (stdlib only).
+"""Swarm-size scaling with several attack directions, single screen vs split (NumPy, SciPy).
 
   python3 analysis/multiaxis_scaling.py DIR [ONE_AXIS_DIR]
 
@@ -14,11 +14,15 @@ fight (purchase, maintenance, risk), in pilot-damage points.
 """
 
 import json
-import math
 import os
-import statistics as st
 import sys
 from collections import defaultdict
+
+import numpy as np
+from scipy import stats
+
+from statkit import mean, mean_ci
+
 
 DRONES = (0, 4, 8, 12, 16, 20, 24)
 LOCUSTS = (8, 16, 24, 32, 40, 48)
@@ -64,9 +68,7 @@ def J(r, c=0.0):
 
 def ci(x):
     """Mean with a 95% normal-approximation interval: (mean, low, high)."""
-    m = st.mean(x)
-    h = 1.96 * st.stdev(x) / math.sqrt(len(x)) if len(x) > 1 else 0
-    return m, m - h, m + h
+    return mean_ci(x, single='zero')
 
 
 def table(name, cells, f, fmt):
@@ -82,7 +84,7 @@ def threshold(cells):
     thr = {}
     for n in LOCUSTS:
         xs = [dr for dr in DRONES if cells.get((dr, n))]
-        ws = [st.mean(r['outcome'] == 'win' for r in cells[(dr, n)].values()) for dr in xs]
+        ws = [mean([r['outcome'] == 'win' for r in cells[(dr, n)].values()]) for dr in xs]
         thr[n] = None
         for (x0, w0), (x1, w1) in zip(zip(xs, ws), zip(xs[1:], ws[1:])):
             if w0 < 0.5 <= w1:
@@ -91,9 +93,7 @@ def threshold(cells):
     pts = [(n, t) for n, t in thr.items() if t]
     b = None
     if len(pts) >= 3:
-        lx, ly = [math.log(n) for n, _ in pts], [math.log(t) for _, t in pts]
-        mx, my = st.mean(lx), st.mean(ly)
-        b = sum((x - mx) * (y - my) for x, y in zip(lx, ly)) / sum((x - mx) ** 2 for x in lx)
+        b = stats.linregress(np.log([n for n, _ in pts]), np.log([t for _, t in pts])).slope
     return thr, b
 
 
@@ -103,9 +103,9 @@ def main(d, one_axis=None):
     for name, cells in C.items():
         n = len(next(iter(cells.values())))
         print(f"\n== {name} ({n} seeds per cell)")
-        table('pilot lost', cells, lambda rs: st.mean(r['outcome'] == 'loss' for r in rs), lambda v: f"{v:.0%}")
-        table('pilot damage', cells, lambda rs: st.mean(r['leaderDamage'] for r in rs), lambda v: f"{v:.0f}")
-        table('drones lost', cells, lambda rs: st.mean(r['dronesLost'] for r in rs), lambda v: f"{v:.1f}")
+        table('pilot lost', cells, lambda rs: mean([r['outcome'] == 'loss' for r in rs]), lambda v: f"{v:.0%}")
+        table('pilot damage', cells, lambda rs: mean([r['leaderDamage'] for r in rs]), lambda v: f"{v:.0f}")
+        table('drones lost', cells, lambda rs: mean([r['dronesLost'] for r in rs]), lambda v: f"{v:.1f}")
         thr, b = threshold(cells)
         print('   50% win threshold (drones): ' + '  '.join(f"{n}: {t:.1f}" if t else f"{n}: never" for n, t in thr.items())
               + (f";  N50 ∝ M^{b:.2f}" if b is not None else ''))
@@ -134,7 +134,7 @@ def main(d, one_axis=None):
         for c in COSTS:
             best = []
             for n in LOCUSTS:
-                opts = [(st.mean(J(r, c) for r in cells[(dr, n)].values()), dr) for dr in DRONES if cells.get((dr, n))]
+                opts = [(mean([J(r, c) for r in cells[(dr, n)].values()]), dr) for dr in DRONES if cells.get((dr, n))]
                 best.append(f"{n}: {min(opts)[1]:>2} ({min(opts)[0]:.0f})" if opts else f"{n}: —")
             print(f"   {name:<22} c = {c}:  " + '  '.join(best))
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""New-contact split for staggered attacks (stdlib only).
+"""New-contact split for staggered attacks (NumPy, SciPy).
 
   python3 analysis/new_contact.py DIR             pre-registered test and replication (lab spawn distance)
   python3 analysis/new_contact.py robust DIR      grace × contact range at game spawn distances (training)
@@ -16,9 +16,11 @@ Pre-registered primary: new contact − timing only, ΔJ(10), pooled over the st
 scenarios (5, 10, 15, 20 s). J(λ) = pilot damage + λ·drones lost.
 """
 
-import json, math, os, statistics as st, sys
+import json, os, sys
 from collections import defaultdict
 from collections.abc import Callable
+
+from statkit import mean, mean_ci, sign_p
 
 
 def read_json(path):
@@ -61,22 +63,12 @@ def lost(r):
 
 def ci(x):
     """Mean with a 95% normal-approximation confidence interval (±1.96 SE): returns (mean, low, high)."""
-    m = st.mean(x)
-    h = 1.96 * st.stdev(x) / math.sqrt(len(x)) if len(x) > 1 else 0
-    return m, m - h, m + h
+    return mean_ci(x, single='zero')
 
 
 def fmt(t, p=1):
     """Format a (mean, low, high) triple as '+m [+lo, +hi]' with p decimals."""
     return f"{t[0]:+.{p}f} [{t[1]:+.{p}f}, {t[2]:+.{p}f}]"
-
-
-def sign_p(a, b):
-    """Two-sided exact sign (McNemar) test p-value for a vs b discordant pairs."""
-    n = a + b
-    if not n:
-        return 1.0
-    return min(1.0, 2 * sum(math.comb(n, i) for i in range(min(a, b) + 1)) / 2**n)
 
 
 def main(d):
@@ -122,14 +114,14 @@ def main(d):
             continue
         cell = lambda ss: [r for s in ss for r in P[k][s].values()]
         f = (
-            lambda rs: f"{st.mean(r['leaderDamage'] for r in rs):>8.1f} /{st.mean(r['dronesLost'] for r in rs):5.2f}"
+            lambda rs: f"{mean([r['leaderDamage'] for r in rs]):>8.1f} /{mean([r['dronesLost'] for r in rs]):5.2f}"
         )
         print(
             f"   {k:<28}"
             + ''.join(f(list(P[k][s].values())) for s in SCEN)
             + f(cell(STAG))
             + f(cell(SIMUL))
-            + f"{st.mean(J(r) for r in cell(STAG)):>9.1f}{st.mean(J(r) for r in cell(SCEN)):>9.1f}"
+            + f"{mean([J(r) for r in cell(STAG)]):>9.1f}{mean([J(r) for r in cell(SCEN)]):>9.1f}"
         )
 
     def cmp(a, b, ss, label):
@@ -184,14 +176,14 @@ def main(d):
             print(
                 f"   {k:<28}"
                 + ''.join(
-                    f"   {STAGGER[s]:>2} s: {st.mean(r['leaderDamage'] for r in P[k][s].values()):5.1f} / {st.mean(r['dronesLost'] for r in P[k][s].values()):4.2f} / {st.mean(lost(r) for r in P[k][s].values()):3.0%}"
+                    f"   {STAGGER[s]:>2} s: {mean([r['leaderDamage'] for r in P[k][s].values()]):5.1f} / {mean([r['dronesLost'] for r in P[k][s].values()]):4.2f} / {mean([lost(r) for r in P[k][s].values()]):3.0%}"
                     for s in ('A12', 'S5', 'B', 'S15', 'S20')
                 )
             )
     print('\nBest policy by J(λ), staggered pooled vs simultaneous pooled:')
     for lam in (0, 5, 10, 20, 40):
         for grp, ss in (('staggered', STAG), ('simultaneous', SIMUL)):
-            js = {k: st.mean(J(r, lam) for s in ss for r in P[k][s].values()) for k in names if k in P}
+            js = {k: mean([J(r, lam) for s in ss for r in P[k][s].values()]) for k in names if k in P}
             b = min(js, key=js.get)
             print(
                 f"   λ = {lam:>2}, {grp:<12} best {b:<28} J {js[b]:6.1f}   (new contact {js['new contact']:6.1f}, timing only {js['timing only']:6.1f}, urgency {js['urgency split']:6.1f})"
@@ -254,7 +246,7 @@ def choose(d, quiet=False):
     """Pick the variant (grace G, contact range) with the lowest pooled J(10) on the training seeds; prints 'G C' unless quiet. Returns (best variant, {variant: pooled J})."""
     C = robust_cells(d)
     pooled = {
-        v: st.mean(J(r) for R in SPAWN for s in SCEN for r in C[(R, v)][s].values())
+        v: mean([J(r) for R in SPAWN for s in SCEN for r in C[(R, v)][s].values()])
         for v in VARIANTS
         if all((R, v) in C for R in SPAWN)
     }
@@ -268,7 +260,7 @@ def robust(d):
     """Print the training grid of grace × contact range at longer spawn distances and the chosen variant."""
     C = robust_cells(d)
     best, pooled = choose(d, quiet=True)
-    off = st.mean(J(r) for R in SPAWN for s in SCEN for r in C[(R, 'off')][s].values())
+    off = mean([J(r) for R in SPAWN for s in SCEN for r in C[(R, 'off')][s].values()])
     print(
         f"Robustness at game spawn distances (threat-aware base; training seeds 11001–11080). Pooled J(10): off {off:.1f}"
     )

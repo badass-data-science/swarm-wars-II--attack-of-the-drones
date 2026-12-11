@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Value-of-drones analysis (stdlib only).
+"""Value-of-drones analysis (NumPy, SciPy).
 
 Objective: J_lambda = E[pilot damage] + lambda * E[drones lost], with lambda in
 pilot damage points (shield + hull, 200 in all) per drone. Also the
@@ -18,6 +18,10 @@ lam_<name>.json (droneValue sweep) and cal_m{4,8,12}.json (splitMinN 1,m+1).
 
 import json, math, os, sys
 from collections import defaultdict
+
+import numpy as np
+
+from statkit import mean, mean_ci, ols
 
 
 def read_json(path):
@@ -50,18 +54,9 @@ def load(path):
     return cells
 
 
-def mean(xs):
-    """Arithmetic mean of xs."""
-    return sum(xs) / len(xs)
-
-
 def ci(ds):
     """Mean of paired differences with a 95% t confidence interval: returns (mean, low, high)."""
-    n = len(ds)
-    m = mean(ds)
-    s = math.sqrt(sum((d - m) ** 2 for d in ds) / (n - 1)) if n > 1 else 0
-    h = tcrit(n - 1) * s / math.sqrt(n)
-    return m, m - h, m + h
+    return mean_ci(ds, lambda n: tcrit(n - 1), single='zero')
 
 
 def J(r, lam):
@@ -74,26 +69,22 @@ def lost(r):
     return 1.0 if r['outcome'] == 'loss' else 0.0
 
 
-def ols(xs, ys):
-    """y = b0 + b1 x; returns (b0, b1, se0, se1)."""
-    n = len(xs)
-    mx = mean(xs)
-    my = mean(ys)
-    sxx = sum((x - mx) ** 2 for x in xs)
-    sxy = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
-    b1 = sxy / sxx
-    b0 = my - b1 * mx
-    res = [y - b0 - b1 * x for x, y in zip(xs, ys)]
-    s2 = sum(e * e for e in res) / (n - 2)
-    return b0, b1, math.sqrt(s2 * (1 / n + mx * mx / sxx)), math.sqrt(s2 / sxx)
-
-
 def ols0(xs, ys):
     """y = b x (through the origin); returns (b, se)."""
-    sxx = sum(x * x for x in xs)
-    b = sum(x * y for x, y in zip(xs, ys)) / sxx
-    s2 = sum((y - b * x) ** 2 for x, y in zip(xs, ys)) / (len(xs) - 1)
-    return b, math.sqrt(s2 / sxx)
+    x, y = np.asarray(xs, dtype=float), np.asarray(ys, dtype=float)
+    (b,), res, *_ = np.linalg.lstsq(x[:, None], y, rcond=None)
+    s2 = float(((y - b * x) ** 2).sum()) / (len(x) - 1)
+    return float(b), math.sqrt(s2 / float(x @ x))
+
+
+def envelope(stats, grid, policies=('single', 'threat-aware', 'urgency split')):
+    """Lower envelope of J(λ) = D + λ·L over the policies (stats: {policy: (D, L, ...)}) along the λ grid:
+    [[λ where a policy becomes the best, policy], ...]."""
+    D = np.array([stats[p][0] for p in policies])
+    L = np.array([stats[p][1] for p in policies])
+    b = (D + grid[:, None] * L).argmin(axis=1)  # first policy wins ties, as min() did
+    change = np.flatnonzero(np.concatenate(([True], b[1:] != b[:-1])))
+    return [[float(grid[i]), policies[b[i]]] for i in change]
 
 
 def calibrate(d):
@@ -186,15 +177,7 @@ def frontier(d, lams):
         for p, (D, L, P, W) in stats.items():
             print(f"   {p:<16} {D:6.1f} / {L:4.2f} / {P:4.0%} / {W:4.0%}")
         # Lower envelope over the three fixed policies: which is best for which λ.
-        grid = [x / 2 for x in range(0, 201)]
-        best = [
-            min(('single', 'threat-aware', 'urgency split'), key=lambda p: stats[p][0] + g * stats[p][1])
-            for g in grid
-        ]
-        segs = []
-        for g, b in zip(grid, best):
-            if not segs or segs[-1][1] != b:
-                segs.append([g, b])
+        segs = envelope(stats, np.arange(201) / 2)
         print('   best fixed policy by λ: ' + ', '.join(f"{b} from λ={g:g}" for g, b in segs))
         for lam in lams:
             rule = lv[lam]
@@ -243,39 +226,37 @@ def frontier(d, lams):
             f"   {p:<16} {D:6.1f} / {L:4.2f} / {Pl:5.1%} / {W:4.0%}   "
             + ' '.join(f"J({l:g})={D + l * L:6.1f}" for l in lams)
         )
-    fixed = ('single', 'threat-aware', 'urgency split')
-    grid = [x / 4 for x in range(0, 801)]
-    segs = []
-    for g in grid:
-        b = min(fixed, key=lambda p: P[p][0] + g * P[p][1])
-        if not segs or segs[-1][1] != b:
-            segs.append([g, b])
+    segs = envelope(P, np.arange(801) / 4)
     print('   pooled best fixed policy by λ: ' + ', '.join(f"{b} from λ={g:g}" for g, b in segs))
     # Break-even λ* = ΔD/ΔL between adjacent fixed policies, pooled over scenarios, with a
     # paired bootstrap over seeds (resampled within each scenario; 2000 draws, fixed RNG seed).
     import random
 
     rng = random.Random(1)
-
-    def ratio(a, b, pick):
-        """Pooled break-even λ between policies a and b: summed Δdamage over summed drones saved, over each scenario's seeds pick[n] (∞ if a saves none)."""
-        dD = dL = 0.0
-        for n in allpol:
-            A, B = allpol[n][a], allpol[n][b]
-            ss = pick[n]
-            dD += mean([A[x]['leaderDamage'] - B[x]['leaderDamage'] for x in ss])
-            dL += mean([B[x]['dronesLost'] - A[x]['dronesLost'] for x in ss])
-        return dD / dL if dL > 0 else float('inf')
-
     base = {
         n: sorted(set(allpol[n]['single']) & set(allpol[n]['threat-aware']) & set(allpol[n]['urgency split']))
         for n in allpol
     }
+
+    def ratio(a, b, pick):
+        """Pooled break-even λ between policies a and b, summed Δdamage over summed drones saved: for each row of
+        pick[n] (positions in base[n] of the seeds drawn in scenario n), an array of ratios (∞ if a saves none)."""
+        dD = dL = 0.0
+        for n in allpol:
+            A, B = allpol[n][a], allpol[n][b]
+            dam = np.array([A[x]['leaderDamage'] - B[x]['leaderDamage'] for x in base[n]])
+            los = np.array([B[x]['dronesLost'] - A[x]['dronesLost'] for x in base[n]])
+            dD = dD + dam[pick[n]].mean(axis=1)
+            dL = dL + los[pick[n]].mean(axis=1)
+        with np.errstate(divide='ignore', invalid='ignore'):
+            return np.where(dL > 0, dD / np.where(dL > 0, dL, 1), np.inf)
+
+    every = {n: np.arange(len(v))[None, :] for n, v in base.items()}
     for a, b in (('threat-aware', 'urgency split'), ('single', 'threat-aware'), ('single', 'urgency split')):
-        est = ratio(a, b, base)
-        bs = sorted(
-            ratio(a, b, {n: [rng.choice(v) for _ in v] for n, v in base.items()}) for _ in range(2000)
-        )
+        est = float(ratio(a, b, every)[0])
+        # 2000 resamples drawn one seed at a time from the seeded stream, in the published order
+        draws = [{n: [rng.randrange(len(v)) for _ in v] for n, v in base.items()} for _ in range(2000)]
+        bs = np.sort(ratio(a, b, {n: np.array([d[n] for d in draws]) for n in base}))
         print(
             f"   break-even λ* ({b} vs {a}) = {est:.1f} damage points per drone, bootstrap 95% [{bs[50]:.1f}, {bs[1949]:.1f}]"
         )

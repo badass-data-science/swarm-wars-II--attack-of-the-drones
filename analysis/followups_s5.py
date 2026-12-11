@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fifth batch: the opening decision, attackers that do not detour, the tempo cost again (stdlib only).
+"""Fifth batch: the opening decision, attackers that do not detour, the tempo cost again (NumPy, SciPy).
 
   python3 analysis/followups_s5.py s5a DIR    opening hold: J against the hold of the first attack order
   python3 analysis/followups_s5.py s5b DIR    attack the screen / split early vs no feint
@@ -12,12 +12,13 @@ lost; negative differences favour the first-named arm.
 """
 
 import json
-import math
 import os
-import statistics as st
 import sys
 from collections import defaultdict
 from typing import Any
+
+from statkit import mean, mean_ci, sign_p
+
 
 Row = dict[str, Any]
 Interval = tuple[float, float, float]
@@ -52,24 +53,12 @@ def lost(r: Row) -> bool:
 
 def ci(x: list[float]) -> Interval:
     """Mean with a 95% normal-approximation interval: (mean, low, high); NaNs for fewer than 2 values."""
-    if len(x) < 2:
-        return (st.mean(x) if x else float('nan'), float('nan'), float('nan'))
-    m = st.mean(x)
-    h = 1.96 * st.stdev(x) / math.sqrt(len(x))
-    return m, m - h, m + h
+    return mean_ci(x)
 
 
 def fmt(t: Interval, p: int = 1) -> str:
     """Format (mean, low, high) as '+m [+lo, +hi]'."""
     return f"{t[0]:+.{p}f} [{t[1]:+.{p}f}, {t[2]:+.{p}f}]"
-
-
-def sign_p(a: int, b: int) -> float:
-    """Two-sided exact sign (McNemar) test p-value for a vs b discordant pairs."""
-    n = a + b
-    if not n:
-        return 1.0
-    return min(1.0, 2 * sum(math.comb(n, i) for i in range(min(a, b) + 1)) / 2**n)
 
 
 def compare(label: str, A: dict[Any, Row], B: dict[Any, Row]) -> Interval | None:
@@ -104,7 +93,7 @@ def s5a(d: str) -> None:
     print("S5a. Opening hold h: the automation's first attack order waits h s (late swarm, seeds 28001–28400)")
     base = C.get(0, {})
     if base:
-        print(f"   h = 0: J(10) {st.mean(J(r) for r in base.values()):.1f}, pilot lost {st.mean(lost(r) for r in base.values()):.1%} (n {len(base)})")
+        print(f"   h = 0: J(10) {mean([J(r) for r in base.values()]):.1f}, pilot lost {mean([lost(r) for r in base.values()]):.1%} (n {len(base)})")
     prim = None
     for h in sorted(k for k in C if k):
         dj = compare(f'h = {h:g} s − h = 0', C[h], base)

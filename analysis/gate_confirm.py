@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Confirmation of the drones-per-disk gate against three attack directions (stdlib only).
+"""Confirmation of the drones-per-disk gate against three attack directions (NumPy, SciPy).
 
   python3 analysis/gate_confirm.py DIR
 
@@ -12,11 +12,12 @@ J(10) = pilot damage + 10 * drones lost.
 """
 
 import json
-import math
 import os
-import statistics as st
 import sys
 from collections import defaultdict
+
+from statkit import mean, mean_ci, sign_p
+
 
 WINGS = (8, 12, 18)
 SINGLE, ALWAYS, GATE4 = -1, 0, 4
@@ -51,22 +52,12 @@ def lost(r):
 
 def ci(x):
     """Mean with a 95% normal-approximation interval: (mean, low, high)."""
-    m = st.mean(x)
-    h = 1.96 * st.stdev(x) / math.sqrt(len(x)) if len(x) > 1 else 0
-    return m, m - h, m + h
+    return mean_ci(x, single='zero')
 
 
 def fmt(t, p=1):
     """Format (mean, low, high) as '+m [+lo, +hi]'."""
     return f"{t[0]:+.{p}f} [{t[1]:+.{p}f}, {t[2]:+.{p}f}]"
-
-
-def sign_p(a, b):
-    """Two-sided exact sign (McNemar) test p-value for a vs b discordant pairs."""
-    n = a + b
-    if not n:
-        return 1.0
-    return min(1.0, 2 * sum(math.comb(n, i) for i in range(min(a, b) + 1)) / 2**n)
 
 
 def compare(label, pr):
@@ -95,8 +86,8 @@ def main(d):
             rows = list(C[w].get(k, {}).values())
             if rows:
                 cells.append(
-                    f"{st.mean(r['leaderDamage'] for r in rows):5.0f} / {st.mean(r['dronesLost'] for r in rows):3.1f}"
-                    f" / {st.mean(r['outcome'] == 'win' for r in rows):3.0%} / {st.mean(lost(r) for r in rows):3.0%}"
+                    f"{mean([r['leaderDamage'] for r in rows]):5.0f} / {mean([r['dronesLost'] for r in rows]):3.1f}"
+                    f" / {mean([r['outcome'] == 'win' for r in rows]):3.0%} / {mean([lost(r) for r in rows]):3.0%}"
                 )
             else:
                 cells.append('—')

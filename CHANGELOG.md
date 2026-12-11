@@ -22,6 +22,10 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 - Python port, phase 3: the drone wing (`swarm/`: Squad with every automation level, the C2 radio, DroneController with its safety layer, the locust Flock, order parameters) and the drone and locust factories. Five wing fights in the trace (every automation level, comms mode and split-screen rule) match the JavaScript bit for bit, and the swarm unit tests are ported (`python/tests/test_swarm.py`). The golden trace is now gzipped (`python/tests/golden/trace.json.gz`); `scripts/trace.sh out "swarmSeed=N&ticks=T"` records every ship every tick of one wing fight, to find where a port diverges.
 - docs/RESEARCH_NOTES.md §3 notes that a run depends on the browser's rounding of `Math.sin`, `atan2` and the like: Chromium 158 rounds them correctly, while Firefox and older Chromium use fdlibm, so the same seed can give a different trial in another browser.
 
+### Changed
+- Analysis scripts (`analysis/`) now use the scientific Python stack. Means, SDs, confidence intervals, sign tests and line fits come from the new `analysis/statkit.py` (NumPy, SciPy), and the study analysis reads bundles with pandas. Grids, permutation tests and bootstraps are vectorized: the seed-heterogeneity permutation F takes 2.4 s (was 128 s) and the revealed-λ simulation 1.7 s (was 31 s). Each script keeps its published method, including its critical values, seeded draws and small-sample rules. Means stay exactly rounded, so 50 of the 55 reports reproduce byte for byte. The rest differ in the last printed digit on uncited lines, where a value sits on a rounding tie. Run the scripts with `scripts/analyze.sh NAME …`, or with a `python3` that has `python/requirements.txt` installed. `scripts/test_py.sh` tests `statkit`.
+- `analysis/analyze_study.py` uses exact Student t quantiles (SciPy) in place of its three-digit table, so interval ends can move by 0.01.
+
 ## 2026-11-30
 
 ### Changed

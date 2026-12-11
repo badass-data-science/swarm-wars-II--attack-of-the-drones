@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""New contact across the game's spawn range, detection range and sensor delay (stdlib only).
+"""New contact across the game's spawn range, detection range and sensor delay (NumPy, SciPy).
 
   python3 analysis/game_range.py a1 DIR     A1: new contact (G 4 s) vs off at 1.8 / 2.2 / 2.6 km (pre-registered)
   python3 analysis/game_range.py a2 DIR     A2: detection (track) range 2500 vs 4000 m at 3.0-3.5 km
@@ -14,11 +14,12 @@ swarmRange + 800 m. J(10) = pilot damage + 10 * drones lost; negative difference
 """
 
 import json
-import math
 import os
-import statistics as st
 import sys
 from collections import defaultdict
+
+from statkit import mean, mean_ci, sign_p
+
 
 SCEN = ['A8', 'A12', 'A18', 'E', 'C', 'D', 'S5', 'B', 'S15', 'S20']
 STAG = ('S5', 'B', 'S15', 'S20')
@@ -56,24 +57,12 @@ def lost(r):
 
 def ci(x):
     """Mean with a 95% normal-approximation interval: (mean, low, high); NaNs for an empty list."""
-    if not x:
-        return (float('nan'),) * 3
-    m = st.mean(x)
-    h = 1.96 * st.stdev(x) / math.sqrt(len(x)) if len(x) > 1 else 0
-    return m, m - h, m + h
+    return mean_ci(x, single='zero')
 
 
 def fmt(t, p=1):
     """Format (mean, low, high) as '+m [+lo, +hi]'."""
     return f"{t[0]:+.{p}f} [{t[1]:+.{p}f}, {t[2]:+.{p}f}]"
-
-
-def sign_p(a, b):
-    """Two-sided exact sign (McNemar) test p-value for a vs b discordant pairs."""
-    n = a + b
-    if not n:
-        return 1.0
-    return min(1.0, 2 * sum(math.comb(n, i) for i in range(min(a, b) + 1)) / 2**n)
 
 
 def pairs(cells_by_scen, scens):
@@ -175,30 +164,30 @@ def a3(d):
         ]
         first = [min(g['arriveT'] for g in x['diag']['groups'] if g['arriveT'] is not None) for x in R if any(g['arriveT'] is not None for g in x['diag']['groups'])]
         print(
-            f"   {dist / 1000:8.1f}k {len(R):5} {st.mean(x['leaderDamage'] for x in R):7.1f}"
-            f" {st.mean(x['diag']['dmgRaider'] for x in R):8.1f} {st.mean(sum(g['dmg'] for g in x['diag']['groups']) for x in R):8.1f}"
-            f" {len(arrived) / max(1, len(groups)):7.0%} {st.mean(spread) if spread else float('nan'):14.1f}s"
-            f" {st.mean(first) if first else float('nan'):13.1f}s {st.mean(g['coverArrive'] for g in arrived) if arrived else float('nan'):14.1f}"
-            f" {st.mean(g['travel'] for g in arrived if g['travel'] is not None) if arrived else float('nan'):12.0f}m"
+            f"   {dist / 1000:8.1f}k {len(R):5} {mean([x['leaderDamage'] for x in R]):7.1f}"
+            f" {mean([x['diag']['dmgRaider'] for x in R]):8.1f} {mean([sum(g['dmg'] for g in x['diag']['groups']) for x in R]):8.1f}"
+            f" {len(arrived) / max(1, len(groups)):7.0%} {mean(spread) if spread else float('nan'):14.1f}s"
+            f" {mean(first) if first else float('nan'):13.1f}s {mean([g['coverArrive'] for g in arrived]) if arrived else float('nan'):14.1f}"
+            f" {mean([g['travel'] for g in arrived if g['travel'] is not None]) if arrived else float('nan'):12.0f}m"
         )
 
 
 def a4(d):
     """A4: sensor delay (parts of a known group detected late); the pre-registered no-harm test at 5 s."""
     S = (0, 2, 5)
-    C = {sd: {s: load(d, f'a4_s{sd}_{s}_') for s in SCEN} for sd in S}
+    C = {delay: {s: load(d, f'a4_s{delay}_{s}_') for s in SCEN} for delay in S}
     print("A4. Sensor delay (mean exponential detection delay per locust), 2.2 km, seeds 15001–15080: new contact − off")
-    for sd in S:
-        print(f"  mean delay {sd} s")
+    for delay in S:
+        print(f"  mean delay {delay} s")
         for g, ss in GROUPS:
-            dj = compare(g, pairs(C[sd], ss))
-            if sd == 5 and g == 'simultaneous' and dj:
+            dj = compare(g, pairs(C[delay], ss))
+            if delay == 5 and g == 'simultaneous' and dj:
                 print(f"      PRIMARY (pre-registered): no harm if the upper limit {dj[2]:+.1f} < +2 → {'met' if dj[2] < 2 else 'NOT met'}")
     print("  Effect of the delay itself (rule off), ΔJ(10) vs no delay:")
-    for sd in (2, 5):
+    for delay in (2, 5):
         for g, ss in GROUPS:
-            pr = [(C[sd][s][OFF][x], C[0][s][OFF][x]) for s in ss for x in C[sd][s].get(OFF, {}) if x in C[0][s].get(OFF, {})]
-            print(f"     {sd} s, {g:<13} n = {len(pr):4}  {fmt(ci([J(a) - J(b) for a, b in pr]))}")
+            pr = [(C[delay][s][OFF][x], C[0][s][OFF][x]) for s in ss for x in C[delay][s].get(OFF, {}) if x in C[0][s].get(OFF, {})]
+            print(f"     {delay} s, {g:<13} n = {len(pr):4}  {fmt(ci([J(a) - J(b) for a, b in pr]))}")
 
 
 if __name__ == '__main__':

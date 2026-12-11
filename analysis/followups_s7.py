@@ -7,16 +7,19 @@
   python3 analysis/followups_s7.py all DIR
 
 DIR is .smoke/s7. Pre-registered in docs/PREREGISTRATION.md (seventh batch, 2026-11-30); results in FINDINGS
-§35. J(10) = pilot damage + 10 · drones lost; negative differences favour the first-named arm. Stdlib only.
+§35. J(10) = pilot damage + 10 · drones lost; negative differences favour the first-named arm. NumPy and SciPy (statkit.py).
 """
 
 import json
-import math
 import os
-import statistics as st
 import sys
 from collections import defaultdict
 from typing import Any
+
+import numpy as np
+
+from statkit import mean, mean_ci, sign_p
+
 
 Row = dict[str, Any]
 Interval = tuple[float, float, float]
@@ -51,24 +54,12 @@ def lost(r: Row) -> bool:
 
 def ci(x: list[float]) -> Interval:
     """Mean with a 95% normal-approximation interval: (mean, low, high); NaNs for fewer than 2 values."""
-    if len(x) < 2:
-        return (st.mean(x) if x else float('nan'), float('nan'), float('nan'))
-    m = st.mean(x)
-    h = 1.96 * st.stdev(x) / math.sqrt(len(x))
-    return m, m - h, m + h
+    return mean_ci(x)
 
 
 def fmt(t: Interval, p: int = 1) -> str:
     """Format (mean, low, high) as '+m [+lo, +hi]'."""
     return f"{t[0]:+.{p}f} [{t[1]:+.{p}f}, {t[2]:+.{p}f}]"
-
-
-def sign_p(a: int, b: int) -> float:
-    """Two-sided exact sign (McNemar) test p-value for a vs b discordant pairs."""
-    n = a + b
-    if not n:
-        return 1.0
-    return min(1.0, 2 * sum(math.comb(n, i) for i in range(min(a, b) + 1)) / 2**n)
 
 
 def compare(label: str, A: dict[Any, Row], B: dict[Any, Row]) -> Interval | None:
@@ -107,8 +98,8 @@ def s7a(d: str) -> None:
     for name, R in (('no hold', none), ('6 s, mode 1 (default)', m1), ('6 s, mode 2', m2)):
         if R:
             rs = list(R.values())
-            print(f"   {name:<22} J(10) {st.mean(J(r) for r in rs):6.1f}  pilot lost {st.mean(lost(r) for r in rs):5.1%}"
-                  f"  cleared {st.mean(r['outcome'] == 'cleared' for r in rs):5.1%}  holds per run {st.mean(r['holds'] for r in rs):.2f}  (n {len(rs)})")
+            print(f"   {name:<22} J(10) {mean([J(r) for r in rs]):6.1f}  pilot lost {mean([lost(r) for r in rs]):5.1%}"
+                  f"  cleared {mean([r['outcome'] == 'cleared' for r in rs]):5.1%}  holds per run {mean([r['holds'] for r in rs]):.2f}  (n {len(rs)})")
     same = sum((J(m1[s]), m1[s]['time']) == (J(none[s]), none[s]['time']) for s in m1 if s in none)
     print(f"   mode 1 identical to no hold in {same}/{len([s for s in m1 if s in none])} runs")
     prim = compare('mode 2 − mode 1 (PRIMARY)', m2, m1)
@@ -154,8 +145,8 @@ def s7b(d: str) -> None:
             continue
         def m(key: str) -> str:
             v = col(R, k, key)
-            return f"{st.mean(v):.2f}" if v else "—"
-        print(f"   {label:<34} {st.mean(n):5.1f} {m('dmg'):>10} {m('cover'):>14} {m('coverArrive'):>17} {m('arriveT'):>12} {m('offAxis'):>11} {m('killedDrone'):>17}")
+            return f"{mean(v):.2f}" if v else "—"
+        print(f"   {label:<34} {mean(n):5.1f} {m('dmg'):>10} {m('cover'):>14} {m('coverArrive'):>17} {m('arriveT'):>12} {m('offAxis'):>11} {m('killedDrone'):>17}")
     d2 = []
     for s in split:
         a2, a3, b2 = g(split[s], 2), g(split[s], 3), g(none[s], 2) if s in none else None
@@ -188,8 +179,8 @@ def s7c(d: str) -> None:
         lt = [x for x in (lateness(r) for r in R.values()) if x is not None]
         if R:
             rs = list(R.values())
-            print(f"   {name:<24} J(10) {st.mean(J(r) for r in rs):6.1f}  pilot lost {st.mean(lost(r) for r in rs):5.1%}"
-                  + (f"  screen on station − arrival: median {st.median(lt):+.1f} s, late in {sum(x > 0 for x in lt)}/{len(lt)}" if lt else ""))
+            print(f"   {name:<24} J(10) {mean([J(r) for r in rs]):6.1f}  pilot lost {mean([lost(r) for r in rs]):5.1%}"
+                  + (f"  screen on station − arrival: median {np.median(lt):+.1f} s, late in {sum(x > 0 for x in lt)}/{len(lt)}" if lt else ""))
     prim = compare('forward escort − none (PRIMARY)', F.get(0.5, {}), none)
     compare('earlier trigger − none', T.get(700, {}), none)
     if prim:

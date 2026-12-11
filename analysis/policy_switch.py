@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mid-fight screen-policy switching with simulated pilots (stdlib only).
+"""Mid-fight screen-policy switching with simulated pilots (NumPy, SciPy).
 
   python3 analysis/policy_switch.py DIR
 
@@ -12,11 +12,12 @@ starting policies. J(10) = pilot damage + 10 * drones lost; negative differences
 """
 
 import json
-import math
 import os
-import statistics as st
 import sys
 from collections import defaultdict
+
+from statkit import mean, mean_ci
+
 
 ATTACKS = ('D', 'C', 'E8', 'A24', 'E', 'A12', 'S10', 'S20')
 STAGGERED = ('S10', 'S20')
@@ -48,9 +49,7 @@ def J(r):
 
 def ci(x):
     """Mean with a 95% normal-approximation interval: (mean, low, high)."""
-    m = st.mean(x)
-    h = 1.96 * st.stdev(x) / math.sqrt(len(x)) if len(x) > 1 else 0
-    return m, m - h, m + h
+    return mean_ci(x, single='zero')
 
 
 def fmt(t, p=1):
@@ -76,7 +75,7 @@ def report(label, pr):
     dD = ci([a['leaderDamage'] - b['leaderDamage'] for a, b in pr])
     dL = ci([a['dronesLost'] - b['dronesLost'] for a, b in pr])
     changed = sum((a['leaderDamage'], a['time']) != (b['leaderDamage'], b['time']) for a, b in pr)
-    sw = st.mean(a.get('policySwitches') or 0 for a, _ in pr)
+    sw = mean([a.get('policySwitches') or 0 for a, _ in pr])
     print(f"   {label:<52} n = {len(pr):4}  ΔJ(10) {fmt(dJ)}  Δdamage {fmt(dD)}  Δlost {fmt(dL, 2)}  changed {changed:4}  switches {sw:.1f}")
 
 

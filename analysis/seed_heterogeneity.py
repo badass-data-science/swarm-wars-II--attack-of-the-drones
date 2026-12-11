@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Do independent seed blocks disagree more than chance? (stdlib only)
+"""Do independent seed blocks disagree more than chance? (NumPy, SciPy)
 
   python3 analysis/seed_heterogeneity.py HET_DIR [TRUST_DIR FIXED_DIR SET3_DIR]
 
@@ -14,7 +14,12 @@ blocks; robust to heavy tails). Secondary: the same for the no-operator J and
 pilot-loss rate.
 """
 
-import json, math, os, random, statistics as st, sys
+import json, math, os, random, sys
+
+import numpy as np
+from scipy import stats
+
+from statkit import as_array, mean, sd, var
 
 
 def read_json(path):
@@ -36,53 +41,46 @@ def load(path):
 
 def cochran(blocks):
     """Cochran's Q heterogeneity test over blocks of paired differences: returns (Q, df, τ², I²), with inverse-variance weights."""
-    ms = [st.mean(b) for b in blocks]
-    ws = [len(b) / st.variance(b) for b in blocks]
-    mw = sum(w * m for w, m in zip(ws, ms)) / sum(ws)
-    Q = sum(w * (m - mw) ** 2 for w, m in zip(ws, ms))
+    ms = np.array([mean(b) for b in blocks])
+    ws = np.array([len(b) / var(b) for b in blocks])
+    mw = (ws * ms).sum() / ws.sum()
+    Q = float((ws * (ms - mw) ** 2).sum())
     df = len(blocks) - 1
-    tau2 = max(0.0, (Q - df) / (sum(ws) - sum(w * w for w in ws) / sum(ws)))
+    tau2 = max(0.0, (Q - df) / (ws.sum() - (ws * ws).sum() / ws.sum()))
     return Q, df, tau2, (max(0.0, (Q - df) / Q) if Q > 0 else 0.0)
 
 
 def chi2_sf(x, k):
-    """Survival function of χ²_k (series for the regularised lower gamma)."""
-    a, xx = k / 2, x / 2
-    if xx <= 0:
-        return 1.0
-    term = s = 1.0 / a
-    n = 1
-    while term > 1e-12 * s:
-        term *= xx / (a + n)
-        s += term
-        n += 1
-    return max(0.0, 1 - math.exp(-xx + a * math.log(xx) - math.lgamma(a)) * s)
+    """Survival function of χ²_k."""
+    return float(stats.chi2.sf(x, k))
 
 
 def perm_F(blocks, N=5000, seed=7):
-    """Between-block variance of means relative to the pooled within variance; permutation p."""
+    """Between-block variance of means relative to the pooled within variance; permutation p.
 
-    def F(bs):
-        """One-way ANOVA F statistic (between-block over within-block mean squares)."""
-        allv = [v for b in bs for v in b]
-        gm = st.mean(allv)
-        between = sum(len(b) * (st.mean(b) - gm) ** 2 for b in bs) / (len(bs) - 1)
-        within = sum((v - st.mean(b)) ** 2 for b in bs for v in b) / (len(allv) - len(bs))
+    The N permutations come from the seeded shuffles the published p-values used (random.Random(seed) shuffling
+    the pooled seeds again and again); shuffling an index list makes the same swaps. Their F statistics are
+    computed together, one row per arrangement."""
+    sizes = np.array([len(b) for b in blocks])
+    pool = np.concatenate([as_array(b) for b in blocks])
+    starts = np.concatenate(([0], np.cumsum(sizes)[:-1]))
+
+    def F(X):
+        """One-way ANOVA F statistic (between-block over within-block mean squares) of each row of X."""
+        means = np.add.reduceat(X, starts, axis=1) / sizes
+        gm = X.mean(axis=1, keepdims=True)
+        between = (sizes * (means - gm) ** 2).sum(axis=1) / (len(sizes) - 1)
+        within = ((X - np.repeat(means, sizes, axis=1)) ** 2).sum(axis=1) / (pool.size - len(sizes))
         return between / within
 
-    obs = F(blocks)
-    sizes = [len(b) for b in blocks]
-    pool = [v for b in blocks for v in b]
     rng = random.Random(seed)
-    hit = 0
-    for _ in range(N):
-        rng.shuffle(pool)
-        i = 0
-        bs = []
-        for n in sizes:
-            bs.append(pool[i : i + n])
-            i += n
-        hit += F(bs) >= obs
+    idx = list(range(pool.size))
+    perms = np.empty((N, pool.size), dtype=np.intp)
+    for i in range(N):
+        rng.shuffle(idx)
+        perms[i] = idx
+    obs = float(F(pool[None, :])[0])
+    hit = int((F(pool[perms]) >= obs).sum())
     return obs, (hit + 1) / (N + 1)
 
 
@@ -92,9 +90,9 @@ def report(name, blocks, labels):
     F, pF = perm_F(blocks)
     print(f"\n{name}: {len(blocks)} blocks, {sum(map(len, blocks))} seeds")
     for lab, b in zip(labels, blocks):
-        se = st.stdev(b) / math.sqrt(len(b))
+        se = sd(b) / math.sqrt(len(b))
         print(
-            f"   {lab:<22} {st.mean(b):+7.1f} [{st.mean(b) - 2.02 * se:+7.1f}, {st.mean(b) + 2.02 * se:+7.1f}]"
+            f"   {lab:<22} {mean(b):+7.1f} [{mean(b) - 2.02 * se:+7.1f}, {mean(b) + 2.02 * se:+7.1f}]"
         )
     print(
         f"   Cochran Q = {Q:.1f} on {df} df (p = {chi2_sf(Q, df):.3f}), I² = {I2:.0%}, between-block SD τ = {math.sqrt(tau2):.1f}; permutation F = {F:.2f} (p = {pF:.3f})"
@@ -133,10 +131,10 @@ def main(hd, td=None, fd=None, s3=None):
         for _, c in g
     ]
     if lossb:
-        p = [st.mean(b) for b in lossb]
-        pbar = st.mean(p)
+        p = [mean(b) for b in lossb]
+        pbar = mean(p)
         n = len(lossb[0])
-        X2 = sum(n * (pi - pbar) ** 2 for pi in p) / (pbar * (1 - pbar)) if 0 < pbar < 1 else 0
+        X2 = float((n * (np.array(p) - pbar) ** 2).sum()) / (pbar * (1 - pbar)) if 0 < pbar < 1 else 0
         print(
             f"\nSecondary, no-operator pilot-loss rate by block: {', '.join(f'{x:.0%}' for x in p)}; χ² = {X2:.1f} on {len(p) - 1} df (p = {chi2_sf(X2, len(p) - 1):.3f})"
         )

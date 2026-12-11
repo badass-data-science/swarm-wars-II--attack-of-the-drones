@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Trust calibration from counterfactual override branches (stdlib only).
+"""Trust calibration from counterfactual override branches (NumPy, SciPy).
 
   python3 analysis/trust_calibration.py TRUST_DIR FIXED_DIR [LAMBDA]
 
@@ -15,8 +15,10 @@ training seeds; the policy picks the arm (ignore / 5 s / 20 s) with the lowest e
 J, and is scored on the test seeds. J = pilot damage + λ·drones lost (λ = 10).
 """
 
-import json, math, os, random, sys
+import json, os, random, sys
 from collections import defaultdict
+
+from statkit import mean, mean_ci
 
 
 def read_json(path):
@@ -31,11 +33,7 @@ ARMS = ('ignore', 5, 20)
 
 def ci(ds):
     """Mean of paired differences with a 95% t confidence interval: returns (mean, low, high)."""
-    n = len(ds)
-    m = sum(ds) / n
-    s = math.sqrt(sum((d - m) ** 2 for d in ds) / (n - 1)) if n > 1 else 0
-    h = (1.98 if n > 100 else 2.0) * s / math.sqrt(n)
-    return m, m - h, m + h
+    return mean_ci(ds, lambda n: 1.98 if n > 100 else 2.0, single='zero')
 
 
 def load_train(d, tau, op):
@@ -122,7 +120,7 @@ def main(td, fd, lam=10.0):
             print(
                 '   by order given: '
                 + '; '.join(
-                    f"{o} n={len(v)} A={sum(v) / len(v):+.1f}"
+                    f"{o} n={len(v)} A={mean(v):+.1f}"
                     for o, v in sorted(by.items(), key=lambda x: -len(x[1]))
                 )
             )
@@ -131,13 +129,13 @@ def main(td, fd, lam=10.0):
                 ctx['swarm near' if fact[s]['log'][k]['locustsNear'] >= 4 else 'no swarm near'].append(a)
             print(
                 '   by context: '
-                + '; '.join(f"{c} n={len(v)} A={sum(v) / len(v):+.1f}" for c, v in ctx.items())
+                + '; '.join(f"{c} n={len(v)} A={mean(v):+.1f}" for c, v in ctx.items())
             )
 
             # Engagement-level estimate for each arm applied to every override (additive), vs direct policy runs.
             def est(arm, ss):
                 """Estimated mean J of responding with `arm` over seeds ss: the factual run's J plus, for each logged override, the change in J of the branch that answered it that way."""
-                tot = 0.0
+                js = []
                 for s in ss:
                     j = J(fact[s])
                     if arm != 20:
@@ -147,20 +145,18 @@ def main(td, fd, lam=10.0):
                             for e in fact[s]['log']
                             if (s, e['k']) in br and key in br[(s, e['k'])]
                         )
-                    tot += j
-                return tot / len(ss)
+                    js.append(j)
+                return mean(js)
 
             E = {a: est(a, seeds) for a in ARMS}
             pol = load_cells(os.path.join(td, f'pol_tau{tau}_op{op}.json'))
             pol0 = load_cells(os.path.join(td, f'pol_tau{tau}_op0.json'))
             direct = {}
             if pol0:
-                direct['ignore'] = sum(J(r) for r in next(iter(pol0.values())).values()) / len(
-                    next(iter(pol0.values()))
-                )
+                direct['ignore'] = mean([J(r) for r in next(iter(pol0.values())).values()])
             for h in (5, 20):
                 if h in pol:
-                    direct[h] = sum(J(r) for r in pol[h].values()) / len(pol[h])
+                    direct[h] = mean([J(r) for r in pol[h].values()])
             print(
                 '   estimated J by arm (additive over overrides): '
                 + '  '.join(
@@ -171,7 +167,7 @@ def main(td, fd, lam=10.0):
             # Test: the same arm applied as a policy on the section 15 grid (ignore = no operator).
             T = fixed_test(fd, tau, op)
             test = {'ignore': none_test, 5: T[5], 20: T[20]}
-            tj = {a: sum(J(r) for r in test[a].values()) / len(test[a]) for a in ARMS}
+            tj = {a: mean([J(r) for r in test[a].values()]) for a in ARMS}
             best = min(ARMS, key=tj.get)
             print(
                 f'   chosen arm: {choice}; test J by arm: '
@@ -185,7 +181,7 @@ def main(td, fd, lam=10.0):
                     break
                 picks = [min(ARMS, key=lambda a: est(a, rng.sample(seeds, nn))) for _ in range(300)]
                 curve.append(
-                    f"n={nn}: {sum(p == best for p in picks) / 300:.0%} right, regret {sum(tj[p] - tj[best] for p in picks) / 300:+.1f}"
+                    f"n={nn}: {sum(p == best for p in picks) / 300:.0%} right, regret {mean([tj[p] - tj[best] for p in picks]):+.1f}"
                 )
             print('   learning curve: ' + '; '.join(curve))
             summary.append((tau, op, choice, best, tj))
@@ -194,7 +190,7 @@ def main(td, fd, lam=10.0):
         rows = [x for x in summary if x[0] == tau]
         if len(rows) < 3:
             continue
-        f = lambda pick: sum(x[4][pick(x)] for x in rows) / len(rows)
+        f = lambda pick: mean([x[4][pick(x)] for x in rows])
         print(
             f"   τ = {tau}: trust-calibrated {f(lambda x: x[2]):6.1f}   oracle {f(lambda x: x[3]):6.1f}   always 20 s {f(lambda x: 20):6.1f}   always 5 s {f(lambda x: 5):6.1f}   always ignore {f(lambda x: 'ignore'):6.1f}"
         )

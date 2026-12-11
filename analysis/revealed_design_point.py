@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A new design point for the revealed drone-value study, between λ = 12.75 and 20.75 (stdlib only).
+"""A new design point for the revealed drone-value study, between λ = 12.75 and 20.75 (NumPy, SciPy).
 
   python3 analysis/revealed_design_point.py candidates DIR   expected outcomes and break-evens of each candidate
   python3 analysis/revealed_design_point.py choose DIR       print "name drones locusts set" of the chosen one (or "none")
@@ -21,6 +21,10 @@ import sys
 from collections import defaultdict
 from collections.abc import Callable
 
+import numpy as np
+
+from statkit import mean
+
 POLICY = {4: 'urgency', 3: 'threat', 0: 'single'}
 # name: (drones, locusts, Swarm Lab `set` string, condition fields for the design)
 CANDIDATES = {
@@ -31,7 +35,8 @@ CANDIDATES = {
 }
 CONTROLS = ('E8', 'E')
 WINDOW, TARGET = (13.0, 20.75), 16.75
-LAM = [x / 4 for x in range(0, 401)]
+LAM = np.arange(401) / 4  # λ grid 0–100
+POLICIES = ('urgency', 'threat', 'single')
 
 
 def read_json(path):
@@ -53,9 +58,9 @@ def load(d, prefix):
 def expected(cells, seeds=None):
     """{policy: [mean pilot damage, mean drones lost]} over the given seeds (default: all)."""
     out = {}
-    for k in ('urgency', 'threat', 'single'):
+    for k in POLICIES:
         rows = [cells[k][x] for x in (seeds or cells[k])]
-        out[k] = [sum(r['leaderDamage'] for r in rows) / len(rows), sum(r['dronesLost'] for r in rows) / len(rows)]
+        out[k] = [mean([r['leaderDamage'] for r in rows]), mean([r['dronesLost'] for r in rows])]
     return out
 
 
@@ -64,15 +69,19 @@ def rounded(exp):
     return {k: [round(v[0]), round(v[1], 1)] for k, v in exp.items()}
 
 
+def best_policy(D, L):
+    """Index of the J-optimal policy at each λ of the grid, for expected damage D and drones lost L (arrays whose
+    last axis is the policy, in the order of exp); the first policy wins ties, as min() did."""
+    D, L = np.asarray(D, dtype=float), np.asarray(L, dtype=float)
+    return (D[..., None, :] + LAM[:, None] * L[..., None, :]).argmin(axis=-1)
+
+
 def segments(exp):
     """[(λ from, best policy)] for λ on the grid 0–100: where the J-optimal policy changes."""
-    segs, prev = [], None
-    for lam in LAM:
-        best = min(exp, key=lambda p: exp[p][0] + lam * exp[p][1])
-        if best != prev:
-            segs.append((lam, best))
-            prev = best
-    return segs
+    names = list(exp)
+    b = best_policy([exp[p][0] for p in names], [exp[p][1] for p in names])
+    change = np.flatnonzero(np.concatenate(([True], b[1:] != b[:-1])))
+    return [(float(LAM[i]), names[b[i]]) for i in change]
 
 
 def to_single(exp):
@@ -132,13 +141,14 @@ def replicate(d):
     c = load(d, f'rep_{best}_')
     seeds = sorted(set(c['urgency']) & set(c['threat']) & set(c['single']))
     e = expected(c, seeds)
+    # 2000 resamples of the seeds, drawn one at a time from the seeded stream in the published order.
     rng = random.Random(11)
-    boot = []
-    for _ in range(2000):
-        s = [rng.choice(seeds) for _ in seeds]
-        b = to_single(expected(c, s))
-        boot.append(b if b is not None else 100.0)
-    boot.sort()
+    idx = np.array([[rng.randrange(len(seeds)) for _ in seeds] for _ in range(2000)])
+    D = np.stack([np.array([c[k][x]['leaderDamage'] for x in seeds])[idx].mean(axis=1) for k in POLICIES], axis=-1)
+    L = np.stack([np.array([c[k][x]['dronesLost'] for x in seeds])[idx].mean(axis=1) for k in POLICIES], axis=-1)
+    single = best_policy(D, L) == POLICIES.index('single')  # (resample, λ)
+    # λ from which the single screen is best: the first grid λ where it is (100 if it never is), as to_single()
+    boot = np.sort(np.where(single.any(axis=1), LAM[single.argmax(axis=1)], 100.0)).tolist()
     lo, hi = boot[int(0.025 * len(boot))], boot[int(0.975 * len(boot)) - 1]
     print(f"Replication of {best}, seeds 18001–18160 (n = {len(seeds)}):")
     print(describe(best, e))

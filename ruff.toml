@@ -1,4 +1,4 @@
-# Ruff (https://docs.astral.sh/ruff/) for the stdlib analysis scripts and scripts/serve.py.
+# Ruff (https://docs.astral.sh/ruff/) for the analysis scripts, the Python port and scripts/serve.py.
 # Bug-finding rules only: Pyflakes (F: undefined or unused names, f-string mistakes, …) and
 # syntax/IO errors (E9). Style rules stay off on purpose: the analysis scripts use a compact
 # one-statement-per-line-is-optional style (E701/E702/E731), and reformatting working

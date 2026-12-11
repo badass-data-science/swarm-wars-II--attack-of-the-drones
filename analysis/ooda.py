@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Boyd Cycle (OODA loop) studies T1–T4 (stdlib only). Pre-registered in docs/PREREGISTRATION.md.
+"""The Boyd Cycle (OODA loop) studies T1–T4 (NumPy, SciPy). Pre-registered in docs/PREREGISTRATION.md.
 
   python3 analysis/ooda.py t1 DIR    value of tempo: J against the shift Δt of the automation's screen decision
   python3 analysis/ooda.py t2 DIR    OODA phase latencies of the automation's swarm response
@@ -12,11 +12,13 @@ files from the ooda-models queue). J(10) = pilot damage + 10 · drones lost; FIN
 """
 
 import json
-import math
 import os
-import statistics as st
 import sys
 from collections import defaultdict
+
+import numpy as np
+
+from statkit import mean, mean_ci, sign_p
 
 
 def read_json(path):
@@ -46,24 +48,12 @@ def lost(r):
 
 def ci(x):
     """Mean with a 95% normal-approximation interval: (mean, low, high); NaNs for fewer than 2 values."""
-    if len(x) < 2:
-        return (st.mean(x) if x else float('nan'), float('nan'), float('nan'))
-    m = st.mean(x)
-    h = 1.96 * st.stdev(x) / math.sqrt(len(x))
-    return m, m - h, m + h
+    return mean_ci(x)
 
 
 def fmt(t, p=1):
     """Format (mean, low, high) as '+m [+lo, +hi]'."""
     return f"{t[0]:+.{p}f} [{t[1]:+.{p}f}, {t[2]:+.{p}f}]"
-
-
-def sign_p(a, b):
-    """Two-sided exact sign (McNemar) test p-value for a vs b discordant pairs."""
-    n = a + b
-    if not n:
-        return 1.0
-    return min(1.0, 2 * sum(math.comb(n, i) for i in range(min(a, b) + 1)) / 2**n)
 
 
 def t1(d):
@@ -83,9 +73,9 @@ def t1(d):
         print(f"     {'Δt asked':>9} {'realized':>9} {'ΔJ(10) vs Δt = 0':>24} {'pilot lost':>11} {'changed':>8}")
         for dt in sorted(k for k in by[seeds[0]] if k is not None):
             ss = [s for s in seeds if dt in by[s]]
-            real = st.mean(by[s][dt]['ooda']['order'] - by[s][dt]['t0'] for s in ss if by[s][dt]['ooda']['order'] is not None)
+            real = mean([by[s][dt]['ooda']['order'] - by[s][dt]['t0'] for s in ss if by[s][dt]['ooda']['order'] is not None])
             dj = ci([J(by[s][dt]) - J(by[s][0]) for s in ss])
-            pl = st.mean(lost(by[s][dt]) for s in ss)
+            pl = mean([lost(by[s][dt]) for s in ss])
             ch = sum(J(by[s][dt]) != J(by[s][0]) or by[s][dt]['time'] != by[s][0]['time'] for s in ss)
             print(f"     {dt:>+8g}s {real:>+8.2f}s {fmt(dj):>24} {pl:>10.0%} {ch:>4}/{len(ss)}")
         A = ci([(J(by[s][4]) - J(by[s][0])) - (J(by[s][0]) - J(by[s][-4])) for s in seeds])
@@ -105,7 +95,7 @@ def t2(d):
             continue
         def lat(a, b):
             v = [r['ooda'][b] - r['ooda'][a] for r in rs if r['ooda'][a] is not None and r['ooda'][b] is not None]
-            return (st.median(v) if v else float('nan')), len(v)
+            return (np.median(v) if v else float('nan')), len(v)
         parts = []
         for name, (a, b) in (('observe→orient (detect→trigger)', ('detect', 'trigger')), ('orient→decide (trigger→order)', ('trigger', 'order')),
                              ('decide→delivered', ('order', 'delivered')), ('delivered→on station (act)', ('delivered', 'onStation')),
@@ -115,7 +105,7 @@ def t2(d):
         margin = [r['ooda']['arrival'] - r['ooda']['onStation'] for r in rs if r['ooda']['onStation'] is not None and r['ooda']['arrival'] is not None]
         late = sum(x < 0 for x in margin)
         print(f"  comms {comms} ({len(rs)} fights): " + '; '.join(parts))
-        print(f"     screen not complete before the first locust arrived in {late}/{len(margin)} fights; J(10) {st.mean(J(r) for r in rs):.1f}, pilot lost {st.mean(lost(r) for r in rs):.0%}")
+        print(f"     screen not complete before the first locust arrived in {late}/{len(margin)} fights; J(10) {mean([J(r) for r in rs]):.1f}, pilot lost {mean([lost(r) for r in rs]):.0%}")
 
 
 def paired(A, B):
