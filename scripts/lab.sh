@@ -3,11 +3,11 @@
 # Usage: scripts/lab.sh "drones=0,4,8&orders=defend&seeds=4&raiders=6"
 set -euo pipefail
 cd "$(dirname "$0")/.."
-PORT=${PORT:-8767}
+PORT=${PORT:-$(python3 scripts/free_port.py 8767)}  # its own port, or a free one if another run holds it
 CHROME=$(command -v chromium || command -v chromium-browser || command -v google-chrome)
 python3 -m http.server "$PORT" --bind 127.0.0.1 >/dev/null 2>&1 &
 SRV=$!
-trap 'kill $SRV' EXIT
+trap 'kill $SRV 2>/dev/null; wait $SRV 2>/dev/null || true' EXIT  # wait, so the next run finds the port free
 sleep 0.7
 DOM=$($CHROME --headless=new --no-sandbox --virtual-time-budget=600000 --dump-dom "http://127.0.0.1:$PORT/lab/index.html?auto&${1:-}" 2>/dev/null)
 # LAB_TRIALS=path: also save per-trial rows (seed, outcome, damage, drones lost, …) as JSON.

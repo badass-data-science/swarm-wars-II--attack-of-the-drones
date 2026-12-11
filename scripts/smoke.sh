@@ -4,13 +4,13 @@
 # Usage: scripts/smoke.sh [extra-query] [outdir]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-PORT=${PORT:-8765}
+PORT=${PORT:-$(python3 scripts/free_port.py 8765)}  # its own port, or a free one if another run holds it
 Q=${1:-}
 OUT=${2:-$PWD/.smoke}; mkdir -p "$OUT"
 CHROME=$(command -v chromium || command -v chromium-browser || command -v google-chrome)
 python3 -m http.server "$PORT" --bind 127.0.0.1 >/dev/null 2>&1 &
 SRV=$!
-trap 'kill $SRV' EXIT
+trap 'kill $SRV 2>/dev/null; wait $SRV 2>/dev/null || true' EXIT  # wait, so the next run finds the port free
 sleep 0.7
 URL="http://127.0.0.1:$PORT/index.html?autostart&selftest=5000&seed=42$Q"
 FLAGS="--headless=new --no-sandbox --use-angle=swiftshader --enable-unsafe-swiftshader --window-size=1280,720 --virtual-time-budget=9000"

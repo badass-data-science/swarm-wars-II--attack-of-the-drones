@@ -7,6 +7,7 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 ### Fixed
 - Python port: `Math.atan2` now matches Chromium in every case. V8 takes it from LLVM libc, which is not correctly rounded for `atan2` (about one argument pair in a million is one unit in the last place off), while the port used correctly rounded math, so one Swarm Lab trial in 5,600 diverged (S10b, seed 47069, one drone kill). `jsmath.atan2` now repeats LLVM's algorithm operation for operation: no difference from Chromium in 3,000,000 argument pairs, and the reference trace pins down the hard cases. Rerunning all 70 S10b jobs in Python gave 69 byte-identical and the follow-up report unchanged; the 70th is now identical too.
 - `scripts/lab.sh` no longer crashes printing the paired summary when an interval is undefined (a single pair); it prints nan, as the Python lab does.
+- The headless browser scripts (`lab.sh`, `test.sh`, `devtest.sh`, `smoke.sh`, `trace.sh`, `golden_runs.sh`, `counterfactuals.sh`) move to a free port when another run holds theirs (`scripts/free_port.py`), so two runs can overlap. Before, the second run's server could not start; its page loaded from the first run's server and came back empty when that one finished first, which showed up as false failures in `scripts/lab_fuzz.py`. Each script now also waits for its server to exit, so the next run finds its port free, and keeps its own port otherwise, because a new port every run starts Chromium with a cold cache and made slow steps of `scripts/check.sh` time out under load.
 
 ## 2026-12-10
 
