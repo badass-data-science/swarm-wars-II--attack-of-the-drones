@@ -207,20 +207,36 @@ def _from_bits(u: int) -> float:
     return float(_F64.unpack(_U64.pack(u))[0])
 
 
-def _exact_mult(a: float, b: float) -> tuple[float, float]:
-    """Return a·b exactly as hi + lo (Dekker's product, double_double.h exact_mult without FMA)."""
-    t = _SPLIT * a
-    ah = t + (a - t)
-    al = a - ah
-    t = _SPLIT * b
-    bh = t + (b - t)
-    bl = b - bh
-    hi = a * b
-    return hi, al * bl + (al * bh + (ah * bl + (ah * bh - hi)))
+_NORM_LO = 2.0**-895  # smallest magnitude with biased exponent ≥ 128 (LLVM's rescaling bound)
+_NORM_HI = 2.0**897  # magnitudes from here have biased exponent > 0x7FF − 128
 
 
 def atan2(y: float, x: float) -> float:
-    """Return Math.atan2(y, x) as V8 computes it (LLVM libc's atan2, operation for operation)."""
+    """Return Math.atan2(y, x) as V8 computes it (LLVM libc's atan2, operation for operation).
+
+    The common case (both magnitudes in [2^-895, 2^897), so no zero, infinity, NaN or rescaling) reads signs,
+    order and the exponent difference from float operations, which give the same answers as LLVM's bit tests
+    there; every other input takes _atan2_bits, the bit-level transcription.
+    """
+    ax = abs(x)
+    ay = abs(y)
+    if ay > ax:
+        num, den, recip = ax, ay, 1
+    else:
+        num, den, recip = ay, ax, 0
+    if not (_NORM_LO <= num and den < _NORM_HI):  # also catches NaN (comparisons false)
+        return _atan2_bits(y, x)
+    x_neg = 1 if x < 0.0 else 0
+    y_neg = 1 if y < 0.0 else 0
+    final_sign = -1.0 if (x_neg != y_neg) != recip else 1.0
+    c_hi, c_lo = _CONST_ADJ[x_neg][y_neg][recip]
+    if math.frexp(den)[1] - math.frexp(num)[1] > 54:  # biased exponents differ by the same amount
+        return final_sign * c_hi + final_sign * (c_lo + num / den)
+    return _atan2_core(num, den, final_sign, c_hi, c_lo)
+
+
+def _atan2_bits(y: float, x: float) -> float:
+    """Return LLVM libc's atan2 for any input, reading signs and exponents from the bit patterns."""
     xb = _bits(x)
     yb = _bits(y)
     x_neg = xb >> 63
@@ -259,14 +275,32 @@ def atan2(y: float, x: float) -> float:
     c_hi, c_lo = _CONST_ADJ[x_neg][y_neg][recip]
     if max_exp - min_exp > 54:  # n/d < 2^-53: atan(n/d) = n/d to double precision
         return final_sign * c_hi + final_sign * (c_lo + num / den)
+    return _atan2_core(num, den, final_sign, c_hi, c_lo)
+
+
+def _atan2_core(num: float, den: float, final_sign: float, c_hi: float, c_lo: float) -> float:
+    """Return LLVM's atan2 from magnitudes num ≤ den, the result's sign and the constant c_hi + c_lo."""
     # k = round(64·n/d), ties to even (nearest_integer), and atan(n/d) = atan(k/64) + atan(q) with
     # q = (n − d·k/64) / (d + n·k/64), evaluated in double-double.
     t = 64.0 * num / den
     k = (t + _TWO52) - _TWO52
     idx = int(k)
     k *= 2.0**-6
-    nk_hi, nk_lo = _exact_mult(num, k)
-    dk_hi, dk_lo = _exact_mult(den, k)
+    # num·k and den·k exactly as hi + lo: Dekker's product (double_double.h exact_mult without FMA), inlined;
+    # k's split is computed once, since it depends only on k.
+    sp = _SPLIT * k
+    kh = sp + (k - sp)
+    kl = k - kh
+    sp = _SPLIT * num
+    ah = sp + (num - sp)
+    al = num - ah
+    nk_hi = num * k
+    nk_lo = al * kl + (al * kh + (ah * kl + (ah * kh - nk_hi)))
+    sp = _SPLIT * den
+    ah = sp + (den - sp)
+    al = den - ah
+    dk_hi = den * k
+    dk_lo = al * kl + (al * kh + (ah * kl + (ah * kh - dk_hi)))
     a = num - dk_hi  # num_dd = exact_add(num − den_k.hi, −den_k.lo)
     n_hi = a - dk_lo
     n_lo = -dk_lo - (n_hi - a)
@@ -275,8 +309,21 @@ def atan2(y: float, x: float) -> float:
     # q = num_dd / den_dd (double_double.h div without FMA).
     r = 1.0 / d_hi
     q_hi = n_hi * r
-    p_hi, p_lo = _exact_mult(d_hi, -q_hi)
-    l_hi, l_lo = _exact_mult(d_lo, -q_hi)
+    # d_hi·(−q_hi) and d_lo·(−q_hi) exactly, the same way, splitting −q_hi once.
+    mq = -q_hi
+    sp = _SPLIT * mq
+    bh = sp + (mq - sp)
+    bl = mq - bh
+    sp = _SPLIT * d_hi
+    ah = sp + (d_hi - sp)
+    al = d_hi - ah
+    p_hi = d_hi * mq
+    p_lo = al * bl + (al * bh + (ah * bl + (ah * bh - p_hi)))
+    sp = _SPLIT * d_lo
+    ah = sp + (d_lo - sp)
+    al = d_lo - ah
+    l_hi = d_lo * mq
+    l_lo = al * bl + (al * bh + (ah * bl + (ah * bh - l_hi)))
     q_lo = r * (((n_hi + p_hi) + p_lo) + ((n_lo + l_hi) + l_lo))
     # atan(q) ≈ q − q³/3 + q⁵/5 − q⁷/7 + q⁹/9 (atan_eval).
     sq = q_hi * q_hi

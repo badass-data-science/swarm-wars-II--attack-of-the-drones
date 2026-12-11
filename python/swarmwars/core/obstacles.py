@@ -9,6 +9,8 @@ multiply-adds, and where the loop picks the first match in list order so do thes
 ``argmin`` returns the first minimum). No reductions (sums) are used, since NumPy sums in a different order.
 
 The field is cached per obstacle list (by identity and length): asteroids do not move in the simulation.
+For the per-ship look-ahead, a fixed grid (Field.near) first narrows the field to the asteroids that could
+count, which are then tested one at a time in the same arithmetic and order.
 """
 
 from __future__ import annotations
@@ -30,7 +32,7 @@ F64 = Any
 class Field:
     """An obstacle list as arrays: centre coordinates ox, oy, oz and radii r (float64)."""
 
-    __slots__ = ("obstacles", "n", "ox", "oy", "oz", "r")
+    __slots__ = ("obstacles", "n", "ox", "oy", "oz", "r", "_lists", "_grid", "rmax")
 
     def __init__(self, obstacles: Sequence[Obstacle]) -> None:
         """Copy the obstacles' centres and radii into float64 arrays (kept in list order)."""
@@ -40,6 +42,43 @@ class Field:
         self.oy: F64 = np.array([o.position.y for o in obstacles], dtype=np.float64)
         self.oz: F64 = np.array([o.position.z for o in obstacles], dtype=np.float64)
         self.r: F64 = np.array([o.radius for o in obstacles], dtype=np.float64)
+        self._lists: tuple[list[float], list[float], list[float], list[float]] | None = None
+        self._grid: dict[tuple[int, int, int], list[int]] = {}
+        self.rmax = 0.0
+
+    def build(self) -> tuple[list[float], list[float], list[float], list[float]]:
+        """Return the centres and radii as Python lists, building them, rmax and the grid on first use."""
+        if self._lists is None:
+            self._lists = (self.ox.tolist(), self.oy.tolist(), self.oz.tolist(), self.r.tolist())
+            self.rmax = max(self._lists[3])
+            for i, (x, y, z) in enumerate(zip(*self._lists[:3])):
+                self._grid.setdefault((int(x // GRID), int(y // GRID), int(z // GRID)), []).append(i)
+        return self._lists
+
+    def near(self, px: float, py: float, pz: float, reach: float) -> list[int] | None:
+        """Return, in list order, the indices of obstacles whose centre may lie within reach of the point.
+
+        A superset (whole grid cells of side GRID), or None if the query is too wide or not finite, for the
+        caller to fall back to the full arrays. Call build first.
+        """
+        if not (reach <= 4 * GRID and math.isfinite(px + py + pz)):
+            return None
+        g = self._grid
+        out: list[int] = []
+        xs = range(int((px - reach) // GRID), int((px + reach) // GRID) + 1)
+        ys = range(int((py - reach) // GRID), int((py + reach) // GRID) + 1)
+        zs = range(int((pz - reach) // GRID), int((pz + reach) // GRID) + 1)
+        for ix in xs:
+            for iy in ys:
+                for iz in zs:
+                    cell = g.get((ix, iy, iz))
+                    if cell:
+                        out.extend(cell)
+        out.sort()
+        return out
+
+
+GRID = 512.0  # m: cell side of Field.near's grid
 
 
 _cache: dict[int, Field] = {}
@@ -133,6 +172,28 @@ def nearest_ahead(
     """
     if f is None:
         return -1
+    # Only obstacles near the ship can count: one that does lies within √((lookahead + r)² + clear²) of it,
+    # so within lookahead + r + clear (+ 1 m for rounding), with r ≤ rmax and clear = r + sr + 25. Those are
+    # tested one by one in the same arithmetic as the arrays below, in list order, keeping the first minimum.
+    if f.n > 32:  # (a short list is quicker as arrays)
+        oxl, oyl, ozl, rl = f.build()
+        cand = f.near(px, py, pz, lookahead + 2 * f.rmax + sr + 26)
+        if cand is not None:
+            best = -1
+            best_along = math.inf
+            for i in cand:
+                tx = oxl[i] - px
+                ty = oyl[i] - py
+                tz = ozl[i] - pz
+                along = tx * fx + ty * fy + tz * fz
+                r = rl[i]
+                if along >= 0 and along <= lookahead + r:
+                    lateral2 = (tx * tx + ty * ty + tz * tz) - along * along
+                    clear = r + sr + 25
+                    if lateral2 < clear * clear and along < best_along:
+                        best = i
+                        best_along = along
+            return best
     tx = f.ox - px
     ty = f.oy - py
     tz = f.oz - pz
