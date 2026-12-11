@@ -1,5 +1,6 @@
-"""Simulation telemetry (port of src/research/Telemetry.js): 10 Hz snapshots of every living ship plus every
-event, as the JSON the browser exports (F9).
+"""Simulation telemetry (port of src/research/Telemetry.js).
+
+10 Hz snapshots of every living ship plus every event, as the JSON the browser exports (F9).
 """
 
 from __future__ import annotations
@@ -60,6 +61,7 @@ class Telemetry:
     """Records snapshots every `every_ticks` ticks (6: 10 Hz at 60 Hz) and every event except the chatty ones."""
 
     def __init__(self, world: World, every_ticks: int = 6, max_snapshots: int = 36000) -> None:
+        """Start recording world: a snapshot every every_ticks ticks, at most max_snapshots of them."""
         self.world = world
         self.every_ticks = every_ticks
         self.max_snapshots = max_snapshots

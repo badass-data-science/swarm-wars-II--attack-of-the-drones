@@ -249,8 +249,9 @@ class TestEquivalence(unittest.TestCase):
                 self.assertEqual(py["counts"], run["counts"])
 
     def test_lab(self) -> None:
-        """Swarm Lab trials: the swept options and the full result() JSON are byte-identical, and so are the
-        open-loop replay and the counterfactual branches.
+        """Swarm Lab trials, open-loop replays and counterfactual branches are byte-identical to the JS.
+
+        Covers the swept options and the full result() JSON.
         """
         with ProcessPoolExecutor(min(len(LAB_CASES), os.cpu_count() or 1)) as ex:  # the cases run in parallel
             done = list(ex.map(lab_case, *zip(*LAB_CASES)))
@@ -270,6 +271,7 @@ class BlueAI(FighterAI):
     """FighterAI plus the player's targeting: missiles fire on lock, flak inside 600 m (as in trace.js)."""
 
     def __init__(self, *, world: World, skill: float, rng_key: str, rack: MissileRack | None) -> None:
+        """Create the pilot (as FighterAI) with an optional missile rack and player targeting."""
         super().__init__(world=world, skill=skill, rng_key=rng_key)
         self.rack = rack
         self.targeting = Targeting(CONFIG["player"]["missiles"])

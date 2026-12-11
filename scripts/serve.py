@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Local server for the game: like `python3 -m http.server`, but tells the
-browser not to cache, so code changes always show up on reload.
+"""Local server for the game: like `python3 -m http.server`, but with caching disabled.
+
+It tells the browser not to cache, so code changes always show up on reload.
 
 Usage: scripts/serve.py [-p PORT] [PORT]   (default port 8000; -h for help)
 """

@@ -107,7 +107,7 @@ def hit(shield: bool) -> np.ndarray:
 
 
 def blip(freq: float, dur: float, kind: str = "sine") -> np.ndarray:
-    """A short tone with the exponential envelope."""
+    """Return a short tone with the exponential envelope."""
     n = int((dur + 0.02) * SR)
     return osc(kind, freq, n) * env(n, 0.005, 1.0, dur)
 

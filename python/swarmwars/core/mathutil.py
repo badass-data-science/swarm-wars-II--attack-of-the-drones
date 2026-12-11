@@ -38,8 +38,9 @@ def smoothstep(e0: float, e1: float, x: float) -> float:
 
 
 def segment_sphere(p0: XYZ, p1: XYZ, c: XYZ, r: float) -> float:
-    """Return the parametric t in [0, 1] where segment p0→p1 first touches the sphere (c, r), 0 if it starts
-    inside, or −1 for no hit.
+    """Return the parametric t in [0, 1] where segment p0→p1 first touches the sphere (c, r).
+
+    0 if the segment starts inside the sphere, −1 if it never touches it.
     """
     dx = p1.x - p0.x
     dy = p1.y - p0.y

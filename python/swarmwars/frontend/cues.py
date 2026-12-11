@@ -1,5 +1,7 @@
-"""Which sound and callout each game event makes: the browser's Game._wireEvents, onWaveStarted, onWaveCleared,
-onSquadCommand and _voiceWarnings, over audio.Audio and voice.Voice. Cosmetic: it only listens.
+"""Which sound and callout each game event makes, over audio.Audio and voice.Voice.
+
+The browser's Game._wireEvents, onWaveStarted, onWaveCleared, onSquadCommand and _voiceWarnings. Cosmetic: it
+only listens.
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ class Cues:
     """Subscribes to a game's world events and presentation cues; plays sounds and speaks callouts."""
 
     def __init__(self, game: Any, audio: Audio, voice: Voice) -> None:
+        """Subscribe to game's events; play its sounds on audio and its callouts on voice."""
         self.game = game
         self.audio = audio
         self.voice = voice
@@ -63,7 +66,7 @@ class Cues:
         return max(-1.0, min(1.0, v.x / (abs(v.z) + abs(v.x) + 1)))
 
     def _player_live(self) -> bool:
-        """Is the player in a live run (sounds of the fight are heard)?"""
+        """Return whether the player is in a live run (sounds of the fight are heard)."""
         return self.game.player is not None
 
     # ------------------------------------------------------------------ world events

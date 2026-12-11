@@ -42,6 +42,7 @@ class Pilot:
     """G-tolerance state of a crewed ship's pilot. ``step`` returns 'gloc' on the tick consciousness is lost."""
 
     def __init__(self, params: dict[str, Any] | None = None) -> None:
+        """Create a rested, conscious pilot; params override DEFAULTS."""
         self.p: dict[str, Any] = {**DEFAULTS, **(params or {})}
         self.strain = 0.0  # positive-G strain 0..1
         self.redout = 0.0  # negative-G strain 0..1

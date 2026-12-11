@@ -20,6 +20,7 @@ class Recording:
     """A replay: header, per-tick controls [pitch, yaw, roll, throttle, boost, fire, missile], actions {tick, type}."""
 
     def __init__(self, header: dict[str, Any]) -> None:
+        """Create an empty recording with header (seed, settings, simulation version, …)."""
         self.version = REPLAY_VERSION
         self.header = header
         self.controls: list[list[float]] = []
@@ -67,6 +68,7 @@ class ReplayController:
     """Plays recorded controls back, one row per tick (neutral once they run out)."""
 
     def __init__(self, controls: list[list[float]]) -> None:
+        """Create a controller that plays controls back from the first tick."""
         self.controls = controls
         self.i = 0
         self.c = Controls()
@@ -93,6 +95,7 @@ class RecordingController:
     """Wraps the live PlayerController and records what it outputs each tick."""
 
     def __init__(self, inner: Any, rec: Recording) -> None:
+        """Wrap inner, appending what it outputs each tick to rec."""
         self.inner = inner
         self.rec = rec
 
@@ -137,8 +140,10 @@ def state_hash(world: Any) -> str:
 def control_activity(
     controls: list[list[float]], hz: int = 60, thresh: float = 0.1
 ) -> dict[str, float] | None:
-    """Return manual-control workload from recorded inputs: RMS deflection and reversals per minute per axis,
-    and the fraction of ticks with any stick deflection > 0.05 (None for fewer than 2 ticks).
+    """Return manual-control workload from recorded inputs (None for fewer than 2 ticks).
+
+    RMS deflection and reversals per minute per axis, and the fraction of ticks with any stick deflection >
+    0.05.
     """
     n = len(controls)
     if n < 2:

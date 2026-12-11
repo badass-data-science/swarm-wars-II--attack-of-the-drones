@@ -16,6 +16,7 @@ class Events:
     """Event bus: ``on(type, fn)`` subscribes and returns an unsubscribe function; ``emit`` calls handlers in order."""
 
     def __init__(self) -> None:
+        """Create a bus with no handlers."""
         self.handlers: dict[str, dict[Handler, None]] = {}  # insertion-ordered sets, as JavaScript Set
 
     def on(self, type_: str, fn: Handler) -> Callable[[], None]:

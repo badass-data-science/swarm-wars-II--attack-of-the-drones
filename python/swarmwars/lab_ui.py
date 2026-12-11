@@ -1,6 +1,8 @@
-"""The Swarm Lab in a Jupyter notebook (replaces lab/index.html): a form, a run button with progress, the results
-and paired-comparison tables, publication figures (swarmwars.plots), a ▶ per condition that watches its first seed
-in 3D (scripts/play_py.sh --spectate) and exports (CSV and JSON as the browser lab's, figures as PDF + 600 dpi PNG).
+"""The Swarm Lab in a Jupyter notebook (replaces lab/index.html).
+
+A form, a run button with progress, the results and paired-comparison tables, publication figures
+(swarmwars.plots), a ▶ per condition that watches its first seed in 3D (scripts/play_py.sh --spectate) and
+exports (CSV and JSON as the browser lab's, figures as PDF + 600 dpi PNG).
 
     from swarmwars.lab_ui import LabUI
     ui = LabUI('drones=0,4,8&orders=defend,screen&seeds=8')
@@ -70,8 +72,10 @@ def _f1(x: float | None) -> str:
 
 
 def results_table(lab: Lab, out: dict[str, Any]) -> pd.DataFrame:
-    """Return the lab page's results table: one row per cell with trials (win rate with Wilson 95% CI, loss rate,
-    time to win, drones lost, leader damage, drone kill share, G-LOCs).
+    """Return the lab page's results table: one row per cell with trials.
+
+    Columns: win rate with Wilson 95% CI, loss rate, time to win, drones lost, leader damage, drone kill
+    share, G-LOCs.
     """
     d = lab.d
     sweep = bool(d["sweepParam"] and d["sweepValues"])
@@ -104,8 +108,9 @@ def results_table(lab: Lab, out: dict[str, Any]) -> pd.DataFrame:
 
 
 def paired_table(out: dict[str, Any]) -> pd.DataFrame:
-    """Return the lab page's paired comparisons against the baseline cell (McNemar exact p for wins and survival,
-    mean differences with 95% t-intervals); * marks p < 0.05.
+    """Return the lab page's paired comparisons against the baseline cell.
+
+    McNemar exact p for wins and survival, mean differences with 95% t-intervals; * marks p < 0.05.
     """
 
     def p(x: float) -> str:
@@ -181,6 +186,7 @@ class LabUI:
     """The Swarm Lab form and results as ipywidgets (display the object in a notebook)."""
 
     def __init__(self, query: str = "", jobs: int | None = None) -> None:
+        """Build the form, prefilled from a lab query string; jobs is the worker count (None: default)."""
         import ipywidgets as w
 
         q = dict(parse_qsl(query.lstrip("?"), keep_blank_values=True))

@@ -52,6 +52,7 @@ class CommsNet:
     """The wing's radio network: broadcast, delivery with latency and loss, mesh relay, heartbeat."""
 
     def __init__(self, world: World, mode: str = "ideal") -> None:
+        """Create the network for world in a comms mode (see set_mode), on its own random stream."""
         self.world = world
         self.rng = world.stream("comms")  # own stream: loss draws don't perturb the rest of the sim
         self.mode = mode

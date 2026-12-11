@@ -1,6 +1,8 @@
-"""A Ship is a body (flight model, health, weapons) plus a controller that produces controls each tick
-(port of src/entities/Ship.js). The player, raiders, wing drones and locusts are all Ships with different
-controllers. Controllers implement ``update(ship, dt) -> Controls`` and may implement ``on_damaged``.
+"""A Ship: a body (flight model, health, weapons) plus a controller (port of src/entities/Ship.js).
+
+The controller produces controls each tick. The player, raiders, wing drones and locusts are all Ships with
+different controllers. Controllers implement ``update(ship, dt) -> Controls`` and may implement
+``on_damaged``.
 """
 
 from __future__ import annotations
@@ -58,6 +60,11 @@ class Ship:
         controller: Any = None,
         pilot: dict[str, Any] | None = None,
     ) -> None:
+        """Create a ship in world from its stats (flight specs, health, weapons) and give it a new id.
+
+        team: 'blue' or 'red'. kind: 'player', 'leader', 'raider', 'drone', 'locust' or 'target'. controller
+        flies it (None: no controls); pilot: G-tolerance parameters of a crewed ship (None: uncrewed).
+        """
         global _next_id
         self.id = _next_id
         _next_id += 1
@@ -96,6 +103,7 @@ class Ship:
         )
 
     def __repr__(self) -> str:
+        """Return the ship's name, team and whether it is alive (for debugging)."""
         return f"Ship({self.name!r}, {self.team}, alive={self.alive})"
 
     def forward(self, out: Vec3) -> Vec3:

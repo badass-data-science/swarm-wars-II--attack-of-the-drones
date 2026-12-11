@@ -170,8 +170,10 @@ class TestPythonRuns(unittest.TestCase):
         self.assertIs(Game(seed=1).replay(Recording.from_json(b["trials"][1]["replay"])), True)
 
     def test_flight_school(self) -> None:
-        """Flight School in Python: lessons in order, the ring course turned back into the training area when the
-        student is far out, the wing lesson's drones, and a replay that verifies.
+        """Flight School in Python: lessons, course layout, the wing lesson and replay verification.
+
+        Lessons run in order; the ring course is turned back into the training area when the student is far
+        out; the wing lesson has its drones; the replay verifies.
         """
         from swarmwars.game.flight_school import START
 

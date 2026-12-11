@@ -1,5 +1,7 @@
-"""Post-mission debrief (the browser's ui/Debrief.js): summary statistics, operator-workload metrics and timeline
-charts, computed from the run's telemetry with pandas and drawn on the front end's 2D canvas.
+"""Post-mission debrief (the browser's ui/Debrief.js).
+
+Summary statistics, operator-workload metrics and timeline charts, computed from the run's telemetry with
+pandas and drawn on the front end's 2D canvas.
 """
 
 from __future__ import annotations
@@ -30,8 +32,10 @@ ORDERS = ("attack", "defend", "screen", "formUp", "recall")
 
 
 def analyze(tel: Any, player_id: int, stats: dict[str, Any], recording: Any = None) -> dict[str, Any]:
-    """Return debrief data: the player's time series (hull, shield, G, strain, hostile and drone counts), wing
-    order segments, proposals and their resolution, control activity from the recording, and totals.
+    """Return the debrief data of a run.
+
+    The player's time series (hull, shield, G, strain, hostile and drone counts), wing order segments,
+    proposals and their resolution, control activity from the recording, and totals.
     """
     rows = []
     for s in tel.snapshots:
@@ -152,8 +156,9 @@ def summary_rows(a: dict[str, Any]) -> list[tuple[str, str]]:
 
 
 def draw(cv: Canvas, a: dict[str, Any], x: float, y: float, w: float, avail: float = 1e9) -> float:
-    """Draw the debrief table and charts from (x, y), w pixels wide, the charts shrunk to fit `avail` pixels of
-    height; return the height used.
+    """Draw the debrief table and charts from (x, y), w pixels wide; return the height used.
+
+    The charts shrink to fit `avail` pixels of height.
     """
     y0 = y
     for k, v in summary_rows(a):

@@ -1,5 +1,6 @@
-"""Systems-science overlays (the browser's hud/SystemsViews.js and Game._sampleScope, _sampleSwarm, _tacMapData):
-the control-loop scope, the swarm order-parameter scope and the tactical map.
+"""Systems-science overlays: the control-loop scope, the swarm order-parameter scope and the tactical map.
+
+The browser's hud/SystemsViews.js and Game._sampleScope, _sampleSwarm, _tacMapData.
 
 Samples go into NumPy ring buffers after each simulation step; the overlays are drawn with a small immediate-mode
 2D canvas over Panda3D's pixel2d (pixel coordinates, y down, as the browser's canvas). Read-only: nothing here
@@ -55,6 +56,7 @@ class Ring:
     """Fixed-size ring buffer of named float samples (NaN = no value); `frame()` returns them oldest first."""
 
     def __init__(self, keys: tuple[str, ...], size: int) -> None:
+        """Create an empty buffer of size samples of the named keys."""
         self.keys = {k: i for i, k in enumerate(keys)}
         self.buf = np.full((size, len(keys)), np.nan)
         self.n = 0
@@ -97,6 +99,7 @@ class Canvas:
     """
 
     def __init__(self, parent: NodePath, font: Any, sort: int = 50) -> None:
+        """Create the canvas under parent (drawn in render bin order sort), writing text in font."""
         self.root = parent.attach_new_node("canvas")
         self.root.set_transparency(TransparencyAttrib.M_alpha)
         self.root.set_bin("fixed", sort)
@@ -117,11 +120,14 @@ class Canvas:
             self.lines.append((np.asarray(seg, dtype=np.float64).reshape(-1, 4), c))
 
     def line(self, x0: float, y0: float, x1: float, y1: float, c: RGBA) -> None:
-        """A line segment."""
+        """Draw a line segment."""
         self.segments(np.array([[x0, y0, x1, y1]]), c)
 
     def polyline(self, xs: np.ndarray, ys: np.ndarray, c: RGBA, dashed: bool = False) -> None:
-        """Connected segments through the points (NaN breaks the line); dashed draws three segments in six."""
+        """Draw connected segments through the points (NaN breaks the line).
+
+        dashed draws three segments in six.
+        """
         seg = np.column_stack((xs[:-1], ys[:-1], xs[1:], ys[1:]))
         keep = np.isfinite(seg).all(axis=1)
         if dashed:
@@ -131,7 +137,7 @@ class Canvas:
     def dashed(
         self, x0: float, y0: float, x1: float, y1: float, c: RGBA, on: float = 5, off: float = 4
     ) -> None:
-        """A dashed segment (on/off lengths in pixels)."""
+        """Draw a dashed segment (on/off lengths in pixels)."""
         d = float(np.hypot(x1 - x0, y1 - y0))
         if d < 1e-6:
             return
@@ -141,7 +147,7 @@ class Canvas:
         self.segments(np.column_stack((x0 + ux * t0, y0 + uy * t0, x0 + ux * t1, y0 + uy * t1)), c)
 
     def rect(self, x: float, y: float, w: float, h: float, c: RGBA) -> None:
-        """A rectangle outline."""
+        """Draw a rectangle outline."""
         self.segments(
             np.array(
                 [[x, y, x + w, y], [x + w, y, x + w, y + h], [x + w, y + h, x, y + h], [x, y + h, x, y]]
@@ -150,7 +156,7 @@ class Canvas:
         )
 
     def fill_rect(self, x: float, y: float, w: float, h: float, c: RGBA) -> None:
-        """A filled rectangle."""
+        """Draw a filled rectangle."""
         self.tris.append((np.array([[x, y, x + w, y, x + w, y + h], [x, y, x + w, y + h, x, y + h]]), c))
 
     def circles(self, cx: np.ndarray, cy: np.ndarray, r: np.ndarray, c: RGBA, n: int = 48) -> None:
@@ -162,17 +168,17 @@ class Canvas:
         self.segments(np.stack((xs[:, :-1], ys[:, :-1], xs[:, 1:], ys[:, 1:]), axis=-1).reshape(-1, 4), c)
 
     def circle(self, cx: float, cy: float, r: float, c: RGBA, n: int = 48) -> None:
-        """A circle outline."""
+        """Draw a circle outline."""
         self.circles(np.array([cx]), np.array([cy]), np.array([r]), c, n)
 
     def fill_circle(self, cx: float, cy: float, r: float, c: RGBA, n: int = 64) -> None:
-        """A filled disc."""
+        """Draw a filled disc."""
         a = np.linspace(0, 2 * np.pi, n + 1)
         x, y = cx + r * np.cos(a), cy + r * np.sin(a)
         self.tris.append((np.column_stack((np.full(n, cx), np.full(n, cy), x[:-1], y[:-1], x[1:], y[1:])), c))
 
     def poly(self, pts: list[tuple[float, float]], c: RGBA, fill: bool) -> None:
-        """A closed polygon (fan-filled if fill; fine for the convex-ish ship arrows)."""
+        """Draw a closed polygon (fan-filled if fill; fine for the convex-ish ship arrows)."""
         p = np.array(pts, dtype=np.float64)
         if fill:
             self.tris.append((np.column_stack((np.repeat(p[:1], len(p) - 2, axis=0), p[1:-1], p[2:])), c))
@@ -252,6 +258,7 @@ class Systems:
     """Scope buffers, sampled after each simulation step; view state; drawing."""
 
     def __init__(self, game: Any) -> None:
+        """Create empty scopes for game, with no view shown."""
         self.game = game
         self.scope = Ring(SCOPE_KEYS, 600)  # 10 s at 60 Hz
         self.swarm = Ring(SWARM_KEYS, 300)  # 6 Hz samples → 50 s
@@ -263,7 +270,7 @@ class Systems:
         self.view = "control" if self.view is None else "swarm" if self.view == "control" else None
 
     def clear(self) -> None:
-        """A new run: empty the buffers."""
+        """Start a new run: empty the buffers."""
         self.scope.clear()
         self.swarm.clear()
 
@@ -535,8 +542,10 @@ def draw_swarm_scope(cv: Canvas, x: float, y: float, w: float, buf: Ring) -> Non
 
 
 def draw_tac_map(cv: Canvas, cx: float, cy: float, radius: float, d: dict[str, Any]) -> None:
-    """Heading-up top-down map in the player's frame: rings, asteroids, radio links, engagement network,
-    formation slots and every ship and missile with an elevation stalk.
+    """Draw the heading-up top-down map in the player's frame.
+
+    Rings, asteroids, radio links, engagement network, formation slots and every ship and missile with an
+    elevation stalk.
     """
     cv.fill_circle(cx, cy, radius + 8, (2 / 255, 10 / 255, 16 / 255, 0.82))
     s = radius / d["range"]

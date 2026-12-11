@@ -19,6 +19,8 @@ import statkit  # noqa: E402
 
 
 class TestMean(unittest.TestCase):
+    """statkit.mean: exactly rounded, so equal to the statistics module's mean."""
+
     def test_matches_statistics_mean(self) -> None:
         """Exactly rounded: equal to statistics.mean, bit for bit, on varied data."""
         rng = random.Random(1)
@@ -43,6 +45,8 @@ class TestMean(unittest.TestCase):
 
 
 class TestSpread(unittest.TestCase):
+    """statkit.var and statkit.sd: sample variance and standard deviation."""
+
     def test_variance_and_sd(self) -> None:
         """Sample variance and SD agree with the statistics module to within a few ulps; NaN below two values."""
         rng = random.Random(2)
@@ -56,6 +60,8 @@ class TestSpread(unittest.TestCase):
 
 
 class TestIntervals(unittest.TestCase):
+    """statkit.mean_ci: critical values and the conventions for a single value."""
+
     def test_mean_ci(self) -> None:
         """Half-width crit · SD / √n; a callable critical value gets n; the two single-value conventions."""
         x = [1.0, 2.0, 4.0, 7.0]
@@ -78,6 +84,8 @@ class TestIntervals(unittest.TestCase):
 
 
 class TestTests(unittest.TestCase):
+    """statkit.sign_p: the exact two-sided sign test."""
+
     def test_sign_p(self) -> None:
         """Equal to the exact two-sided binomial sum the scripts used before."""
         for a in range(0, 25):
@@ -90,6 +98,8 @@ class TestTests(unittest.TestCase):
 
 
 class TestRegression(unittest.TestCase):
+    """statkit.line and statkit.ols: least-squares fits."""
+
     def test_line_and_ols(self) -> None:
         """Slope, intercept, r and standard errors match the closed-form least-squares formulas."""
         rng = random.Random(3)

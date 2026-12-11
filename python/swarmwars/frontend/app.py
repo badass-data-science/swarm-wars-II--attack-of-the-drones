@@ -120,6 +120,10 @@ class DynamicLines:
     """Line segments (or points) rebuilt every frame from NumPy arrays: bolts, missiles, flak."""
 
     def __init__(self, parent: NodePath, name: str, thickness: float, points: bool = False) -> None:
+        """Create an empty dynamic geometry node named name under parent.
+
+        thickness is the line width or point size in pixels; points draws points instead of segments.
+        """
         self.vdata = GeomVertexData(name, FMT, Geom.UH_dynamic)
         self.prim = GeomPoints(Geom.UH_dynamic) if points else GeomLines(Geom.UH_dynamic)
         geom = Geom(self.vdata)
@@ -168,6 +172,7 @@ class SwarmWarsApp(ShowBase):
     """Window, scene, cockpit, HUD and the fixed-step loop around a FrontGame."""
 
     def __init__(self, args: argparse.Namespace) -> None:
+        """Open the window and build the scene, cockpit, HUD, menus and sound from the command-line args."""
         loadPrcFileData(
             "",
             f'window-title Swarm Wars II (Python, Panda3D trial)\nwin-size {args.size}\n'
@@ -357,7 +362,7 @@ class SwarmWarsApp(ShowBase):
         return base / "swarm-wars-ii" / "studies"
 
     def _study_name(self) -> str:
-        """The session's file name, as the browser downloads it."""
+        """Return the session's file name, as the browser downloads it."""
         st = self.game.study
         assert st is not None
         return f"starfighter-study-{st.protocol['name']}-P{st.participant}.json"
@@ -428,7 +433,7 @@ class SwarmWarsApp(ShowBase):
         self.menus.main()
 
     def last_recording(self) -> Recording | None:
-        """The most recent run's recording (the current one, else the last finished one)."""
+        """Return the most recent run's recording (the current one, else the last finished one)."""
         return self.game.recording or self.game.last_recording
 
     def set_next_seed(self, n: int) -> None:
@@ -483,7 +488,7 @@ class SwarmWarsApp(ShowBase):
         return [ROOT / ".smoke" / "replays", self.downloads()]
 
     def replay_files(self) -> list[Path]:
-        """Recordings in replay_dirs: this front end's and exported ones."""
+        """Return the recordings in replay_dirs: this front end's and exported ones."""
         out: list[Path] = []
         for d in self.replay_dirs():
             if d.is_dir():
@@ -631,7 +636,10 @@ class SwarmWarsApp(ShowBase):
         return self._templates[key]
 
     def _build_cockpit(self) -> None:
-        """A separate cockpit scene drawn after the world with the depth buffer cleared (as the browser)."""
+        """Build the cockpit: a separate scene drawn after the world with the depth buffer cleared.
+
+        As the browser does.
+        """
         self.cockpit = NodePath("cockpit")
         lens = PerspectiveLens()
         lens.set_near_far(0.05, 50)
@@ -729,7 +737,7 @@ class SwarmWarsApp(ShowBase):
         self.messages = self.messages[-4:]
 
     def _on_destroyed(self, p: dict[str, Any]) -> None:
-        """An explosion flash where a ship died."""
+        """Show an explosion flash where a ship died."""
         s = p["ship"]
         size = 2.0 if s is self.game.player else 0.6 if s.kind == "locust" else 1.4
         node = self._boom.copy_to(self.fx_root)
@@ -808,8 +816,9 @@ class SwarmWarsApp(ShowBase):
                 self.menus.spectate_menu(True)
 
     def _check_end(self) -> None:
-        """Open the end-of-run menu a moment after the run (or replay) ends, as the browser; after a study trial,
-        save the session and open the NASA-TLX.
+        """Open the end-of-run menu a moment after the run (or replay) ends, as the browser does.
+
+        After a study trial, save the session and open the NASA-TLX.
         """
         g = self.game
         if g.mode == "spectate":
@@ -879,7 +888,7 @@ class SwarmWarsApp(ShowBase):
         dn["throttleUp"], dn["throttleDown"] = c.throttle > th + 0.02, c.throttle < th - 0.02
 
     def _handle(self, action: str) -> None:
-        """A pressed action: the app's own (pause, camera, diagnostics, restart) or a pilot action."""
+        """Handle a pressed action: the app's own (pause, camera, diagnostics, restart) or a pilot action."""
         g = self.game
         if g.mode == "spectate":
             self._spectate_action(action)
@@ -941,8 +950,9 @@ class SwarmWarsApp(ShowBase):
                 self._message(f"SPEED ×{self.speed:g}", "#79c9ff")
 
     def _external_camera(self, dt: float, p: Any) -> None:
-        """Orbit (circling the leader) or tactical (overhead the fight's centroid) cameras, damped
-        (Game._externalCamera).
+        """Place the damped external cameras (Game._externalCamera).
+
+        Orbit circles the leader; tactical looks down on the fight's centroid.
         """
         ext = self._ext
         if ext is None:
@@ -1043,8 +1053,10 @@ class SwarmWarsApp(ShowBase):
         )
 
     def _head_quat(self, dt: float, p: Any) -> Quat:
-        """Return the head's rotation in the cockpit (the browser's updateVisuals): head look with spring-back
-        (right stick), lag behind the ship's rotation under G, and shake from hits. Cosmetic (Python's random).
+        """Return the head's rotation in the cockpit (the browser's updateVisuals).
+
+        Head look with spring-back (right stick), lag behind the ship's rotation under G, and shake from hits.
+        Cosmetic (uses Python's random).
         """
         k = 1 - math.exp(-8 * dt)  # dampFactor(8, dt)
         self.head[0] += (-self.input.axes["lookX"] * 1.7 - self.head[0]) * k
@@ -1290,8 +1302,10 @@ def _square(parent: NodePath, half: float, color: tuple[float, float, float, flo
 
 
 def spectate_options(query: str) -> dict[str, Any]:
-    """Return trial options from a spectate query (src/main.js ?spectate): seed, drones, order, comms, raiders,
-    locusts, rskill, lskill, maxTime, flak, operator and screen settings, and any Swarm Lab SWEEPABLE key.
+    """Return trial options from a spectate query (src/main.js ?spectate).
+
+    Keys: seed, drones, order, comms, raiders, locusts, rskill, lskill, maxTime, flak, operator and screen
+    settings, and any Swarm Lab SWEEPABLE key.
     """
     from urllib.parse import parse_qsl
 

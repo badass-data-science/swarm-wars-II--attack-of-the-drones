@@ -55,8 +55,9 @@ def angle_to(ship: Ship, point: Vec3) -> float:
 
 
 def avoid_obstacles(ship: Ship, obstacles: Sequence[Obstacle], lookahead: float, out: Vec3) -> Vec3 | None:
-    """If an obstacle lies ahead within lookahead m, write a world point to steer toward to avoid it into out and
-    return it, else None.
+    """Return a world point to steer toward to avoid an obstacle ahead, or None if the way is clear.
+
+    An obstacle counts if it lies ahead within lookahead m. The point is written into out, which is returned.
     """
     ship.forward(_fwd)
     p = ship.position

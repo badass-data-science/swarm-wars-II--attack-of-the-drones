@@ -31,11 +31,13 @@ class Obstacle:
 
 
 class World:
-    """The simulated world: ships, obstacles, projectiles, the event bus and the seeded random numbers
-    (``rng`` for scenario draws, ``stream(key)`` for per-agent streams). ``step(dt)`` is one simulation tick.
+    """The simulated world: ships, obstacles, projectiles, the event bus and the seeded random numbers.
+
+    ``rng`` serves scenario draws and ``stream(key)`` per-agent streams. ``step(dt)`` is one simulation tick.
     """
 
     def __init__(self, seed: int | float = 1) -> None:
+        """Create an empty world whose rng and keyed streams derive from seed."""
         from ..combat.projectiles import ProjectileSystem
 
         self.events = Events()
@@ -48,8 +50,10 @@ class World:
         self.ship_collisions: bool = CONFIG["collisions"]["ships"]  # ship–ship contact (locusts excluded)
 
     def stream(self, key: str) -> Rng:
-        """Return an independent keyed RNG stream (common random numbers): each subsystem or agent draws from
-        its own stream, so changing one factor does not perturb the random sequence seen by everything else.
+        """Return an independent keyed RNG stream (common random numbers).
+
+        Each subsystem or agent draws from its own stream, so changing one factor does not perturb the random
+        sequence seen by everything else.
         """
         return Rng(keyed_seed(self.rng.initial_seed, key))
 
@@ -145,8 +149,10 @@ class World:
                         b.apply_damage(dmg, a, b.position)
 
     def _collide_obstacles(self) -> None:
-        """Asteroid contact: push the ship out to the surface, bounce it (normal velocity reversed at 0.6
-        restitution, then speed halved) and damage it 0.6 per m/s of impact speed above 15 m/s.
+        """Resolve asteroid contact: push the ship out, bounce it and damage it.
+
+        The ship is pushed out to the surface; its normal velocity is reversed at 0.6 restitution and then its
+        speed halved; damage is 0.6 per m/s of impact speed above 15 m/s.
         """
         f = field_of(self.obstacles)
         if f is None or not self.ships:

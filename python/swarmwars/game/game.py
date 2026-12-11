@@ -84,6 +84,12 @@ class Game:
         difficulty: str = "normal",
         settings: dict[str, Any] | None = None,
     ) -> None:
+        """Create a game with no run started.
+
+        seed: the first fresh mission's seed (None: from the clock). inp: the pilot's input (None: a
+        ScriptedInput). difficulty: 'easy', 'normal' or 'hard'. settings: wing size, autonomy, comms and other
+        run options over the defaults.
+        """
         self.settings: dict[str, Any] = {
             "wing": 0,
             "autonomy": "manual",
@@ -161,8 +167,10 @@ class Game:
 
     # ------------------------------------------------------------------ runs
     def start_game(self, opts: dict[str, Any] | None = None) -> None:
-        """Start a run: opts {scenario 'combat', wing, overrides (seed, difficulty, autonomy, comms, timeLimit,
-        firstWave, swarm, endAfterWave, screenPolicy, policySwitch, policyOrder, …), replay (a Recording)}.
+        """Start a run.
+
+        opts: {scenario 'combat', wing, overrides (seed, difficulty, autonomy, comms, timeLimit, firstWave,
+        swarm, endAfterWave, screenPolicy, policySwitch, policyOrder, …), replay (a Recording)}.
         """
         opts = self.last_start if opts is None else opts
         replay: Recording | None = opts.get("replay")
@@ -261,8 +269,10 @@ class Game:
             self.deploy_wing(run["wing"])
 
     def start_spectate(self, opts: dict[str, Any]) -> Any:
-        """Watch a Swarm Lab trial (Game.startSpectate): the same deterministic engagement the lab measures, run
-        in this game's world with its AI leader as the player. Step it with self.spectate.step(1); returns it.
+        """Watch a Swarm Lab trial (Game.startSpectate); return it.
+
+        The same deterministic engagement the lab measures, run in this game's world with its AI leader as the
+        player. Step it with self.spectate.step(1).
         """
         from ..research.experiment import Trial
 
@@ -387,7 +397,7 @@ class Game:
             self.on_message(f"SWARM WARNING: {locusts} kamikaze locusts", "#ff5040")
 
     def on_wave_cleared(self, wave: int) -> None:
-        """A wave was cleared: score bonus, missiles rearmed, +30 hull, wing resupplied."""
+        """Reward a cleared wave: score bonus, missiles rearmed, +30 hull, wing resupplied."""
         p = self.player
         self.stats["score"] += 250 * wave
         p.missiles.rearm()
@@ -401,7 +411,7 @@ class Game:
 
     # ------------------------------------------------------------------ pilot actions
     def act(self, type_: str) -> None:
-        """A discrete pilot action: executed and recorded (live), or replayed."""
+        """Perform a discrete pilot action: executed and recorded (live), or replayed."""
         p = self.player
         w = self.world
         if self.recording is not None and self.mode == "playing":
@@ -480,8 +490,10 @@ class Game:
 
     # ------------------------------------------------------------------ simulation
     def sim_step(self, h: float) -> None:
-        """One fixed simulation step (the only place the simulation advances): world, targeting and lock, scenario,
-        wing, removal of destroyed ships, telemetry, the run's time limit, and the end-of-run hash.
+        """Advance one fixed simulation step (the only place the simulation advances).
+
+        In order: world, targeting and lock, scenario, wing, removal of destroyed ships, telemetry, the run's
+        time limit, and the end-of-run hash.
         """
         w = self.world
         w.step(h)
@@ -522,7 +534,10 @@ class Game:
         self._end_hash_pending = False
 
     def game_over(self) -> None:
-        """The player was destroyed: end the run (replays keep going to their recorded end)."""
+        """End the run because the player was destroyed.
+
+        Replays keep going to their recorded end.
+        """
         self._mark_end()
         if self.replay_rec is not None:
             return
@@ -609,8 +624,10 @@ class Game:
 
     # ------------------------------------------------------------------ replays
     def replay(self, rec: Recording, until: int | None = None) -> bool | None:
-        """Play a recording back to its end (or tick `until`): replayed actions at their ticks, the state hash
-        checked at the recorded end. Return True if it matches, False if not, None without a stored hash.
+        """Play a recording back; return whether its state hash matches.
+
+        Runs to the recording's end (or tick `until`), with replayed actions at their ticks and the state hash
+        checked at the recorded end. Returns True if it matches, False if not, None without a stored hash.
         """
         self.start_game({"replay": rec})
         w = self.world
@@ -626,8 +643,10 @@ class Game:
         return self.replay_verified
 
     def branch_from_replay(self) -> bool:
-        """Take control in a replay (Game.branchFromReplay): a new recording keeps the replay's controls and actions
-        up to this tick, then records live input; the run carries on as a fresh mission from here.
+        """Take control in a replay (Game.branchFromReplay).
+
+        A new recording keeps the replay's controls and actions up to this tick, then records live input; the
+        run carries on as a fresh mission from here.
         """
         rec, p, w = self.replay_rec, self.player, self.world
         if rec is None or p is None or not p.alive:
@@ -668,10 +687,12 @@ class Game:
     def counterfactual_replay(
         self, recording: Recording | dict[str, Any], drop_squad: bool = False, hold: float | None = None
     ) -> dict[str, Any]:
-        """Re-simulate a recorded run open-loop (the pilot's controls cannot react to the changed situation):
-        drop_squad removes every wing order; hold (s) gives every replayed order that override hold. Runs to
-        the recorded end tick (or until the pilot is destroyed); returns the run's metrics over that window,
-        with `verified` (state hash) when nothing was changed.
+        """Re-simulate a recorded run open-loop with its wing orders changed; return the run's metrics.
+
+        Open-loop: the pilot's controls cannot react to the changed situation. drop_squad removes every wing
+        order; hold (s) gives every replayed order that override hold. Runs to the recorded end tick (or until
+        the pilot is destroyed); the metrics cover that window, with `verified` (state hash) when nothing was
+        changed.
         """
         rec = Recording.from_json(recording if isinstance(recording, dict) else recording.to_json())
         study = self.study
@@ -713,7 +734,7 @@ class Game:
         self.start_game({"scenario": "combat", "overrides": self.study.run_overrides()})
 
     def bounds_status(self, ship: Ship | None = None) -> dict[str, Any]:
-        """Is the ship (default: the player) outside the scenario's play area?"""
+        """Return whether the ship (default: the player) is outside the scenario's play area."""
         ship = ship or self.player
         a = (
             self.scenario.area

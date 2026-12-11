@@ -1,5 +1,6 @@
-"""Analysis layer (pandas, SciPy): frames from lab results and paired statistics, checked against the lab's own
-statistics and on constructed data.
+"""Analysis layer (pandas, SciPy): frames from lab results and paired statistics.
+
+Checked against the lab's own statistics and on constructed data.
 """
 
 from __future__ import annotations

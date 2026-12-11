@@ -1,5 +1,6 @@
-"""Pooled laser bolts, homing missiles and flak shells with swept-sphere collision
-(port of src/combat/Projectiles.js, without the meshes).
+"""Pooled laser bolts, homing missiles and flak shells with swept-sphere collision.
+
+Port of src/combat/Projectiles.js, without the meshes.
 
 The bolt pool keeps the JavaScript's fixed size and round-robin cursor: the order in which bolts
 are tested against ships depends on pool slots, so the pool is part of the simulation state.
@@ -68,12 +69,15 @@ class Missile:
 
 
 class ProjectileSystem:
-    """All projectiles in flight: a fixed pool of MAX_BOLTS laser bolts (reused round-robin), homing missiles
-    and flak shells. ``step(dt)`` moves each one and tests it against ships and obstacles with a swept sphere
-    (the segment travelled this tick against each target's radius), so fast bolts cannot tunnel through.
+    """All projectiles in flight: pooled laser bolts, homing missiles and flak shells.
+
+    The MAX_BOLTS laser bolts are a fixed pool reused round-robin. ``step(dt)`` moves each projectile and
+    tests it against ships and obstacles with a swept sphere (the segment travelled this tick against each
+    target's radius), so fast bolts cannot tunnel through.
     """
 
     def __init__(self, world: World) -> None:
+        """Create an empty system: MAX_BOLTS idle bolts in the pool, no missiles or flak in flight."""
         self.world = world
         self.bolts = [Bolt() for _ in range(MAX_BOLTS)]
         self.missiles: list[Missile] = []
@@ -148,9 +152,11 @@ class ProjectileSystem:
         self.missiles.append(Missile(position.clone(), vel, owner, team, target, CONFIG["missile"]["life"]))
 
     def step(self, dt: float) -> None:
-        """Advance all projectiles by dt s. Bolts fly straight and hit the first ship (then obstacle) their path
-        crosses. Flak: proximity fuse against hostiles, else the time fuse. Missiles: proportional navigation plus
-        a small pursuit bias, lateral acceleration limited to turnRate·speed, proximity fuse CONFIG missile.fuse.
+        """Advance all projectiles by dt s, resolving hits and fuses.
+
+        Bolts fly straight and hit the first ship (then obstacle) their path crosses. Flak: proximity fuse
+        against hostiles, else the time fuse. Missiles: proportional navigation plus a small pursuit bias,
+        lateral acceleration limited to turnRate·speed, proximity fuse CONFIG missile.fuse.
         """
         world = self.world
         prev = self._prev

@@ -20,6 +20,7 @@ class Rng:
     __slots__ = ("initial_seed", "state")
 
     def __init__(self, seed: int | float = 1) -> None:
+        """Create a generator seeded with seed (see ``seed``)."""
         self.initial_seed = 0
         self.state = 0
         self.seed(seed)

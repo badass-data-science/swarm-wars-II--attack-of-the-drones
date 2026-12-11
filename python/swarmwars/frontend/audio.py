@@ -19,6 +19,7 @@ class Audio:
     """Sound effects; silent (every method a no-op) if no audio device is available."""
 
     def __init__(self, base: Any, cache: Path, volume: float = 0.6) -> None:
+        """Load the sound pools at volume 0..1; sounds are pre-rendered into the cache directory."""
         self.base = base
         self.volume = volume
         mgr = base.sfxManagerList[0] if getattr(base, "sfxManagerList", None) else None
@@ -59,23 +60,23 @@ class Audio:
         s.play()
 
     def laser(self, pan: float = 0, gain: float = 0.18, pitch: float = 1) -> None:
-        """A laser shot (pitch 1 for the player, 0.7 for others)."""
+        """Play a laser shot (pitch 1 for the player, 0.7 for others)."""
         self._play("laser", gain * 3, pan, pitch)
 
     def explosion(self, gain: float = 0.8, pan: float = 0) -> None:
-        """An explosion."""
+        """Play an explosion."""
         self._play("explosion", gain, pan)
 
     def thump(self, gain: float = 0.15, pan: float = 0) -> None:
-        """A distant flak burst."""
+        """Play a distant flak burst."""
         self._play("thump", gain * 2, pan)
 
     def hit(self, shield: bool) -> None:
-        """A hit on the player's shield or hull."""
+        """Play a hit on the player's shield or hull."""
         self._play("hit-shield" if shield else "hit-hull", 0.35 if shield else 0.6)
 
     def blip(self, freq: float = 660, dur: float = 0.08, gain: float = 0.12, kind: str = "sine") -> None:
-        """A tone (one of sounds.BLIPS; others play the nearest pre-rendered one, re-pitched)."""
+        """Play a tone (one of sounds.BLIPS; others play the nearest pre-rendered one, re-pitched)."""
         name = sounds.blip_name(freq, dur, kind)
         if name in self.pools:
             self._play(name, gain * 2.5)
@@ -84,7 +85,7 @@ class Audio:
         self._play(sounds.blip_name(f, d, k), gain * 2.5, rate=freq / f)
 
     def missile_launch(self) -> None:
-        """A missile leaving the rail."""
+        """Play a missile leaving the rail."""
         self._play("missile", 0.5)
 
     def update(
@@ -96,8 +97,9 @@ class Audio:
         locked: bool = False,
         incoming: int = 0,
     ) -> None:
-        """Continuous sounds, once per frame: engine level and pitch; lock tone (slow beeps while locking, solid
-        when locked, fast for an incoming missile).
+        """Update the continuous sounds, once per frame: engine level and pitch, and the lock tone.
+
+        The lock tone beeps slowly while locking, holds while locked and beeps fast for an incoming missile.
         """
         if not self.enabled:
             return

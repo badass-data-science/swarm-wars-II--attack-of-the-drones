@@ -1,5 +1,6 @@
-"""Front end: coordinate conversion and procedural geometry (NumPy only), and controller shaping (if Panda3D is
-installed).
+"""Front end: coordinate conversion, procedural geometry and controller shaping.
+
+Coordinates and geometry need NumPy only; controller shaping is tested if Panda3D is installed.
 """
 
 from __future__ import annotations
@@ -275,8 +276,9 @@ if __name__ == "__main__":
     importlib.util.find_spec("panda3d"), "Panda3D not installed (python/requirements-frontend.txt)"
 )
 class TestStudyScreens(unittest.TestCase):
-    """Study mode in the front end: the NASA-TLX sliders, and (with SWARMWARS_OFFSCREEN=1, needs OpenGL) a whole
-    session flown by the autopilot through the real screens.
+    """Study mode in the front end: the NASA-TLX sliders and a whole autopilot session.
+
+    The session (with SWARMWARS_OFFSCREEN=1; needs OpenGL) is flown by the autopilot through the real screens.
     """
 
     def test_slider(self) -> None:
@@ -303,8 +305,10 @@ class TestStudyScreens(unittest.TestCase):
         os.environ.get("SWARMWARS_OFFSCREEN") == "1", "set SWARMWARS_OFFSCREEN=1 (needs OpenGL)"
     )
     def test_session(self) -> None:
-        """Two trials of the revealed-value protocol: policy choice, TLX with a moved slider and a comment, autosave
-        after each step, the end screen's export; every trial's replay in the bundle verifies.
+        """Two trials of the revealed-value protocol through the real screens.
+
+        Policy choice, TLX with a moved slider and a comment, autosave after each step, the end screen's
+        export; every trial's replay in the bundle verifies.
         """
         import json
         import tempfile

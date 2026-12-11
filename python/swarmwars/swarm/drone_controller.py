@@ -37,11 +37,14 @@ _t = Vec3()
 
 
 class DroneController(FighterAI):
-    """Formation or screen station-keeping when unassigned, FighterAI combat on the squad's assigned target,
-    and the safety layer around the crewed leader.
+    """Brain of a wing drone: station-keeping, combat and the safety layer.
+
+    Formation or screen station-keeping when unassigned, FighterAI combat on the squad's assigned target, and
+    the safety layer around the crewed leader.
     """
 
     def __init__(self, *, world: World, skill: float = 0.8, rng_key: str | None = None) -> None:
+        """Create a drone brain in formation mode; arguments as for FighterAI."""
         super().__init__(world=world, skill=skill, rng_key=rng_key)
         self.mode = "formation"
         self.safety_active = False  # safety layer overriding the mission this tick

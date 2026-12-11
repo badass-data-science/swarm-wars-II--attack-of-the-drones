@@ -59,8 +59,10 @@ def parse_int(s: str) -> float:
 
 
 def default_jobs() -> int:
-    """Return the default worker count: half the logical CPUs (the physical cores on a hyperthreaded machine; on a
-    14-core i9 with 28 threads, 28 workers were 15% slower than 14).
+    """Return the default worker count: half the logical CPUs.
+
+    That is the physical cores on a hyperthreaded machine: on a 14-core i9 with 28 threads, 28 workers were
+    15% slower than 14.
     """
     return max(1, (os.cpu_count() or 2) // 2)
 
@@ -76,6 +78,10 @@ class Lab:
     def __init__(
         self, query: str, jobs: int | None = None, progress: Callable[[str], None] | None = None
     ) -> None:
+        """Parse a lab query string (as the browser lab's URL) into the run's options and cells.
+
+        jobs: worker processes (None: default_jobs()). progress: called with a status line as trials finish.
+        """
         self.q: dict[str, str] = {}
         for k, v in parse_qsl(query.lstrip("?"), keep_blank_values=True):
             self.q.setdefault(k, v)  # URLSearchParams.get: the first value

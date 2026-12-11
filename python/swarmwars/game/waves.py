@@ -1,5 +1,6 @@
-"""The combat scenario (port of src/game/Waves.js): escalating waves of raiders, every third wave with a locust
-swarm, growing with the wave number; breaks between waves rearm the player.
+"""The combat scenario (port of src/game/Waves.js): escalating waves of raiders.
+
+Every third wave brings a locust swarm, growing with the wave number; breaks between waves rearm the player.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ class Waves:
     kind = "combat"
 
     def __init__(self, game: Game, difficulty: dict[str, Any]) -> None:
+        """Create the director for game with the difficulty multipliers; waves start at the first."""
         self.game = game
         self.difficulty = difficulty
         self.reset()

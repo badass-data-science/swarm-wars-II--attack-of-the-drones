@@ -430,7 +430,9 @@ class TestScreen(unittest.TestCase):
         self.assertEqual(sq.axes_cap, 3)
 
     def test_map_gate_and_latch(self) -> None:
-        """The swarm option minGroups 3 splits against three directions but not two; minDrones keeps small wings on one screen;
+        """The swarm options minGroups and minDrones gate the split screen, and the latch holds it.
+
+        minGroups 3 splits against three directions but not two; minDrones keeps small wings on one screen;
         the latch keeps a split going when a group is depleted.
         """
 

@@ -1,6 +1,8 @@
-"""Cockpit voice (the browser's audio/Voice.js): warnings and wing radio, spoken by speech-dispatcher (spd-say,
-which is also what Chromium's speech synthesis uses on Linux). A priority queue with per-key cooldowns and a
-3 s staleness limit keeps callouts from piling up; priority ≥ 3 interrupts. Silent without spd-say.
+"""Cockpit voice (the browser's audio/Voice.js): warnings and wing radio.
+
+Spoken by speech-dispatcher (spd-say, which is also what Chromium's speech synthesis uses on Linux). A
+priority queue with per-key cooldowns and a 3 s staleness limit keeps callouts from piling up; priority ≥ 3
+interrupts. Silent without spd-say.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ class Voice:
     """Speak short callouts in a background thread."""
 
     def __init__(self, enabled: bool = True) -> None:
+        """Find spd-say and start the speaking thread; silent if disabled or spd-say is missing."""
         self.cmd = shutil.which("spd-say")
         self.enabled = enabled and self.cmd is not None
         self.queue: list[dict[str, object]] = []

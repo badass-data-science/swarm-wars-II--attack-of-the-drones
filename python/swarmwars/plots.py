@@ -121,8 +121,9 @@ def condition(df: pd.DataFrame) -> pd.Series:
 
 
 def colors(df: pd.DataFrame) -> dict[str, str]:
-    """Return a colour per condition: the baseline (0 drones) grey, the rest palette slots in order of appearance
-    (fixed, never cycled: a ninth condition and beyond are light grey).
+    """Return a colour per condition: the baseline (0 drones) grey, the rest palette slots in order.
+
+    Slots go in order of appearance (fixed, never cycled): a ninth condition and beyond are light grey.
     """
     out: dict[str, str] = {}
     i = 0
@@ -221,8 +222,9 @@ def plot_paired(
     level: float = 0.95,
     interval: str = "t",
 ) -> Figure:
-    """Forest plot of paired differences (condition − baseline, matched by seed) in `metric`: mean and its
-    `interval` ('t' or 'boot' BCa) per condition against the first cell, with the zero line.
+    """Draw a forest plot of paired differences (condition − baseline, matched by seed) in `metric`.
+
+    Mean and its `interval` ('t' or 'boot' BCa) per condition against the first cell, with the zero line.
     """
     with style():
         c = compare(df, metric, "cell", level=level)
@@ -253,8 +255,10 @@ def plot_paired_sweep(
     ax: Axes | None = None,
     level: float = 0.95,
 ) -> Figure:
-    """Paired difference in `metric` against the swept parameter: at each sweep value, every condition minus the
-    baseline condition (the first, usually 0 drones) at that same value, matched by seed; mean with t-interval.
+    """Plot the paired difference in `metric` against the swept parameter.
+
+    At each sweep value, every condition minus the baseline condition (the first, usually 0 drones) at that
+    same value, matched by seed; mean with t-interval.
     """
     with style():
         fig, ax = _fig(ax, (SINGLE, SINGLE * 0.72))
@@ -310,8 +314,10 @@ def plot_distribution(
 
 
 def lab_figure(df: pd.DataFrame, sweep_param: str = "", sweep_label: str | None = None) -> Figure:
-    """Overview of a Swarm Lab run at double-column width: win and loss rates, and the paired differences in leader
-    damage and drones lost against the baseline (the first cell; with a sweep, the first condition at each value).
+    """Draw an overview of a Swarm Lab run at double-column width.
+
+    Win and loss rates, and the paired differences in leader damage and drones lost against the baseline (the
+    first cell; with a sweep, the first condition at each value).
     """
     with style():
         n = df["cell"].nunique()

@@ -1,6 +1,7 @@
-"""The player's drone wing (port of src/swarm/Squad.js): the operator's intent (order, formation, focus), each
-drone's *belief* of that intent (delivered over the C2 network, see comms.py), formation geometry, the
-adaptive automation, and target assignment.
+"""The player's drone wing (port of src/swarm/Squad.js).
+
+The operator's intent (order, formation, focus), each drone's *belief* of that intent (delivered over the C2
+network, see comms.py), formation geometry, the adaptive automation, and target assignment.
 
 Orders
   attack : focus the designated target (else nearest hostile to the pilot); continue to the next target
@@ -123,6 +124,7 @@ class Track:
     """A hostile as the automation's picture holds it: last scanned position and velocity, extrapolated."""
 
     def __init__(self, ref: Ship, t: float) -> None:
+        """Start a track of hostile ref, first scanned at time t s."""
         self.ref = ref
         self.kind = ref.kind
         self.t = t
@@ -195,6 +197,11 @@ class Squad:
     def __init__(
         self, world: World, leader: Ship, *, defend_radius: float = 1400, comms: str = "ideal"
     ) -> None:
+        """Create a wing with no drones yet under leader.
+
+        defend_radius: the defend order's radius around the leader (m). comms: the radio mode (see
+        comms.CommsNet).
+        """
         self.world = world
         self.leader = leader
         self.drones: list[Ship] = []
@@ -362,8 +369,10 @@ class Squad:
             d.belief = self.message
 
     def command(self, cmd: str, pilot_target: Ship | None = None) -> str | None:
-        """Apply an operator command ('squadAttack' | 'squadDefend' | 'squadFormUp' | 'squadRecall'); return the
-        acknowledgement. A pending proposal: pressing its order family approves it; anything else vetoes it.
+        """Apply an operator command; return the acknowledgement.
+
+        Commands: 'squadAttack' | 'squadDefend' | 'squadFormUp' | 'squadRecall'. With a pending proposal,
+        pressing its order family approves it; anything else vetoes it.
         """
         self.command_count += 1
         self.override_timer = self.hold_now if self.hold_adapt["enabled"] else self.override_hold
@@ -687,8 +696,10 @@ class Squad:
         return len([d for d in self.alive if d.belief is not None and d.belief.version == self.version])
 
     def _picture(self, hostiles: list[Ship]) -> list[Any]:
-        """Return the automation's picture of the hostiles: the true ships (track_period 0) or one persistent
-        track per scanned hostile, extrapolated at constant velocity from its last scan. Cached per tick.
+        """Return the automation's picture of the hostiles (cached per tick).
+
+        The true ships (track_period 0), or one persistent track per scanned hostile, extrapolated at constant
+        velocity from its last scan.
         """
         if not self.track_period > 0:
             return hostiles
@@ -749,8 +760,10 @@ class Squad:
             self.leader.forward(self.threat_axis)
 
     def _detected(self, h: Any, d: float) -> bool:
-        """Sensor model for the split screen: whether locust h at range d is detected (sensor_delay·Exp(1) after it
-        first comes within contact_range; instant with sensor_delay 0).
+        """Return whether locust h at range d is detected (the split screen's sensor model).
+
+        Detection comes sensor_delay·Exp(1) after it first comes within contact_range; instant with
+        sensor_delay 0.
         """
         if not self.sensor_delay > 0:
             return True
@@ -1177,7 +1190,9 @@ class Squad:
         self._reverted = None
 
     def step(self, dt: float) -> None:
-        """One tick: comms, re-tasking, near misses; every 0.5 s the automation, threat axis, split screen and
+        """Advance the wing one tick.
+
+        Every tick: comms, re-tasking, near misses. Every 0.5 s: the automation, threat axis, split screen and
         target assignment.
         """
         if self._reverted is not None and self.world.time - self._reverted.t > self.hold_adapt["window"]:

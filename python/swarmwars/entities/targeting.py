@@ -20,6 +20,7 @@ class Targeting:
     """
 
     def __init__(self, cfg: dict[str, Any]) -> None:
+        """Create targeting from the missile config (lock time, cone, range); no target."""
         self.cfg = cfg
         self.target: Ship | None = None
         self.lock = 0.0  # 0..1 progress

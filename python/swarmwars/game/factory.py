@@ -29,8 +29,9 @@ def create_raider(
     d: dict[str, Any] | None = None,
     name: str | None = None,
 ) -> Ship:
-    """Return an enemy raider at position facing look_at, flown by a FighterAI on stream raider:<wave>:<index>,
-    with the difficulty multipliers d (default: normal).
+    """Return an enemy raider at position facing look_at, flown by a FighterAI.
+
+    Its random stream is raider:<wave>:<index>; d holds the difficulty multipliers (default: normal).
     """
     if d is None:
         d = CONFIG["difficulty"]["normal"]

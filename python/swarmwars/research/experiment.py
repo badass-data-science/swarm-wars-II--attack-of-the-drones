@@ -90,8 +90,9 @@ def _split_rule(o: dict[str, Any], v: float) -> None:
 
 
 def _split_field(field: str) -> Callable[[dict[str, Any], float], None]:
-    """Return an apply function: turn on the threat-aware split unless a split is on, then set splitThreat[field]
-    to v (0 if v ≤ 0).
+    """Return an apply function that sets splitThreat[field] to v (0 if v ≤ 0).
+
+    It turns on the threat-aware split first, unless a split is on.
     """
 
     def apply(o: dict[str, Any], v: float) -> None:
@@ -508,8 +509,10 @@ class ScriptedOperator:
 
 
 class PolicySwitcher:
-    """Simulated pilot who switches the screen policy mid-fight (FINDINGS §30): 1 new wave → urgency; 2 pilot
-    damage ≥ 60 → urgency; 3 erratic (random other policy at exponential intervals, mean 15 s).
+    """Simulated pilot who switches the screen policy mid-fight (FINDINGS §30).
+
+    Modes: 1 new wave → urgency; 2 pilot damage ≥ 60 → urgency; 3 erratic (random other policy at exponential
+    intervals, mean 15 s).
     """
 
     def __init__(self, world: World, squad: Squad, damage_taken: Callable[[], float], kind: int) -> None:
@@ -544,9 +547,11 @@ class PolicySwitcher:
 
 
 class FeintPlanner:
-    """An orienting enemy (FINDINGS §31–33): locust group `group`, `delay` s after the wing's split screen has
-    formed, re-routes through the weakest other disk (mode 0), the gap between disks (1), attacks the screen (2),
-    or (mode 3) splits early, half via a bisector waypoint, at once. It decides once.
+    """An orienting enemy (FINDINGS §31–33) that re-routes one locust group once.
+
+    Locust group `group`, `delay` s after the wing's split screen has formed, re-routes through the weakest
+    other disk (mode 0), the gap between disks (1), attacks the screen (2), or (mode 3) splits early, half via
+    a bisector waypoint, at once. It decides once.
     """
 
     def __init__(
@@ -640,8 +645,10 @@ class FeintPlanner:
         self.fired_at = _fx(t, 2)
 
     def _split_early(self, t: float) -> None:
-        """Mode 3: every second locust of the group re-routes via the bisector of its bearing and the nearest
-        other group's, at early_at of its distance from the pilot.
+        """Split the group early (mode 3): every second locust re-routes via a bisector waypoint.
+
+        The bisector is between its bearing and the nearest other group's, at early_at of its distance from
+        the pilot.
         """
         lp = self.leader.position
 
@@ -709,8 +716,10 @@ class LeaderRecorder:
 
 
 class SimOperator:
-    """Simulated operator for consent/veto: answers each proposal after a lognormal latency (median `latency`
-    s, σ = 0.5), approving with probability `accept` (else vetoing). Own stream.
+    """Simulated operator for consent/veto: answers each proposal after a lognormal latency.
+
+    Latency median `latency` s, σ = 0.5; approves with probability `accept`, else vetoes. Draws from its own
+    stream.
     """
 
     FAMILY = {
@@ -1411,7 +1420,7 @@ class Trial:
         return self.result()
 
     def result(self) -> dict[str, Any]:
-        """Return the trial's metrics (createTrial's result(), same keys in the same order)."""
+        """Return the trial's metrics: the same keys, in the same order, as the JS createTrial's."""
         squad, m, leader = self.squad, self.m, self.leader
         ps = squad.proposal_stats
         dc = [d.controller for d in squad.drones]

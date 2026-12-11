@@ -1,7 +1,8 @@
-"""Menu screens (the browser's ui/Menus.js): splash, main, mission briefing, pause, debrief, game over, replay,
-settings and controls, recent replays. Panels are drawn on the 2D canvas; the focus moves with the stick, D-pad,
-arrow keys or mouse, and fire, Enter or a click picks. Settings persist in a JSON file (the browser keeps them in
-localStorage).
+"""Menu screens (the browser's ui/Menus.js).
+
+Splash, main, mission briefing, pause, debrief, game over, replay, settings and controls, recent replays.
+Panels are drawn on the 2D canvas; the focus moves with the stick, D-pad, arrow keys or mouse, and fire, Enter
+or a click picks. Settings persist in a JSON file (the browser keeps them in localStorage).
 """
 
 from __future__ import annotations
@@ -104,8 +105,9 @@ class Slider:
 
 @dataclass
 class Screen:
-    """One panel: title, optional subtitle, buttons (label, action), optional body; wide panels put the body
-    beside the buttons.
+    """One menu panel: title, optional subtitle, buttons (label, action) and optional body.
+
+    Wide panels put the body beside the buttons.
     """
 
     name: str
@@ -125,6 +127,7 @@ class Menus:
     """The menu overlay for a SwarmWarsApp."""
 
     def __init__(self, app: Any, canvas: Canvas) -> None:
+        """Create the overlay for app, drawn on canvas; no menu open."""
         self.app = app
         self.cv = canvas
         self.screen: Screen | None = None
@@ -147,7 +150,7 @@ class Menus:
 
     @property
     def active(self) -> bool:
-        """Is a menu open?"""
+        """Return whether a menu is open."""
         return self.screen is not None
 
     def show(self, screen: Screen, focus: int = 0) -> None:
@@ -231,7 +234,7 @@ class Menus:
             self.screen.items[i][1]()
 
     def _back(self) -> None:
-        """The pause key: the 'Resume' or 'Back' button if the panel has one."""
+        """Handle the pause key: press the panel's 'Resume' or 'Back' button if it has one."""
         sc = self.screen
         if sc is None:
             return
@@ -266,8 +269,10 @@ class Menus:
                 return
 
     def _key(self, ch: str) -> None:
-        """Typed characters while editing the seed: digits, Backspace, Enter (apply), Escape (cancel); on the
-        bindings screen Delete or Backspace clears the focused row.
+        """Handle typed keys: seed editing, and clearing a binding on the bindings screen.
+
+        While editing the seed: digits, Backspace, Enter (apply), Escape (cancel). On the bindings screen
+        Delete or Backspace clears the focused row.
         """
         if self.entry is None:
             if (
@@ -363,7 +368,10 @@ class Menus:
         col: Any,
         on: bool,
     ) -> None:
-        """A slider row: its label (a second line, after a newline, is the hint), then lo label, bar, hi label, value."""
+        """Draw a slider row: its label, then lo label, bar, hi label and value.
+
+        A second line of the label, after a newline, is the hint.
+        """
         x, y, w, h = r
         head, _, hint = label.partition("\n")
         cv.text(head, x + 12, y + (h * 0.3 if hint else h / 2), col, 14)
@@ -398,7 +406,7 @@ class Menus:
         self.show(Screen("splash", TITLE.upper(), SUBTITLE, [("Begin", self.main)], body))
 
     def main(self, focus: int = 0) -> None:
-        """Main menu: scenarios, settings that cycle in place, replays, controls."""
+        """Show the main menu: scenarios, settings that cycle in place, replays, controls."""
         a = self.app
         s = a.settings
         ids = list(CONFIG["difficulty"])
@@ -463,7 +471,7 @@ class Menus:
         )
 
     def story(self) -> None:
-        """The fictional backstory."""
+        """Show the fictional backstory."""
 
         def body(cv: Canvas, x: float, y: float, w: float) -> float:
             h = wrap(cv, TEASER, x, y, w, css("#ffc04d", 0.9), 13) + 10
@@ -748,8 +756,9 @@ class Menus:
     def _policy_brief(
         self, st: Any, auto: str, title: str, sub: str, abort: tuple[str, Callable[[], None]]
     ) -> None:
-        """Revealed value-of-drones protocol: intel on the attack, then the operator picks a screen policy (which
-        starts the trial).
+        """Show the revealed value-of-drones briefing: intel on the attack, then the policy choice.
+
+        The operator's choice of screen policy starts the trial.
         """
         a = self.app
         c = st.current
@@ -1000,7 +1009,7 @@ class Menus:
         )
 
     def controls(self, back: str) -> None:
-        """Settings (volume, voice, bloom, pitch inversion), the live input and the controls reference."""
+        """Show the settings (volume, voice, bloom, pitch inversion), live input and controls reference."""
         a = self.app
         s = a.settings
 
@@ -1076,7 +1085,7 @@ class Menus:
         self.focus = f
 
     def bindings(self, back: str, focus: int = 0) -> None:
-        """Controller bindings: pick a row, then press the button (or move the stick the way asked) to bind it."""
+        """Show the controller bindings: pick a row, then press the button (or move the stick) to bind it."""
         a = self.app
         inp = a.input
         b = inp.bindings
@@ -1229,7 +1238,10 @@ def reference_rows(app: Any) -> list[tuple[str, str, str]]:
     inp = app.input
 
     def b(name: str) -> str:
-        """The bound control's short name (the Dual Action's printed number when no controller is connected)."""
+        """Return the bound control's short name.
+
+        The Dual Action's printed number when no controller is connected.
+        """
         if inp.device is None:
             return str(DUAL_ACTION_BUTTONS[name] + 1) if name in DUAL_ACTION_BUTTONS else "—"
         return (inp.label(name, long=False) or "—").replace("button ", "")

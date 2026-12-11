@@ -1,6 +1,8 @@
-"""Flight School (port of src/game/FlightSchool.js): a guided, no-threat tutorial that teaches the control
-system one concept at a time. Each lesson has a measurable completion check computed from simulation state
-(rates, positions, pilot strain, …). Gate rings are data here (`gates`); a front end draws them.
+"""Flight School (port of src/game/FlightSchool.js): a guided, no-threat tutorial.
+
+It teaches the control system one concept at a time. Each lesson has a measurable completion check computed
+from simulation state (rates, positions, pilot strain, …). Gate rings are data here (`gates`); a front end
+draws them.
 """
 
 from __future__ import annotations
@@ -34,6 +36,7 @@ class OrbitController:
     """Flies a circle of `radius` around `center` at throttle `speed` (the moving-target lesson)."""
 
     def __init__(self, center: Vec3, radius: float, speed: float) -> None:
+        """Create the controller: circle `radius` m around `center` at throttle `speed`."""
         self.center = center
         self.radius = radius
         self.speed = speed
@@ -53,8 +56,10 @@ class OrbitController:
 
 
 class Lesson:
-    """A lesson: title, instruction lines text(gp) (gp: the gamepad, None on keyboard), optional setup and a
-    check(player, dt) returning progress 0..1.
+    """A Flight School lesson: title, instructions, optional setup and a completion check.
+
+    text(gp) returns the instruction lines (gp: the gamepad, None on keyboard); check(player, dt) returns
+    progress 0..1.
     """
 
     def __init__(
@@ -64,6 +69,7 @@ class Lesson:
         check: Callable[[Any, float], float],
         setup: Callable[[], None] | None = None,
     ) -> None:
+        """Create a lesson from its title, text(gp) instructions, check(player, dt) and optional setup()."""
         self.title = title
         self.text = text
         self.check = check
@@ -76,6 +82,7 @@ class FlightSchool:
     kind = "school"
 
     def __init__(self, game: Game) -> None:
+        """Create the scenario for game; no lesson started yet."""
         self.game = game
         self.lesson_index = -1
         self.objects: list[Ship] = []
@@ -217,8 +224,10 @@ class FlightSchool:
         )
 
     def _course_frame(self, points: list[tuple[float, float, float]]) -> Quat:
-        """Orientation for laying out a course of points (dist, right, up): the player's heading if every point
-        fits inside the training area (with a margin), otherwise a frame aimed at the area's centre.
+        """Return the orientation for laying out a course of points (dist, right, up).
+
+        The player's heading if every point fits inside the training area (with a margin), otherwise a frame
+        aimed at the area's centre.
         """
         p = self.game.player
         school = CONFIG["school"]

@@ -154,7 +154,7 @@ GAMEPAD_BUTTONS: dict[str, str] = {
 
 
 def is_dual_action(dev: Any) -> bool:
-    """Is this the Logitech Dual Action (USB 046d:c216)?"""
+    """Return whether this is the Logitech Dual Action (USB 046d:c216)."""
     return bool(dev is not None and dev.vendor_id == 0x046D and dev.product_id == 0xC216)
 
 
@@ -262,6 +262,11 @@ class DeviceInput:
         store: dict[str, Any] | None = None,
         on_change: Any = None,
     ) -> None:
+        """Create the input over Panda3D's base; restore saved bindings from store.
+
+        invert_pitch flips the stick's pitch axis. on_change is called when the bindings change (to save
+        them).
+        """
         self.base = base
         self.invert_pitch = invert_pitch
         self.store = store if store is not None else {}
@@ -341,9 +346,10 @@ class DeviceInput:
         self.on_change()
 
     def start_capture(self, group: str, action: str, done: Any) -> None:
-        """Wait for the next button press (group 'buttons'; an axis pushed past half also binds, as triggers on
-        some pads are axes) or axis movement (group 'axes'; its direction sets the inversion), then bind it and
-        call done(binding or None).
+        """Wait for the next button press or axis movement, then bind it and call done(binding or None).
+
+        Group 'buttons': a button, or an axis pushed past half (triggers on some pads are axes). Group 'axes':
+        axis movement, whose direction sets the inversion.
         """
         d = self.device
         if d is None:
@@ -364,7 +370,7 @@ class DeviceInput:
 
     @property
     def capturing(self) -> bool:
-        """Is a capture in progress?"""
+        """Return whether a capture is in progress."""
         return self._capture is not None
 
     def _poll_capture(self) -> None:
@@ -427,7 +433,7 @@ class DeviceInput:
         )
 
     def _read_button(self, b: Binding | None) -> bool:
-        """Is a bound button held (or a bound axis pushed past half in its direction)?"""
+        """Return whether a bound button is held (or a bound axis pushed past half in its direction)."""
         d = self.device
         if not b or d is None:
             return False
@@ -436,14 +442,14 @@ class DeviceInput:
         return self._axis(b["axis"]) * b.get("dir", 1) > 0.5
 
     def _key_down(self, action: str) -> bool:
-        """Is any key bound to the action held?"""
+        """Return whether any key bound to the action is held."""
         mw = getattr(self.base, "mouseWatcherNode", None)
         if mw is None:  # offscreen: no keyboard
             return False
         return any(mw.is_button_down(k) for k in self._keys.get(action, []))
 
     def escape_down(self) -> bool:
-        """Is the Escape key held (cancels a capture)?"""
+        """Return whether the Escape key is held (it cancels a capture)."""
         mw = getattr(self.base, "mouseWatcherNode", None)
         return bool(mw is not None and mw.is_button_down(KeyboardButton.escape()))
 
@@ -474,11 +480,11 @@ class DeviceInput:
         self.down = down
 
     def is_down(self, action: str) -> bool:
-        """Is the action held (PlayerController's view)?"""
+        """Return whether the action is held (PlayerController's view)."""
         return bool(self.down.get(action))
 
     def pressed_now(self, action: str) -> bool:
-        """Was the action (held kind too, e.g. throttleUp) pressed this frame?"""
+        """Return whether the action (held kinds too, e.g. throttleUp) was pressed this frame."""
         return bool(self.down.get(action)) and not self._prev.get(action)
 
     def just_pressed(self) -> list[str]:

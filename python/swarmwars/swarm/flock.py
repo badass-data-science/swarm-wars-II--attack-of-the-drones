@@ -1,5 +1,7 @@
-"""Enemy "Locust" swarm: Reynolds boids (separation, alignment, cohesion) plus pursuit-with-lead, PN terminal
-guidance and obstacle avoidance; uncrewed kamikaze micro-drones (port of src/swarm/Flock.js).
+"""Enemy "Locust" swarm of uncrewed kamikaze micro-drones (port of src/swarm/Flock.js).
+
+Reynolds boids (separation, alignment, cohesion) plus pursuit-with-lead, PN terminal guidance and obstacle
+avoidance.
 
 Desired velocity for each agent i::
 
@@ -39,6 +41,7 @@ class Flock:
     """A locust swarm: its members and the boids / guidance parameters (keys as in the JavaScript)."""
 
     def __init__(self, world: World, params: dict[str, Any] | None = None) -> None:
+        """Create an empty swarm in world; params override the boids and guidance defaults."""
         self.world = world
         self.members: list[Ship] = []
         self.p: dict[str, Any] = {
@@ -67,11 +70,14 @@ class Flock:
 
 
 class LocustController:
-    """Kamikaze brain: pick a target (crewed ships preferred), pursue with lead, switch to PN inside
-    terminalRange, flock with the neighbours, detonate on contact.
+    """Kamikaze brain of a locust.
+
+    Pick a target (crewed ships preferred), pursue with lead, switch to PN inside terminalRange, flock with
+    the neighbours, detonate on contact.
     """
 
     def __init__(self, world: World, flock: Flock) -> None:
+        """Create the brain of one locust of flock, swarming with no target yet."""
         self.world = world
         self.flock = flock
         self.c = Controls()

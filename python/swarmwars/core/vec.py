@@ -23,11 +23,13 @@ class Vec3:
     __slots__ = ("x", "y", "z")
 
     def __init__(self, x: float = 0.0, y: float = 0.0, z: float = 0.0) -> None:
+        """Create the vector (x, y, z); default zero."""
         self.x = x
         self.y = y
         self.z = z
 
     def __repr__(self) -> str:
+        """Return the constructor call that rebuilds this vector."""
         return f"Vec3({self.x!r}, {self.y!r}, {self.z!r})"
 
     def set(self, x: float, y: float, z: float) -> Vec3:
@@ -187,12 +189,14 @@ class Quat:
     __slots__ = ("x", "y", "z", "w")
 
     def __init__(self, x: float = 0.0, y: float = 0.0, z: float = 0.0, w: float = 1.0) -> None:
+        """Create the quaternion (x, y, z, w); default the identity rotation."""
         self.x = x
         self.y = y
         self.z = z
         self.w = w
 
     def __repr__(self) -> str:
+        """Return the constructor call that rebuilds this quaternion."""
         return f"Quat({self.x!r}, {self.y!r}, {self.z!r}, {self.w!r})"
 
     def set(self, x: float, y: float, z: float, w: float) -> Quat:
@@ -291,8 +295,9 @@ class Quat:
         return self
 
     def set_from_look_at(self, eye: Vec3, target: Vec3, up: Vec3) -> Quat:
-        """Set to the rotation whose −Z axis points from eye to target (Three.js Matrix4.lookAt followed by
-        Quaternion.setFromRotationMatrix); returns self.
+        """Set to the rotation whose −Z axis points from eye to target; return self.
+
+        Three.js Matrix4.lookAt followed by Quaternion.setFromRotationMatrix.
         """
         z = Vec3().sub_vectors(eye, target)
         if z.length_sq() == 0:
@@ -364,5 +369,6 @@ class Body:
     __slots__ = ("position", "quaternion")
 
     def __init__(self) -> None:
+        """Create a body at the origin with the identity attitude."""
         self.position = Vec3()
         self.quaternion = Quat()

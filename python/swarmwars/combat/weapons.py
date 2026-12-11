@@ -31,6 +31,7 @@ class LaserCannons:
     """
 
     def __init__(self, cfg: dict[str, Any]) -> None:
+        """Arm the cannons from a laser config (hardpoints, energyMax, …), at full energy."""
         self.cfg = cfg
         self.hardpoints = [Vec3(x, y, z) for x, y, z in cfg["hardpoints"]]
         self.energy: float = cfg["energyMax"]
@@ -76,6 +77,7 @@ class MissileRack:
     """Homing missile rack. Firing requires a locked target supplied by the controller (``lock_target``)."""
 
     def __init__(self, cfg: dict[str, Any]) -> None:
+        """Load the rack from a missile config (count, cooldown, …); no target locked."""
         self.cfg = cfg
         self.count: int = cfg["count"]
         self.cooldown = 0.0
@@ -116,6 +118,7 @@ class FlakGun:
     """
 
     def __init__(self, cfg: dict[str, Any]) -> None:
+        """Mount the gun from a flak config (range, rate, …), ready to fire."""
         self.cfg = cfg
         self.cooldown = 0.0
 

@@ -45,9 +45,11 @@ def cell_name(drones: int, order: str, comms: str, sweep: Any = None, sweep_para
 
 
 def trials_frame(trials: Iterable[dict[str, Any]], sweep_param: str = "") -> pd.DataFrame:
-    """Return one row per trial: scalar result fields as columns, nested ones flattened (shots_blue, wing_*,
-    orderTime_*, ooda_*, diag_dmgRaider), wing order parameters as means over the 1 Hz samples, outcome flags
-    (win, loss, survived), and `cell` naming the condition. Per-event lists are left out (see the *_frame
+    """Return one row per trial of the lab results, with flattened and derived columns.
+
+    Scalar result fields become columns; nested ones are flattened (shots_blue, wing_*, orderTime_*, ooda_*,
+    diag_dmgRaider); wing order parameters are means over the 1 Hz samples; outcome flags (win, loss,
+    survived) and `cell` (naming the condition) are added. Per-event lists are left out (see the *_frame
     functions); `nGroups` counts locust groups.
     """
     rows = []
@@ -94,9 +96,10 @@ def _events(trials: Iterable[dict[str, Any]], key: str) -> pd.DataFrame:
 
 
 def groups_frame(trials: Iterable[dict[str, Any]]) -> pd.DataFrame:
-    """Return the per-locust-group diagnostics (one row per trial and group k): size, spawn/seen/cover/arrival
-    times, cover (mean screening drones on the group's bearing while inbound), damage, hits and how its locusts
-    died.
+    """Return the per-locust-group diagnostics: one row per trial and group k.
+
+    Columns: size, spawn/seen/cover/arrival times, cover (mean screening drones on the group's bearing while
+    inbound), damage, hits and how its locusts died.
     """
     rows = []
     for t in trials:
@@ -214,9 +217,10 @@ def compare(
 def compare_rates(
     df: pd.DataFrame, event: str = "win", by: str = "cell", baseline: Any = None
 ) -> pd.DataFrame:
-    """Compare a binary outcome (boolean column) of every condition with the baseline, paired by seed: discordant
-    pairs b (baseline only) and c (condition only), the exact McNemar p (two-sided binomial test of b in b + c),
-    and the change in rate.
+    """Compare a binary outcome of every condition with the baseline, paired by seed.
+
+    The outcome is a boolean column. Reports the discordant pairs b (baseline only) and c (condition only),
+    the exact McNemar p (two-sided binomial test of b in b + c) and the change in rate.
     """
     base, wide = _pairs(df.assign(**{event: df[event].astype(float)}), event, by, baseline)
     out = []

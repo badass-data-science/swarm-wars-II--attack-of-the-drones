@@ -56,17 +56,26 @@ class Jink:
     __slots__ = ("pitch", "roll", "timer")
 
     def __init__(self) -> None:
+        """Start level: no stick input, a new jink due at once."""
         self.pitch = 0.0
         self.roll = 0.0
         self.timer = 0.0
 
 
 class FighterAI:
-    """State machine (attack, breakoff, evade). skill 0..1 sets aim error, fire discipline and evasion;
-    rng_key names this pilot's random stream (world.stream), else the world's rng is shared.
+    """Dogfight state machine of an AI pilot: attack, breakoff and evade.
+
+    skill 0..1 sets aim error, fire discipline and evasion. rng_key names this pilot's random stream
+    (world.stream); without one the world's rng is shared.
     """
 
     def __init__(self, *, world: World, skill: float = 0.5, rng_key: str | None = None) -> None:
+        """Create a pilot in the attack state.
+
+        world: the world it flies in. skill 0..1: higher means smaller aim error, tighter fire discipline and
+        sharper evasion. rng_key: name of this pilot's own random stream (world.stream); None shares
+        world.rng.
+        """
         self.world = world
         self.rng = world.stream(rng_key) if rng_key else world.rng
         self.skill = skill

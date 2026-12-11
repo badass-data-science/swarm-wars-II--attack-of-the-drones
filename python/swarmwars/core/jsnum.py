@@ -56,8 +56,10 @@ def to_fixed(x: float, digits: int) -> str:
 
 
 def js_str(x: float) -> str:
-    """Return ``String(x)`` for a number (ECMAScript Number::toString): the shortest round-trip digits, written
-    without an exponent from 1e-7 to below 1e21 and as ``1.5e+21`` / ``1e-7`` outside that range.
+    """Return ``String(x)`` for a number (ECMAScript Number::toString).
+
+    The shortest round-trip digits, written without an exponent from 1e-7 to below 1e21 and as ``1.5e+21`` /
+    ``1e-7`` outside that range.
     """
     if isinstance(x, bool):
         return "true" if x else "false"
@@ -94,9 +96,10 @@ def js_str(x: float) -> str:
 
 
 def js_json(v: object) -> str:
-    """Return ``JSON.stringify(v)`` (no indentation) for dicts, lists, strings, numbers, booleans and None:
-    numbers as ``String(x)``, NaN and ±∞ as ``null``, keys in insertion order; a dataclass as an object with
-    camelCase keys in field order.
+    """Return ``JSON.stringify(v)`` (no indentation) for dicts, lists, strings, numbers, booleans and None.
+
+    Numbers are written as ``String(x)``, NaN and ±∞ as ``null``; keys keep insertion order; a dataclass
+    becomes an object with camelCase keys in field order.
     """
     if v is None:
         return "null"

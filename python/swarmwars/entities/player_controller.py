@@ -14,20 +14,25 @@ from .ship import empty_controls
 
 
 class Input(Protocol):
-    """What the controller reads: stick axes (pitch, yaw, roll −1..1; throttle 0..1 or None; throttleRate),
-    whether the throttle axis moved, and which actions are held.
+    """What the player controller reads each tick: stick axes, throttle and held actions.
+
+    Stick axes pitch, yaw, roll −1..1; throttle 0..1 or None; throttleRate; whether the throttle axis moved;
+    and which actions are held.
     """
 
     axes: dict[str, Any]
     throttle_moved: bool
 
-    def is_down(self, action: str) -> bool: ...
+    def is_down(self, action: str) -> bool:
+        """Return whether the action (a bindings.js action id) is held."""
+        ...
 
 
 class ScriptedInput:
     """An input state set by code: `axes` and the `down` set of held actions (bindings.js action ids)."""
 
     def __init__(self) -> None:
+        """Create a neutral input: stick centred, no throttle axis, nothing held."""
         self.axes: dict[str, Any] = {
             "pitch": 0.0,
             "yaw": 0.0,
@@ -39,7 +44,7 @@ class ScriptedInput:
         self.down: dict[str, bool] = {}
 
     def is_down(self, action: str) -> bool:
-        """Is the action held?"""
+        """Return whether the action is held."""
         return bool(self.down.get(action))
 
     def clear(self) -> None:
@@ -49,11 +54,14 @@ class ScriptedInput:
 
 
 class PlayerController:
-    """Stick axes pass straight through; throttle is absolute (throttle axis) or integrated at 0.7 per second
-    (buttons or a rate axis); the afterburner burns fuel and forces full throttle.
+    """Turn the player's input into controls.
+
+    Stick axes pass straight through. The throttle is absolute (throttle axis) or integrated at 0.7 per second
+    (buttons or a rate axis). The afterburner burns fuel and forces full throttle.
     """
 
     def __init__(self, inp: Input) -> None:
+        """Create a controller reading inp, at 35% throttle with a full afterburner tank."""
         self.input = inp
         self.controls = empty_controls()
         self.throttle = 0.35

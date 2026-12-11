@@ -1,5 +1,7 @@
-"""Human-subjects study protocols (port of src/research/Study.js): counterbalanced within-subjects designs
-with NASA-TLX workload ratings after each trial. Every trial stores its full deterministic replay.
+"""Human-subjects study protocols (port of src/research/Study.js).
+
+Counterbalanced within-subjects designs with NASA-TLX workload ratings after each trial. Every trial stores
+its full deterministic replay.
 """
 
 from __future__ import annotations
@@ -200,13 +202,19 @@ DRONE_VALUE_ITEM: dict[str, Any] = {
 
 
 class Study:
-    """One participant's session: condition order (Williams row, reversed in a second block), trials with their
-    results and replays, TLX ratings; bundle() is the JSON the browser downloads.
+    """One participant's study session.
+
+    Condition order (Williams row, reversed in a second block), trials with their results and replays, TLX
+    ratings; bundle() is the JSON the browser downloads.
     """
 
     def __init__(
         self, game: Game | None, participant: str | int, protocol: dict[str, Any] = DEFAULT_PROTOCOL
     ) -> None:
+        """Create a session for participant under protocol, its condition order from the participant number.
+
+        game runs the trials (None: protocol bookkeeping only, as in tests).
+        """
         self.game = game
         self.protocol = protocol
         self.participant = str(participant)
@@ -222,7 +230,7 @@ class Study:
 
     @property
     def done(self) -> bool:
-        """Have all trials been run?"""
+        """Return whether all trials have been run."""
         return self.index >= len(self.order)
 
     @property
