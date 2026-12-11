@@ -57,6 +57,7 @@ class TestMetrics(unittest.TestCase):
         """An aligned flock has P = 1; a tangentially flying ring has M ≈ 1, P ≈ 0 and dispersion = radius."""
 
         def mk(p: list[float], v: list[float]) -> Any:
+            """Return a stand-in ship with the given position and velocity."""
             return SimpleNamespace(position=Vec3(*p), velocity=Vec3(*v))
 
         aligned = [mk([0, 0, 0], [1, 0, 0]), mk([10, 0, 0], [2, 0, 0]), mk([0, 10, 0], [5, 0, 0])]
@@ -98,6 +99,10 @@ class TestComms(unittest.TestCase):
         """Loss draws from the network's own stream: deterministic, and the world RNG is untouched."""
 
         def run() -> tuple[int, bool]:
+            """Broadcast 20 messages over a 50%-loss link; return the losses.
+
+            Also return whether world.rng is untouched (loss draws come from the link's own stream).
+            """
             w, mk = mini_world(9)
             lead = mk("blue", "leader", 0)
             ds = [mk("blue", "drone", i * 10) for i in range(1, 6)]
@@ -164,11 +169,13 @@ class TestAutomation(unittest.TestCase):
         sq.retask_delay = 3
 
         def brief(order: str) -> None:
+            """Issue `order` and deliver it to the drone at once."""
             sq.order = order
             sq.version += 1
             d.belief = sq.message
 
         def tick(t: float) -> None:
+            """Run the squad's task update at time t (s)."""
             w.time = t
             sq._update_tasks()
 
@@ -210,6 +217,7 @@ class TestAutomation(unittest.TestCase):
         sq.hold_now = 10
 
         def revert(t: float, to: str) -> None:
+            """Make the automation switch to `to` at time t, after the operator's order."""
             w.time = t
             sq._op_order = sq.order
             sq.override_timer = 0
@@ -327,6 +335,7 @@ class TestScreen(unittest.TestCase):
         sq.drone_value_model = {**sq.drone_value_model, "breaks": [6.5, 21]}
 
         def at(lam: float) -> tuple[str, int]:
+            """Return the value policy and the number of screen axes at drone value lam."""
             sq.drone_value = lam
             sq.screen_axes = []
             sq._update_screen_split(w.hostiles_of("blue"))
@@ -340,6 +349,7 @@ class TestScreen(unittest.TestCase):
         staggered: list[tuple[float, int]] = [(1200, 10), (-1700, 10)]
 
         def four(groups: list[tuple[float, int]], lam: float) -> Squad:
+            """Return a value-rule squad facing the groups at drone value lam."""
             return self._split(groups, "value", drone_value_model=dict(model), drone_value=lam)
 
         self.assertEqual(four(together, 30).value_policy(), "narrow")
@@ -352,6 +362,7 @@ class TestScreen(unittest.TestCase):
         """n* = (λ·c0 − a0)/(a − λ·c1); λ = 0 covers every group, a large λ keeps one screen."""
 
         def setup(groups: list[tuple[float, int]], lam: float) -> Squad:
+            """Return a value-threshold squad facing the groups at drone value lam."""
             return self._split(
                 groups,
                 "valueThreshold",
@@ -378,6 +389,10 @@ class TestScreen(unittest.TestCase):
         """A group appearing mid-fight gets a disk at once; the same groups present from the start do not."""
 
         def run(staggered: bool) -> int:
+            """Return the number of screen axes for a near and a far group.
+
+            staggered: the far group appears 5 s later.
+            """
             w, mk, sq, _ = wing()
             sq.screen_split_rule = "threat"
             sq.set_order("screen")
@@ -406,6 +421,7 @@ class TestScreen(unittest.TestCase):
         """A small group off every known axis gets a disk mid-fight; split defaults match the JavaScript."""
 
         def run(new_axis: float, dist: float = 1500) -> int:
+            """Return the number of screen axes for two opposite groups at the given newAxis setting."""
             w, mk, sq, _ = wing()
             sq.screen_split_rule = "threat"
             sq.set_order("screen")
@@ -443,6 +459,7 @@ class TestScreen(unittest.TestCase):
         """
 
         def ring(mk: Any, angles: list[float]) -> list[list[Ship]]:
+            """Place a group of 10 locusts about 1250 m out at each azimuth (rad); return the groups."""
             out = []
             for a in angles:
                 g = []
@@ -456,6 +473,7 @@ class TestScreen(unittest.TestCase):
             return out
 
         def setup(angles: list[float], drones: int = 12, threat: dict[str, Any] | None = None) -> int:
+            """Return the number of screen axes for groups at the given azimuths and threat settings."""
             w, mk, sq, _ = wing(drones)
             ring(mk, angles)
             sq.screen_split_rule = "threat"
@@ -476,6 +494,10 @@ class TestScreen(unittest.TestCase):
         groups = ring(mk, three)
 
         def latched(latch: bool) -> tuple[int, int]:
+            """Return the axis counts before and after one group drops out of a scan.
+
+            latch: the threat rule's latch setting.
+            """
             sq = Squad(w, lead)
             for d in ds:
                 sq.add(d)
@@ -534,6 +556,10 @@ class TestScreen(unittest.TestCase):
         """track_range limits split clustering; sensor_delay hides a locust until its own delay has passed."""
 
         def setup(**attrs: Any) -> tuple[Any, Squad]:
+            """Return a screening wing facing a near (1 km) and a far (3 km) group.
+
+            The squad attributes in attrs are set first.
+            """
             w, mk, sq, _ = wing()
             sq.set_order("screen")
             for x in (1000, -3000):
@@ -575,6 +601,7 @@ class TestSafety(unittest.TestCase):
         sq.add(d)
 
         def neutral() -> Controls:
+            """Return mission controls that fly straight at half throttle, guns firing."""
             return Controls(
                 pitch=0, yaw=0, roll=0, throttle=0.5, boost=False, fire_primary=True, fire_secondary=False
             )

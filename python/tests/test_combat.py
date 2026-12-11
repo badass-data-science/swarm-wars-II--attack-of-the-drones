@@ -25,6 +25,7 @@ def mini_world(seed: int = 3) -> tuple[World, Any]:
     w = World(seed)
 
     def mk(team: str, kind: str, x: float) -> Ship:
+        """Add a ship of the given team and kind (drone stats) at (x, 0, 0)."""
         sh = Ship(world=w, team=team, kind=kind, name=kind, stats=CONFIG["drone"])
         sh.object.position.set(x, 0, 0)
         w.add_ship(sh)

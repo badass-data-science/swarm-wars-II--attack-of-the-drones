@@ -397,6 +397,7 @@ class Menus:
         """First screen: title, teaser, any key."""
 
         def body(cv: Canvas, x: float, y: float, w: float) -> float:
+            """Draw the splash body (teaser and prompt); return its height (px)."""
             h = wrap(cv, TEASER, x, y, w, css("#cfe9ff", 0.85), 14)
             cv.text(
                 "Press fire, Enter or click to begin", x + w / 2, y + h + 40, css("#7dffc4"), 18, "center"
@@ -413,7 +414,10 @@ class Menus:
         diff = CONFIG["difficulty"][s["difficulty"]]["label"]
 
         def cycle(key: str, values: list[Any]) -> Callable[[], None]:
+            """Return an action that steps setting `key` to its next value in `values` (wrapping round)."""
+
             def go() -> None:
+                """Step the setting, apply it and redraw the menu."""
                 s[key] = values[(values.index(s[key]) + 1) % len(values)] if s[key] in values else values[0]
                 a.apply_settings()
                 self.main(self.focus)
@@ -421,7 +425,10 @@ class Menus:
             return go
 
         def edit_seed() -> None:
+            """Ask for the next mission's seed (typed); an empty answer keeps the cursor."""
+
             def done(text: str) -> None:
+                """Set the next seed (if one was typed) and redraw."""
                 if text:
                     a.set_next_seed(int(text))
                 self.main(self.focus)
@@ -459,6 +466,7 @@ class Menus:
         items += [("Load replay file…", self.replays), ("Quit", a.quit)]
 
         def body(cv: Canvas, x: float, y: float, w: float) -> float:
+            """Draw the main menu body (input status, simulation version); return its height (px)."""
             h = wrap(cv, a.input.status, x, y, w, css("#cfe9ff", 0.6), 12)
             from ..research.version import sim_version
 
@@ -474,6 +482,7 @@ class Menus:
         """Show the fictional backstory."""
 
         def body(cv: Canvas, x: float, y: float, w: float) -> float:
+            """Draw the story; return its height (px)."""
             h = wrap(cv, TEASER, x, y, w, css("#ffc04d", 0.9), 13) + 10
             for t in STORY:
                 h += wrap(cv, t, x, y + h, w, css("#cfe9ff", 0.9), 13) + 10
@@ -516,6 +525,7 @@ class Menus:
         if g.scenario is not None and g.scenario.kind == "school":
 
             def skip() -> None:
+                """Skip the current Flight School lesson (a recorded action) and resume."""
                 g.act("skipLesson")
                 a.resume()
 
@@ -553,6 +563,7 @@ class Menus:
         head = f"{' · '.join(parts)} · {r.get('simVersion') or 'unversioned'}"
 
         def body(cv: Canvas, x: float, y: float, w: float) -> float:
+            """Draw the run's setup line and debrief; return its height (px)."""
             cv.text(head, x, y + 8, css("#79c9ff"), 12)
             avail = self.app.win.get_y_size() * 0.94 - 16 - (y + 22)
             return 22 + debrief.draw(cv, a, x, y + 22, w, avail)
@@ -624,6 +635,7 @@ class Menus:
         ]
 
         def body(cv: Canvas, x: float, y: float, w: float) -> float:
+            """Draw the spectated trial's options; return its height (px)."""
             o = a.spectate_opts or {}
             return (
                 wrap(
@@ -659,7 +671,10 @@ class Menus:
         names = list(PROTOCOLS)
 
         def edit_id() -> None:
+            """Ask for the participant ID (typed)."""
+
             def done(text: str) -> None:
+                """Store the typed ID and redraw."""
                 f["id"] = text.strip()
                 f["error"] = ""
                 self.study_start(0)
@@ -667,10 +682,12 @@ class Menus:
             self.edit(0, "Participant ID", done, digits=False, max_len=24, initial=f["id"])
 
         def protocol() -> None:
+            """Step to the next study protocol."""
             f["protocol"] = names[(names.index(f["protocol"]) + 1) % len(names)]
             self.study_start(1)
 
         def begin() -> None:
+            """Start the study session (a participant ID is required)."""
             if not f["id"]:
                 f["error"] = "Enter a participant ID."
                 self.study_start(0)
@@ -685,6 +702,7 @@ class Menus:
         ]
 
         def body(cv: Canvas, x: float, y: float, w: float) -> float:
+            """Draw the study start body (error, protocol description); return its height (px)."""
             h = 0.0
             if f["error"]:
                 h += wrap(cv, f["error"], x, y, w, css("#ffc04d"), 14) + 8
@@ -750,6 +768,7 @@ class Menus:
         protocol = st.protocol
 
         def body(cv: Canvas, x: float, y: float, w: float) -> float:
+            """Draw the trial briefing; return its height (px)."""
             h = wrap(cv, auto, x, y, w, css("#cfe9ff", 0.9), 14) + 10
             return h + wrap(
                 cv,
@@ -778,7 +797,10 @@ class Menus:
         pol = {p["id"]: p for p in SCREEN_POLICIES}
 
         def choose(pid: str) -> Callable[[], None]:
+            """Return an action that records policy choice pid and starts the trial."""
+
             def go() -> None:
+                """Record the choice and start the trial."""
                 st.choose_policy(pid)
                 a.start_study_trial()
 
@@ -798,6 +820,7 @@ class Menus:
         )
 
         def body(cv: Canvas, x: float, y: float, w: float) -> float:
+            """Draw the intel and policy briefing; return its height (px)."""
             dim = css("#cfe9ff", 0.6)
             h = wrap(cv, f"Intel: {c['intel']}", x, y, w, css("#ffc04d"), 14) + 8
             h += wrap(cv, auto, x, y + h, w, css("#cfe9ff", 0.9), 13) + 8
@@ -867,15 +890,20 @@ class Menus:
         sliders: dict[int, Slider] = {}
 
         def next_row() -> None:
+            """Move the focus to the next row."""
             self.focus = min(self.focus + 1, len(items) - 1)
 
         def setter(k: str) -> Callable[[float], None]:
+            """Return a setter that stores TLX subscale k's rating."""
+
             def put(v: float) -> None:
+                """Store the rating."""
                 vals[k] = int(v)
 
             return put
 
         def getter(k: str) -> Callable[[], float | None]:
+            """Return a getter for TLX subscale k's rating (None until rated)."""
             return lambda: vals[k]
 
         for sc in TLX_SCALES:
@@ -895,6 +923,7 @@ class Menus:
         item = DRONE_VALUE_ITEM
 
         def put_drone(v: float) -> None:
+            """Store the stated drone value."""
             answer["drone"] = int(v)
 
         # Recorded only if the participant moves it (no default answer).
@@ -912,7 +941,10 @@ class Menus:
         comment_row = len(items)
 
         def comment() -> None:
+            """Ask for an optional comment (typed)."""
+
             def done(text: str) -> None:
+                """Store the comment, show it in its row and move to the next row."""
                 answer["comment"] = text
                 rows = self.screen
                 if rows is not None:
@@ -924,6 +956,7 @@ class Menus:
         items.append(("Comments: — (optional)  (type…)", comment))
 
         def submit() -> None:
+            """Record the TLX ratings, comment and drone value, save the study and brief the next trial."""
             st.record_tlx(dict(vals), answer["comment"], answer["drone"])
             a.save_study()
             self.study_brief()
@@ -957,6 +990,7 @@ class Menus:
         a.download_study()
 
         def body(cv: Canvas, x: float, y: float, w: float) -> float:
+            """Draw the table of trials; return its height (px)."""
             cols = [
                 ("#", 0),
                 ("condition", 0.06),
@@ -999,6 +1033,7 @@ class Menus:
         files = sorted(a.replay_files(), key=lambda p: p.stat().st_mtime, reverse=True)[:10]
 
         def watch(p: Path) -> Callable[[], None]:
+            """Return an action that plays the recording at p."""
             return lambda: a.watch_replay(p)
 
         items: list[tuple[str, Callable[[], None]]] = [
@@ -1008,6 +1043,7 @@ class Menus:
         items.append(("Back", self.main))
 
         def body(cv: Canvas, x: float, y: float, w: float) -> float:
+            """Draw where recordings are found; return its height (px)."""
             return wrap(
                 cv,
                 "Newest first, from "
@@ -1031,7 +1067,10 @@ class Menus:
         s = a.settings
 
         def toggle(key: str) -> Callable[[], None]:
+            """Return an action that toggles boolean setting `key`."""
+
             def go() -> None:
+                """Toggle the setting, apply it and redraw."""
                 s[key] = not s[key]
                 a.apply_settings()
                 self._refresh_controls(back)
@@ -1039,6 +1078,7 @@ class Menus:
             return go
 
         def volume() -> None:
+            """Step the volume by 20%, wrapping from 100% to 0."""
             s["volume"] = round((round(s["volume"] / 0.2) + 1) % 6 * 0.2, 2)
             a.apply_settings()
             self._refresh_controls(back)
@@ -1053,6 +1093,7 @@ class Menus:
         ]
 
         def body(cv: Canvas, x: float, y: float, w: float) -> float:
+            """Draw the live input readout and controls reference; return its height (px)."""
             inp = a.input
             dim, main = css("#cfe9ff", 0.6), css("#7dffc4")
             h = wrap(cv, inp.status, x, y, w, dim, 12)
@@ -1110,11 +1151,15 @@ class Menus:
         items: list[tuple[str, Callable[[], None]]] = []
 
         def capture(group: str, action: str, label: str, how: str) -> Callable[[], None]:
+            """Return an action that waits for the control to bind to `action` (Esc cancels)."""
+
             def go() -> None:
+                """Show the capture prompt and wait for a press."""
                 f = self.focus
                 self.capture_status = f"{label}: {how}…  (Esc to cancel)"
 
                 def done(binding: Any) -> None:
+                    """Show the new binding (or that no controller is connected) and redraw."""
                     self.capture_status = (
                         f"{label} → {inp.binding_label(binding)}" if binding else "No controller connected."
                     )
@@ -1141,6 +1186,7 @@ class Menus:
         dz = (b["axes"].get("pitch") or {}).get("deadzone", 0.08)
 
         def deadzone() -> None:
+            """Step the stick deadzone (pitch and roll) by 4%, wrapping back to 4% after 20%."""
             nxt = round(dz + 0.04, 2) if dz < 0.19 else 0.04
             for k in ("pitch", "roll"):
                 if b["axes"].get(k):
@@ -1149,6 +1195,7 @@ class Menus:
             self.bindings(back, self.focus)
 
         def clear() -> None:
+            """Clear the binding of the row that had focus."""
             i = self.focus_before_clear
             if i < len(AXIS_ACTIONS):
                 inp.set_binding("axes", AXIS_ACTIONS[i][0], None)
@@ -1157,6 +1204,7 @@ class Menus:
             self.bindings(back, i)
 
         def reset() -> None:
+            """Reset this controller's bindings to the defaults."""
             inp.reset_bindings()
             self.capture_status = "Bindings reset to the defaults for this controller."
             self.bindings(back, self.focus)
@@ -1168,6 +1216,7 @@ class Menus:
         ]
 
         def body(cv: Canvas, x: float, y: float, w: float) -> float:
+            """Draw the bindings body (device status, help); return its height (px)."""
             dim = css("#cfe9ff", 0.6)
             h = wrap(cv, inp.status, x, y, w, dim, 12)
             if inp.device is None:

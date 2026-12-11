@@ -76,6 +76,7 @@ class TestIntervals(unittest.TestCase):
         seen: list[int] = []
 
         def crit(n: int) -> float:
+            """Return a fixed critical value, recording the n it was asked for."""
             seen.append(n)
             return 2.0
 

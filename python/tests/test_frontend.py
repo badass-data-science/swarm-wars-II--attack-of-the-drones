@@ -186,6 +186,7 @@ class TestControls(unittest.TestCase):
         from swarmwars.frontend.controls import DeviceInput, default_bindings, profile_key
 
         def device(dual: bool) -> SimpleNamespace:
+            """Return a fake device: the Dual Action's numbered buttons (dual) or an Xbox-style pad."""
             names = (
                 ["trigger"]
                 + [f"joystick{i}" for i in range(2, 13)]
@@ -300,6 +301,7 @@ class TestStudyScreens(unittest.TestCase):
         box: dict[str, float | None] = {"v": None}
 
         def put(v: float) -> None:
+            """Record the slider's value."""
             box["v"] = v
 
         s = Slider(lambda: box["v"], put, 0, 100, 5)

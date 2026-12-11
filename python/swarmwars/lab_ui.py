@@ -114,9 +114,11 @@ def paired_table(out: dict[str, Any]) -> pd.DataFrame:
     """
 
     def p(x: float) -> str:
+        """Format a p-value to 3 decimals, starred below 0.05."""
         return ("<0.001" if x < 0.001 else f"{x:.3f}") + (" *" if x < 0.05 else "")
 
     def f(dd: dict[str, Any]) -> str:
+        """Format a paired difference as "+mean [lo, hi]" (— when undefined)."""
         m = dd.get("mean")
         if m is None or m != m:
             return "—"
@@ -146,6 +148,7 @@ def trials_csv(lab: Lab) -> str:
     """
 
     def cell(t: dict[str, Any], c: str) -> str:
+        """Format a trial field as the browser's CSV join does (empty for None, true/false)."""
         v = t.get(c)
         if v is None:
             return ""  # undefined and null join as empty
@@ -183,6 +186,7 @@ def _watch_handler(query: str) -> Callable[[Any], None]:
     """Return a button click handler that opens the 3D front end on `query` (bound now, not at click time)."""
 
     def on_click(_button: Any) -> None:
+        """Spectate this trial in the 3D front end."""
         watch(query)
 
     return on_click
@@ -305,6 +309,7 @@ class LabUI:
         t0 = time.time()
 
         def progress(s: str) -> None:
+            """Update the progress bar from "i/n" in s and show s with the elapsed time."""
             m = re.search(r"(\d+)/(\d+)", s)
             if m:
                 self.progress.max, self.progress.value = int(m.group(2)), int(m.group(1))

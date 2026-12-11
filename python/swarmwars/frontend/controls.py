@@ -217,6 +217,7 @@ def default_bindings(dev: Any) -> dict[str, dict[str, Binding | None]]:
         }
 
     def ax(name: str, invert: bool, shape: dict[str, float]) -> Binding | None:
+        """Return an axis binding for the device's axis `name` (None if it has no such axis)."""
         i = _axis_index(dev, name)
         return None if i is None else {"axis": i, "invert": invert, **shape}
 

@@ -71,6 +71,10 @@ class Cues:
 
     # ------------------------------------------------------------------ world events
     def _on_laser_fired(self, e: dict[str, Any]) -> None:
+        """Play a laser shot: the player's alternate left and right; others fade with distance.
+
+        Shots more than 1.5 km away are silent.
+        """
         p = self.game.player
         if e["ship"] is p:
             self._laser_pan = -self._laser_pan
@@ -81,11 +85,13 @@ class Cues:
                 self.audio.laser(self._pan(e["ship"].position), 0.1 * min(1, 200 / (d + 1)), 0.7)
 
     def _on_bolt_hit(self, e: dict[str, Any]) -> None:
+        """Play a hit and shake the cockpit when a bolt hits the player (less when the shield takes it)."""
         if e["ship"] is self.game.player:
             self.audio.hit(e["shieldHit"])
             self.shake = min(1.0, self.shake + (0.25 if e["shieldHit"] else 0.5))
 
     def _on_ship_destroyed(self, e: dict[str, Any]) -> None:
+        """Play an explosion, louder and with shake when close; announce a lost drone on the radio."""
         p = self.game.player
         s = e["ship"]
         if p is None:
@@ -98,9 +104,11 @@ class Cues:
             self.voice.say(f"{s.name} is down.", key="droneLost", cooldown=3, priority=1, kind="radio")
 
     def _on_missile_fired(self, e: dict[str, Any]) -> None:
+        """Play the missile-launch sound."""
         self.audio.missile_launch()
 
     def _on_flak_burst(self, e: dict[str, Any]) -> None:
+        """Play a flak burst's thump, panned and fading with distance (silent beyond 900 m)."""
         p = self.game.player
         if p is not None:
             d = e["position"].distance_to(p.position)
@@ -108,27 +116,32 @@ class Cues:
                 self.audio.thump(min(0.25, 60 / (d + 40)), self._pan(e["position"]))
 
     def _on_missile_locked(self, e: dict[str, Any]) -> None:
+        """Play the lock tone; say "Lock" when the player locks on."""
         self.audio.blip(1300, 0.1, 0.1, "square")
         if e["ship"] is self.game.player:
             self.voice.say("Lock", cooldown=2, priority=1)
 
     def _on_ship_collided(self, e: dict[str, Any]) -> None:
+        """Shake the cockpit hard and play a hit when the player collides."""
         if e["ship"] is self.game.player:
             self.shake = 1.0
             self.audio.hit(False)
 
     def _on_locust_detonated(self, e: dict[str, Any]) -> None:
+        """Shake the cockpit and call "Impact!" when a locust detonates on the player."""
         if e["target"] is self.game.player:
             self.shake = min(1.0, self.shake + 0.6)
             self.voice.say("Impact!", key="impact", priority=2, cooldown=3)
 
     def _on_squad_proposal(self, e: dict[str, Any]) -> None:
+        """Announce an automation proposal on the radio (veto: it runs in five seconds unless overridden)."""
         words = PROPOSAL_WORDS.get(e["command"], e["command"])
         text = f"Wing will {words} in five." if e["mode"] == "veto" else f"Wing requests {words}."
         self.voice.say(text, key="proposal", priority=2, cooldown=1, kind="radio")
         self.audio.blip(990, 0.08, 0.1, "triangle")
 
     def _on_pilot_gloc(self, e: dict[str, Any]) -> None:
+        """Silence the voice while the player is unconscious (G-LOC)."""
         if e["ship"] is self.game.player:
             self.voice.cancel()
 

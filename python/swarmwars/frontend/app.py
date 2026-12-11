@@ -697,6 +697,7 @@ class SwarmWarsApp(ShowBase):
             scale: float = 0.045,
             wrap: float | None = None,
         ) -> OnscreenText:
+            """Return an empty HUD text node (Panda3D OnscreenText) at pos under parent."""
             return OnscreenText(
                 text="",
                 pos=pos,
@@ -1323,6 +1324,7 @@ def spectate_options(query: str) -> dict[str, Any]:
     q = dict(parse_qsl(query.lstrip("?"), keep_blank_values=True))
 
     def num(k: str, d: float) -> float:
+        """Return query option k as a number, or d when absent or empty."""
         return float(q[k]) if k in q and q[k] != "" else d
 
     sp: dict[str, Any] = {

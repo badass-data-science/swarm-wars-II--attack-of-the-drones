@@ -319,10 +319,12 @@ class Systems:
         a, b = Vec3(), Vec3()
 
         def loc(pos: Vec3) -> dict[str, float]:
+            """Return pos in the player's body frame as a dict."""
             p.to_local(a, pos)
             return {"x": a.x, "y": a.y, "z": a.z}
 
         def heading(s: Any) -> float:
+            """Return ship s's heading on the map (rad, 0 = the player's nose, clockwise)."""
             p.to_local(a, b.copy(s.position).add_scaled_vector(s.forward(Vec3()), 10))
             o = p.to_local(Vec3(), s.position)
             return atan2(a.x - o.x, -(a.z - o.z))
@@ -555,9 +557,11 @@ def draw_tac_map(cv: Canvas, cx: float, cy: float, radius: float, d: dict[str, A
     s = radius / d["range"]
 
     def to_map(o: dict[str, float]) -> tuple[float, float]:
+        """Return the map pixel of a player-relative position (x right, z behind is down)."""
         return cx + o["x"] * s, cy + o["z"] * s  # local +z is behind → down on the map
 
     def inside(px: float, py: float) -> bool:
+        """Return True if pixel (px, py) is on the map disc (8 px margin)."""
         return (px - cx) ** 2 + (py - cy) ** 2 <= (radius + 8) ** 2
 
     for f in (0.25, 0.5, 0.75, 1):

@@ -196,6 +196,7 @@ def draw(cv: Canvas, a: dict[str, Any], x: float, y: float, w: float, avail: flo
             cv.text(f"{tk}s", px0 + tk / max(1, t_end) * plot_w - 8, y + h - 8, css("#cfe9ff", 0.5), 10)
 
         def to_x(tt: Any) -> Any:
+            """Return the plot x pixel(s) for time(s) tt (s), the run's time scaled to the plot width."""
             return px0 + np.asarray(tt, dtype=float) / max(1e-6, t_end) * plot_w
 
         for vals, lo, hi, col in lines:

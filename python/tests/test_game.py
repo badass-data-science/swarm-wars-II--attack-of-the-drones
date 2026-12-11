@@ -41,6 +41,7 @@ def relative_ids(tel: dict[str, Any], pid: int) -> dict[str, Any]:
     """
 
     def fix(e: dict[str, Any]) -> dict[str, Any]:
+        """Return event e with its ship ids made relative to the player's id."""
         return {k: (v - pid if k in _ID_KEYS and isinstance(v, int) else v) for k, v in e.items()}
 
     meta = {k: v for k, v in tel["meta"].items() if k not in ("createdAt", "run")}
