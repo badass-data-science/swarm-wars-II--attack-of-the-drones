@@ -4,8 +4,12 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 
 ## 2026-12-11
 
+### Added
+- `scripts/reproduce.py`: rerun saved browser Swarm Lab batches in the Python lab and check that their trial rows and the findings reports built on them reproduce. It reads a batch's queue script (in a scratch copy, so the queue's other commands cannot touch the saved data), adds the settings that restore defaults changed since the batch was written, compares rows on the fields the saved rows carry and diffs the reports (python/README.md).
+
 ### Changed
 - Swarm Lab: the `splitNewAxis` and `splitNewContact` labels say that, with no split set, any value (0 included) also turns on the threat-aware split screen. Holding `splitNewAxis:0` to restore the pre-§37 default on a design without a split changes the design; restoring old defaults that way had made one S8 batch look as if it no longer reproduced.
+- Python lab: faster trials, with identical results. `Math.atan2` takes a float-only path for ordinary arguments (1.5–1.9 times faster per call; the bit-level path remains for zeros, infinities, NaN and extreme magnitudes), and the asteroid look-ahead every ship runs each tick checks only the asteroids in nearby cells of a fixed grid (about 2.5 times faster). Both match the previous code on millions of recorded and random calls.
 
 ### Fixed
 - Python port: `Math.atan2` now matches Chromium in every case. V8 takes it from LLVM libc, which is not correctly rounded for `atan2` (about one argument pair in a million is one unit in the last place off), while the port used correctly rounded math, so one Swarm Lab trial in 5,600 diverged (S10b, seed 47069, one drone kill). `jsmath.atan2` now repeats LLVM's algorithm operation for operation: no difference from Chromium in 3,000,000 argument pairs, and the reference trace pins down the hard cases. Rerunning all 70 S10b jobs in Python gave 69 byte-identical and the follow-up report unchanged; the 70th is now identical too.

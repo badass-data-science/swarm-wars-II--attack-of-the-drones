@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""Rerun saved browser Swarm Lab batches in the Python lab and check that their data and reports reproduce.
+
+The findings in docs/FINDINGS.md come from batches of browser lab runs, each listed in a queue script
+(.smoke/<dir>/queue*.sh, git-ignored) whose ``job FILE QUERY`` lines save per-trial rows to FILE. This script:
+
+  jobs QUEUE.sh...            list the queue's jobs (kind, file, query) as TSV, with the settings that
+                              restore the defaults in force when each file was written (--no-era: bare query)
+  run QUEUE.sh... --out OUT   rerun each lab job in the Python lab (resumable) and compare its rows with the
+                              saved file on the fields the saved rows carry (later versions add fields)
+  report DATA OUT CMD...      run analysis reports (CMD, DIR standing for the data directory) on the saved
+                              data and on a copy with the Python rows swapped in, and diff the two
+
+Game jobs (``gjob``) are listed but not rerun. Era settings: the data rows carry no simulation version, so the
+file's modification time picks the era (see ERAS); ``--era-time`` overrides it for files copied since.
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qsl
+
+REPO = Path(__file__).resolve().parent.parent
+
+# Defaults changed since the first batches: (commit time, what changed, the lab settings that restore it).
+# A batch written before the time gets the settings, unless its query already sets or sweeps the key.
+ERAS: list[tuple[int, str, dict[str, str]]] = [
+    (1796028745, "ce3536f opening hold 6 s, mode 1", {"openingHold": "0", "openingHoldMode": "0"}),
+    (
+        1796075706,
+        "3c98aa2 new-axis split 45°, 4 axes for threat/value rules, dead-time lead 230 m/s",
+        {"splitNewAxis": "0", "maxAxes": "3", "retaskLead": "0"},
+    ),
+    (1796079086, "f4e33cc swarm-trigger hysteresis 300 m", {"swarmExit": "0"}),
+]
+
+# Keys that turn the split screen on (Experiment.js SWEEPABLE). splitNewAxis is one of them, even at 0, so it
+# restores the old default only on a design that already has a split; without one the detector does nothing.
+_SPLIT_ON = re.compile(r"screenSplit[=:]1|splitRule|split[A-Z]\w*[=:]|droneValue|screenPolicy[=:][1-9]")
+
+# Shell definitions that replace the queue's job runners: print each job instead of running it. python3 (the
+# queues' choice steps, analysis/*.py) goes through scripts/analyze.sh, which has the scientific stack.
+_PRINTERS = (
+    'job() { printf "lab\\t%s\\t%s\\n" "$1" "$2"; }\n'
+    'gjob() { printf "game\\t%s\\t%s\\n" "$1" "$2"; }\n'
+    "waitfree() { :; }\n"
+    "wait() { :; }\n"
+    'python3() { local s=${1#analysis/}; shift; "$REPO/scripts/analyze.sh" "${s%.py}" "$@"; }\n'
+)
+
+
+def _queue_texts() -> list[Path]:
+    """Return the small text files under .smoke a queue may read: scripts, logs and choice files (no data)."""
+    pats = ("*.sh", "*.log", "*choice*.txt")
+    return [
+        f for pat in pats for f in (REPO / ".smoke").rglob(pat) if f.is_file() and f.stat().st_size < 1 << 18
+    ]
+
+
+def list_jobs(queue: Path) -> list[tuple[str, str, str]]:
+    """Return the queue's jobs as (kind "lab" or "game", data file relative to the repo, query).
+
+    The queue script runs with its job runners replaced by printers, in a scratch directory holding copies of
+    the small text files under .smoke (_queue_texts), so its other commands (cleanup loops, waits on another
+    queue's log, choice files written by an analysis step) cannot touch the saved data. An analysis step (a
+    later job list chosen from earlier results) still runs, through scripts/analyze.sh, which reads the repo's
+    data and only prints; the choice files it writes land in the scratch directory.
+    """
+    lines = []
+    for line in queue.read_text().splitlines():
+        if re.match(r"\s*(job|gjob|waitfree)\(\)\s*\{", line):
+            continue  # the queue's own runners; the printers take their place
+        if line.strip().startswith("cd "):
+            continue  # the queue changes to the repo root; this run stays in the scratch directory
+        lines.append(line)
+    script = _PRINTERS + "\n".join(lines) + "\n"
+    with tempfile.TemporaryDirectory() as tmp:
+        for f in _queue_texts():
+            dest = Path(tmp) / f.relative_to(REPO)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(f, dest)
+        env = {**os.environ, "REPO": str(REPO)}
+        r = subprocess.run(
+            ["bash", "-c", script], cwd=tmp, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True
+        )
+    if r.returncode:
+        print(f"warning: {queue} exited {r.returncode}: {r.stderr.strip()[-200:]}", file=sys.stderr)
+    return [tuple(row.split("\t", 2)) for row in r.stdout.splitlines() if row.count("\t") >= 2]  # type: ignore[misc]
+
+
+def era_query(query: str, written: float) -> str:
+    """Return query with the settings that restore the defaults in force at time written (Unix seconds)."""
+    add: dict[str, str] = {}
+    for when, _, keys in ERAS:
+        if written < when:
+            add.update(keys)
+    if not _SPLIT_ON.search(query):
+        add.pop("splitNewAxis", None)
+    params = dict(parse_qsl(query, keep_blank_values=True))
+    have = {kv.partition(":")[0] for kv in params.get("set", "").split(",") if kv}
+    extra = [f"{k}:{v}" for k, v in add.items() if k not in have and k != params.get("sweepParam", "")]
+    if not extra:
+        return query
+    if params.get("set"):
+        return "&".join(p + "," + ",".join(extra) if p.startswith("set=") else p for p in query.split("&"))
+    return query + "&set=" + ",".join(extra)
+
+
+def read_rows(path: Path) -> Any:
+    """Return the trial rows saved in path (the browser lab writes them HTML-escaped)."""
+    return json.loads(html.unescape(path.read_text()))
+
+
+def compare(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> tuple[str, list[str]]:
+    """Return (verdict, fields added since) comparing rows on the fields each saved row carries."""
+    added = sorted(set().union(*(set(b) - set(a) for a, b in zip(old, new))))
+    if len(old) != len(new):
+        return f"DIFFERS ({len(old)} vs {len(new)} rows)", added
+    bad = sum(1 for a, b in zip(old, new) if any(a.get(k) != b.get(k) for k in a))
+    if bad:
+        return f"DIFFERS ({bad}/{len(old)} rows)", added
+    return ("same bytes" if json.dumps(old) == json.dumps(new) else "same"), added
+
+
+def _jobs(queues: list[str], era: bool, era_time: float | None) -> list[tuple[str, str, str, str]]:
+    """Return (queue, kind, file, query) for every job of the queues, with era settings if era is true."""
+    rows = []
+    for q in queues:
+        for kind, f, query in list_jobs(Path(q)):
+            src = REPO / f
+            if era and kind == "lab":
+                written = era_time if era_time is not None else (src.stat().st_mtime if src.exists() else 0)
+                if written:
+                    query = era_query(query, written)
+            rows.append((q, kind, f, query))
+    return rows
+
+
+def cmd_jobs(args: argparse.Namespace) -> int:
+    """Print the queues' jobs as TSV (queue, kind, file, query)."""
+    for row in _jobs(args.queues, not args.no_era, args.era_time):
+        print("\t".join(row))
+    return 0
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    """Rerun the queues' lab jobs in the Python lab and print a verdict per job; return 1 if any differs."""
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    jobs = [j for j in _jobs(args.queues, not args.no_era, args.era_time) if j[1] == "lab"]
+    if args.first:
+        seen: set[str] = set()
+        jobs = [j for j in jobs if not (j[0] in seen or seen.add(j[0]))]  # type: ignore[func-returns-value]
+    failed = 0
+    for k, (_, _, f, query) in enumerate(jobs):
+        dest = out / f.replace("/", "_")
+        res = dest / "labtrials.json"
+        t0 = time.time()
+        if not res.exists():
+            lab = [str(REPO / "scripts/lab_py.sh"), "--quiet", "--out", str(dest), query]
+            r = subprocess.run(lab, cwd=REPO, capture_output=True, text=True)
+            if r.returncode:
+                print(f"[{k}] ERROR {f}: {r.stderr[-300:]}", flush=True)
+                failed += 1
+                continue
+        src = REPO / f
+        if not src.exists() or not src.stat().st_size:
+            verdict, added = "MISSING (no saved file)", list[str]()
+        else:
+            verdict, added = compare(read_rows(src), json.loads(res.read_text()))
+        failed += verdict.startswith("DIFFERS")
+        note = f"  (added since: {', '.join(added)})" if added else ""
+        print(f"[{k}] {verdict:<26} {time.time() - t0:5.0f} s  {f}{note}", flush=True)
+    print(f"{len(jobs) - failed} of {len(jobs)} jobs reproduce")
+    return 1 if failed else 0
+
+
+def cmd_report(args: argparse.Namespace) -> int:
+    """Run each report on the saved data and on the Python rows; print SAME or the diff; 1 if any differs."""
+    data = REPO / args.data
+    out = Path(args.out)
+    differ = 0
+    with tempfile.TemporaryDirectory(dir=REPO / ".smoke") as tmp:
+        copy = Path(tmp) / data.name
+        shutil.copytree(data, copy)
+        rel = os.path.relpath(data, REPO)
+        swapped = 0
+        for d in out.glob(rel.replace("/", "_") + "_*"):
+            name = d.name[len(rel.replace("/", "_")) + 1 :]
+            if (d / "labtrials.json").exists():
+                shutil.copy(d / "labtrials.json", copy / name)
+                swapped += 1
+        print(f"{swapped} files swapped in")
+        for c in args.cmds:
+            texts = []
+            for where in (rel, str(copy)):
+                argv = [str(REPO / "scripts/analyze.sh"), *c.replace("DIR", where).split()]
+                r = subprocess.run(argv, cwd=REPO, capture_output=True, text=True)
+                texts.append((r.stdout + r.stderr).replace(where, "DIR"))
+            if texts[0] == texts[1]:
+                print(f"SAME  {c} ({texts[0].count(chr(10))} lines)")
+            else:
+                differ += 1
+                print(f"DIFF  {c}")
+                a, b = texts[0].splitlines(), texts[1].splitlines()
+                for i, (x, y) in enumerate(zip(a, b)):
+                    if x != y:
+                        print(f"  line {i + 1}\n    saved:  {x}\n    python: {y}")
+                if len(a) != len(b):
+                    print(f"  {len(a)} vs {len(b)} lines")
+    return 1 if differ else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Parse the command line and run a subcommand."""
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("jobs", "run"):
+        p = sub.add_parser(name)
+        p.add_argument("queues", nargs="+", help="queue scripts (.smoke/<dir>/queue*.sh)")
+        p.add_argument("--no-era", action="store_true", help="the bare query, without era settings")
+        p.add_argument("--era-time", type=float, help="Unix time the data was written (default: file mtime)")
+        if name == "run":
+            p.add_argument("--out", required=True, help="directory for the Python lab's outputs")
+            p.add_argument("--first", action="store_true", help="only the first job of each queue")
+    p = sub.add_parser("report")
+    p.add_argument("data", help="the saved data directory, relative to the repo (e.g. .smoke/s8)")
+    p.add_argument("out", help="the run subcommand's --out directory")
+    p.add_argument("cmds", nargs="+", help='analysis commands, e.g. "followups_s8 all DIR"')
+    args = ap.parse_args(argv)
+    return {"jobs": cmd_jobs, "run": cmd_run, "report": cmd_report}[args.cmd](args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

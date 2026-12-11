@@ -75,6 +75,13 @@ a longer run (`--count 200`) checks the cases nobody picked by hand. Results car
 same simulation fingerprint (`research/version.py` computes it from the JavaScript sources and
 the Python CONFIG, whose `JSON.stringify` text matches the JavaScript's byte for byte).
 
+The findings themselves are checked by rerunning their saved browser batches in Python:
+`scripts/reproduce.py run .smoke/<dir>/queue.sh --out OUT` reruns each lab job of a batch's queue script and
+compares its trial rows with the saved file, and `scripts/reproduce.py report .smoke/<dir> OUT "<analysis> DIR"`
+runs a report on both and diffs them. Batches written before a default changed get the settings that restore
+it (the `ERAS` table in the script; the data rows carry no simulation version, so a file's modification time
+dates it). Restore `splitNewAxis:0` only where a split is set: on its own it turns the threat-aware split on.
+
 Everything the browser offers now has a Python counterpart, so the browser game can retire;
 the long-run aim is Python, built on the scientific stack, in place of every line of JavaScript.
 
@@ -284,6 +291,7 @@ scripts/trace.sh              # re-record the JavaScript trace after changing a 
 scripts/lab_py.sh "<query>"   # the Swarm Lab in Python
 scripts/lab_compare.sh "<q>"  # browser lab vs Python lab on a query: output must be identical
 scripts/lab_fuzz.py --count 200   # the same on random experiment designs (seeded; --only K reruns one)
+scripts/reproduce.py run Q --out D  # rerun a saved browser batch (queue script Q) in Python; compare rows
 scripts/lab_notebook.sh       # the Swarm Lab notebook in JupyterLab
 ```
 
