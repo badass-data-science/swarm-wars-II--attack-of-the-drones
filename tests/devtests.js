@@ -6,12 +6,12 @@ import { steerToward } from '../src/ai/steering.js';
 import { FighterAI } from '../src/ai/FighterAI.js';
 import { leadPoint } from '../src/combat/ballistics.js';
 import { emptyControls } from '../src/entities/Ship.js';
-import { PROTOCOLS } from '../src/research/Study.js';
+import { PROTOCOLS, SCREEN_POLICIES } from '../src/research/Study.js';
 import { stateHash } from '../src/research/Replay.js';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
 
-export function school(game, { maxPerLesson = 120 } = {}) {
+export function school(game, { maxPerLesson = 120, log = null } = {}) {
   game.startGame({ scenario: 'school' });
   const sc = game.scenario, inp = game.input, ax = inp.axes, dn = inp.down;
   const res = [];
@@ -53,7 +53,14 @@ export function school(game, { maxPerLesson = 120 } = {}) {
         }
         case 'Missiles': {
           const tg = sc.data.target;
-          if (tg && tg.alive) { steer(tg.position, 3); if (game.targeting.target !== tg) game.targeting.setTarget(tg); dn.missile = game.targeting.locked; }
+          if (tg && tg.alive) {
+            steer(tg.position, 3);
+            if (game.targeting.target !== tg) {
+              game.targeting.setTarget(tg);
+              if (log) log.targets.push([game.world.tick, tg.id - game.player.id]);
+            }
+            dn.missile = game.targeting.locked;
+          }
           dn.throttleDown = p.controls.throttle > 0.4;
           break;
         }
@@ -73,6 +80,7 @@ export function school(game, { maxPerLesson = 120 } = {}) {
           if (!data.peak) { dn.throttleUp = true; if (p.controls.throttle > 0.95) ax.pitch = 1; if (p.pilot.strain > 0.5) data.peak = 1; }
           break;
       }
+      if (log) logInput(game, log);
       game.simStep(1 / 60);
       t += 1 / 60;
       if (sc.doneTimer >= 0 && !done) { done = true; res.push({ lesson: title, ok: true, t: +t.toFixed(1) }); }
@@ -528,6 +536,20 @@ export function gameOpening(game) {
  * with wing orders removed or every order held 5 s), with the telemetry of the unchanged replay (snapshots at
  * 1 Hz). Python replays the recordings and must reproduce every number.
  */
+/** Held actions logged by logInput, in bit order. */
+const INPUT_KEYS = ['fire', 'missile', 'boost', 'throttleUp', 'throttleDown', 'throttleCut'];
+
+/**
+ * Append this tick's raw pilot input to log.inputs: [pitch, yaw, roll, throttle axis (or null), throttle rate,
+ * throttle moved (0/1), held actions as a bit mask over INPUT_KEYS]. Python feeds the same input through its live
+ * PlayerController (python/tests/test_game.py) and must record the same controls.
+ */
+function logInput(game, log) {
+  const i = game.input, ax = i.axes;
+  log.inputs.push([ax.pitch, ax.yaw, ax.roll, ax.throttle, ax.throttleRate, i.throttleMoved ? 1 : 0,
+    INPUT_KEYS.reduce((m, k, j) => m | (i.down[k] ? 1 << j : 0), 0)]);
+}
+
 export function goldenRuns(game) {
   const RUNS = [
     { name: 'normal-adaptive-8', difficulty: 'normal', wing: 8, skill: 0.7, variants: true,
@@ -547,15 +569,22 @@ export function goldenRuns(game) {
     { name: 'consent-contested-8', difficulty: 'normal', wing: 8, skill: 0.5,
       overrides: { seed: 91005, autonomy: 'consent', comms: 'contested', timeLimit: 100, firstWave: 2 },
       actions: [[900, 'squadDefend'], [1300, 'squadDefend'], [2000, 'squadAttack'], [2600, 'squadDefend'], [3200, 'squadFormUp']] },
+    // Every throttle input: a throttle lever (moved and resting), a throttle-rate axis, throttle cut, the boost
+    // button and throttle-up held at 100% (the afterburner); fuel runs out and regenerates.
+    { name: 'input-exercise', difficulty: 'normal', wing: 2, inputs: true,
+      overrides: { seed: 91006, autonomy: 'manual', comms: 'ideal', timeLimit: 70 },
+      actions: [[300, 'targetNearest'], [2400, 'targetNext']] },
   ];
   const ax = game.input.axes, dn = game.input.down;
   const clear = () => { ax.pitch = ax.yaw = ax.roll = 0; for (const k of Object.keys(dn)) dn[k] = false; };
+  const resetThrottleAxes = () => { ax.throttle = null; ax.throttleRate = 0; game.input.throttleMoved = false; };
   const out = [];
   for (const R of RUNS) {
+    const log = { inputs: [], targets: [] };
     game.setDifficulty(R.difficulty);
     game.startGame({ scenario: 'combat', wing: R.wing, overrides: { difficulty: R.difficulty, ...R.overrides } });
     const w = game.world, rec = game.recording;
-    const ai = R.wiggle ? null : new FighterAI({ world: w, skill: R.skill, rngKey: 'goldenPilot' });
+    const ai = R.wiggle || R.inputs ? null : new FighterAI({ world: w, skill: R.skill, rngKey: 'goldenPilot' });
     let n = 0;
     while (rec.endTick === null && n++ < 200 * 60) {
       const i = w.tick;
@@ -565,6 +594,19 @@ export function goldenRuns(game) {
         ax.pitch = c.pitch; ax.yaw = c.yaw; ax.roll = c.roll; dn.fire = c.firePrimary; dn.boost = c.boost;
         const th = game.playerController.throttle;
         dn.throttleUp = c.throttle > th + 0.02; dn.throttleDown = c.throttle < th - 0.02;
+      } else if (R.inputs) {
+        ax.pitch = Math.sin(i / 53) * 0.5; ax.roll = Math.cos(i / 71) * 0.4; ax.yaw = Math.sin(i / 97) * 0.2;
+        dn.fire = (i % 150) < 40;
+        if (i < 900) {                       // a throttle lever: swept, then left at rest (not moved)
+          ax.throttle = 0.5 + 0.45 * Math.sin(i / 90); game.input.throttleMoved = (i % 60) < 45;
+        } else if (i < 1500) {               // a throttle-rate axis, both ways
+          resetThrottleAxes(); ax.throttleRate = Math.sin(i / 40);
+        } else if (i < 2700) {               // buttons: cut, boost, then throttle-up held at 100% (afterburner)
+          resetThrottleAxes();
+          dn.throttleCut = (i % 400) < 3; dn.boost = i >= 1700 && i < 1900; dn.throttleUp = i >= 2000 && i < 2500;
+        } else {
+          dn.throttleDown = (i % 300) < 60;
+        }
       } else {
         ax.pitch = Math.sin(i / 47) * 0.8; ax.roll = Math.sin(i / 83) * 0.6; ax.yaw = Math.cos(i / 61) * 0.3;
         dn.fire = (i % 120) < 50; dn.throttleUp = (i % 400) < 100;
@@ -572,18 +614,21 @@ export function goldenRuns(game) {
       dn.missile = i % 240 === 120;
       if (i % 300 === 0 && !game.targeting.target) game._act('targetNearest');
       for (const [tick, a] of R.actions) if (tick === i) game._act(a);
+      logInput(game, log);
       game.simStep(1 / 60);
     }
     clear();
-    out.push(goldenRecord(game, R.name, R.variants));
+    resetThrottleAxes();
+    out.push({ ...goldenRecord(game, R.name, R.variants), input: { difficulty: R.difficulty, ...log } });
   }
   // Flight School: the autopilot student's whole course, then a run that flies out of the training area at full
   // throttle and skips to the ring course, which is then laid out back toward the area (FlightSchool._courseFrame).
-  const lessons = school(game);
-  out.push({ ...goldenRecord(game, 'school-student', false), lessonsPassed: lessons.map((l) => l.ok) });
+  const studentLog = { inputs: [], targets: [] };
+  const lessons = school(game, { log: studentLog });
+  out.push({ ...goldenRecord(game, 'school-student', false), lessonsPassed: lessons.map((l) => l.ok), input: studentLog });
   game.startGame({ scenario: 'school' });
   {
-    const sc = game.scenario, c = emptyControls();
+    const sc = game.scenario, c = emptyControls(), log = { inputs: [], targets: [] };
     let turned = null;
     for (let i = 0; i < 60 * 70; i++) {
       clear();
@@ -593,14 +638,126 @@ export function goldenRuns(game) {
         dn.throttleDown = game.player.controls.throttle > 0.5; dn.throttleUp = game.player.controls.throttle < 0.45;
       }
       if (i >= 60 * 16 && i < 60 * 16 + 4) game._act('skipLesson');
+      logInput(game, log);
       game.simStep(1 / 60);
       if (i === 60 * 16 + 4) turned = { lesson: sc.lesson.title, courseTurned: !!sc.data.courseTurned };
     }
     clear();
-    out.push({ ...goldenRecord(game, 'school-turned-course', false), turned, gatesPassed: sc.lessonIndex > 4 ? 6 : sc.data.gi });
+    out.push({ ...goldenRecord(game, 'school-turned-course', false), turned, gatesPassed: sc.lessonIndex > 4 ? 6 : sc.data.gi, input: log });
   }
+  const studies = goldenStudies(game);
+  const replays = goldenBranch(game);
   game.mode = 'menu';
-  return { runs: out, simVersion: game.run && game.run.simVersion };
+  return { runs: out, studies, replays, simVersion: game.run && game.run.simVersion };
+}
+
+/**
+ * Seeds, fly again and branching from a replay, for the Python port: a fresh mission from a chosen seed flown with
+ * scripted input, the same mission flown again (flyAgain) with the same input, the next fresh mission's seed, then
+ * a replay of the first flight branched at tick 900 and flown on live. Returns the pilot's input and every
+ * recording (closed as watchReplay closes them), which Python reproduces (python/tests/test_game.py).
+ */
+function goldenBranch(game) {
+  const ax = game.input.axes, dn = game.input.down;
+  const clear = () => { ax.pitch = ax.yaw = ax.roll = 0; for (const k of Object.keys(dn)) dn[k] = false; };
+  const close = (rec) => {
+    if (rec.endTick === null) { rec.endTick = game.world.tick; rec.endHash = stateHash(game.world); }
+    return JSON.parse(JSON.stringify(rec));
+  };
+  const fly = (ticks, script, actions) => {
+    const log = { inputs: [], targets: [] };
+    for (let i = 0; i < ticks; i++) {
+      clear();
+      script(i);
+      if (actions[i]) game._act(actions[i]);
+      logInput(game, log);
+      game.simStep(1 / 60);
+    }
+    clear();
+    return log.inputs;
+  };
+  const stick = (i) => { ax.pitch = Math.sin(i / 50) * 0.6; ax.roll = Math.cos(i / 80) * 0.4; dn.fire = i % 70 < 30; dn.throttleUp = i % 500 < 90; };
+  game.setDifficulty('normal');
+  game.settings.wing = 4;
+  game.setNextSeed(424242);
+  game.startGame({ scenario: 'combat' });
+  const first = fly(1500, stick, { 200: 'squadAttack', 700: 'targetNearest' });
+  const firstRec = close(game.recording);
+  game.flyAgain();
+  const again = fly(1500, stick, { 200: 'squadAttack', 700: 'targetNearest' });
+  const againRec = close(game.recording);
+  game.startGame({ scenario: 'combat' });
+  const nextSeed = game.run.seed;
+  game.watchReplay(JSON.parse(JSON.stringify(firstRec)));
+  while (game.world.tick < 900) game._replayFrame(1 / 60);
+  const branched = game.branchFromReplay();
+  const branch = fly(800, (i) => { ax.pitch = -0.6; ax.roll = 0.3; dn.boost = i > 400 && i < 500; }, { 100: 'squadRecall', 300: 'toggleAssist' });
+  const branchRec = close(game.recording);
+  game.watchReplay(JSON.parse(JSON.stringify(branchRec)));
+  let g = 0;
+  while (game.mode === 'replay' && g++ < 100000) game._replayFrame(1);
+  return { first, firstRec, again, againRec, nextSeed, branched, branch, branchRec, branchVerified: game.replayVerified };
+}
+
+/**
+ * Study sessions for the Python port: each protocol, shortened to 40 s trials, run for a few trials by an AI pilot
+ * through the input layer, with wing orders (and policy presses in the switch protocol), operator policy choices
+ * and NASA-TLX ratings. Returns each session's bundle and the pilot's input per trial (logInput); Python runs the
+ * same sessions live (python/tests/test_game.py) and must produce the same bundle. A trial in which the pilot dies
+ * is ended on that tick (endRun), as Python does: the game's wall-clock aftermath is not part of the comparison.
+ */
+function goldenStudies(game) {
+  const SESSIONS = [
+    { protocol: 'autonomy-x-comms-2x2', participant: '7', trials: 4, actions: [[300, 'squadDefend'], [900, 'squadAttack']] },
+    { protocol: 'loa-4level', participant: 'P12', trials: 4, actions: [[600, 'squadDefend'], [1200, 'squadDefend'], [1800, 'squadFormUp']] },
+    { protocol: 'revealed-drone-value', participant: '3', trials: 3, actions: [], set: { trialSeconds: 150 } },
+    { protocol: 'revealed-drone-value-switch', participant: '6', trials: 3, actions: [[600, 'cyclePolicy'], [1500, 'cyclePolicy']] },
+    // Hands off on Ace: the pilot is destroyed, which ends the trial.
+    { protocol: 'autonomy-x-comms-2x2', participant: '8', trials: 2, actions: [], idle: true, set: { difficulty: 'ace', trialSeconds: 150, wing: 0, firstWave: 5 } },
+  ];
+  const ax = game.input.axes, dn = game.input.down;
+  const clear = () => { ax.pitch = ax.yaw = ax.roll = 0; for (const k of Object.keys(dn)) dn[k] = false; };
+  const out = [];
+  for (const S of SESSIONS) {
+    const protocol = { ...PROTOCOLS[S.protocol], trialSeconds: 40, ...S.set };
+    game.startStudy(S.participant, protocol);
+    const st = game.study;
+    st.download = () => {};
+    const inputs = [], choices = [];
+    for (let k = 0; k < S.trials && !st.done; k++) {
+      if (protocol.choosePolicy) {
+        const pick = SCREEN_POLICIES[k % SCREEN_POLICIES.length].id;
+        st.choosePolicy(pick);
+        choices.push(pick);
+      }
+      game.startStudyTrial();
+      const w = game.world, log = { inputs: [], targets: [] };
+      const ai = S.idle ? null : new FighterAI({ world: w, skill: 0.6, rngKey: 'goldenPilot' });
+      let n = 0;
+      while (game.mode === 'playing' && n++ < 200 * 60) {
+        const i = w.tick;
+        clear();
+        if (!S.idle) {
+          const c = ai.update(game.player, 1 / 60);
+          ax.pitch = c.pitch; ax.yaw = c.yaw; ax.roll = c.roll; dn.fire = c.firePrimary; dn.boost = c.boost;
+          const th = game.playerController.throttle;
+          dn.throttleUp = c.throttle > th + 0.02; dn.throttleDown = c.throttle < th - 0.02;
+          dn.missile = i % 240 === 120;
+          if (i % 300 === 0 && !game.targeting.target) game._act('targetNearest');
+        }
+        for (const [tick, a] of S.actions) if (tick === i) game._act(a);
+        logInput(game, log);
+        game.simStep(1 / 60);
+      }
+      clear();
+      if (game.mode === 'dead' && !game._runEnded) game.endRun('destroyed');
+      inputs.push(log.inputs);
+      st.recordTLX({ mental: 40 + k, physical: 20, temporal: 55, performance: 30 + 5 * k, effort: 50, frustration: 25 }, `trial ${k}`, 10 + k);
+    }
+    out.push({ ...S, protocol: protocol, choices, inputs, bundle: JSON.parse(JSON.stringify(st.bundle())) });
+    game.study = null;
+  }
+  return out;
 }
 
 /**

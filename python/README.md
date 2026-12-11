@@ -47,18 +47,31 @@ reference until the port is complete and validated.
   models), plus an open-loop replay and counterfactual branches: the full `result()` JSON is
   byte-identical.
 
-- seven runs flown in the real game (`scripts/golden_runs.sh`, the `goldenRuns` devtest): an AI pilot
+- eight runs flown in the real game (`scripts/golden_runs.sh`, the `goldenRuns` devtest): an AI pilot
   or a scripted stick through the input layer, scripted pilot actions, every difficulty preset, 0–12 drones,
   every automation level, degraded and contested comms, staggered multi-axis swarms, end-after-wave, screen
   policies with mid-fight switching, the time limit and the pilot's death; and Flight School twice: the
   autopilot student's whole course (all ten lessons passed) and a run that leaves the training area, so the
   ring course is laid out back toward it, then flies all six gates. Python replays each recording
   (unchanged, without wing orders, every order held 5 s) and matches the end-state hash, every run-result
-  field and every telemetry snapshot and event.
+  field and every telemetry snapshot and event. The browser also logs the pilot's raw input on every tick
+  (stick, throttle lever and throttle-rate axis, held buttons; one run exercises every throttle input, the
+  boost button and the held-throttle afterburner), and Python flies each run again live from that input
+  through its own `PlayerController`, producing the browser's recording control for control.
+
+- five study sessions run in the real game (the same devtest): every protocol (autonomy × comms, the four
+  levels of automation, revealed drone value, with and without mid-fight policy switching), flown by an AI
+  pilot with wing orders, policy choices and NASA-TLX ratings, with trials ended by the time limit, by clearing
+  the engagement and by the pilot's death. Python runs each session live from the logged input and produces the
+  browser's study bundle (condition order, trial settings, results, ratings and every trial's recording),
+  apart from wall-clock timestamps.
 
 The lab runner itself is checked against the browser: `scripts/lab_compare.sh "<query>"` runs a
 query in both and requires identical `labresult`, `labpaired` and `labtrials` JSON and printed
-summary (all four special modes checked; `scripts/check.sh` runs one query). Results carry the
+summary (all four special modes checked; `scripts/check.sh` runs one query). `scripts/lab_fuzz.py` draws
+random experiment designs (drone counts, orders, comms, a sweep and fixed settings over every `SWEEPABLE` key,
+from seeded draws) and runs each through `scripts/lab_compare.sh`; `scripts/check.sh` runs three of them, and
+a longer run (`--count 200`) checks the cases nobody picked by hand. Results carry the
 same simulation fingerprint (`research/version.py` computes it from the JavaScript sources and
 the Python CONFIG, whose `JSON.stringify` text matches the JavaScript's byte for byte).
 
@@ -267,6 +280,7 @@ scripts/test_py.sh            # unit tests + equivalence with the committed trac
 scripts/trace.sh              # re-record the JavaScript trace after changing a ported module
 scripts/lab_py.sh "<query>"   # the Swarm Lab in Python
 scripts/lab_compare.sh "<q>"  # browser lab vs Python lab on a query: output must be identical
+scripts/lab_fuzz.py --count 200   # the same on random experiment designs (seeded; --only K reruns one)
 scripts/lab_notebook.sh       # the Swarm Lab notebook in JupyterLab
 ```
 

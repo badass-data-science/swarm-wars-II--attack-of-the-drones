@@ -87,8 +87,8 @@ class Game:
         """Create a game with no run started.
 
         seed: the first fresh mission's seed (None: from the clock). inp: the pilot's input (None: a
-        ScriptedInput). difficulty: 'easy', 'normal' or 'hard'. settings: wing size, autonomy, comms and other
-        run options over the defaults.
+        ScriptedInput). difficulty: 'trainee', 'normal' or 'ace'. settings: wing size, autonomy, comms and
+        other run options over the defaults.
         """
         self.settings: dict[str, Any] = {
             "wing": 0,
