@@ -30,23 +30,37 @@ class Recording:
     @staticmethod
     def from_json(o: dict[str, Any]) -> Recording:
         """Return a recording from its JSON object (the JavaScript file format)."""
-        r = Recording(o['header'])
-        r.version = o.get('version', REPLAY_VERSION)
-        r.controls = o.get('controls', [])
-        r.actions = o.get('actions', [])
-        r.end_tick = o.get('endTick')
-        r.end_hash = o.get('endHash')
+        r = Recording(o["header"])
+        r.version = o.get("version", REPLAY_VERSION)
+        r.controls = o.get("controls", [])
+        r.actions = o.get("actions", [])
+        r.end_tick = o.get("endTick")
+        r.end_hash = o.get("endHash")
         return r
 
     def to_json(self) -> dict[str, Any]:
         """Return the recording as the JavaScript file format (JSON.stringify(recording))."""
-        return {'version': self.version, 'header': self.header, 'controls': self.controls, 'actions': self.actions,
-                'endTick': self.end_tick, 'endHash': self.end_hash}
+        return {
+            "version": self.version,
+            "header": self.header,
+            "controls": self.controls,
+            "actions": self.actions,
+            "endTick": self.end_tick,
+            "endHash": self.end_hash,
+        }
 
 
 def controls_row(c: Controls) -> list[float]:
     """Return a controls struct as a recording row."""
-    return [c.pitch, c.yaw, c.roll, c.throttle, 1 if c.boost else 0, 1 if c.fire_primary else 0, 1 if c.fire_secondary else 0]
+    return [
+        c.pitch,
+        c.yaw,
+        c.roll,
+        c.throttle,
+        1 if c.boost else 0,
+        1 if c.fire_primary else 0,
+        1 if c.fire_secondary else 0,
+    ]
 
 
 class ReplayController:
@@ -110,24 +124,29 @@ class RecordingController:
 
 def state_hash(world: Any) -> str:
     """Return the FNV-1a hash (8 hex digits) of the state that matters for determinism."""
-    s = f'{world.tick}|{world.rng.state}|'
+    s = f"{world.tick}|{world.rng.state}|"
     for sh in world.ships:
         p, q = sh.position, sh.quaternion
-        s += (f'{sh.kind}:{1 if sh.alive else 0}:{to_fixed(p.x, 6)},{to_fixed(p.y, 6)},{to_fixed(p.z, 6)},'
-              f'{to_fixed(q.w, 6)},{to_fixed(sh.hull, 4)};')
-    return format(fnv1a(s), '08x')
+        s += (
+            f"{sh.kind}:{1 if sh.alive else 0}:{to_fixed(p.x, 6)},{to_fixed(p.y, 6)},{to_fixed(p.z, 6)},"
+            f"{to_fixed(q.w, 6)},{to_fixed(sh.hull, 4)};"
+        )
+    return format(fnv1a(s), "08x")
 
 
-def control_activity(controls: list[list[float]], hz: int = 60, thresh: float = 0.1) -> dict[str, float] | None:
+def control_activity(
+    controls: list[list[float]], hz: int = 60, thresh: float = 0.1
+) -> dict[str, float] | None:
     """Return manual-control workload from recorded inputs: RMS deflection and reversals per minute per axis,
-    and the fraction of ticks with any stick deflection > 0.05 (None for fewer than 2 ticks)."""
+    and the fraction of ticks with any stick deflection > 0.05 (None for fewer than 2 ticks).
+    """
     n = len(controls)
     if n < 2:
         return None
-    out: dict[str, float] = {'minutes': float(to_fixed(n / hz / 60, 3))}
+    out: dict[str, float] = {"minutes": float(to_fixed(n / hz / 60, 3))}
     active = sum(1 for c in controls if abs(c[0]) > 0.05 or abs(c[1]) > 0.05 or abs(c[2]) > 0.05)
-    out['activity'] = float(to_fixed(active / n, 3))
-    for name, k in (('pitch', 0), ('yaw', 1), ('roll', 2)):
+    out["activity"] = float(to_fixed(active / n, 3))
+    for name, k in (("pitch", 0), ("yaw", 1), ("roll", 2)):
         sq = 0.0
         rev = 0
         d = 0
@@ -150,6 +169,6 @@ def control_activity(controls: list[list[float]], hz: int = 60, thresh: float = 
                     ext = v
                 elif v - ext > thresh:
                     rev, d, ext = rev + 1, 1, v
-        out[f'{name}Rms'] = float(to_fixed(math.sqrt(sq / n), 3))
-        out[f'{name}RevPerMin'] = float(to_fixed(rev / (n / hz / 60), 2))
+        out[f"{name}Rms"] = float(to_fixed(math.sqrt(sq / n), 3))
+        out[f"{name}RevPerMin"] = float(to_fixed(rev / (n / hz / 60), 2))
     return out

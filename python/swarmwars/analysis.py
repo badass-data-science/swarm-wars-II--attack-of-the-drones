@@ -20,7 +20,8 @@ paired by seed.
 
 from __future__ import annotations
 
-from typing import Any, Iterable, Sequence
+from collections.abc import Iterable, Sequence
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -29,54 +30,55 @@ from scipy import stats
 from .core.jsnum import js_str
 
 # Result fields that are per-event lists; they get their own frames instead of columns.
-_LISTS = ('overrideLog', 'leaderControls', 'decisions', 'raiderDeaths')
+_LISTS = ("overrideLog", "leaderControls", "decisions", "raiderDeaths")
 
 
-def cell_name(drones: int, order: str, comms: str, sweep: Any = None, sweep_param: str = '') -> str:
+def cell_name(drones: int, order: str, comms: str, sweep: Any = None, sweep_param: str = "") -> str:
     """Return a condition's name as the lab prints it ("8 drones autoScreen/ideal screenRange=300")."""
-    s = f'{drones} drones'
+    s = f"{drones} drones"
     if drones:
-        s += f' {order}/{comms}'
+        s += f" {order}/{comms}"
     if sweep is not None and not (isinstance(sweep, float) and np.isnan(sweep)):
         s += f' {sweep_param or "sweep"}={js_str(sweep)}'
     return s
 
 
-def trials_frame(trials: Iterable[dict[str, Any]], sweep_param: str = '') -> pd.DataFrame:
+def trials_frame(trials: Iterable[dict[str, Any]], sweep_param: str = "") -> pd.DataFrame:
     """Return one row per trial: scalar result fields as columns, nested ones flattened (shots_blue, wing_*,
     orderTime_*, ooda_*, diag_dmgRaider), wing order parameters as means over the 1 Hz samples, outcome flags
     (win, loss, survived), and `cell` naming the condition. Per-event lists are left out (see the *_frame
-    functions); `nGroups` counts locust groups."""
+    functions); `nGroups` counts locust groups.
+    """
     rows = []
     for t in trials:
         r: dict[str, Any] = {}
         for k, v in t.items():
             if k in _LISTS:
                 continue
-            if k == 'diag':
-                r['diag_dmgRaider'] = v['dmgRaider']
-                r['diag_dmgOther'] = v['dmgOther']
-                r['nGroups'] = len(v['groups'])
-            elif k == 'wing':
-                n = v['samples']
-                r['wing_samples'] = n
-                for q in ('polarization', 'milling', 'dispersion', 'nnd', 'alive'):
-                    r[f'wing_{q}'] = v[q] / n if n else np.nan
+            if k == "diag":
+                r["diag_dmgRaider"] = v["dmgRaider"]
+                r["diag_dmgOther"] = v["dmgOther"]
+                r["nGroups"] = len(v["groups"])
+            elif k == "wing":
+                n = v["samples"]
+                r["wing_samples"] = n
+                for q in ("polarization", "milling", "dispersion", "nnd", "alive"):
+                    r[f"wing_{q}"] = v[q] / n if n else np.nan
             elif isinstance(v, dict):
                 for kk, vv in v.items():
-                    r[f'{k}_{kk}'] = vv
+                    r[f"{k}_{kk}"] = vv
             else:
                 r[k] = v
-        drones = t.get('cellDrones', t['drones'])
-        r['cellDrones'] = drones
-        r['cell'] = cell_name(drones, t['order'], t['comms'], t.get('sweep'), sweep_param)
-        r['win'] = t['outcome'] == 'win'
-        r['loss'] = t['outcome'] == 'loss'
-        r['survived'] = t['outcome'] != 'loss'
+        drones = t.get("cellDrones", t["drones"])
+        r["cellDrones"] = drones
+        r["cell"] = cell_name(drones, t["order"], t["comms"], t.get("sweep"), sweep_param)
+        r["win"] = t["outcome"] == "win"
+        r["loss"] = t["outcome"] == "loss"
+        r["survived"] = t["outcome"] != "loss"
         rows.append(r)
     df = pd.DataFrame(rows)
-    if 'cell' in df:
-        df['cell'] = pd.Categorical(df['cell'], categories=list(dict.fromkeys(df['cell'])), ordered=True)
+    if "cell" in df:
+        df["cell"] = pd.Categorical(df["cell"], categories=list(dict.fromkeys(df["cell"])), ordered=True)
     return df
 
 
@@ -84,76 +86,89 @@ def _events(trials: Iterable[dict[str, Any]], key: str) -> pd.DataFrame:
     """Return the per-event list `key` of every trial in long format, with the trial's seed and cell."""
     rows = []
     for t in trials:
-        cell = cell_name(t.get('cellDrones', t['drones']), t['order'], t['comms'], t.get('sweep'))
+        cell = cell_name(t.get("cellDrones", t["drones"]), t["order"], t["comms"], t.get("sweep"))
         for i, e in enumerate(t.get(key) or []):
-            rows.append({'seed': t['seed'], 'cell': cell, 'i': i, **e})
+            rows.append({"seed": t["seed"], "cell": cell, "i": i, **e})
     return pd.DataFrame(rows)
 
 
 def groups_frame(trials: Iterable[dict[str, Any]]) -> pd.DataFrame:
     """Return the per-locust-group diagnostics (one row per trial and group k): size, spawn/seen/cover/arrival
     times, cover (mean screening drones on the group's bearing while inbound), damage, hits and how its locusts
-    died."""
+    died.
+    """
     rows = []
     for t in trials:
-        cell = cell_name(t.get('cellDrones', t['drones']), t['order'], t['comms'], t.get('sweep'))
-        for k, g in enumerate(t['diag']['groups']):
-            row = {'seed': t['seed'], 'cell': cell, 'k': k, **g}
-            row['cover'] = g['coverSum'] / g['coverN'] if g['coverN'] else np.nan
+        cell = cell_name(t.get("cellDrones", t["drones"]), t["order"], t["comms"], t.get("sweep"))
+        for k, g in enumerate(t["diag"]["groups"]):
+            row = {"seed": t["seed"], "cell": cell, "k": k, **g}
+            row["cover"] = g["coverSum"] / g["coverN"] if g["coverN"] else np.nan
             rows.append(row)
     return pd.DataFrame(rows)
 
 
 def decisions_frame(trials: Iterable[dict[str, Any]]) -> pd.DataFrame:
     """Return every automation decision (t, from, to) of every trial."""
-    return _events(trials, 'decisions')
+    return _events(trials, "decisions")
 
 
 def raider_deaths_frame(trials: Iterable[dict[str, Any]]) -> pd.DataFrame:
     """Return where and when raiders died (t, distance d from the leader, killed by a drone)."""
-    return _events(trials, 'raiderDeaths')
+    return _events(trials, "raiderDeaths")
 
 
 def overrides_frame(trials: Iterable[dict[str, Any]]) -> pd.DataFrame:
     """Return every operator override (simulated operators) of every trial."""
-    return _events(trials, 'overrideLog')
+    return _events(trials, "overrideLog")
 
 
 def wilson_ci(k: int, n: int, level: float = 0.95) -> tuple[float, float]:
     """Return the Wilson score interval for k successes in n trials (SciPy)."""
     if not n:
         return (np.nan, np.nan)
-    ci = stats.binomtest(int(k), int(n)).proportion_ci(confidence_level=level, method='wilson')
+    ci = stats.binomtest(int(k), int(n)).proportion_ci(confidence_level=level, method="wilson")
     return float(ci.low), float(ci.high)
 
 
-def rates(df: pd.DataFrame, event: str = 'win', by: str = 'cell', level: float = 0.95) -> pd.DataFrame:
+def rates(df: pd.DataFrame, event: str = "win", by: str = "cell", level: float = 0.95) -> pd.DataFrame:
     """Return per group: n, k (trials where the boolean column `event` holds), rate and Wilson CI."""
     out = []
     for key, g in df.groupby(by, observed=True, sort=False):
         k, n = int(g[event].sum()), len(g)
         lo, hi = wilson_ci(k, n, level)
-        out.append({by: key, 'n': n, 'k': k, 'rate': k / n if n else np.nan, 'lo': lo, 'hi': hi})
+        out.append({by: key, "n": n, "k": k, "rate": k / n if n else np.nan, "lo": lo, "hi": hi})
     return pd.DataFrame(out)
 
 
 def _pairs(df: pd.DataFrame, column: str, by: str, baseline: Any) -> tuple[Any, pd.DataFrame]:
     """Return (baseline label, seed × condition table of `column`)."""
-    wide = df.pivot_table(index='seed', columns=by, values=column, aggfunc='first', observed=True)
-    labels = list(df[by].cat.categories) if isinstance(df[by].dtype, pd.CategoricalDtype) else list(dict.fromkeys(df[by]))
+    wide = df.pivot_table(index="seed", columns=by, values=column, aggfunc="first", observed=True)
+    labels = (
+        list(df[by].cat.categories)
+        if isinstance(df[by].dtype, pd.CategoricalDtype)
+        else list(dict.fromkeys(df[by]))
+    )
     labels = [x for x in labels if x in wide.columns]
     base = labels[0] if baseline is None else baseline
     return base, wide[labels]
 
 
-def compare(df: pd.DataFrame, metric: str, by: str = 'cell', baseline: Any = None, level: float = 0.95,
-            n_boot: int = 9999, seed: int = 0) -> pd.DataFrame:
+def compare(
+    df: pd.DataFrame,
+    metric: str,
+    by: str = "cell",
+    baseline: Any = None,
+    level: float = 0.95,
+    n_boot: int = 9999,
+    seed: int = 0,
+) -> pd.DataFrame:
     """Compare every condition with the baseline (default: the first) on a numeric metric, paired by seed.
 
     Per condition: pairs n; mean, median and SD of the differences (condition − baseline); a t-interval with the
     exact t quantile and the paired t-test p; the Wilcoxon signed-rank p (zero differences dropped, the usual
     choice when many fights tie at zero damage); and a bootstrap BCa interval for the mean difference (fixed
-    `seed`, so the analysis reproduces)."""
+    `seed`, so the analysis reproduces).
+    """
     base, wide = _pairs(df, metric, by, baseline)
     rng = np.random.default_rng(seed)
     out = []
@@ -162,30 +177,46 @@ def compare(df: pd.DataFrame, metric: str, by: str = 'cell', baseline: Any = Non
             continue
         d = (wide[c] - wide[base]).dropna().to_numpy(dtype=float)
         n = len(d)
-        row: dict[str, Any] = {by: c, 'baseline': base, 'metric': metric, 'n': n,
-                               'mean': d.mean() if n else np.nan, 'median': float(np.median(d)) if n else np.nan,
-                               'sd': d.std(ddof=1) if n > 1 else np.nan}
+        row: dict[str, Any] = {
+            by: c,
+            "baseline": base,
+            "metric": metric,
+            "n": n,
+            "mean": d.mean() if n else np.nan,
+            "median": float(np.median(d)) if n else np.nan,
+            "sd": d.std(ddof=1) if n > 1 else np.nan,
+        }
         if n > 1:
-            se = row['sd'] / np.sqrt(n)
+            se = row["sd"] / np.sqrt(n)
             h = stats.t.ppf(0.5 + level / 2, n - 1) * se
-            row.update(t_lo=row['mean'] - h, t_hi=row['mean'] + h)
-            row['p_t'] = float(stats.ttest_1samp(d, 0.0).pvalue) if row['sd'] > 0 else (1.0 if row['mean'] == 0 else 0.0)
+            row.update(t_lo=row["mean"] - h, t_hi=row["mean"] + h)
+            row["p_t"] = (
+                float(stats.ttest_1samp(d, 0.0).pvalue)
+                if row["sd"] > 0
+                else (1.0 if row["mean"] == 0 else 0.0)
+            )
             nz = d[d != 0]
-            row['p_wilcoxon'] = float(stats.wilcoxon(nz).pvalue) if len(nz) else 1.0
-            if row['sd'] > 0:
-                bs = stats.bootstrap((d,), np.mean, confidence_level=level, n_resamples=n_boot, method='BCa',
-                                     random_state=rng)
-                row.update(boot_lo=float(bs.confidence_interval.low), boot_hi=float(bs.confidence_interval.high))
+            row["p_wilcoxon"] = float(stats.wilcoxon(nz).pvalue) if len(nz) else 1.0
+            if row["sd"] > 0:
+                bs = stats.bootstrap(
+                    (d,), np.mean, confidence_level=level, n_resamples=n_boot, method="BCa", random_state=rng
+                )
+                row.update(
+                    boot_lo=float(bs.confidence_interval.low), boot_hi=float(bs.confidence_interval.high)
+                )
             else:
-                row.update(boot_lo=row['mean'], boot_hi=row['mean'])
+                row.update(boot_lo=row["mean"], boot_hi=row["mean"])
         out.append(row)
     return pd.DataFrame(out)
 
 
-def compare_rates(df: pd.DataFrame, event: str = 'win', by: str = 'cell', baseline: Any = None) -> pd.DataFrame:
+def compare_rates(
+    df: pd.DataFrame, event: str = "win", by: str = "cell", baseline: Any = None
+) -> pd.DataFrame:
     """Compare a binary outcome (boolean column) of every condition with the baseline, paired by seed: discordant
     pairs b (baseline only) and c (condition only), the exact McNemar p (two-sided binomial test of b in b + c),
-    and the change in rate."""
+    and the change in rate.
+    """
     base, wide = _pairs(df.assign(**{event: df[event].astype(float)}), event, by, baseline)
     out = []
     for c in wide.columns:
@@ -195,18 +226,30 @@ def compare_rates(df: pd.DataFrame, event: str = 'win', by: str = 'cell', baseli
         x, y = pair[base].to_numpy() > 0.5, pair[c].to_numpy() > 0.5
         b, cc = int((x & ~y).sum()), int((~x & y).sum())
         p = float(stats.binomtest(b, b + cc, 0.5).pvalue) if b + cc else 1.0
-        out.append({by: c, 'baseline': base, 'event': event, 'n': len(pair), 'baseOnly': b, 'condOnly': cc,
-                    'p_mcnemar': p, 'rateBase': x.mean() if len(pair) else np.nan,
-                    'rateCond': y.mean() if len(pair) else np.nan})
+        out.append(
+            {
+                by: c,
+                "baseline": base,
+                "event": event,
+                "n": len(pair),
+                "baseOnly": b,
+                "condOnly": cc,
+                "p_mcnemar": p,
+                "rateBase": x.mean() if len(pair) else np.nan,
+                "rateCond": y.mean() if len(pair) else np.nan,
+            }
+        )
     return pd.DataFrame(out)
 
 
-def summary(df: pd.DataFrame, metrics: Sequence[str] = ('leaderDamage', 'dronesLost', 'time'), by: str = 'cell') -> pd.DataFrame:
+def summary(
+    df: pd.DataFrame, metrics: Sequence[str] = ("leaderDamage", "dronesLost", "time"), by: str = "cell"
+) -> pd.DataFrame:
     """Return per-condition means and SDs of the metrics, with win and loss rates."""
     g = df.groupby(by, observed=True, sort=False)
-    out = g[list(metrics)].agg(['mean', 'std'])
-    out.columns = [f'{m}_{s}' for m, s in out.columns]
-    out.insert(0, 'n', g.size())
-    out.insert(1, 'winRate', g['win'].mean())
-    out.insert(2, 'lossRate', g['loss'].mean())
+    out = g[list(metrics)].agg(["mean", "std"])
+    out.columns = [f"{m}_{s}" for m, s in out.columns]
+    out.insert(0, "n", g.size())
+    out.insert(1, "winRate", g["win"].mean())
+    out.insert(2, "lossRate", g["loss"].mean())
     return out.reset_index()

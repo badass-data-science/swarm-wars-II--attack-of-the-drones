@@ -14,8 +14,8 @@ does not depend on the order of the data, and the published reports reproduce di
 from __future__ import annotations
 
 import math
+from collections.abc import Callable, Iterable
 from fractions import Fraction
-from typing import Callable, Iterable
 
 import numpy as np
 from scipy import stats
@@ -39,7 +39,8 @@ def mean(x: Iterable[float]) -> float:
 
     The sum is carried in two floats, its exactly rounded value s and the exactly rounded remainder e (both
     math.fsum), and (s + e) / n is rounded once. Dividing s alone would round twice: a block mean of
-    −13.749999999999998 came out as −13.75 and printed as −13.8 instead of the published −13.7."""
+    −13.749999999999998 came out as −13.75 and printed as −13.8 instead of the published −13.7.
+    """
     a = as_array(x).ravel()
     n = a.size
     if not n:
@@ -64,19 +65,20 @@ def sd(x: Iterable[float]) -> float:
     return math.sqrt(var(x))
 
 
-def mean_ci(x: Iterable[float], crit: Crit = 1.96, single: str = 'nan') -> Interval:
+def mean_ci(x: Iterable[float], crit: Crit = 1.96, single: str = "nan") -> Interval:
     """Return (mean, low, high): the mean of x and an interval of half-width crit · SD / √n.
 
     crit is a number (1.96 for the normal approximation) or a function of n giving the critical value (a t table,
     say). For a single value the interval is (NaN, NaN) with single='nan', or the point itself with single='zero'.
-    No values give NaNs."""
+    No values give NaNs.
+    """
     a = as_array(x)
     n = a.size
     if not n:
         return (math.nan, math.nan, math.nan)
     m = mean(a)
     if n < 2:
-        return (m, math.nan, math.nan) if single == 'nan' else (m, m, m)
+        return (m, math.nan, math.nan) if single == "nan" else (m, m, m)
     c = crit(n) if callable(crit) else crit
     h = c * sd(a) / math.sqrt(n)
     return (m, m - h, m + h)

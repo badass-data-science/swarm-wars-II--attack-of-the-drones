@@ -20,7 +20,7 @@ from . import jsmath
 class Vec3:
     """A mutable 3-vector (Three.js ``Vector3``)."""
 
-    __slots__ = ('x', 'y', 'z')
+    __slots__ = ("x", "y", "z")
 
     def __init__(self, x: float = 0.0, y: float = 0.0, z: float = 0.0) -> None:
         self.x = x
@@ -28,7 +28,7 @@ class Vec3:
         self.z = z
 
     def __repr__(self) -> str:
-        return f'Vec3({self.x!r}, {self.y!r}, {self.z!r})'
+        return f"Vec3({self.x!r}, {self.y!r}, {self.z!r})"
 
     def set(self, x: float, y: float, z: float) -> Vec3:
         """Set the components; returns self."""
@@ -53,53 +53,53 @@ class Vec3:
         return [self.x, self.y, self.z]
 
     def add(self, v: Vec3) -> Vec3:
-        """self += v; returns self."""
+        """Add v in place (self += v); return self."""
         self.x += v.x
         self.y += v.y
         self.z += v.z
         return self
 
     def sub(self, v: Vec3) -> Vec3:
-        """self -= v; returns self."""
+        """Subtract v in place (self −= v); return self."""
         self.x -= v.x
         self.y -= v.y
         self.z -= v.z
         return self
 
     def add_vectors(self, a: Vec3, b: Vec3) -> Vec3:
-        """self = a + b; returns self."""
+        """Set self to a + b; return self."""
         self.x = a.x + b.x
         self.y = a.y + b.y
         self.z = a.z + b.z
         return self
 
     def sub_vectors(self, a: Vec3, b: Vec3) -> Vec3:
-        """self = a − b; returns self."""
+        """Set self to a − b; return self."""
         self.x = a.x - b.x
         self.y = a.y - b.y
         self.z = a.z - b.z
         return self
 
     def add_scaled_vector(self, v: Vec3, s: float) -> Vec3:
-        """self += v·s; returns self."""
+        """Add v scaled by s in place (self += v·s); return self."""
         self.x += v.x * s
         self.y += v.y * s
         self.z += v.z * s
         return self
 
     def multiply_scalar(self, s: float) -> Vec3:
-        """self *= s; returns self."""
+        """Scale in place (self *= s); return self."""
         self.x *= s
         self.y *= s
         self.z *= s
         return self
 
     def divide_scalar(self, s: float) -> Vec3:
-        """self *= 1/s (Three.js multiplies by the reciprocal); returns self."""
+        """Divide in place by multiplying by 1/s, as Three.js does (not by dividing); return self."""
         return self.multiply_scalar(1 / s if s != 0 else math.copysign(math.inf, s))
 
     def negate(self) -> Vec3:
-        """self = −self; returns self."""
+        """Negate in place (self = −self); return self."""
         self.x = -self.x
         self.y = -self.y
         self.z = -self.z
@@ -152,7 +152,7 @@ class Vec3:
         return jsmath.acos(max(-1.0, min(1.0, theta)))
 
     def cross_vectors(self, a: Vec3, b: Vec3) -> Vec3:
-        """self = a × b; returns self."""
+        """Set self to the cross product a × b; return self."""
         ax, ay, az = a.x, a.y, a.z
         bx, by, bz = b.x, b.y, b.z
         self.x = ay * bz - az * by
@@ -161,7 +161,7 @@ class Vec3:
         return self
 
     def cross(self, v: Vec3) -> Vec3:
-        """self = self × v; returns self."""
+        """Set self to the cross product self × v; return self."""
         return self.cross_vectors(self, v)
 
     def apply_axis_angle(self, axis: Vec3, angle: float) -> Vec3:
@@ -184,7 +184,7 @@ class Vec3:
 class Quat:
     """A mutable quaternion (Three.js ``Quaternion``), components x, y, z (vector part) and w."""
 
-    __slots__ = ('x', 'y', 'z', 'w')
+    __slots__ = ("x", "y", "z", "w")
 
     def __init__(self, x: float = 0.0, y: float = 0.0, z: float = 0.0, w: float = 1.0) -> None:
         self.x = x
@@ -193,7 +193,7 @@ class Quat:
         self.w = w
 
     def __repr__(self) -> str:
-        return f'Quat({self.x!r}, {self.y!r}, {self.z!r}, {self.w!r})'
+        return f"Quat({self.x!r}, {self.y!r}, {self.z!r}, {self.w!r})"
 
     def set(self, x: float, y: float, z: float, w: float) -> Quat:
         """Set the components; returns self."""
@@ -247,7 +247,7 @@ class Quat:
         return self
 
     def multiply_quaternions(self, a: Quat, b: Quat) -> Quat:
-        """self = a ⊗ b; returns self."""
+        """Set self to the quaternion product a ⊗ b; return self."""
         ax, ay, az, aw = a.x, a.y, a.z, a.w
         bx, by, bz, bw = b.x, b.y, b.z, b.w
         self.x = ax * bw + aw * bx + ay * bz - az * by
@@ -257,11 +257,11 @@ class Quat:
         return self
 
     def multiply(self, q: Quat) -> Quat:
-        """self = self ⊗ q; returns self."""
+        """Post-multiply in place (self = self ⊗ q); return self."""
         return self.multiply_quaternions(self, q)
 
     def premultiply(self, q: Quat) -> Quat:
-        """self = q ⊗ self; returns self."""
+        """Pre-multiply in place (self = q ⊗ self); return self."""
         return self.multiply_quaternions(q, self)
 
     def set_from_axis_angle(self, axis: Vec3, angle: float) -> Quat:
@@ -292,7 +292,8 @@ class Quat:
 
     def set_from_look_at(self, eye: Vec3, target: Vec3, up: Vec3) -> Quat:
         """Set to the rotation whose −Z axis points from eye to target (Three.js Matrix4.lookAt followed by
-        Quaternion.setFromRotationMatrix); returns self."""
+        Quaternion.setFromRotationMatrix); returns self.
+        """
         z = Vec3().sub_vectors(eye, target)
         if z.length_sq() == 0:
             z.z = 1
@@ -360,7 +361,7 @@ _q_axis = Quat()
 class Body:
     """Position and attitude of a simulated object (the parts of a Three.js ``Object3D`` the simulation uses)."""
 
-    __slots__ = ('position', 'quaternion')
+    __slots__ = ("position", "quaternion")
 
     def __init__(self) -> None:
         self.position = Vec3()

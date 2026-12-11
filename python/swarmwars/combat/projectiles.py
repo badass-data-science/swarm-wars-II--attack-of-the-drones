@@ -34,7 +34,7 @@ class Bolt:
     active: bool = False
     life: float = 0.0
     owner: Ship | None = None
-    team: str = ''
+    team: str = ""
     damage: float = 0.0
     color: int = 0xFFFFFF
 
@@ -70,7 +70,8 @@ class Missile:
 class ProjectileSystem:
     """All projectiles in flight: a fixed pool of MAX_BOLTS laser bolts (reused round-robin), homing missiles
     and flak shells. ``step(dt)`` moves each one and tests it against ships and obstacles with a swept sphere
-    (the segment travelled this tick against each target's radius), so fast bolts cannot tunnel through."""
+    (the segment travelled this tick against each target's radius), so fast bolts cannot tunnel through.
+    """
 
     def __init__(self, world: World) -> None:
         self.world = world
@@ -84,8 +85,17 @@ class ProjectileSystem:
         self._dir = Vec3()
         self._desired = Vec3()
 
-    def spawn_bolt(self, *, position: Vec3, velocity: Vec3, owner: Ship, team: str, damage: float, life: float,
-                   color: int = 0xFFFFFF) -> None:
+    def spawn_bolt(
+        self,
+        *,
+        position: Vec3,
+        velocity: Vec3,
+        owner: Ship,
+        team: str,
+        damage: float,
+        life: float,
+        color: int = 0xFFFFFF,
+    ) -> None:
         """Fire a laser bolt: takes the next free pool slot (silently dropped if all 400 are in flight)."""
         b = None
         for i in range(MAX_BOLTS):
@@ -105,8 +115,19 @@ class ProjectileSystem:
         b.damage = damage
         b.color = color
 
-    def spawn_flak(self, *, position: Vec3, velocity: Vec3, owner: Ship, team: str, life: float, fuse: float,
-                   blast: float, damage: float, **_cfg: Any) -> None:
+    def spawn_flak(
+        self,
+        *,
+        position: Vec3,
+        velocity: Vec3,
+        owner: Ship,
+        team: str,
+        life: float,
+        fuse: float,
+        blast: float,
+        damage: float,
+        **_cfg: Any,
+    ) -> None:
         """Fire a flak shell; it bursts within `fuse` m of a hostile or when its `life` (s) runs out."""
         self.flak.append(Flak(position.clone(), velocity.clone(), owner, team, life, fuse, blast, damage))
 
@@ -119,17 +140,18 @@ class ProjectileSystem:
             d = s.position.distance_to(f.pos) - s.radius
             if d < f.blast:
                 s.apply_damage(f.damage * (1 - max(0, d) / f.blast), f.owner, f.pos)
-        world.events.emit('flakBurst', {'position': f.pos.clone(), 'owner': f.owner})
+        world.events.emit("flakBurst", {"position": f.pos.clone(), "owner": f.owner})
 
     def spawn_missile(self, *, position: Vec3, owner: Ship, team: str, target: Ship | None) -> None:
         """Launch a homing missile at target: ejected below and ahead of the owner with the owner's velocity."""
         vel = owner.velocity.clone().add(Vec3(0, -8, -40).apply_quaternion(owner.quaternion))
-        self.missiles.append(Missile(position.clone(), vel, owner, team, target, CONFIG['missile']['life']))
+        self.missiles.append(Missile(position.clone(), vel, owner, team, target, CONFIG["missile"]["life"]))
 
     def step(self, dt: float) -> None:
         """Advance all projectiles by dt s. Bolts fly straight and hit the first ship (then obstacle) their path
         crosses. Flak: proximity fuse against hostiles, else the time fuse. Missiles: proportional navigation plus
-        a small pursuit bias, lateral acceleration limited to turnRate·speed, proximity fuse CONFIG missile.fuse."""
+        a small pursuit bias, lateral acceleration limited to turnRate·speed, proximity fuse CONFIG missile.fuse.
+        """
         world = self.world
         prev = self._prev
         hit_pt = self._hit
@@ -151,13 +173,19 @@ class ProjectileSystem:
             obs_hit: Any = None
         else:
             fld = field_of(world.obstacles)
-            obs_hit = None if fld is None else first_sphere_hits(
-                np.fromiter((m[1] for m in moved), np.float64, len(moved)),
-                np.fromiter((m[2] for m in moved), np.float64, len(moved)),
-                np.fromiter((m[3] for m in moved), np.float64, len(moved)),
-                np.fromiter((m[0].pos.x for m in moved), np.float64, len(moved)),
-                np.fromiter((m[0].pos.y for m in moved), np.float64, len(moved)),
-                np.fromiter((m[0].pos.z for m in moved), np.float64, len(moved)), fld)
+            obs_hit = (
+                None
+                if fld is None
+                else first_sphere_hits(
+                    np.fromiter((m[1] for m in moved), np.float64, len(moved)),
+                    np.fromiter((m[2] for m in moved), np.float64, len(moved)),
+                    np.fromiter((m[3] for m in moved), np.float64, len(moved)),
+                    np.fromiter((m[0].pos.x for m in moved), np.float64, len(moved)),
+                    np.fromiter((m[0].pos.y for m in moved), np.float64, len(moved)),
+                    np.fromiter((m[0].pos.z for m in moved), np.float64, len(moved)),
+                    fld,
+                )
+            )
         for j, (b, x0, y0, z0) in enumerate(moved):
             prev.set(x0, y0, z0)
             hit = False
@@ -168,13 +196,15 @@ class ProjectileSystem:
                 if t >= 0:
                     hit_pt.copy(prev).lerp(b.pos, t)
                     s.apply_damage(b.damage, b.owner, hit_pt)
-                    world.events.emit('boltHit', {'bolt': b, 'ship': s, 'point': hit_pt.clone(), 'shieldHit': s.shield > 0})
+                    world.events.emit(
+                        "boltHit", {"bolt": b, "ship": s, "point": hit_pt.clone(), "shieldHit": s.shield > 0}
+                    )
                     hit = True
                     break
             if not hit and obs_hit is not None and obs_hit[0][j] >= 0:
                 o = world.obstacles[int(obs_hit[0][j])]
                 hit_pt.copy(prev).lerp(b.pos, float(obs_hit[1][j]))
-                world.events.emit('boltHitObstacle', {'bolt': b, 'obstacle': o, 'point': hit_pt.clone()})
+                world.events.emit("boltHitObstacle", {"bolt": b, "obstacle": o, "point": hit_pt.clone()})
                 hit = True
             if hit:
                 b.active = False
@@ -197,7 +227,7 @@ class ProjectileSystem:
                 self._detonate_flak(f)
                 del self.flak[i]
 
-        m = CONFIG['missile']
+        m = CONFIG["missile"]
         acc = self._acc
         dir_ = self._dir
         desired = self._desired
@@ -206,13 +236,13 @@ class ProjectileSystem:
             ms.life -= dt
             tgt = ms.target if ms.target is not None and ms.target.alive else None
             # Proportional navigation with a lateral-acceleration limit (turnRate·speed).
-            speed = min(m['speed'] + ms.owner.flight.p.max_speed, ms.vel.length() + m['accel'] * dt)
+            speed = min(m["speed"] + ms.owner.flight.p.max_speed, ms.vel.length() + m["accel"] * dt)
             if tgt is not None:
-                pn_accel(acc, ms.pos, ms.vel, tgt.position, tgt.velocity, m['navGain'])
+                pn_accel(acc, ms.pos, ms.vel, tgt.position, tgt.velocity, m["navGain"])
                 # Small pursuit bias helps at launch when closing speed is still low.
-                desired.copy(tgt.position).sub(ms.pos).normalize().multiply_scalar(m['pursuitBias'] * speed)
+                desired.copy(tgt.position).sub(ms.pos).normalize().multiply_scalar(m["pursuitBias"] * speed)
                 acc.add(desired.sub(dir_.copy(ms.vel).normalize().multiply_scalar(dir_.dot(desired))))
-                a_max = m['turnRate'] * speed
+                a_max = m["turnRate"] * speed
                 if acc.length_sq() > a_max * a_max:
                     acc.set_length(a_max)
                 ms.vel.add_scaled_vector(acc, dt)
@@ -224,14 +254,14 @@ class ProjectileSystem:
             ms.trail += dt
             if ms.trail > 0.016:
                 ms.trail = 0
-                world.events.emit('missileTrail', {'position': ms.pos})
+                world.events.emit("missileTrail", {"position": ms.pos})
 
             detonate = ms.life <= 0
             victim = None
             for s in world.ships:
                 if not s.alive or s.team == ms.team:
                     continue
-                if segment_sphere(prev, ms.pos, s.position, s.radius + m['fuse']) >= 0:
+                if segment_sphere(prev, ms.pos, s.position, s.radius + m["fuse"]) >= 0:
                     detonate = True
                     victim = s
                     break
@@ -239,8 +269,8 @@ class ProjectileSystem:
                 detonate = True
             if detonate:
                 if victim is not None:
-                    victim.apply_damage(m['damage'], ms.owner, ms.pos)
-                world.events.emit('missileDetonated', {'position': ms.pos.clone(), 'victim': victim})
+                    victim.apply_damage(m["damage"], ms.owner, ms.pos)
+                world.events.emit("missileDetonated", {"position": ms.pos.clone(), "victim": victim})
                 del self.missiles[i]
 
     def clear(self) -> None:
@@ -258,4 +288,3 @@ class ProjectileSystem:
     def active_bolts(self) -> list[Bolt]:
         """Return the bolts in flight."""
         return [b for b in self.bolts if b.active]
-

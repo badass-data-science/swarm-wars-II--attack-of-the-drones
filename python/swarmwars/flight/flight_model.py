@@ -88,7 +88,9 @@ class FlightModel:
 
     p: FlightParams
     velocity: Vec3 = field(default_factory=Vec3)  # world frame, m/s
-    angular_velocity: Vec3 = field(default_factory=Vec3)  # body frame, rad/s (x pitch-up, y yaw-left, z roll-left)
+    angular_velocity: Vec3 = field(
+        default_factory=Vec3
+    )  # body frame, rad/s (x pitch-up, y yaw-left, z roll-left)
     force: Vec3 = field(default_factory=Vec3)  # last applied force, body frame (N)
     torque: Vec3 = field(default_factory=Vec3)  # last applied torque, body frame (N·m)
     acceleration: Vec3 = field(default_factory=Vec3)  # last linear acceleration, world frame (m/s²)
@@ -125,7 +127,9 @@ class FlightModel:
         ty = _clamp_abs(inertia[1] * p.rate_gain * (cmd_y - w.y), p.max_torque[1])
         tz = _clamp_abs(inertia[2] * p.rate_gain * (cmd_z - w.z), p.max_torque[2])
         self.torque.set(tx, ty, tz)
-        self.saturated.torque = abs(tx) >= p.max_torque[0] or abs(ty) >= p.max_torque[1] or abs(tz) >= p.max_torque[2]
+        self.saturated.torque = (
+            abs(tx) >= p.max_torque[0] or abs(ty) >= p.max_torque[1] or abs(tz) >= p.max_torque[2]
+        )
         if p.gyroscopic:
             # ω × Iω (nonlinear coupling, optional)
             iwx, iwy, iwz = inertia[0] * w.x, inertia[1] * w.y, inertia[2] * w.z
@@ -153,7 +157,9 @@ class FlightModel:
         self.boosting = bool(controls.boost)
         mult = p.boost_multiplier if self.boosting else 1
         q = obj.quaternion
-        vb = self._vb.copy(self.velocity).apply_quaternion(self._q_inv.copy(q).invert())  # body-frame velocity
+        vb = self._vb.copy(self.velocity).apply_quaternion(
+            self._q_inv.copy(q).invert()
+        )  # body-frame velocity
         f = self._f
 
         if self.assist:

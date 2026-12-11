@@ -17,7 +17,7 @@ import os
 import sys
 from collections import defaultdict
 
-from statkit import mean, var, mean_ci, sign_p
+from statkit import mean, mean_ci, sign_p, var
 
 
 def read_json(path):
@@ -30,19 +30,19 @@ def rows(d, prefix):
     """All rows of DIR/<prefix>*.json (non-empty files) as one list."""
     out = []
     for f in sorted(os.listdir(d)):
-        if f.startswith(prefix) and f.endswith('.json') and os.path.getsize(os.path.join(d, f)):
+        if f.startswith(prefix) and f.endswith(".json") and os.path.getsize(os.path.join(d, f)):
             out += read_json(os.path.join(d, f))
     return out
 
 
 def J(r):
     """Engagement cost J(10) = pilot damage + 10 · drones lost."""
-    return r['leaderDamage'] + 10 * r['dronesLost']
+    return r["leaderDamage"] + 10 * r["dronesLost"]
 
 
 def lost(r):
     """True if the pilot was killed."""
-    return r['outcome'] == 'loss'
+    return r["outcome"] == "loss"
 
 
 def ci(x):
@@ -62,77 +62,87 @@ def compare(label, A, B):
         print(f"   {label:<40} no data")
         return
     dJ = ci([J(a) - J(b) for a, b in pr])
-    dD = ci([a['leaderDamage'] - b['leaderDamage'] for a, b in pr])
-    dL = ci([a['dronesLost'] - b['dronesLost'] for a, b in pr])
+    dD = ci([a["leaderDamage"] - b["leaderDamage"] for a, b in pr])
+    dL = ci([a["dronesLost"] - b["dronesLost"] for a, b in pr])
     s = sum(lost(b) and not lost(a) for a, b in pr)
     k = sum(lost(a) and not lost(b) for a, b in pr)
-    print(f"   {label:<40} n = {len(pr):4}  ΔJ(10) {fmt(dJ)}  Δdamage {fmt(dD)}  Δlost {fmt(dL, 2)}  pilot saved/lost {s}/{k} (p = {sign_p(s, k):.3g})")
+    print(
+        f"   {label:<40} n = {len(pr):4}  ΔJ(10) {fmt(dJ)}  Δdamage {fmt(dD)}  Δlost {fmt(dL, 2)}  pilot saved/lost {s}/{k} (p = {sign_p(s, k):.3g})"
+    )
 
 
 def s4b(d):
     """Map rule with 8 drones against three directions: the primary pilot-loss test and ΔJ."""
     C = {}
     for L in (24, 48):
-        for r in rows(d, f's4b_L{L}_'):
-            C.setdefault(r['sweep'], {})[(L, r['seed'])] = r
-    names = {3: 'threat-aware', 5: 'map rule', 6: 'map rule, latched'}
+        for r in rows(d, f"s4b_L{L}_"):
+            C.setdefault(r["sweep"], {})[(L, r["seed"])] = r
+    names = {3: "threat-aware", 5: "map rule", 6: "map rule, latched"}
     print("S4b. Three directions, 8 drones, seeds 25001–25480 (24 and 48 locusts)")
     for k, n in names.items():
         rs = list(C.get(k, {}).values())
         if rs:
-            print(f"   {n:<20} pilot damage {mean([r['leaderDamage'] for r in rs]):5.1f}  drones lost {mean([r['dronesLost'] for r in rs]):4.2f}  pilot lost {mean([lost(r) for r in rs]):4.1%}  (n {len(rs)})")
+            print(
+                f"   {n:<20} pilot damage {mean([r['leaderDamage'] for r in rs]):5.1f}  drones lost {mean([r['dronesLost'] for r in rs]):4.2f}  pilot lost {mean([lost(r) for r in rs]):4.1%}  (n {len(rs)})"
+            )
     print("  PRIMARY (pre-registered): threat-aware − map rule (pilot losses, pooled)")
-    compare('threat-aware − map rule', C.get(3, {}), C.get(5, {}))
+    compare("threat-aware − map rule", C.get(3, {}), C.get(5, {}))
     print("  Secondary:")
-    compare('latched map − map rule', C.get(6, {}), C.get(5, {}))
-    compare('latched map − threat-aware', C.get(6, {}), C.get(3, {}))
+    compare("latched map − map rule", C.get(6, {}), C.get(5, {}))
+    compare("latched map − threat-aware", C.get(6, {}), C.get(3, {}))
     for L in (24, 48):
-        sub = lambda k: {key: v for key, v in C.get(k, {}).items() if key[0] == L}   # noqa: E731
-        compare(f'threat-aware − map rule, {L} locusts', sub(3), sub(5))
+        sub = lambda k: {key: v for key, v in C.get(k, {}).items() if key[0] == L}  # noqa: E731
+        compare(f"threat-aware − map rule, {L} locusts", sub(3), sub(5))
 
 
 def s4c(d):
     """Gap feint vs disk feint vs none, by enemy decision delay; the primary pooled gap − none."""
     C = {m: defaultdict(dict) for m in (0, 1)}
     for m in (0, 1):
-        for r in rows(d, f's4c_m{m}_'):
-            C[m][r['sweep']][r['seed']] = r
-    print("S4c. Feint through the gap (mode 1) vs through the weakest disk (mode 0), 3 directions, 12 drones, seeds 26001–26160")
+        for r in rows(d, f"s4c_m{m}_"):
+            C[m][r["sweep"]][r["seed"]] = r
+    print(
+        "S4c. Feint through the gap (mode 1) vs through the weakest disk (mode 0), 3 directions, 12 drones, seeds 26001–26160"
+    )
     none = C[1].get(-1, {})
     for dl in (0, 3):
-        compare(f'gap feint after {dl} s − none', C[1].get(dl, {}), none)
-        compare(f'disk feint after {dl} s − none', C[0].get(dl, {}), C[0].get(-1, {}))
-        compare(f'gap − disk feint, after {dl} s', C[1].get(dl, {}), C[0].get(dl, {}))
+        compare(f"gap feint after {dl} s − none", C[1].get(dl, {}), none)
+        compare(f"disk feint after {dl} s − none", C[0].get(dl, {}), C[0].get(-1, {}))
+        compare(f"gap − disk feint, after {dl} s", C[1].get(dl, {}), C[0].get(dl, {}))
     pooled_a = {(dl, s): r for dl in (0, 3) for s, r in C[1].get(dl, {}).items()}
     pooled_b = {(dl, s): none[s] for dl in (0, 3) for s in C[1].get(dl, {}) if s in none}
     print("  PRIMARY (pre-registered): gap feint − none, pooled over delays")
-    compare('gap feint − none', pooled_a, pooled_b)
+    compare("gap feint − none", pooled_a, pooled_b)
 
 
 def s4d(d):
     """Decision criticality: ΔJ when each decision is held 3 s, by decision type; the pre-registered contrast."""
-    R = rows(d, 's4d_')
-    fact = {r['seed']: r for r in R if r['k'] == 0}
-    held = [r for r in R if r['k'] > 0 and r['seed'] in fact]
-    print(f"S4d. Decision criticality, late swarm, seeds 27001–27200: {len(fact)} fights, {len(held)} decisions, each held 3 s")
+    R = rows(d, "s4d_")
+    fact = {r["seed"]: r for r in R if r["k"] == 0}
+    held = [r for r in R if r["k"] > 0 and r["seed"] in fact]
+    print(
+        f"S4d. Decision criticality, late swarm, seeds 27001–27200: {len(fact)} fights, {len(held)} decisions, each held 3 s"
+    )
     types = defaultdict(list)
     for r in held:
-        types[f"{r['from']} → {r['to']}"].append(J(r) - J(fact[r['seed']]))
+        types[f"{r['from']} → {r['to']}"].append(J(r) - J(fact[r["seed"]]))
     print(f"   {'decision':<24} {'n':>5} {'ΔJ(10) when held 3 s':>26} {'changed':>8}")
     for t, v in sorted(types.items(), key=lambda kv: -len(kv[1])):
         print(f"   {t:<24} {len(v):>5} {fmt(ci(v)):>26} {sum(x != 0 for x in v):>8}")
-    scr = [J(r) - J(fact[r['seed']]) for r in held if r['to'] == 'screen']
-    oth = [J(r) - J(fact[r['seed']]) for r in held if r['to'] != 'screen']
+    scr = [J(r) - J(fact[r["seed"]]) for r in held if r["to"] == "screen"]
+    oth = [J(r) - J(fact[r["seed"]]) for r in held if r["to"] != "screen"]
     if scr and oth:
         diff = mean(scr) - mean(oth)
         se = math.sqrt(var(scr) / len(scr) + var(oth) / len(oth))
-        print(f"  PRIMARY (pre-registered, H3): mean ΔJ(→ screen) − mean ΔJ(other decisions) = {diff:+.1f} [{diff - 1.96 * se:+.1f}, {diff + 1.96 * se:+.1f}]"
-              f"  (screen {mean(scr):+.1f}, n {len(scr)}; other {mean(oth):+.1f}, n {len(oth)})")
+        print(
+            f"  PRIMARY (pre-registered, H3): mean ΔJ(→ screen) − mean ΔJ(other decisions) = {diff:+.1f} [{diff - 1.96 * se:+.1f}, {diff + 1.96 * se:+.1f}]"
+            f"  (screen {mean(scr):+.1f}, n {len(scr)}; other {mean(oth):+.1f}, n {len(oth)})"
+        )
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     args = sys.argv[1:]
-    cmds = {'s4b': [s4b], 's4c': [s4c], 's4d': [s4d], 'all': [s4b, s4c, s4d]}
+    cmds = {"s4b": [s4b], "s4c": [s4c], "s4d": [s4d], "all": [s4b, s4c, s4d]}
     if len(args) == 2 and args[0] in cmds:
         for fn in cmds[args[0]]:
             fn(args[1])

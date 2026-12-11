@@ -1,5 +1,6 @@
 """Dogfighting brain for AI-controlled fighters (port of src/ai/FighterAI.js). Reused by the swarm drones:
-target selection is overridable (``select_target``) and everything else uses the shared steering helpers."""
+target selection is overridable (``select_target``) and everything else uses the shared steering helpers.
+"""
 
 from __future__ import annotations
 
@@ -26,14 +27,15 @@ def limit_g(ship: Ship, c: Controls) -> None:
     """G-aware stick limiting for AI pilots of crewed ships. Centripetal acceleration a ≈ ω·v, so the commanded
     pitch rate is capped at ω_max = a_budget / v. The budget sits below the pilot's tolerance and shrinks as
     strain accumulates; negative G gets its own, smaller budget. Hard turns also pull the throttle back toward
-    corner speed (tighter turn radius r = v²/a at the same G)."""
+    corner speed (tighter turn radius r = v²/a at the same G).
+    """
     pl = ship.pilot
     assert pl is not None
     f = ship.flight.p
     v = max(25, ship.flight.speed)
     g0 = 9.81
-    pos_budget = max(1.5, pl.p['tolerance'] - 0.6 - pl.strain * 4) * g0
-    neg_budget = max(0.8, pl.p['negTolerance'] - 0.5 - pl.redout * 2) * g0
+    pos_budget = max(1.5, pl.p["tolerance"] - 0.6 - pl.strain * 4) * g0
+    neg_budget = max(0.8, pl.p["negTolerance"] - 0.5 - pl.redout * 2) * g0
     k_up = min(1, pos_budget / v / f.pitch_rate)
     k_down = min(1, neg_budget / v / f.pitch_rate)
     c.pitch = min(c.pitch, k_up) if c.pitch > 0 else max(c.pitch, -k_down)
@@ -47,7 +49,7 @@ def limit_g(ship: Ship, c: Controls) -> None:
 class Jink:
     """Evasive stick inputs and the time until the next change."""
 
-    __slots__ = ('pitch', 'roll', 'timer')
+    __slots__ = ("pitch", "roll", "timer")
 
     def __init__(self) -> None:
         self.pitch = 0.0
@@ -57,14 +59,15 @@ class Jink:
 
 class FighterAI:
     """State machine (attack, breakoff, evade). skill 0..1 sets aim error, fire discipline and evasion;
-    rng_key names this pilot's random stream (world.stream), else the world's rng is shared."""
+    rng_key names this pilot's random stream (world.stream), else the world's rng is shared.
+    """
 
     def __init__(self, *, world: World, skill: float = 0.5, rng_key: str | None = None) -> None:
         self.world = world
         self.rng = world.stream(rng_key) if rng_key else world.rng
         self.skill = skill
         self.controls = Controls()
-        self.state = 'attack'
+        self.state = "attack"
         self.state_time = 0.0
         self.target: Ship | None = None
         self.retarget = 0.0
@@ -93,8 +96,8 @@ class FighterAI:
 
     def on_damaged(self, ship: Ship, source: Ship | None = None) -> None:
         """When hit, sometimes start evading (more often for lower skill)."""
-        if self.state != 'evade' and self.rng.next() < 0.35 + 0.3 * (1 - self.skill):
-            self.set_state('evade')
+        if self.state != "evade" and self.rng.next() < 0.35 + 0.3 * (1 - self.skill):
+            self.set_state("evade")
 
     def update(self, ship: Ship, dt: float) -> Controls:
         """Return this tick's controls from the current state and its transitions."""
@@ -116,8 +119,12 @@ class FighterAI:
 
         dist = ship.distance_to(t)
 
-        if self.state == 'attack':
-            bolt_speed = ship.weapons[0].cfg['speed'] if ship.weapons and getattr(ship.weapons[0], 'cfg', None) else 650
+        if self.state == "attack":
+            bolt_speed = (
+                ship.weapons[0].cfg["speed"]
+                if ship.weapons and getattr(ship.weapons[0], "cfg", None)
+                else 650
+            )
             lead = lead_point(_aim, ship.position, ship.velocity, t.position, t.velocity, bolt_speed, _a, _b)
             if lead is None:
                 lead = _aim.copy(t.position)
@@ -134,14 +141,14 @@ class FighterAI:
             c.fire_primary = ang < fire_cone and dist < 950
             if dist < 140 or self.state_time > 9 + self.rng.next() * 4:
                 self._plan_break(ship)
-                self.set_state('breakoff')
-        elif self.state == 'breakoff':
+                self.set_state("breakoff")
+        elif self.state == "breakoff":
             steer_toward(ship, self.break_point, c)
             c.throttle = 1
             c.boost = True
             if self.state_time > 2.5 + self.rng.next() * 0.02:
-                self.set_state('attack')
-        elif self.state == 'evade':
+                self.set_state("attack")
+        elif self.state == "evade":
             self.jink.timer -= dt
             if self.jink.timer <= 0:
                 self.jink.pitch = self.rng.range(0.4, 1) * self.rng.sign()
@@ -153,7 +160,7 @@ class FighterAI:
             c.throttle = 1
             c.boost = True
             if self.state_time > 1.4 + self.rng.next() * 0.1:
-                self.set_state('attack')
+                self.set_state("attack")
 
         if ship.pilot is not None:
             limit_g(ship, c)

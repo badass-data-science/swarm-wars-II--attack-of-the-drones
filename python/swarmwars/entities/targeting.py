@@ -14,7 +14,8 @@ if TYPE_CHECKING:
 
 class Targeting:
     """The player's target and missile lock. Lock progress builds while the target stays within lockCone of the
-    nose and inside lockRange (full after lockTime s) and drains 1.5× faster when it leaves."""
+    nose and inside lockRange (full after lockTime s) and drains 1.5× faster when it leaves.
+    """
 
     def __init__(self, cfg: dict[str, Any]) -> None:
         self.cfg = cfg
@@ -63,14 +64,17 @@ class Targeting:
         t = self.target
         was_locked = self.locked
         if t is not None:
-            in_cone = angle_to(ship, t.position) < self.cfg['lockCone'] and ship.distance_to(t) < self.cfg['lockRange']
+            in_cone = (
+                angle_to(ship, t.position) < self.cfg["lockCone"]
+                and ship.distance_to(t) < self.cfg["lockRange"]
+            )
             if in_cone:
-                self.lock = min(1, self.lock + dt / self.cfg['lockTime'])
+                self.lock = min(1, self.lock + dt / self.cfg["lockTime"])
             else:
                 self.lock = max(0, self.lock - dt * 1.5)
         else:
             self.lock = 0.0
         self.locked = self.lock >= 1
         if self.locked and not was_locked:
-            world.events.emit('missileLocked', {'ship': ship, 'target': t})
+            world.events.emit("missileLocked", {"ship": ship, "target": t})
         return t if self.locked else None

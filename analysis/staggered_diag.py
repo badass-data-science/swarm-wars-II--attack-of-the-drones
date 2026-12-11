@@ -15,7 +15,9 @@ arrival (a locust within 300 m of the pilot) times; screening drones on its bear
 arrival; the angle between its bearing at arrival and group 0's (offAxis); pilot damage it did.
 """
 
-import json, os, sys
+import json
+import os
+import sys
 from collections import defaultdict
 
 from statkit import mean, mean_ci
@@ -27,9 +29,9 @@ def read_json(path):
         return json.load(fh)
 
 
-SCEN = [('A12', 0), ('S5', 5), ('B', 10), ('S15', 15), ('S20', 20)]
+SCEN = [("A12", 0), ("S5", 5), ("B", 10), ("S15", 15), ("S20", 20)]
 SPAWN: tuple[int, ...] = (1500, 2200, 2600)
-PREFIX = 'd_r'   # file prefix before the swarmRange value (set from the command line)
+PREFIX = "d_r"  # file prefix before the swarmRange value (set from the command line)
 LAM = 10
 
 
@@ -37,20 +39,20 @@ def load(d, R, s):
     """Per-trial rows for spawn setting R and scenario s: {sweep (new contact 0 or 4): {seed: row}}."""
     c = defaultdict(dict)
     for f in sorted(os.listdir(d)):
-        if f.startswith(f'{PREFIX}{R}_{s}_') and f.endswith('.json') and os.path.getsize(os.path.join(d, f)):
+        if f.startswith(f"{PREFIX}{R}_{s}_") and f.endswith(".json") and os.path.getsize(os.path.join(d, f)):
             for r in read_json(os.path.join(d, f)):
-                c[r['sweep']][r['seed']] = r
+                c[r["sweep"]][r["seed"]] = r
     return c
 
 
 def J(r):
     """Engagement cost J(10) = pilot damage + 10 · drones lost."""
-    return r['leaderDamage'] + LAM * r['dronesLost']
+    return r["leaderDamage"] + LAM * r["dronesLost"]
 
 
 def ci(x):
     """Mean with a 95% normal-approximation confidence interval (±1.96 SE): returns (mean, low, high). NaNs for an empty list."""
-    return mean_ci(x, single='zero')
+    return mean_ci(x, single="zero")
 
 
 def fmt(t, p=1):
@@ -60,13 +62,13 @@ def fmt(t, p=1):
 
 def G(r):
     """The per-group diagnostic records of a trial row (empty if the row has none)."""
-    return (r.get('diag') or {}).get('groups', [])
+    return (r.get("diag") or {}).get("groups", [])
 
 
 def main(d):
     """Print the four diagnostic tables: pilot damage by source; late-group timing; late-group coverage rule on − off; late-group damage by arrival direction."""
     D = {(R, s): load(d, R, s) for R in SPAWN for s, _ in SCEN}
-    n = len(D[(SPAWN[-1], 'B')].get(0, {}))
+    n = len(D[(SPAWN[-1], "B")].get(0, {}))
     print(
         f"Per-group diagnostic, files {PREFIX}*, swarmRange {', '.join(map(str, SPAWN))} ({n} per cell), threat-aware base, 12 drones, 48 locusts in 3 groups"
     )
@@ -78,10 +80,10 @@ def main(d):
     for R in SPAWN:
         for s, _ in SCEN:
             rows = list(D[(R, s)][0].values())
-            gd = [mean([G(r)[k]['dmg'] if len(G(r)) > k else 0 for r in rows]) for k in range(3)]
+            gd = [mean([G(r)[k]["dmg"] if len(G(r)) > k else 0 for r in rows]) for k in range(3)]
             print(
                 f"   {R:>6} {s:<6} {mean([r['leaderDamage'] for r in rows]):6.1f} {mean([r['diag']['dmgRaider'] for r in rows]):8.1f}"
-                + ''.join(f"{x:8.1f}" for x in gd)
+                + "".join(f"{x:8.1f}" for x in gd)
             )
 
     print(
@@ -101,10 +103,10 @@ def main(d):
                 (r, G(r)[k], G(r)[0])
                 for r in D[(R, s)][0].values()
                 for k in (1, 2)
-                if len(G(r)) > k and G(r)[k]['spawnT'] is not None
+                if len(G(r)) > k and G(r)[k]["spawnT"] is not None
             ]
-            seen = [g for _, g, _ in L if g['seenT'] is not None]
-            arr = [g for g in seen if g['arriveT'] is not None]
+            seen = [g for _, g, _ in L if g["seenT"] is not None]
+            arr = [g for g in seen if g["arriveT"] is not None]
             print(
                 f"   {R:>6} {s:<6} {mean([g['seenT'] - g['spawnT'] for g in seen]):9.1f}s {mean([g['seenT'] - g['spawnT'] < 0.15 for g in seen]):8.0%}"
                 f" {mean([g0['arriveT'] is None or g['seenT'] < g0['arriveT'] for _, g, g0 in L if g['seenT'] is not None]):10.0%}"
@@ -133,12 +135,12 @@ def main(d):
                     for x in xs
                     for k in (1, 2)
                     if len(G(rows[x])) > k
-                    and G(rows[x])[k]['arriveT'] is not None
-                    and G(rows[x])[k]['coverT'] is not None
+                    and G(rows[x])[k]["arriveT"] is not None
+                    and G(rows[x])[k]["coverT"] is not None
                 ]
 
-            lead = lambda g: g['arriveT'] - g['coverT']
-            ld = lambda rows, x: sum(G(rows[x])[k]['dmg'] for k in (1, 2) if len(G(rows[x])) > k)
+            lead = lambda g: g["arriveT"] - g["coverT"]
+            ld = lambda rows, x: sum(G(rows[x])[k]["dmg"] for k in (1, 2) if len(G(rows[x])) > k)
             print(
                 f"   {R:>6} {s:<6} {mean(late(off, lead)):8.1f}s {mean(late(on, lead)):7.1f}s"
                 f" {mean([G(off[x])[k]['cover'] for x in xs for k in (1, 2) if len(G(off[x])) > k and G(off[x])[k]['cover'] is not None]):10.1f}"
@@ -159,16 +161,16 @@ def main(d):
                 continue
             for r in D[(R, s)][0].values():
                 for k in (1, 2):
-                    if len(G(r)) > k and G(r)[k]['offAxis'] is not None:
-                        a = G(r)[k]['offAxis']
-                        B[0 if a <= 45 else 1 if a <= 90 else 2 if a <= 135 else 3].append(G(r)[k]['dmg'])
+                    if len(G(r)) > k and G(r)[k]["offAxis"] is not None:
+                        a = G(r)[k]["offAxis"]
+                        B[0 if a <= 45 else 1 if a <= 90 else 2 if a <= 135 else 3].append(G(r)[k]["dmg"])
         tot = sum(len(v) for v in B.values()) or 1
-        print(f"   {R:>6}" + ''.join(f"{mean(B[i]):8.1f} ({len(B[i]) / tot:3.0%})" for i in range(4)))
+        print(f"   {R:>6}" + "".join(f"{mean(B[i]):8.1f} ({len(B[i]) / tot:3.0%})" for i in range(4)))
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     if len(sys.argv) == 4:
-        PREFIX, SPAWN = sys.argv[2], tuple(int(x) for x in sys.argv[3].split(','))
+        PREFIX, SPAWN = sys.argv[2], tuple(int(x) for x in sys.argv[3].split(","))
     if len(sys.argv) in (2, 4):
         main(sys.argv[1])
     else:

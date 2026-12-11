@@ -1,7 +1,8 @@
 """Sound playback through Panda3D (OpenAL): the browser's AudioEngine API over clips rendered by sounds.py.
 
 One-shot sounds come from small pools (a sound can overlap itself); pitch is the playback rate, stereo pan the
-balance. The engine and the lock tone loop and are adjusted every frame (update)."""
+balance. The engine and the lock tone loop and are adjusted every frame (update).
+"""
 
 from __future__ import annotations
 
@@ -20,21 +21,23 @@ class Audio:
     def __init__(self, base: Any, cache: Path, volume: float = 0.6) -> None:
         self.base = base
         self.volume = volume
-        mgr = base.sfxManagerList[0] if getattr(base, 'sfxManagerList', None) else None
+        mgr = base.sfxManagerList[0] if getattr(base, "sfxManagerList", None) else None
         self.enabled = bool(mgr is not None and mgr.is_valid())
         self.pools: dict[str, list[Any]] = {}
         self._next: dict[str, int] = {}
         if not self.enabled:
             return
         paths = sounds.write_clips(cache)
-        sizes = {'laser': 12, 'explosion': 6, 'thump': 4, 'hit-shield': 3, 'hit-hull': 3, 'missile': 3}
+        sizes = {"laser": 12, "explosion": 6, "thump": 4, "hit-shield": 3, "hit-hull": 3, "missile": 3}
         for name, path in paths.items():
-            if name in ('engine', 'lock'):
+            if name in ("engine", "lock"):
                 continue
-            self.pools[name] = [base.loader.load_sfx(Filename.from_os_specific(str(path))) for _ in range(sizes.get(name, 2))]
+            self.pools[name] = [
+                base.loader.load_sfx(Filename.from_os_specific(str(path))) for _ in range(sizes.get(name, 2))
+            ]
             self._next[name] = 0
-        self.engine = base.loader.load_sfx(Filename.from_os_specific(str(paths['engine'])))
-        self.lock = base.loader.load_sfx(Filename.from_os_specific(str(paths['lock'])))
+        self.engine = base.loader.load_sfx(Filename.from_os_specific(str(paths["engine"])))
+        self.lock = base.loader.load_sfx(Filename.from_os_specific(str(paths["lock"])))
         for s in (self.engine, self.lock):
             s.set_loop(True)
             s.set_volume(0)
@@ -57,21 +60,21 @@ class Audio:
 
     def laser(self, pan: float = 0, gain: float = 0.18, pitch: float = 1) -> None:
         """A laser shot (pitch 1 for the player, 0.7 for others)."""
-        self._play('laser', gain * 3, pan, pitch)
+        self._play("laser", gain * 3, pan, pitch)
 
     def explosion(self, gain: float = 0.8, pan: float = 0) -> None:
         """An explosion."""
-        self._play('explosion', gain, pan)
+        self._play("explosion", gain, pan)
 
     def thump(self, gain: float = 0.15, pan: float = 0) -> None:
         """A distant flak burst."""
-        self._play('thump', gain * 2, pan)
+        self._play("thump", gain * 2, pan)
 
     def hit(self, shield: bool) -> None:
         """A hit on the player's shield or hull."""
-        self._play('hit-shield' if shield else 'hit-hull', 0.35 if shield else 0.6)
+        self._play("hit-shield" if shield else "hit-hull", 0.35 if shield else 0.6)
 
-    def blip(self, freq: float = 660, dur: float = 0.08, gain: float = 0.12, kind: str = 'sine') -> None:
+    def blip(self, freq: float = 660, dur: float = 0.08, gain: float = 0.12, kind: str = "sine") -> None:
         """A tone (one of sounds.BLIPS; others play the nearest pre-rendered one, re-pitched)."""
         name = sounds.blip_name(freq, dur, kind)
         if name in self.pools:
@@ -82,12 +85,20 @@ class Audio:
 
     def missile_launch(self) -> None:
         """A missile leaving the rail."""
-        self._play('missile', 0.5)
+        self._play("missile", 0.5)
 
-    def update(self, active: bool, throttle: float = 0, boost: bool = False, lock: float = 0, locked: bool = False,
-               incoming: int = 0) -> None:
+    def update(
+        self,
+        active: bool,
+        throttle: float = 0,
+        boost: bool = False,
+        lock: float = 0,
+        locked: bool = False,
+        incoming: int = 0,
+    ) -> None:
         """Continuous sounds, once per frame: engine level and pitch; lock tone (slow beeps while locking, solid
-        when locked, fast for an incoming missile)."""
+        when locked, fast for an incoming missile).
+        """
         if not self.enabled:
             return
         thr = throttle if active else 0

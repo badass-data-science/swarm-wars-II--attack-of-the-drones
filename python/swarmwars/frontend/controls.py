@@ -19,9 +19,24 @@ from typing import Any
 from panda3d.core import ButtonHandle, InputDevice, KeyboardButton
 
 # Actions turned into Game.act on the frame they are pressed (pause and camera are the app's own).
-ACTIONS = ('toggleMap', 'targetNearest', 'targetNext', 'toggleAssist', 'cyclePolicy', 'skipLesson',
-           'squadAttack', 'squadDefend', 'squadFormUp', 'squadRecall', 'pause', 'camera', 'diagnostics', 'toggleScope', 'restart')
-HELD = ('fire', 'missile', 'boost', 'throttleUp', 'throttleDown', 'throttleCut', 'yawLeft', 'yawRight')
+ACTIONS = (
+    "toggleMap",
+    "targetNearest",
+    "targetNext",
+    "toggleAssist",
+    "cyclePolicy",
+    "skipLesson",
+    "squadAttack",
+    "squadDefend",
+    "squadFormUp",
+    "squadRecall",
+    "pause",
+    "camera",
+    "diagnostics",
+    "toggleScope",
+    "restart",
+)
+HELD = ("fire", "missile", "boost", "throttleUp", "throttleDown", "throttleCut", "yawLeft", "yawRight")
 
 
 def apply_deadzone(v: float, dz: float) -> float:
@@ -42,39 +57,99 @@ def shape_axis(raw: float, invert: bool = False, deadzone: float = 0.08, expo: f
 
 def _key(name: str) -> ButtonHandle:
     """Return a keyboard button handle by name ('w', 'space', 'arrow_up', …)."""
-    special = {'space': KeyboardButton.space(), 'tab': KeyboardButton.tab(), 'shift': KeyboardButton.shift(),
-               'escape': KeyboardButton.escape(), 'enter': KeyboardButton.enter(),
-               'arrow_up': KeyboardButton.up(), 'arrow_down': KeyboardButton.down(),
-               'arrow_left': KeyboardButton.left(), 'arrow_right': KeyboardButton.right(),
-               'f1': KeyboardButton.f1(), 'f2': KeyboardButton.f2(), 'f3': KeyboardButton.f3()}
+    special = {
+        "space": KeyboardButton.space(),
+        "tab": KeyboardButton.tab(),
+        "shift": KeyboardButton.shift(),
+        "escape": KeyboardButton.escape(),
+        "enter": KeyboardButton.enter(),
+        "arrow_up": KeyboardButton.up(),
+        "arrow_down": KeyboardButton.down(),
+        "arrow_left": KeyboardButton.left(),
+        "arrow_right": KeyboardButton.right(),
+        "f1": KeyboardButton.f1(),
+        "f2": KeyboardButton.f2(),
+        "f3": KeyboardButton.f3(),
+    }
     return special.get(name) or KeyboardButton.ascii_key(name)
 
 
 # Keyboard (input/bindings.js KEYBOARD, plus the trial's camera, diagnostics and restart keys).
 KEYBOARD: dict[str, list[str]] = {
-    'fire': ['space'], 'missile': ['f'], 'targetNearest': ['r'], 'targetNext': ['t'], 'boost': ['shift', 'tab'],
-    'toggleAssist': ['v'], 'throttleUp': ['w'], 'throttleDown': ['s'], 'throttleCut': ['x'], 'pause': ['escape', 'p'],
-    'toggleMap': ['m'], 'cyclePolicy': ['c'], 'yawLeft': ['a'], 'yawRight': ['d'], 'skipLesson': ['n'],
-    'squadAttack': ['1'], 'squadDefend': ['2'], 'squadFormUp': ['3'], 'squadRecall': ['4'],
-    'pitchUp': ['arrow_down'], 'pitchDown': ['arrow_up'], 'rollLeft': ['arrow_left', 'q'], 'rollRight': ['arrow_right', 'e'],
-    'camera': ['f1'], 'diagnostics': ['f2'], 'toggleScope': ['f3'], 'restart': ['enter'],
+    "fire": ["space"],
+    "missile": ["f"],
+    "targetNearest": ["r"],
+    "targetNext": ["t"],
+    "boost": ["shift", "tab"],
+    "toggleAssist": ["v"],
+    "throttleUp": ["w"],
+    "throttleDown": ["s"],
+    "throttleCut": ["x"],
+    "pause": ["escape", "p"],
+    "toggleMap": ["m"],
+    "cyclePolicy": ["c"],
+    "yawLeft": ["a"],
+    "yawRight": ["d"],
+    "skipLesson": ["n"],
+    "squadAttack": ["1"],
+    "squadDefend": ["2"],
+    "squadFormUp": ["3"],
+    "squadRecall": ["4"],
+    "pitchUp": ["arrow_down"],
+    "pitchDown": ["arrow_up"],
+    "rollLeft": ["arrow_left", "q"],
+    "rollRight": ["arrow_right", "e"],
+    "camera": ["f1"],
+    "diagnostics": ["f2"],
+    "toggleScope": ["f3"],
+    "restart": ["enter"],
 }
 
 # Logitech Dual Action by raw index (bindings.js dualActionRawDefaults): button i is printed "i + 1".
 DUAL_ACTION_BUTTONS: dict[str, int] = {
-    'targetNearest': 0, 'fire': 1, 'missile': 2, 'targetNext': 3, 'yawLeft': 4, 'yawRight': 5,
-    'throttleDown': 6, 'throttleUp': 7, 'toggleMap': 8, 'pause': 9, 'boost': 10, 'toggleAssist': 11,
+    "targetNearest": 0,
+    "fire": 1,
+    "missile": 2,
+    "targetNext": 3,
+    "yawLeft": 4,
+    "yawRight": 5,
+    "throttleDown": 6,
+    "throttleUp": 7,
+    "toggleMap": 8,
+    "pause": 9,
+    "boost": 10,
+    "toggleAssist": 11,
 }
-DUAL_ACTION_HAT = {'squadAttack': 'hat_up', 'squadDefend': 'hat_down', 'squadFormUp': 'hat_left', 'squadRecall': 'hat_right'}
-_PAD_NAMES = {4: 'left bumper (5)', 5: 'right bumper (6)', 6: 'left trigger (7)', 7: 'right trigger (8)'}
-_HAT_NAMES = {'hat_up': 'D-pad up', 'hat_down': 'D-pad down', 'hat_left': 'D-pad left', 'hat_right': 'D-pad right'}
+DUAL_ACTION_HAT = {
+    "squadAttack": "hat_up",
+    "squadDefend": "hat_down",
+    "squadFormUp": "hat_left",
+    "squadRecall": "hat_right",
+}
+_PAD_NAMES = {4: "left bumper (5)", 5: "right bumper (6)", 6: "left trigger (7)", 7: "right trigger (8)"}
+_HAT_NAMES = {
+    "hat_up": "D-pad up",
+    "hat_down": "D-pad down",
+    "hat_left": "D-pad left",
+    "hat_right": "D-pad right",
+}
 
 # A standard gamepad (Panda3D's semantic names).
 GAMEPAD_BUTTONS: dict[str, str] = {
-    'fire': 'face_a', 'missile': 'face_b', 'targetNearest': 'face_x', 'targetNext': 'face_y',
-    'yawLeft': 'lshoulder', 'yawRight': 'rshoulder', 'toggleMap': 'back', 'pause': 'start', 'boost': 'lstick',
-    'toggleAssist': 'rstick', 'squadAttack': 'dpad_up', 'squadDefend': 'dpad_down', 'squadFormUp': 'dpad_left',
-    'squadRecall': 'dpad_right',
+    "fire": "face_a",
+    "missile": "face_b",
+    "targetNearest": "face_x",
+    "targetNext": "face_y",
+    "yawLeft": "lshoulder",
+    "yawRight": "rshoulder",
+    "toggleMap": "back",
+    "pause": "start",
+    "boost": "lstick",
+    "toggleAssist": "rstick",
+    "squadAttack": "dpad_up",
+    "squadDefend": "dpad_down",
+    "squadFormUp": "dpad_left",
+    "squadRecall": "dpad_right",
 }
 
 
@@ -87,47 +162,81 @@ def is_dual_action(dev: Any) -> bool:
 # Bindable actions (input/bindings.js AXIS_ACTIONS, BUTTON_ACTIONS), with the direction asked for when capturing an
 # axis: moving it that way reads +1.
 AXIS_ACTIONS: list[tuple[str, str, str]] = [
-    ('pitch', 'Pitch', 'pull the stick BACK (nose up)'), ('roll', 'Roll', 'push the stick RIGHT'),
-    ('lookX', 'Head look left/right', 'push the stick RIGHT'), ('lookY', 'Head look up/down', 'pull the stick BACK')]
+    ("pitch", "Pitch", "pull the stick BACK (nose up)"),
+    ("roll", "Roll", "push the stick RIGHT"),
+    ("lookX", "Head look left/right", "push the stick RIGHT"),
+    ("lookY", "Head look up/down", "pull the stick BACK"),
+]
 BUTTON_ACTIONS: list[tuple[str, str]] = [
-    ('fire', 'Guns'), ('missile', 'Missile'), ('targetNearest', 'Target nearest'), ('targetNext', 'Target next'),
-    ('yawLeft', 'Rudder left'), ('yawRight', 'Rudder right'), ('throttleDown', 'Throttle down'), ('throttleUp', 'Throttle up'),
-    ('throttleCut', 'Throttle cut'), ('boost', 'Afterburner'), ('toggleAssist', 'Flight assist on/off'),
-    ('toggleMap', 'Tactical map'), ('toggleScope', 'Systems scope'), ('pause', 'Pause / menu'), ('cyclePolicy', 'Cycle split policy'),
-    ('squadAttack', 'Wing: attack'), ('squadDefend', 'Wing: defend'), ('squadFormUp', 'Wing: form up'), ('squadRecall', 'Wing: recall')]
-STICK = {'deadzone': 0.08, 'expo': 0.25}
-LOOK = {'deadzone': 0.15, 'expo': 0.0}
+    ("fire", "Guns"),
+    ("missile", "Missile"),
+    ("targetNearest", "Target nearest"),
+    ("targetNext", "Target next"),
+    ("yawLeft", "Rudder left"),
+    ("yawRight", "Rudder right"),
+    ("throttleDown", "Throttle down"),
+    ("throttleUp", "Throttle up"),
+    ("throttleCut", "Throttle cut"),
+    ("boost", "Afterburner"),
+    ("toggleAssist", "Flight assist on/off"),
+    ("toggleMap", "Tactical map"),
+    ("toggleScope", "Systems scope"),
+    ("pause", "Pause / menu"),
+    ("cyclePolicy", "Cycle split policy"),
+    ("squadAttack", "Wing: attack"),
+    ("squadDefend", "Wing: defend"),
+    ("squadFormUp", "Wing: form up"),
+    ("squadRecall", "Wing: recall"),
+]
+STICK = {"deadzone": 0.08, "expo": 0.25}
+LOOK = {"deadzone": 0.15, "expo": 0.0}
 
 Binding = dict[str, Any]  # axis: {axis, invert, deadzone, expo}; action: {button} or {axis, dir}
 
 
 def profile_key(dev: Any) -> str:
     """Return the key bindings are stored under for a controller."""
-    return 'dualAction' if is_dual_action(dev) else f'{dev.vendor_id:04x}:{dev.product_id:04x}:{dev.name}'
+    return "dualAction" if is_dual_action(dev) else f"{dev.vendor_id:04x}:{dev.product_id:04x}:{dev.name}"
 
 
 def default_bindings(dev: Any) -> dict[str, dict[str, Binding | None]]:
     """Return the default bindings for a controller (bindings.js profiles; buttons resolved to indices)."""
     if is_dual_action(dev):
         hats = {h: _button_index(dev, n) for h, n in DUAL_ACTION_HAT.items()}
-        return {'axes': {'pitch': {'axis': 1, 'invert': False, **STICK}, 'roll': {'axis': 0, 'invert': False, **STICK},
-                         'lookX': {'axis': 2, 'invert': False, **LOOK}, 'lookY': {'axis': 3, 'invert': False, **LOOK}},
-                'buttons': {**{a: {'button': i} for a, i in DUAL_ACTION_BUTTONS.items()},
-                            **{a: {'button': i} for a, i in hats.items() if i is not None}}}
+        return {
+            "axes": {
+                "pitch": {"axis": 1, "invert": False, **STICK},
+                "roll": {"axis": 0, "invert": False, **STICK},
+                "lookX": {"axis": 2, "invert": False, **LOOK},
+                "lookY": {"axis": 3, "invert": False, **LOOK},
+            },
+            "buttons": {
+                **{a: {"button": i} for a, i in DUAL_ACTION_BUTTONS.items()},
+                **{a: {"button": i} for a, i in hats.items() if i is not None},
+            },
+        }
 
     def ax(name: str, invert: bool, shape: dict[str, float]) -> Binding | None:
         i = _axis_index(dev, name)
-        return None if i is None else {'axis': i, 'invert': invert, **shape}
+        return None if i is None else {"axis": i, "invert": invert, **shape}
+
     buttons: dict[str, Binding | None] = {}
     for a, n in GAMEPAD_BUTTONS.items():
         i = _button_index(dev, n)
-        buttons[a] = None if i is None else {'button': i}
-    for a, n in (('throttleDown', 'left_trigger'), ('throttleUp', 'right_trigger')):
+        buttons[a] = None if i is None else {"button": i}
+    for a, n in (("throttleDown", "left_trigger"), ("throttleUp", "right_trigger")):
         i = _axis_index(dev, n)
-        buttons[a] = None if i is None else {'axis': i, 'dir': 1}
+        buttons[a] = None if i is None else {"axis": i, "dir": 1}
     # Panda3D reads stick Y as + up: pulling back is −1, so pitch and look-up/down are inverted.
-    return {'axes': {'pitch': ax('left_y', True, STICK), 'roll': ax('left_x', False, STICK),
-                     'lookX': ax('right_x', False, LOOK), 'lookY': ax('right_y', True, LOOK)}, 'buttons': buttons}
+    return {
+        "axes": {
+            "pitch": ax("left_y", True, STICK),
+            "roll": ax("left_x", False, STICK),
+            "lookX": ax("right_x", False, LOOK),
+            "lookY": ax("right_y", True, LOOK),
+        },
+        "buttons": buttons,
+    }
 
 
 def _axis_index(dev: Any, name: str) -> int | None:
@@ -142,18 +251,31 @@ def _button_index(dev: Any, name: str) -> int | None:
 
 class DeviceInput:
     """Keyboard plus at most one controller, polled once per frame. Controller bindings come from `store`
-    (profile key → bindings, saved by the app) or the defaults."""
+    (profile key → bindings, saved by the app) or the defaults.
+    """
 
-    def __init__(self, base: Any, invert_pitch: bool = False, store: dict[str, Any] | None = None,
-                 on_change: Any = None) -> None:
+    def __init__(
+        self,
+        base: Any,
+        invert_pitch: bool = False,
+        store: dict[str, Any] | None = None,
+        on_change: Any = None,
+    ) -> None:
         self.base = base
         self.invert_pitch = invert_pitch
         self.store = store if store is not None else {}
         self.on_change = on_change or (lambda: None)
         self.device: Any = None
-        self.bindings: dict[str, dict[str, Binding | None]] = {'axes': {}, 'buttons': {}}
-        self.axes: dict[str, Any] = {'pitch': 0.0, 'yaw': 0.0, 'roll': 0.0, 'throttle': None, 'throttleRate': 0.0,
-                                     'lookX': 0.0, 'lookY': 0.0}
+        self.bindings: dict[str, dict[str, Binding | None]] = {"axes": {}, "buttons": {}}
+        self.axes: dict[str, Any] = {
+            "pitch": 0.0,
+            "yaw": 0.0,
+            "roll": 0.0,
+            "throttle": None,
+            "throttleRate": 0.0,
+            "lookX": 0.0,
+            "lookY": 0.0,
+        }
         self.throttle_moved = False
         self.down: dict[str, bool] = {}
         self._prev: dict[str, bool] = {}
@@ -163,15 +285,18 @@ class DeviceInput:
         self._keys = {a: [_key(k) for k in ks] for a, ks in KEYBOARD.items()}
         for dev in base.devices.get_devices():
             self.attach(dev)
-        base.accept('connect-device', self.attach)
-        base.accept('disconnect-device', self.detach)
+        base.accept("connect-device", self.attach)
+        base.accept("disconnect-device", self.detach)
 
     # ------------------------------------------------------------------ devices
     def attach(self, dev: Any) -> None:
         """Use a newly connected controller (gamepads and the Dual Action; the first one wins)."""
         if self.device is not None:
             return
-        if not (is_dual_action(dev) or dev.device_class in (InputDevice.DeviceClass.gamepad, InputDevice.DeviceClass.flight_stick)):
+        if not (
+            is_dual_action(dev)
+            or dev.device_class in (InputDevice.DeviceClass.gamepad, InputDevice.DeviceClass.flight_stick)
+        ):
             return
         self.device = dev
         self.base.attach_input_device(dev)
@@ -185,7 +310,7 @@ class DeviceInput:
         if dev is self.device:
             self.base.detach_input_device(dev)
             self.device = None
-            self.bindings = {'axes': {}, 'buttons': {}}
+            self.bindings = {"axes": {}, "buttons": {}}
             self._capture = None
 
     @property
@@ -193,8 +318,8 @@ class DeviceInput:
         """One line naming the controller in use."""
         d = self.device
         if d is None:
-            return 'no controller (keyboard)'
-        custom = ' · custom bindings' if profile_key(d) in self.store else ''
+            return "no controller (keyboard)"
+        custom = " · custom bindings" if profile_key(d) in self.store else ""
         return f'{d.name} ({"Dual Action profile" if is_dual_action(d) else d.device_class.name}{custom})'
 
     # ------------------------------------------------------------------ binding changes
@@ -217,13 +342,20 @@ class DeviceInput:
     def start_capture(self, group: str, action: str, done: Any) -> None:
         """Wait for the next button press (group 'buttons'; an axis pushed past half also binds, as triggers on
         some pads are axes) or axis movement (group 'axes'; its direction sets the inversion), then bind it and
-        call done(binding or None)."""
+        call done(binding or None).
+        """
         d = self.device
         if d is None:
             done(None)
             return
-        self._capture = {'group': group, 'action': action, 'done': done,
-                         'axes0': [a.value for a in d.axes], 'buttons0': [b.pressed for b in d.buttons], 't': 0}
+        self._capture = {
+            "group": group,
+            "action": action,
+            "done": done,
+            "axes0": [a.value for a in d.axes],
+            "buttons0": [b.pressed for b in d.buttons],
+            "t": 0,
+        }
 
     def cancel_capture(self) -> None:
         """Stop waiting for a control."""
@@ -239,32 +371,35 @@ class DeviceInput:
         c, d = self._capture, self.device
         if c is None or d is None:
             return
-        c['t'] += 1
-        if c['t'] < 3:  # let the press that opened the capture go by
-            c['axes0'] = [a.value for a in d.axes]
-            c['buttons0'] = [b.pressed for b in d.buttons]
+        c["t"] += 1
+        if c["t"] < 3:  # let the press that opened the capture go by
+            c["axes0"] = [a.value for a in d.axes]
+            c["buttons0"] = [b.pressed for b in d.buttons]
             return
         found: Binding | None = None
-        old = self.bindings[c['group']].get(c['action']) or {}
+        old = self.bindings[c["group"]].get(c["action"]) or {}
         for i, b in enumerate(d.buttons):
-            if b.pressed and not c['buttons0'][i] and c['group'] == 'buttons':
-                found = {'button': i}
+            if b.pressed and not c["buttons0"][i] and c["group"] == "buttons":
+                found = {"button": i}
                 break
         if found is None:
             for i, a in enumerate(d.axes):
-                dv = a.value - c['axes0'][i]
+                dv = a.value - c["axes0"][i]
                 if abs(dv) > 0.5:
                     self._armed.add(i)
-                    if c['group'] == 'axes':
-                        shape = {k: old.get(k, v) for k, v in (LOOK if c['action'].startswith('look') else STICK).items()}
-                        found = {'axis': i, 'invert': dv < 0, **shape}
+                    if c["group"] == "axes":
+                        shape = {
+                            k: old.get(k, v)
+                            for k, v in (LOOK if c["action"].startswith("look") else STICK).items()
+                        }
+                        found = {"axis": i, "invert": dv < 0, **shape}
                     else:
-                        found = {'axis': i, 'dir': 1 if dv > 0 else -1}
+                        found = {"axis": i, "dir": 1 if dv > 0 else -1}
                     break
         if found is not None:
             self._capture = None
-            self.set_binding(c['group'], c['action'], found)
-            c['done'](found)
+            self.set_binding(c["group"], c["action"], found)
+            c["done"](found)
 
     # ------------------------------------------------------------------ reading
     def _axis(self, i: int) -> float:
@@ -283,28 +418,32 @@ class DeviceInput:
         """Return a bound stick axis, shaped (deadzone, expo, inversion)."""
         if not b:
             return 0.0
-        return shape_axis(self._axis(b['axis']), invert=bool(b.get('invert')), deadzone=b.get('deadzone', 0.08),
-                          expo=b.get('expo', 0.25))
+        return shape_axis(
+            self._axis(b["axis"]),
+            invert=bool(b.get("invert")),
+            deadzone=b.get("deadzone", 0.08),
+            expo=b.get("expo", 0.25),
+        )
 
     def _read_button(self, b: Binding | None) -> bool:
         """Is a bound button held (or a bound axis pushed past half in its direction)?"""
         d = self.device
         if not b or d is None:
             return False
-        if 'button' in b:
-            return b['button'] < len(d.buttons) and bool(d.buttons[b['button']].pressed)
-        return self._axis(b['axis']) * b.get('dir', 1) > 0.5
+        if "button" in b:
+            return b["button"] < len(d.buttons) and bool(d.buttons[b["button"]].pressed)
+        return self._axis(b["axis"]) * b.get("dir", 1) > 0.5
 
     def _key_down(self, action: str) -> bool:
         """Is any key bound to the action held?"""
-        mw = getattr(self.base, 'mouseWatcherNode', None)
+        mw = getattr(self.base, "mouseWatcherNode", None)
         if mw is None:  # offscreen: no keyboard
             return False
         return any(mw.is_button_down(k) for k in self._keys.get(action, []))
 
     def escape_down(self) -> bool:
         """Is the Escape key held (cancels a capture)?"""
-        mw = getattr(self.base, 'mouseWatcherNode', None)
+        mw = getattr(self.base, "mouseWatcherNode", None)
         return bool(mw is not None and mw.is_button_down(KeyboardButton.escape()))
 
     def poll(self) -> None:
@@ -316,21 +455,21 @@ class DeviceInput:
             self.down = down  # the controller drives nothing while a control is being captured
             return
         b = self.bindings
-        ax = b['axes']
-        pitch = self._read_axis(ax.get('pitch'))
+        ax = b["axes"]
+        pitch = self._read_axis(ax.get("pitch"))
         if self.invert_pitch:
             pitch = -pitch
-        roll = self._read_axis(ax.get('roll'))
-        for action, bind in b['buttons'].items():
+        roll = self._read_axis(ax.get("roll"))
+        for action, bind in b["buttons"].items():
             if action in down and self._read_button(bind):
                 down[action] = True
-        kp = (1.0 if self._key_down('pitchUp') else 0.0) - (1.0 if self._key_down('pitchDown') else 0.0)
-        kr = (1.0 if self._key_down('rollRight') else 0.0) - (1.0 if self._key_down('rollLeft') else 0.0)
-        self.axes['pitch'] = max(-1.0, min(1.0, pitch + kp))
-        self.axes['roll'] = max(-1.0, min(1.0, roll + kr))
-        self.axes['yaw'] = (1.0 if down['yawRight'] else 0.0) - (1.0 if down['yawLeft'] else 0.0)
-        self.axes['lookX'] = self._read_axis(ax.get('lookX'))
-        self.axes['lookY'] = self._read_axis(ax.get('lookY'))
+        kp = (1.0 if self._key_down("pitchUp") else 0.0) - (1.0 if self._key_down("pitchDown") else 0.0)
+        kr = (1.0 if self._key_down("rollRight") else 0.0) - (1.0 if self._key_down("rollLeft") else 0.0)
+        self.axes["pitch"] = max(-1.0, min(1.0, pitch + kp))
+        self.axes["roll"] = max(-1.0, min(1.0, roll + kr))
+        self.axes["yaw"] = (1.0 if down["yawRight"] else 0.0) - (1.0 if down["yawLeft"] else 0.0)
+        self.axes["lookX"] = self._read_axis(ax.get("lookX"))
+        self.axes["lookY"] = self._read_axis(ax.get("lookY"))
         self.down = down
 
     def is_down(self, action: str) -> bool:
@@ -350,33 +489,39 @@ class DeviceInput:
         """Name a binding as printed on the connected controller ('—' when unbound)."""
         d = self.device
         if not b or d is None:
-            return '—'
-        if 'button' in b:
-            i = b['button']
-            name = str(d.buttons[i].handle) if i < len(d.buttons) else ''
+            return "—"
+        if "button" in b:
+            i = b["button"]
+            name = str(d.buttons[i].handle) if i < len(d.buttons) else ""
             if name in _HAT_NAMES:
                 return _HAT_NAMES[name]
             if is_dual_action(d) and i < 12:
-                return _PAD_NAMES.get(i, f'button {i + 1}') if long else f'button {i + 1}'
-            return name.replace('_', ' ') if name and not name.startswith(('joystick', 'button')) else f'button {i + 1}'
-        name = d.axes[b['axis']].axis.name if b['axis'] < len(d.axes) else ''
-        sign = '' if 'dir' not in b else ' +' if b['dir'] > 0 else ' −'
-        base = f"axis {b['axis']}" if is_dual_action(d) or name in ('none', '') else name.replace('_', ' ')
-        return base + sign + (' (inverted)' if b.get('invert') and long else '')
+                return _PAD_NAMES.get(i, f"button {i + 1}") if long else f"button {i + 1}"
+            return (
+                name.replace("_", " ")
+                if name and not name.startswith(("joystick", "button"))
+                else f"button {i + 1}"
+            )
+        name = d.axes[b["axis"]].axis.name if b["axis"] < len(d.axes) else ""
+        sign = "" if "dir" not in b else " +" if b["dir"] > 0 else " −"
+        base = f"axis {b['axis']}" if is_dual_action(d) or name in ("none", "") else name.replace("_", " ")
+        return base + sign + (" (inverted)" if b.get("invert") and long else "")
 
     def label(self, action: str, long: bool = True) -> str | None:
         """Return the control bound to an action as printed on the connected controller (None: keyboard or unbound)."""
         if self.device is None:
             return None
-        b = self.bindings['buttons'].get(action)
+        b = self.bindings["buttons"].get(action)
         return self.binding_label(b, long) if b else None
 
     def diagnostics(self) -> str:
         """Return the raw controller state (axes and held buttons) for the F2 overlay."""
         d = self.device
         if d is None:
-            return 'no controller'
-        axes = '  '.join(f'{i}:{a.value:+.2f}{"" if i in self._armed else "?"}' for i, a in enumerate(d.axes))
+            return "no controller"
+        axes = "  ".join(f'{i}:{a.value:+.2f}{"" if i in self._armed else "?"}' for i, a in enumerate(d.axes))
         held = [str(b.handle) for b in d.buttons if b.pressed]
-        return f'{self.status}\naxes {axes}\nbuttons {" ".join(held) or "-"}\n' \
-               f'pitch {self.axes["pitch"]:+.2f} roll {self.axes["roll"]:+.2f} yaw {self.axes["yaw"]:+.0f}'
+        return (
+            f'{self.status}\naxes {axes}\nbuttons {" ".join(held) or "-"}\n'
+            f'pitch {self.axes["pitch"]:+.2f} roll {self.axes["roll"]:+.2f} yaw {self.axes["yaw"]:+.0f}'
+        )

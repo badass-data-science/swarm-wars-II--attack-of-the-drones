@@ -1,15 +1,16 @@
 """Collective-motion order parameters (port of src/swarm/metrics.js; cf. Vicsek 1995, Couzin et al. 2002).
 
-    polarization P = |Σ v̂_i| / N                 (1 = aligned, 0 = disordered)
-    milling      M = |Σ r̂_i × v̂_i| / N           (1 = coherent rotation/vortex)
-    dispersion   R = sqrt(mean |r_i|²)  [m]       (r_i relative to the centroid)
-    nnd          mean nearest-neighbour distance [m]
+polarization P = |Σ v̂_i| / N                 (1 = aligned, 0 = disordered)
+milling      M = |Σ r̂_i × v̂_i| / N           (1 = coherent rotation/vortex)
+dispersion   R = sqrt(mean |r_i|²)  [m]       (r_i relative to the centroid)
+nnd          mean nearest-neighbour distance [m]
 """
 
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING, Any, Sequence
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Any
 
 from ..core import jsmath
 
@@ -60,6 +61,10 @@ def order_parameters(ships: Sequence[Ship]) -> dict[str, Any] | None:
                 best = d
         nnd += math.sqrt(best)
     return {
-        'n': n, 'polarization': jsmath.hypot(px, py, pz) / n, 'milling': jsmath.hypot(mx, my, mz) / n,
-        'dispersion': math.sqrt(r2 / n), 'nnd': nnd / n, 'centroid': [cx, cy, cz],
+        "n": n,
+        "polarization": jsmath.hypot(px, py, pz) / n,
+        "milling": jsmath.hypot(mx, my, mz) / n,
+        "dispersion": math.sqrt(r2 / n),
+        "nnd": nnd / n,
+        "centroid": [cx, cy, cz],
     }

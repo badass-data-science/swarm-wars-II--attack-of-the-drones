@@ -6,7 +6,8 @@ receive ``(type, payload)``; all others receive ``payload``.
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 Handler = Callable[..., Any]
 
@@ -33,7 +34,7 @@ class Events:
         if hs:
             for fn in list(hs):
                 fn(payload)
-        anys = self.handlers.get('*')
+        anys = self.handlers.get("*")
         if anys:
             for fn in list(anys):
                 fn(type_, payload)

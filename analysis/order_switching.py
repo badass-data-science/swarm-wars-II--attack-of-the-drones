@@ -13,7 +13,9 @@ LAMBDA (default 10) is the value of a drone in pilot damage points for the
 combined cost J = damage + λ·drones lost (docs/FINDINGS.md §13).
 """
 
-import json, os, sys
+import json
+import os
+import sys
 
 import numpy as np
 
@@ -26,46 +28,47 @@ def read_json(path):
         return json.load(fh)
 
 
-OPS = {0: 'none', 1: 'panicky', 2: 'random', 3: 'anticipatory'}
+OPS = {0: "none", 1: "panicky", 2: "random", 3: "anticipatory"}
 T975 = {39: 2.023, 79: 1.990, 119: 1.980}
 
 
 def ci(ds):
     """Mean of paired differences with a 95% t confidence interval: returns (mean, low, high)."""
-    return mean_ci(ds, lambda n: T975.get(n - 1, 1.96), single='zero')
+    return mean_ci(ds, lambda n: T975.get(n - 1, 1.96), single="zero")
 
 
 def load(d, op, tau):
     """Merge every seed batch for this (operator, τ): files <prefix>_op<o>_tau<τ>.json."""
-    files = [f for f in os.listdir(d) if f.endswith(f'_op{op}_tau{tau}.json') and not f.startswith('lead')]
+    files = [f for f in os.listdir(d) if f.endswith(f"_op{op}_tau{tau}.json") and not f.startswith("lead")]
     if not files:
         return None
     cells = {}
     for f in files:
         for r in read_json(os.path.join(d, f)):
-            cells.setdefault(r['sweep'], {})[r['seed']] = r
+            cells.setdefault(r["sweep"], {})[r["seed"]] = r
     return cells
 
 
 def corr(x, y):
     """Pearson correlation of x and y (NaN if either is constant)."""
     x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)
-    return float(np.corrcoef(x, y)[0, 1]) if np.ptp(x) and np.ptp(y) else float('nan')
+    return float(np.corrcoef(x, y)[0, 1]) if np.ptp(x) and np.ptp(y) else float("nan")
 
 
 def main(d, lam=10.0):
     """Order-switching experiment: re-tasking delay τ × override hold × operator type, paired with the
     no-operator wing on the same seeds. Prints per operator and τ the ΔJ of each hold, the effect of τ,
-    and the trend of J with hold time. lam: λ in J."""
+    and the trend of J with hold time. lam: λ in J.
+    """
     taus = sorted(
-        {int(f.split('_tau')[1].split('.')[0]) for f in os.listdir(d) if '_op' in f and f.endswith('.json')}
+        {int(f.split("_tau")[1].split(".")[0]) for f in os.listdir(d) if "_op" in f and f.endswith(".json")}
     )
-    J = lambda r: r['leaderDamage'] + lam * r['dronesLost']
-    lost = lambda r: r['outcome'] == 'loss'
+    J = lambda r: r["leaderDamage"] + lam * r["dronesLost"]
+    lost = lambda r: r["outcome"] == "loss"
     data = {(op, tau): load(d, op, tau) for op in OPS for tau in taus}
     n0 = len(next(iter(data[(0, taus[0])].values()))) if data.get((0, taus[0])) else 0
     print(
-        f'J = pilot damage + {lam:g} × drones lost. Paired vs the no-operator wing at the same τ ({n0} seeds).'
+        f"J = pilot damage + {lam:g} × drones lost. Paired vs the no-operator wing at the same τ ({n0} seeds)."
     )
     for op in OPS:
         for tau in taus:
@@ -73,9 +76,9 @@ def main(d, lam=10.0):
             if not c:
                 continue
             base = data[(0, tau)]
-            print(f'\n== operator {OPS[op]}, re-tasking delay τ = {tau} s')
+            print(f"\n== operator {OPS[op]}, re-tasking delay τ = {tau} s")
             print(
-                '   hold   damage  lost  pilot lost  wins  overrides  order changes  re-tasks    ΔJ vs no operator [95% CI]   pilot lost b/c (p)'
+                "   hold   damage  lost  pilot lost  wins  overrides  order changes  re-tasks    ΔJ vs no operator [95% CI]   pilot lost b/c (p)"
             )
             for hold in sorted(c):
                 rows = list(c[hold].values())
@@ -92,7 +95,7 @@ def main(d, lam=10.0):
                 print(line)
     # Effect of the switching cost itself: τ vs τ = 0 at each hold, per operator.
     if 0 in taus:
-        print('\nEffect of the re-tasking delay: ΔJ(τ) − J(τ = 0), same operator, hold and seeds')
+        print("\nEffect of the re-tasking delay: ΔJ(τ) − J(τ = 0), same operator, hold and seeds")
         for op in OPS:
             for tau in taus:
                 if tau == 0 or not data[(op, tau)] or not data[(op, 0)]:
@@ -103,7 +106,7 @@ def main(d, lam=10.0):
                     seeds = sorted(set(A) & set(B))
                     m, lo, hi = ci([J(B[s]) - J(A[s]) for s in seeds])
                     parts.append(f"{hold:g}s {m:+5.1f} [{lo:+5.1f},{hi:+5.1f}]")
-                print(f"   {OPS[op]:<12} τ={tau}: " + '  '.join(parts))
+                print(f"   {OPS[op]:<12} τ={tau}: " + "  ".join(parts))
     # Pairing efficiency: correlation of J between paired cells (same seeds).
     if data.get((0, 0)) and data.get((0, 2)):
         A = next(iter(data[(0, 0)].values()))
@@ -117,12 +120,12 @@ def main(d, lam=10.0):
                 C = data[(op, 0)]
                 h = sorted(C)
                 r1 = corr([J(C[h[0]][s]) for s in seeds], [J(C[h[-1]][s]) for s in seeds])
-                r0 = corr([J(A[s]) for s in seeds], [J(C[20][s]) for s in seeds]) if 20 in C else float('nan')
+                r0 = corr([J(A[s]) for s in seeds], [J(C[20][s]) for s in seeds]) if 20 in C else float("nan")
                 print(
                     f"   {OPS[op]}: corr(J) hold {h[0]:g} s vs {h[-1]:g} s = {r1:+.2f}; vs no operator (hold 20 s) = {r0:+.2f}"
                 )
     # Slope of J in hold time (per operator, τ): least squares over the per-seed values.
-    print('\nTrend of J with hold time (OLS slope per 10 s of hold, seed-paired: per-seed slopes then t-CI)')
+    print("\nTrend of J with hold time (OLS slope per 10 s of hold, seed-paired: per-seed slopes then t-CI)")
     for op in OPS:
         if op == 0:
             continue
@@ -144,21 +147,21 @@ def main(d, lam=10.0):
 
 def lead(d, lam=10.0):
     """Dead-time compensation: files lead_<batch>_tau<τ>.json (sweep = lead speed), no operator."""
-    J = lambda r: r['leaderDamage'] + lam * r['dronesLost']
-    lost = lambda r: r['outcome'] == 'loss'
+    J = lambda r: r["leaderDamage"] + lam * r["dronesLost"]
+    lost = lambda r: r["outcome"] == "loss"
     base0 = next(iter(load(d, 0, 0).values()))
     print(
-        '\nDead-time compensation (no operator): screen a swarm lead·τ m earlier. Baselines: same τ without lead, and τ = 0.'
+        "\nDead-time compensation (no operator): screen a swarm lead·τ m earlier. Baselines: same τ without lead, and τ = 0."
     )
     print(
-        '   τ   lead m/s  trigger km   damage  lost  pilot lost  wins    ΔJ vs no lead [95% CI]   lost b/c (p)    ΔJ vs τ = 0 [95% CI]   lost b/c (p)'
+        "   τ   lead m/s  trigger km   damage  lost  pilot lost  wins    ΔJ vs no lead [95% CI]   lost b/c (p)    ΔJ vs τ = 0 [95% CI]   lost b/c (p)"
     )
     for tau in (2, 5):
         cells = {}
         for f in os.listdir(d):
-            if f.startswith('lead_') and f.endswith(f'_tau{tau}.json'):
+            if f.startswith("lead_") and f.endswith(f"_tau{tau}.json"):
                 for r in read_json(os.path.join(d, f)):
-                    cells.setdefault(r['sweep'], {})[r['seed']] = r
+                    cells.setdefault(r["sweep"], {})[r["seed"]] = r
         nolead = next(iter(load(d, 0, tau).values()))
         for v in [0] + sorted(cells):
             C = nolead if v == 0 else cells[v]
@@ -167,7 +170,7 @@ def lead(d, lam=10.0):
             n = len(rows)
             line = f"   {tau}   {v:>6g}     {(1800 + v * tau) / 1000:5.2f}    {mean([r['leaderDamage'] for r in rows]):6.1f} {mean([r['dronesLost'] for r in rows]):5.2f}  {sum(map(lost, rows)) / n:9.0%}  {sum(r['outcome'] == 'win' for r in rows) / n:4.0%}"
             if not v:
-                line += '   ' + '—'.center(40)
+                line += "   " + "—".center(40)
             for ref in ((nolead,) if v else ()) + (base0,):
                 m, lo, hi = ci([J(C[s]) - J(ref[s]) for s in seeds])
                 b = sum(lost(C[s]) and not lost(ref[s]) for s in seeds)
@@ -176,7 +179,7 @@ def lead(d, lam=10.0):
             print(line)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main(sys.argv[1], float(sys.argv[2]) if len(sys.argv) > 2 else 10.0)
-    if any(f.startswith('lead_') for f in os.listdir(sys.argv[1])):
+    if any(f.startswith("lead_") for f in os.listdir(sys.argv[1])):
         lead(sys.argv[1], float(sys.argv[2]) if len(sys.argv) > 2 else 10.0)

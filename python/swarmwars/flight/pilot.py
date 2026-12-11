@@ -26,15 +26,15 @@ from ..core.vec import Vec3
 from .flight_model import G0
 
 DEFAULTS: dict[str, float] = {
-    'tolerance': 6,  # sustainable effective g (with anti-G suit + straining)
-    'negTolerance': 2.5,  # sustainable negative g
-    'kNeg': 1,
-    'kX': 0.25,
-    'kY': 0.6,
-    'onsetTau': 6,  # g·s of excess load to reach G-LOC (e.g. 1 g over for 6 s)
-    'recoverTau': 4,  # seconds to fully recover from S = 1
-    'glocDuration': 4,
-    'glocRecoverTo': 0.6,
+    "tolerance": 6,  # sustainable effective g (with anti-G suit + straining)
+    "negTolerance": 2.5,  # sustainable negative g
+    "kNeg": 1,
+    "kX": 0.25,
+    "kY": 0.6,
+    "onsetTau": 6,  # g·s of excess load to reach G-LOC (e.g. 1 g over for 6 s)
+    "recoverTau": 4,  # seconds to fully recover from S = 1
+    "glocDuration": 4,
+    "glocRecoverTo": 0.6,
 }
 
 
@@ -80,24 +80,24 @@ class Pilot:
         self.gz = gz
         self.gx = gx
         self.gy = gy
-        pos = max(gz, 0.0) + p['kX'] * abs(gx) + p['kY'] * abs(gy)
+        pos = max(gz, 0.0) + p["kX"] * abs(gx) + p["kY"] * abs(gy)
         neg = max(-gz, 0.0)
-        self.load = pos + neg * p['kNeg']
+        self.load = pos + neg * p["kNeg"]
 
         if self.gloc > 0:
             self.gloc -= dt
             if self.gloc <= 0:
-                self.strain = p['glocRecoverTo']
+                self.strain = p["glocRecoverTo"]
             return None
-        tol = p['tolerance']
-        self.strain += ((pos - tol) / p['onsetTau']) * dt if pos > tol else -dt / p['recoverTau']
-        ntol = p['negTolerance']
-        self.redout += ((neg - ntol) / p['onsetTau']) * dt if neg > ntol else -dt / p['recoverTau']
+        tol = p["tolerance"]
+        self.strain += ((pos - tol) / p["onsetTau"]) * dt if pos > tol else -dt / p["recoverTau"]
+        ntol = p["negTolerance"]
+        self.redout += ((neg - ntol) / p["onsetTau"]) * dt if neg > ntol else -dt / p["recoverTau"]
         self.strain = max(0.0, self.strain)
         self.redout = max(0.0, self.redout)
         if self.strain >= 1 or self.redout >= 1:
-            self.gloc = p['glocDuration']
+            self.gloc = p["glocDuration"]
             self.strain = 1.0
             self.redout = min(self.redout, 1)
-            return 'gloc'
+            return "gloc"
         return None

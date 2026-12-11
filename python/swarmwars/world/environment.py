@@ -13,14 +13,20 @@ from ..core.world import Obstacle
 ASTEROID_SEED = 0xA57E01D  # the game's field (Experiment.js obstacles())
 
 
-def build_asteroids(rng: Rng, count: int = 170, center: Vec3 | None = None, spread: float = 2200) -> list[Obstacle]:
+def build_asteroids(
+    rng: Rng, count: int = 170, center: Vec3 | None = None, spread: float = 2200
+) -> list[Obstacle]:
     """Return the asteroid obstacles (position, radius 0.92·r) drawn from rng, as buildAsteroids places them."""
     center = Vec3(0, 0, -600) if center is None else center
     spawn = Vec3(0, 0, 800)
     variants, mats = 8, 3
     out: list[Obstacle] = []
     for _ in range(count):
-        pos = Vec3(rng.range(-1, 1), rng.range(-0.35, 0.35), rng.range(-1, 1)).multiply_scalar(spread).add(center)
+        pos = (
+            Vec3(rng.range(-1, 1), rng.range(-0.35, 0.35), rng.range(-1, 1))
+            .multiply_scalar(spread)
+            .add(center)
+        )
         if pos.distance_to(spawn) < 450:  # keep the spawn area clear
             continue
         big = rng.next() < 0.08

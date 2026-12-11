@@ -22,7 +22,8 @@ same seed can play out differently in those browsers (docs/RESEARCH_NOTES.md §3
 from __future__ import annotations
 
 import math
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 try:
     import gmpy2
@@ -44,7 +45,7 @@ def _cr1(name: str, fallback: Callable[[float], float]) -> Callable[[float], flo
         return float(f(x))
 
     cr.__name__ = name
-    cr.__doc__ = f'Return Math.{name}(x), correctly rounded.'
+    cr.__doc__ = f"Return Math.{name}(x), correctly rounded."
     return cr
 
 
@@ -68,14 +69,14 @@ def _math_exp(x: float) -> float:
         return math.inf
 
 
-sin = _cr1('sin', math.sin)
-cos = _cr1('cos', math.cos)
-tan = _cr1('tan', math.tan)
-asin = _cr1('asin', lambda x: math.asin(x) if -1 <= x <= 1 else math.nan)
-acos = _cr1('acos', _math_acos)
-atan = _cr1('atan', math.atan)
-exp = _cr1('exp', _math_exp)
-log = _cr1('log', _math_log)
+sin = _cr1("sin", math.sin)
+cos = _cr1("cos", math.cos)
+tan = _cr1("tan", math.tan)
+asin = _cr1("asin", lambda x: math.asin(x) if -1 <= x <= 1 else math.nan)
+acos = _cr1("acos", _math_acos)
+atan = _cr1("atan", math.atan)
+exp = _cr1("exp", _math_exp)
+log = _cr1("log", _math_log)
 
 
 def atan2(y: float, x: float) -> float:

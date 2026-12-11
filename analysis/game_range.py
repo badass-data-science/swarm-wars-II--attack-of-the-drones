@@ -20,11 +20,10 @@ from collections import defaultdict
 
 from statkit import mean, mean_ci, sign_p
 
-
-SCEN = ['A8', 'A12', 'A18', 'E', 'C', 'D', 'S5', 'B', 'S15', 'S20']
-STAG = ('S5', 'B', 'S15', 'S20')
-SIMUL = ('A8', 'A12', 'A18', 'E', 'C', 'D')
-GROUPS = (('staggered', STAG), ('simultaneous', SIMUL))
+SCEN = ["A8", "A12", "A18", "E", "C", "D", "S5", "B", "S15", "S20"]
+STAG = ("S5", "B", "S15", "S20")
+SIMUL = ("A8", "A12", "A18", "E", "C", "D")
+GROUPS = (("staggered", STAG), ("simultaneous", SIMUL))
 OFF, ON = 0, 4
 LAM = 10
 
@@ -39,25 +38,25 @@ def load(d, prefix):
     """Rows of DIR/<prefix>*.json (non-empty files) as {sweep value: {seed: row}}."""
     cells = defaultdict(dict)
     for f in sorted(os.listdir(d)):
-        if f.startswith(prefix) and f.endswith('.json') and os.path.getsize(os.path.join(d, f)):
+        if f.startswith(prefix) and f.endswith(".json") and os.path.getsize(os.path.join(d, f)):
             for r in read_json(os.path.join(d, f)):
-                cells[r['sweep']][r['seed']] = r
+                cells[r["sweep"]][r["seed"]] = r
     return cells
 
 
 def J(r):
     """Engagement cost J(10) = pilot damage + 10 * drones lost."""
-    return r['leaderDamage'] + LAM * r['dronesLost']
+    return r["leaderDamage"] + LAM * r["dronesLost"]
 
 
 def lost(r):
     """True if the pilot was killed."""
-    return r['outcome'] == 'loss'
+    return r["outcome"] == "loss"
 
 
 def ci(x):
     """Mean with a 95% normal-approximation interval: (mean, low, high); NaNs for an empty list."""
-    return mean_ci(x, single='zero')
+    return mean_ci(x, single="zero")
 
 
 def fmt(t, p=1):
@@ -81,9 +80,9 @@ def compare(label, pr):
         print(f"   {label:<44} no data")
         return None
     dJ = ci([J(a) - J(b) for a, b in pr])
-    dD = ci([a['leaderDamage'] - b['leaderDamage'] for a, b in pr])
-    dL = ci([a['dronesLost'] - b['dronesLost'] for a, b in pr])
-    same = sum((a['leaderDamage'], a['time']) == (b['leaderDamage'], b['time']) for a, b in pr)
+    dD = ci([a["leaderDamage"] - b["leaderDamage"] for a, b in pr])
+    dL = ci([a["dronesLost"] - b["dronesLost"] for a, b in pr])
+    same = sum((a["leaderDamage"], a["time"]) == (b["leaderDamage"], b["time"]) for a, b in pr)
     saved = sum(lost(b) and not lost(a) for a, b in pr)
     killed = sum(lost(a) and not lost(b) for a, b in pr)
     print(
@@ -96,17 +95,17 @@ def compare(label, pr):
 def a1(d):
     """A1: new contact vs off across the game's spawn range; prints the pre-registered primary and secondaries."""
     R = (1000, 1400, 1800)
-    C = {r: {s: load(d, f'a1_r{r}_{s}_') for s in SCEN} for r in R}
-    n = len(C[1400]['A12'].get(OFF, {}))
+    C = {r: {s: load(d, f"a1_r{r}_{s}_") for s in SCEN} for r in R}
+    n = len(C[1400]["A12"].get(OFF, {}))
     print(f"A1. New contact (G 4 s) − off, threat-aware base, seeds 13001–13160 ({n} per cell so far)")
     for r in R:
         print(f"  spawn {(r + 800) / 1000:.1f} km from the pilot (swarmRange {r})")
         for g, ss in GROUPS:
             compare(g, pairs(C[r], ss))
     print("  PRIMARY (pre-registered): staggered, pooled over 1.8 / 2.2 / 2.6 km")
-    compare('staggered, pooled', [p for r in R for p in pairs(C[r], STAG)])
+    compare("staggered, pooled", [p for r in R for p in pairs(C[r], STAG)])
     print("  Secondary: simultaneous, pooled (no harm if the upper limit is below +2)")
-    compare('simultaneous, pooled', [p for r in R for p in pairs(C[r], SIMUL)])
+    compare("simultaneous, pooled", [p for r in R for p in pairs(C[r], SIMUL)])
     print("  Per staggered scenario, pooled over distance:")
     for s in STAG:
         compare(s, [p for r in R for p in pairs(C[r], (s,))])
@@ -115,7 +114,7 @@ def a1(d):
 def a2(d):
     """A2: detection range 2500 vs 4000 m beyond the game's range; the pre-registered interaction and main effects."""
     R, T = (2200, 2600), (2500, 4000)
-    C = {(r, t): {s: load(d, f'a2_r{r}_T{t}_{s}_') for s in SCEN} for r in R for t in T}
+    C = {(r, t): {s: load(d, f"a2_r{r}_T{t}_{s}_") for s in SCEN} for r in R for t in T}
     print("A2. Detection (track + contact) range 2500 vs 4000 m, seeds 14001–14080")
     for r in R:
         for t in T:
@@ -128,13 +127,24 @@ def a2(d):
         return J(c[ON][x]) - J(c[OFF][x])
 
     def seeds(r, s):
-        return [x for x in C[(r, 2500)][s].get(ON, {}) if all(x in C[(r, t)][s].get(v, {}) for t in T for v in (ON, OFF))]
+        return [
+            x
+            for x in C[(r, 2500)][s].get(ON, {})
+            if all(x in C[(r, t)][s].get(v, {}) for t in T for v in (ON, OFF))
+        ]
 
     for g, ss in GROUPS:
         inter = [gain(r, 4000, s, x) - gain(r, 2500, s, x) for r in R for s in ss for x in seeds(r, s)]
-        main = [J(C[(r, 4000)][s][OFF][x]) - J(C[(r, 2500)][s][OFF][x]) for r in R for s in ss for x in seeds(r, s)]
-        tag = 'PRIMARY (pre-registered) ' if g == 'staggered' else ''
-        print(f"  {tag}{g}: interaction [gain at 4000 m] − [gain at 2500 m], n = {len(inter)}: {fmt(ci(inter))}")
+        main = [
+            J(C[(r, 4000)][s][OFF][x]) - J(C[(r, 2500)][s][OFF][x])
+            for r in R
+            for s in ss
+            for x in seeds(r, s)
+        ]
+        tag = "PRIMARY (pre-registered) " if g == "staggered" else ""
+        print(
+            f"  {tag}{g}: interaction [gain at 4000 m] − [gain at 2500 m], n = {len(inter)}: {fmt(ci(inter))}"
+        )
         print(f"     {g}: effect of the 4000 m range itself (rule off), ΔJ(10) {fmt(ci(main))}")
 
 
@@ -142,27 +152,31 @@ def a3(d):
     """A3: for waves arriving together, pilot damage by source and the groups' arrival timing, by distance."""
     rows = {}
     for r in (1000, 1400, 1800):
-        rows[r + 800] = [x for s in SIMUL for x in load(d, f'a1_r{r}_{s}_').get(OFF, {}).values()]
+        rows[r + 800] = [x for s in SIMUL for x in load(d, f"a1_r{r}_{s}_").get(OFF, {}).values()]
     for r in (2200, 2600):
-        rows[r + 800] = [x for s in SIMUL for x in load(d, f'a2_r{r}_T2500_{s}_').get(OFF, {}).values()]
+        rows[r + 800] = [x for s in SIMUL for x in load(d, f"a2_r{r}_T2500_{s}_").get(OFF, {}).values()]
     print("A3. Waves arriving together (6 scenarios), rule off: why do they hurt less farther out?")
     print(
         f"   {'distance':>9} {'n':>5} {'damage':>7} {'raiders':>8} {'locusts':>8} {'arrive':>7}"
         f" {'arrival spread':>15} {'first arrival':>14} {'cover at arr.':>14} {'pilot travel':>13}"
     )
     for dist in sorted(rows):
-        R = [x for x in rows[dist] if x.get('diag')]
+        R = [x for x in rows[dist] if x.get("diag")]
         if not R:
             continue
-        groups = [g for x in R for g in x['diag']['groups']]
-        arrived = [g for g in groups if g['arriveT'] is not None]
+        groups = [g for x in R for g in x["diag"]["groups"]]
+        arrived = [g for g in groups if g["arriveT"] is not None]
         spread = [
-            max(g['arriveT'] for g in x['diag']['groups'] if g['arriveT'] is not None)
-            - min(g['arriveT'] for g in x['diag']['groups'] if g['arriveT'] is not None)
+            max(g["arriveT"] for g in x["diag"]["groups"] if g["arriveT"] is not None)
+            - min(g["arriveT"] for g in x["diag"]["groups"] if g["arriveT"] is not None)
             for x in R
-            if sum(g['arriveT'] is not None for g in x['diag']['groups']) >= 2
+            if sum(g["arriveT"] is not None for g in x["diag"]["groups"]) >= 2
         ]
-        first = [min(g['arriveT'] for g in x['diag']['groups'] if g['arriveT'] is not None) for x in R if any(g['arriveT'] is not None for g in x['diag']['groups'])]
+        first = [
+            min(g["arriveT"] for g in x["diag"]["groups"] if g["arriveT"] is not None)
+            for x in R
+            if any(g["arriveT"] is not None for g in x["diag"]["groups"])
+        ]
         print(
             f"   {dist / 1000:8.1f}k {len(R):5} {mean([x['leaderDamage'] for x in R]):7.1f}"
             f" {mean([x['diag']['dmgRaider'] for x in R]):8.1f} {mean([sum(g['dmg'] for g in x['diag']['groups']) for x in R]):8.1f}"
@@ -175,24 +189,33 @@ def a3(d):
 def a4(d):
     """A4: sensor delay (parts of a known group detected late); the pre-registered no-harm test at 5 s."""
     S = (0, 2, 5)
-    C = {delay: {s: load(d, f'a4_s{delay}_{s}_') for s in SCEN} for delay in S}
-    print("A4. Sensor delay (mean exponential detection delay per locust), 2.2 km, seeds 15001–15080: new contact − off")
+    C = {delay: {s: load(d, f"a4_s{delay}_{s}_") for s in SCEN} for delay in S}
+    print(
+        "A4. Sensor delay (mean exponential detection delay per locust), 2.2 km, seeds 15001–15080: new contact − off"
+    )
     for delay in S:
         print(f"  mean delay {delay} s")
         for g, ss in GROUPS:
             dj = compare(g, pairs(C[delay], ss))
-            if delay == 5 and g == 'simultaneous' and dj:
-                print(f"      PRIMARY (pre-registered): no harm if the upper limit {dj[2]:+.1f} < +2 → {'met' if dj[2] < 2 else 'NOT met'}")
+            if delay == 5 and g == "simultaneous" and dj:
+                print(
+                    f"      PRIMARY (pre-registered): no harm if the upper limit {dj[2]:+.1f} < +2 → {'met' if dj[2] < 2 else 'NOT met'}"
+                )
     print("  Effect of the delay itself (rule off), ΔJ(10) vs no delay:")
     for delay in (2, 5):
         for g, ss in GROUPS:
-            pr = [(C[delay][s][OFF][x], C[0][s][OFF][x]) for s in ss for x in C[delay][s].get(OFF, {}) if x in C[0][s].get(OFF, {})]
+            pr = [
+                (C[delay][s][OFF][x], C[0][s][OFF][x])
+                for s in ss
+                for x in C[delay][s].get(OFF, {})
+                if x in C[0][s].get(OFF, {})
+            ]
             print(f"     {delay} s, {g:<13} n = {len(pr):4}  {fmt(ci([J(a) - J(b) for a, b in pr]))}")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     args = sys.argv[1:]
-    cmds = {'a1': [a1], 'a2': [a2], 'a3': [a3], 'a4': [a4], 'all': [a1, a2, a3, a4]}
+    cmds = {"a1": [a1], "a2": [a2], "a3": [a3], "a4": [a4], "all": [a1, a2, a3, a4]}
     if len(args) == 2 and args[0] in cmds:
         for fn in cmds[args[0]]:
             fn(args[1])

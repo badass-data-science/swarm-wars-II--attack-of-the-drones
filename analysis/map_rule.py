@@ -18,10 +18,9 @@ from collections import defaultdict
 
 from statkit import mean, mean_ci, sign_p
 
-
-RULES = {0: 'single', 2: 'gate 4', 3: 'threat-aware', 5: 'map rule'}
+RULES = {0: "single", 2: "gate 4", 3: "threat-aware", 5: "map rule"}
 CELLS = [(K, w, L) for K in (2, 3) for w in (8, 12, 24) for L in (24, 48)]
-Z975 = 2.241   # two-sided 97.5% normal quantile (α = 0.025 per co-primary test)
+Z975 = 2.241  # two-sided 97.5% normal quantile (α = 0.025 per co-primary test)
 
 
 def read_json(path):
@@ -33,27 +32,27 @@ def read_json(path):
 def load(d, K, w, L):
     """Rows of one cell as {rule name: {seed: row}}."""
     cells = defaultdict(dict)
-    prefix = f's1_K{K}_w{w}_L{L}_'
+    prefix = f"s1_K{K}_w{w}_L{L}_"
     for f in sorted(os.listdir(d)):
-        if f.startswith(prefix) and f.endswith('.json') and os.path.getsize(os.path.join(d, f)):
+        if f.startswith(prefix) and f.endswith(".json") and os.path.getsize(os.path.join(d, f)):
             for r in read_json(os.path.join(d, f)):
-                cells[RULES[r['sweep']]][r['seed']] = r
+                cells[RULES[r["sweep"]]][r["seed"]] = r
     return cells
 
 
 def J(r):
     """Engagement cost J(10) = pilot damage + 10 * drones lost."""
-    return r['leaderDamage'] + 10 * r['dronesLost']
+    return r["leaderDamage"] + 10 * r["dronesLost"]
 
 
 def lost(r):
     """True if the pilot was killed."""
-    return r['outcome'] == 'loss'
+    return r["outcome"] == "loss"
 
 
 def ci(x, z=1.96):
     """Mean with a normal-approximation interval of half-width z·SE: (mean, low, high)."""
-    return mean_ci(x, z, single='zero')
+    return mean_ci(x, z, single="zero")
 
 
 def fmt(t, p=1):
@@ -76,9 +75,9 @@ def report(label, pr, z=1.96):
         print(f"   {label:<46} no data")
         return
     dJ = ci([J(a) - J(b) for a, b in pr], z)
-    dD = ci([a['leaderDamage'] - b['leaderDamage'] for a, b in pr])
-    dL = ci([a['dronesLost'] - b['dronesLost'] for a, b in pr])
-    same = sum((a['leaderDamage'], a['time']) == (b['leaderDamage'], b['time']) for a, b in pr)
+    dD = ci([a["leaderDamage"] - b["leaderDamage"] for a, b in pr])
+    dL = ci([a["dronesLost"] - b["dronesLost"] for a, b in pr])
+    same = sum((a["leaderDamage"], a["time"]) == (b["leaderDamage"], b["time"]) for a, b in pr)
     s = sum(lost(b) and not lost(a) for a, b in pr)
     k = sum(lost(a) and not lost(b) for a, b in pr)
     print(
@@ -90,34 +89,41 @@ def report(label, pr, z=1.96):
 def main(d):
     """Per-cell summaries, every rule against the single screen, and the two co-primary tests."""
     C = {c: load(d, *c) for c in CELLS}
-    n = len(C[(3, 12, 48)].get('single', {}))
+    n = len(C[(3, 12, 48)].get("single", {}))
     print(f"Map rule study, seeds 17001–17160 ({n} per cell). Pilot damage / drones lost / pilot lost:")
-    print(f"   {'cell':<22}" + ''.join(f"{name:>22}" for name in RULES.values()))
+    print(f"   {'cell':<22}" + "".join(f"{name:>22}" for name in RULES.values()))
     for c in CELLS:
         row = []
         for name in RULES.values():
             rs = list(C[c].get(name, {}).values())
-            row.append(f"{mean([r['leaderDamage'] for r in rs]):5.0f} / {mean([r['dronesLost'] for r in rs]):3.1f} / {mean([lost(r) for r in rs]):3.0%}" if rs else '—')
-        print(f"   {f'{c[0]} dir, {c[1]} drones, {c[2]} loc':<22}" + ''.join(f"{v:>22}" for v in row))
+            row.append(
+                f"{mean([r['leaderDamage'] for r in rs]):5.0f} / {mean([r['dronesLost'] for r in rs]):3.1f} / {mean([lost(r) for r in rs]):3.0%}"
+                if rs
+                else "—"
+            )
+        print(f"   {f'{c[0]} dir, {c[1]} drones, {c[2]} loc':<22}" + "".join(f"{v:>22}" for v in row))
     two = [c for c in CELLS if c[0] == 2]
     print("\n  CO-PRIMARY (pre-registered, 97.5% intervals):")
-    report('P1: map − threat-aware, 2-direction cells', paired(C, 'map rule', 'threat-aware', two), Z975)
-    report('P2: map − gate 4, all cells', paired(C, 'map rule', 'gate 4', CELLS), Z975)
+    report("P1: map − threat-aware, 2-direction cells", paired(C, "map rule", "threat-aware", two), Z975)
+    report("P2: map − gate 4, all cells", paired(C, "map rule", "gate 4", CELLS), Z975)
     print("\n  Secondary (95% intervals), pooled:")
-    for a in ('gate 4', 'threat-aware', 'map rule'):
+    for a in ("gate 4", "threat-aware", "map rule"):
         for K in (2, 3):
-            report(f'{a} − single, {K} directions', paired(C, a, 'single', [c for c in CELLS if c[0] == K]))
-    report('map − threat-aware, 3-direction cells', paired(C, 'map rule', 'threat-aware', [c for c in CELLS if c[0] == 3]))
+            report(f"{a} − single, {K} directions", paired(C, a, "single", [c for c in CELLS if c[0] == K]))
+    report(
+        "map − threat-aware, 3-direction cells",
+        paired(C, "map rule", "threat-aware", [c for c in CELLS if c[0] == 3]),
+    )
     print("\n  Per cell, ΔJ(10) of each rule − single screen:")
     for c in CELLS:
         parts = []
-        for a in ('gate 4', 'threat-aware', 'map rule'):
-            pr = paired(C, a, 'single', [c])
+        for a in ("gate 4", "threat-aware", "map rule"):
+            pr = paired(C, a, "single", [c])
             parts.append(f"{a} {fmt(ci([J(x) - J(y) for x, y in pr]))}" if pr else f"{a} —")
-        print(f"   {c[0]} dir, {c[1]:>2} drones, {c[2]} loc:  " + '   '.join(parts))
+        print(f"   {c[0]} dir, {c[1]:>2} drones, {c[2]} loc:  " + "   ".join(parts))
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     if len(sys.argv) == 2:
         main(sys.argv[1])
     else:

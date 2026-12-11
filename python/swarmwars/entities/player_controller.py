@@ -1,7 +1,8 @@
 """The player's fighter controller (port of src/entities/PlayerController.js) and a minimal input state.
 
 The browser reads a gamepad or keyboard through InputManager; here any object with the `Input` shape will do
-(a front end's input layer, or `ScriptedInput` driven by a script)."""
+(a front end's input layer, or `ScriptedInput` driven by a script).
+"""
 
 from __future__ import annotations
 
@@ -14,7 +15,8 @@ from .ship import empty_controls
 
 class Input(Protocol):
     """What the controller reads: stick axes (pitch, yaw, roll −1..1; throttle 0..1 or None; throttleRate),
-    whether the throttle axis moved, and which actions are held."""
+    whether the throttle axis moved, and which actions are held.
+    """
 
     axes: dict[str, Any]
     throttle_moved: bool
@@ -26,7 +28,13 @@ class ScriptedInput:
     """An input state set by code: `axes` and the `down` set of held actions (bindings.js action ids)."""
 
     def __init__(self) -> None:
-        self.axes: dict[str, Any] = {'pitch': 0.0, 'yaw': 0.0, 'roll': 0.0, 'throttle': None, 'throttleRate': 0.0}
+        self.axes: dict[str, Any] = {
+            "pitch": 0.0,
+            "yaw": 0.0,
+            "roll": 0.0,
+            "throttle": None,
+            "throttleRate": 0.0,
+        }
         self.throttle_moved = False
         self.down: dict[str, bool] = {}
 
@@ -42,7 +50,8 @@ class ScriptedInput:
 
 class PlayerController:
     """Stick axes pass straight through; throttle is absolute (throttle axis) or integrated at 0.7 per second
-    (buttons or a rate axis); the afterburner burns fuel and forces full throttle."""
+    (buttons or a rate axis); the afterburner burns fuel and forces full throttle.
+    """
 
     def __init__(self, inp: Input) -> None:
         self.input = inp
@@ -64,27 +73,31 @@ class PlayerController:
             c.boost = False
             c.throttle = self.throttle
             return c
-        if i.axes.get('throttle') is not None and i.throttle_moved:
-            self.throttle = i.axes['throttle']
-        rate = (1 if i.is_down('throttleUp') else 0) - (1 if i.is_down('throttleDown') else 0) + (i.axes.get('throttleRate') or 0)
+        if i.axes.get("throttle") is not None and i.throttle_moved:
+            self.throttle = i.axes["throttle"]
+        rate = (
+            (1 if i.is_down("throttleUp") else 0)
+            - (1 if i.is_down("throttleDown") else 0)
+            + (i.axes.get("throttleRate") or 0)
+        )
         self.throttle = clamp(self.throttle + rate * 0.7 * dt, 0, 1)
-        if i.is_down('throttleCut'):
+        if i.is_down("throttleCut"):
             self.throttle = 0
-        c.pitch = i.axes['pitch']
-        c.yaw = i.axes['yaw']
-        c.roll = i.axes['roll']
+        c.pitch = i.axes["pitch"]
+        c.yaw = i.axes["yaw"]
+        c.roll = i.axes["roll"]
         c.throttle = self.throttle
         # Holding throttle-up at 100% engages the afterburner (as in console fighter games).
-        self.full_hold = self.full_hold + dt if i.is_down('throttleUp') and self.throttle >= 0.999 else 0
+        self.full_hold = self.full_hold + dt if i.is_down("throttleUp") and self.throttle >= 0.999 else 0
         bc = self.boost_cfg
         assert bc is not None
-        want_boost = (i.is_down('boost') or self.full_hold > 0.25) and self.boost_fuel > 1
+        want_boost = (i.is_down("boost") or self.full_hold > 0.25) and self.boost_fuel > 1
         if want_boost:
-            self.boost_fuel = max(0, self.boost_fuel - bc['drain'] * dt)
+            self.boost_fuel = max(0, self.boost_fuel - bc["drain"] * dt)
             c.throttle = 1
         else:
-            self.boost_fuel = min(self.boost_max, self.boost_fuel + bc['regen'] * dt)
+            self.boost_fuel = min(self.boost_max, self.boost_fuel + bc["regen"] * dt)
         c.boost = want_boost
-        c.fire_primary = i.is_down('fire')
-        c.fire_secondary = i.is_down('missile')
+        c.fire_primary = i.is_down("fire")
+        c.fire_secondary = i.is_down("missile")
         return c

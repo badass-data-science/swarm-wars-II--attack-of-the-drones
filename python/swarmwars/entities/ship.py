@@ -1,6 +1,7 @@
 """A Ship is a body (flight model, health, weapons) plus a controller that produces controls each tick
 (port of src/entities/Ship.js). The player, raiders, wing drones and locusts are all Ships with different
-controllers. Controllers implement ``update(ship, dt) -> Controls`` and may implement ``on_damaged``."""
+controllers. Controllers implement ``update(ship, dt) -> Controls`` and may implement ``on_damaged``.
+"""
 
 from __future__ import annotations
 
@@ -41,30 +42,40 @@ class Weapon(Protocol):
 
 class Ship:
     """Any craft in the world: the player, raiders, wing drones and locusts. Health is a regenerating shield
-    over a hull (the shield regenerates after shieldRegenDelay s without damage); a crewed ship has a Pilot."""
+    over a hull (the shield regenerates after shieldRegenDelay s without damage); a crewed ship has a Pilot.
+    """
 
-    def __init__(self, *, world: World, team: str, kind: str, stats: dict[str, Any], name: str | None = None,
-                 controller: Any = None, pilot: dict[str, Any] | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        world: World,
+        team: str,
+        kind: str,
+        stats: dict[str, Any],
+        name: str | None = None,
+        controller: Any = None,
+        pilot: dict[str, Any] | None = None,
+    ) -> None:
         global _next_id
         self.id = _next_id
         _next_id += 1
         self.world = world
         self.team = team  # 'blue' (player, Swarm Lab leader, wing drones) | 'red' (raiders, locusts)
         self.kind = kind  # 'player' | 'leader' | 'raider' | 'drone' | 'locust' | 'target' (Flight School)
-        self.name = name or f'{kind}-{self.id}'
+        self.name = name or f"{kind}-{self.id}"
         self.object = Body()
-        self.flight = FlightModel(stats['flight'])
+        self.flight = FlightModel(stats["flight"])
         # Aliases of the body's and flight model's vectors (never rebound; plain attributes for speed):
         self.position: Vec3 = self.object.position  # world position (m)
         self.quaternion: Quat = self.object.quaternion  # attitude (body to world)
         self.velocity: Vec3 = self.flight.velocity  # world velocity (m/s)
-        self.radius: float = stats['radius']
-        self.max_shield: float = stats['shield']
-        self.shield: float = stats['shield']
-        self.max_hull: float = stats['hull']
-        self.hull: float = stats['hull']
-        self.shield_regen: float = stats['shieldRegen']
-        self.shield_regen_delay: float = stats['shieldRegenDelay']
+        self.radius: float = stats["radius"]
+        self.max_shield: float = stats["shield"]
+        self.shield: float = stats["shield"]
+        self.max_hull: float = stats["hull"]
+        self.hull: float = stats["hull"]
+        self.shield_regen: float = stats["shieldRegen"]
+        self.shield_regen_delay: float = stats["shieldRegenDelay"]
         self.since_damage = 99.0
         self.controller = controller
         self.controls = empty_controls()
@@ -78,10 +89,12 @@ class Ship:
         self.belief: Any = None
         self.task: Any = None
         self.flock: Any = None
-        self.swarm_group: int | None = None  # Swarm Lab diagnostic tag (locust group); never read by the simulation
+        self.swarm_group: int | None = (
+            None  # Swarm Lab diagnostic tag (locust group); never read by the simulation
+        )
 
     def __repr__(self) -> str:
-        return f'Ship({self.name!r}, {self.team}, alive={self.alive})'
+        return f"Ship({self.name!r}, {self.team}, alive={self.alive})"
 
     def forward(self, out: Vec3) -> Vec3:
         """Write the nose direction (local −Z in world coordinates) into out and return it."""
@@ -93,7 +106,11 @@ class Ship:
 
     def to_local(self, out: Vec3, world_point: Vec3) -> Vec3:
         """Write world_point in this ship's local frame into out and return it."""
-        return out.copy(world_point).sub(self.object.position).apply_quaternion(_q.copy(self.object.quaternion).invert())
+        return (
+            out.copy(world_point)
+            .sub(self.object.position)
+            .apply_quaternion(_q.copy(self.object.quaternion).invert())
+        )
 
     def step(self, dt: float) -> None:
         """One simulation step: controller → (G-LOC override) → flight model → pilot strain → weapons → shield."""
@@ -108,8 +125,8 @@ class Ship:
             c.fire_primary = c.fire_secondary = False
             c.boost = False
         self.flight.step(self.object, self.controls, dt)
-        if self.pilot is not None and self.pilot.step(self.flight.force, self.flight.p.mass, dt) == 'gloc':
-            self.world.events.emit('pilotGLOC', {'ship': self})
+        if self.pilot is not None and self.pilot.step(self.flight.force, self.flight.p.mass, dt) == "gloc":
+            self.world.events.emit("pilotGLOC", {"ship": self})
         for w in self.weapons:
             w.step(self, dt)
         self.since_damage += dt
@@ -130,10 +147,18 @@ class Ship:
             amount -= absorbed
             shield_hit = True
         self.hull -= amount
-        self.world.events.emit('shipDamaged', {'ship': self, 'amount': total, 'hullDamage': amount,
-                                               'shieldHit': shield_hit, 'source': source,
-                                               'point': point.clone() if point is not None else None})
-        on_damaged = getattr(self.controller, 'on_damaged', None)
+        self.world.events.emit(
+            "shipDamaged",
+            {
+                "ship": self,
+                "amount": total,
+                "hullDamage": amount,
+                "shieldHit": shield_hit,
+                "source": source,
+                "point": point.clone() if point is not None else None,
+            },
+        )
+        on_damaged = getattr(self.controller, "on_damaged", None)
         if on_damaged is not None:
             on_damaged(self, source)
         if self.hull <= 0:
@@ -145,7 +170,7 @@ class Ship:
             return
         self.alive = False
         self.hull = 0
-        self.world.events.emit('shipDestroyed', {'ship': self, 'source': source})
+        self.world.events.emit("shipDestroyed", {"ship": self, "source": source})
 
     def distance_to(self, other: Ship) -> float:
         """Return the distance to another ship (m)."""

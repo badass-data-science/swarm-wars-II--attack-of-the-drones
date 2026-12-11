@@ -17,7 +17,7 @@ from .vec import Vec3
 class Rng:
     """mulberry32 generator: ``next()`` returns a double in [0, 1) with 32 random bits."""
 
-    __slots__ = ('initial_seed', 'state')
+    __slots__ = ("initial_seed", "state")
 
     def __init__(self, seed: int | float = 1) -> None:
         self.initial_seed = 0
@@ -60,7 +60,7 @@ class Rng:
 def keyed_seed(initial_seed: int, key: str) -> int:
     """Return the seed of the keyed stream ``key`` under world seed ``initial_seed`` (FNV-1a over UTF-16 units)."""
     h = (0x811C9DC5 ^ initial_seed) & 0xFFFFFFFF
-    units = key.encode('utf-16-le')
+    units = key.encode("utf-16-le")
     for i in range(0, len(units), 2):
         h ^= units[i] | (units[i + 1] << 8)
         h = imul(h, 0x01000193)

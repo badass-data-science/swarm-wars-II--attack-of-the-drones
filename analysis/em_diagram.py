@@ -23,8 +23,8 @@ import re
 
 G = 9.81
 HERE = os.path.dirname(os.path.abspath(__file__))
-CLASSES = ('player', 'enemy', 'drone', 'locust')
-NAMES = {'player': 'crewed fighter', 'enemy': 'raider', 'drone': 'wing drone', 'locust': 'locust'}
+CLASSES = ("player", "enemy", "drone", "locust")
+NAMES = {"player": "crewed fighter", "enemy": "raider", "drone": "wing drone", "locust": "locust"}
 
 
 def read_text(path):
@@ -35,30 +35,39 @@ def read_text(path):
 
 def flight_params():
     """{class: {spec: number}} parsed from the makeFlightParams({...}) blocks of src/config.js, in file order."""
-    src = read_text(os.path.join(HERE, '..', 'src', 'config.js'))
-    blocks = re.findall(r'makeFlightParams\(\{(.*?)\}\)', src, re.S)
+    src = read_text(os.path.join(HERE, "..", "src", "config.js"))
+    blocks = re.findall(r"makeFlightParams\(\{(.*?)\}\)", src, re.S)
     out = {}
     for name, body in zip(CLASSES, blocks):
-        body = re.sub(r'inertia: \[[^\]]*\]|angAccel: \[[^\]]*\]', '', body)
-        out[name] = {k: float(v) for k, v in re.findall(r'(\w+):\s*([\d.]+)', body)}
-    tol = re.search(r'pilot: \{ tolerance: ([\d.]+)', src)
-    out['player']['pilotTolerance'] = float(tol.group(1)) if tol else None
+        body = re.sub(r"inertia: \[[^\]]*\]|angAccel: \[[^\]]*\]", "", body)
+        out[name] = {k: float(v) for k, v in re.findall(r"(\w+):\s*([\d.]+)", body)}
+    tol = re.search(r"pilot: \{ tolerance: ([\d.]+)", src)
+    out["player"]["pilotTolerance"] = float(tol.group(1)) if tol else None
     return out
 
 
 def envelope(p):
     """Derived EM quantities for one class (dict)."""
-    a_turn = min(p['lateral'], p['gLimit'] * G)
-    if p.get('pilotTolerance'):
-        a_turn = min(a_turn, p['pilotTolerance'] * G)
-    v_max, v_boost = p['maxSpeed'], p['maxSpeed'] * p['boostMultiplier']
-    omega = lambda v: min(p['pitchRate'], a_turn / v)
+    a_turn = min(p["lateral"], p["gLimit"] * G)
+    if p.get("pilotTolerance"):
+        a_turn = min(a_turn, p["pilotTolerance"] * G)
+    v_max, v_boost = p["maxSpeed"], p["maxSpeed"] * p["boostMultiplier"]
+    omega = lambda v: min(p["pitchRate"], a_turn / v)
     return {
-        'accel': p['accel'], 'v_max': v_max, 'v_boost': v_boost, 't_top': v_max / p['accel'],
-        'a_turn': a_turn, 'g_turn': a_turn / G, 'corner': a_turn / p['pitchRate'],
-        'omega_max': omega(v_max), 'radius_max': v_max / omega(v_max), 'reverse_max': math.pi / omega(v_max),
-        'omega_boost': omega(v_boost), 'radius_boost': v_boost / omega(v_boost),
-        'ps_max': p['accel'] * v_max, 'omega': omega,
+        "accel": p["accel"],
+        "v_max": v_max,
+        "v_boost": v_boost,
+        "t_top": v_max / p["accel"],
+        "a_turn": a_turn,
+        "g_turn": a_turn / G,
+        "corner": a_turn / p["pitchRate"],
+        "omega_max": omega(v_max),
+        "radius_max": v_max / omega(v_max),
+        "reverse_max": math.pi / omega(v_max),
+        "omega_boost": omega(v_boost),
+        "radius_boost": v_boost / omega(v_boost),
+        "ps_max": p["accel"] * v_max,
+        "omega": omega,
     }
 
 
@@ -67,7 +76,9 @@ def main():
     P = flight_params()
     E = {k: envelope(P[k]) for k in CLASSES}
     print("EM envelopes (no drag, no lift: thrust-limited acceleration, RCS/G/pilot-limited sustained turns)")
-    print(f"   {'class':<15} {'accel':>7} {'top speed':>10} {'to top':>7} {'turn accel':>11} {'corner':>8} {'ω at top':>10} {'radius':>8} {'180° turn':>10} {'P_s at top':>11}")
+    print(
+        f"   {'class':<15} {'accel':>7} {'top speed':>10} {'to top':>7} {'turn accel':>11} {'corner':>8} {'ω at top':>10} {'radius':>8} {'180° turn':>10} {'P_s at top':>11}"
+    )
     for k in CLASSES:
         e = E[k]
         print(
@@ -76,13 +87,13 @@ def main():
         )
     print("\n   Sustained turn rate ω(V) in °/s:")
     speeds = (25, 50, 75, 100, 125, 150, 175)
-    print(f"   {'class':<15}" + ''.join(f"{v:>7} m/s" for v in speeds))
+    print(f"   {'class':<15}" + "".join(f"{v:>7} m/s" for v in speeds))
     for k in CLASSES:
-        print(f"   {NAMES[k]:<15}" + ''.join(f"{math.degrees(E[k]['omega'](v)):>11.1f}" for v in speeds))
+        print(f"   {NAMES[k]:<15}" + "".join(f"{math.degrees(E[k]['omega'](v)):>11.1f}" for v in speeds))
     print("\n   Turn-rate ratio at each class's own top speed (> 1: the first out-turns the second):")
-    for a, b in (('drone', 'locust'), ('player', 'locust'), ('drone', 'enemy'), ('player', 'enemy')):
+    for a, b in (("drone", "locust"), ("player", "locust"), ("drone", "enemy"), ("player", "enemy")):
         print(f"   {NAMES[a]} / {NAMES[b]}: {E[a]['omega_max'] / E[b]['omega_max']:.2f}")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

@@ -30,8 +30,9 @@ the JavaScript reductions.
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Sequence
+from typing import TYPE_CHECKING, Any
 
 from ..config import CONFIG
 from ..core import jsmath
@@ -51,18 +52,26 @@ GOLDEN = math.pi * (3 - math.sqrt(5))
 SQRT1_2 = 0.7071067811865476  # Math.SQRT1_2
 
 ORDERS: dict[str, dict[str, Any]] = {
-    'attack': {'label': 'ATTACK MY TARGET', 'combat': True},
-    'defend': {'label': 'DEFEND ME', 'combat': True},
-    'formUp': {'label': 'FORM UP', 'combat': False},
-    'recall': {'label': 'RECALL — WEAPONS HOLD', 'combat': False},
-    'screen': {'label': 'SCREEN — INTERPOSE', 'combat': True},
+    "attack": {"label": "ATTACK MY TARGET", "combat": True},
+    "defend": {"label": "DEFEND ME", "combat": True},
+    "formUp": {"label": "FORM UP", "combat": False},
+    "recall": {"label": "RECALL — WEAPONS HOLD", "combat": False},
+    "screen": {"label": "SCREEN — INTERPOSE", "combat": True},
 }
-FORMATIONS = ['wedge', 'line', 'column', 'ring']
-AUTONOMY = ['manual', 'consent', 'veto', 'adaptive']
-AUTONOMY_LABEL = {'manual': 'Manual', 'consent': 'Consent (proposes, you approve)',
-                  'veto': 'Veto (acts unless you object)', 'adaptive': 'Adaptive (acts on its own)'}
-FAMILY = {'squadAttack': ['attack'], 'squadDefend': ['defend', 'screen'], 'squadFormUp': ['formUp'],
-          'squadRecall': ['recall']}
+FORMATIONS = ["wedge", "line", "column", "ring"]
+AUTONOMY = ["manual", "consent", "veto", "adaptive"]
+AUTONOMY_LABEL = {
+    "manual": "Manual",
+    "consent": "Consent (proposes, you approve)",
+    "veto": "Veto (acts unless you object)",
+    "adaptive": "Adaptive (acts on its own)",
+}
+FAMILY = {
+    "squadAttack": ["attack"],
+    "squadDefend": ["defend", "screen"],
+    "squadFormUp": ["formUp"],
+    "squadRecall": ["recall"],
+}
 
 
 @dataclass(eq=False)
@@ -180,30 +189,34 @@ def _index(seq: Sequence[Any], x: Any) -> int:
 class Squad:
     """The drone wing under one leader: intent, beliefs, automation, geometry and target assignment."""
 
-    def __init__(self, world: World, leader: Ship, *, defend_radius: float = 1400, comms: str = 'ideal') -> None:
+    def __init__(
+        self, world: World, leader: Ship, *, defend_radius: float = 1400, comms: str = "ideal"
+    ) -> None:
         self.world = world
         self.leader = leader
         self.drones: list[Ship] = []
         # Operator intent (what the leader has ordered).
-        self.order = 'defend'
-        self.formation = 'wedge'
+        self.order = "defend"
+        self.formation = "wedge"
         self.focus: Ship | None = None
         self.version = 0
         self.spacing = 32
         self.defend_radius = defend_radius
         self.assignments: dict[Ship, Ship] = {}  # drone -> target
         self.command_count = 0
-        self.autonomy = 'manual'
-        self.override_hold: float = CONFIG['retask']['overrideHold']  # s an operator order suppresses the automation
+        self.autonomy = "manual"
+        self.override_hold: float = CONFIG["retask"][
+            "overrideHold"
+        ]  # s an operator order suppresses the automation
         self.override_timer = 0.0
         # Adaptive hold (see _hold_evidence): current hold, the operator's standing order, a pending reversion.
-        self.hold_adapt: dict[str, Any] = dict(CONFIG['holdAdapt'])
+        self.hold_adapt: dict[str, Any] = dict(CONFIG["holdAdapt"])
         self.hold_now: float = self.override_hold
         self._op_order: str | None = None
         self._reverted: Reverted | None = None  # after the automation replaced the operator's order
-        self.hold_stats: dict[str, float] = {'insist': 0, 'noise': 0, 'min': math.inf, 'max': -math.inf}
+        self.hold_stats: dict[str, float] = {"insist": 0, "noise": 0, "min": math.inf, "max": -math.inf}
         # Order-switching cost: re-tasking dead time per drone and order change (see task_of).
-        self.retask_delay: float = CONFIG['retask']['delay']
+        self.retask_delay: float = CONFIG["retask"]["delay"]
         self.retasks = 0  # drone re-tasking events
         self.swarm_trigger = 1800  # m: the adaptive policy screens against ≥ 4 locusts within this range
         # Value-of-tempo experiments (FINDINGS §31): move the automation's first swarm-response decision to this
@@ -236,7 +249,7 @@ class Squad:
         self.max_axes: int | None = None
         self.screen_reserve = 0
         self.reserve_range: float = 200
-        self.retask_lead_speed: float = CONFIG['retask']['leadSpeed']  # m/s; 0 = no dead-time compensation
+        self.retask_lead_speed: float = CONFIG["retask"]["leadSpeed"]  # m/s; 0 = no dead-time compensation
         self.order_changes = 0  # published changes of the wing's order
         self._last_published = self.order
         self.auto_decisions = 0
@@ -246,7 +259,7 @@ class Squad:
         self.veto_window: float = 5
         self.consent_window: float = 10
         self.proposal_stats = ProposalStats()
-        self.order_time: dict[str, float] = {'attack': 0, 'defend': 0, 'formUp': 0, 'recall': 0, 'screen': 0}
+        self.order_time: dict[str, float] = {"attack": 0, "defend": 0, "formUp": 0, "recall": 0, "screen": 0}
         self.screen_range: float = 500  # m, disk centre distance from the leader along the threat axis
         # Two-stage screen (optional): deploy at screen_range, then after screen_contract_after s ramp linearly
         # over screen_contract_time s to screen_hold (None = single stage).
@@ -254,26 +267,39 @@ class Squad:
         self.screen_contract_after: float = 8
         self.screen_contract_time: float = 3
         self._screen_since: float | None = None
-        self.screen_spacing: float = 34  # m, sunflower-disk spacing constant (slot i at radius spacing·√(i+½))
+        self.screen_spacing: float = (
+            34  # m, sunflower-disk spacing constant (slot i at radius spacing·√(i+½))
+        )
         # Split screen (optional): cluster incoming locusts by bearing, one disk per axis.
         self.screen_split = False
-        self.screen_split_min = 0  # gated split: split only if every disk gets ≥ this many drones (0 = always)
-        self.screen_split_rule = 'proportional'  # | 'threat' | 'value' | 'valueThreshold'
-        self.split_threat: dict[str, Any] = {'horizon': 15, 'overlap': 6, 'minShare': 0.2, 'minN': 4, 'minPerDisk': 3,
-                                             'newContact': 4, 'newAxis': 45}
+        self.screen_split_min = (
+            0  # gated split: split only if every disk gets ≥ this many drones (0 = always)
+        )
+        self.screen_split_rule = "proportional"  # | 'threat' | 'value' | 'valueThreshold'
+        self.split_threat: dict[str, Any] = {
+            "horizon": 15,
+            "overlap": 6,
+            "minShare": 0.2,
+            "minN": 4,
+            "minPerDisk": 3,
+            "newContact": 4,
+            "newAxis": 45,
+        }
         # Value-of-drones rules. λ = pilot damage points one drone is worth (CONFIG droneValue).
-        self.drone_value: float = CONFIG['droneValue']['lambda']
-        self.drone_value_model: dict[str, Any] = dict(CONFIG['droneValue'])
+        self.drone_value: float = CONFIG["droneValue"]["lambda"]
+        self.drone_value_model: dict[str, Any] = dict(CONFIG["droneValue"])
         # Operator's chosen split policy ('urgency' | 'threat' | 'narrow' | 'single'); overrides λ (study mode).
         self.screen_policy: str | None = None
         self.policy_log: list[dict[str, Any]] = []
         # Commitment: a group that already has a disk keeps it (None = rule default).
         self.split_commit: bool | None = None
         # Drone safety layer around the leader (see DroneController._safety); per-squad copy.
-        self.safety: dict[str, Any] = dict(CONFIG['safety'])
+        self.safety: dict[str, Any] = dict(CONFIG["safety"])
         self.near_misses = 0
         self._near: dict[Ship, None] = {}
-        self.screen_axes: list[Vec3] = []  # unit vectors, one per cluster (empty = single disk on threat_axis)
+        self.screen_axes: list[
+            Vec3
+        ] = []  # unit vectors, one per cluster (empty = single disk on threat_axis)
         self._first_seen: dict[Any, float] = {}
         self._contact_t0: float | None = None
         self._known_axes: list[Vec3] | None = None
@@ -286,16 +312,16 @@ class Squad:
         self.track_noise: float = 0
         self._tracks: dict[Ship, Track] = {}
         self._next_scan = 0.0
-        self._track_rng = world.stream('tracks')
+        self._track_rng = world.stream("tracks")
         self._picture_tick = -1
         self._picture_list: list[Any] | None = None
         # Optional sensor model for the split screen (FINDINGS §25).
         self.sensor_delay: float = 0
         self._sensor: dict[Any, dict[str, float]] = {}
-        self._sensor_rng = world.stream('sensor')
+        self._sensor_rng = world.stream("sensor")
         self._screen_group: dict[Ship, Group] = {}
         # Adaptive policy's response to a close swarm (chosen on evidence, RESEARCH_NOTES §4).
-        self.swarm_response = 'screen'
+        self.swarm_response = "screen"
         self.threat_axis = Vec3(0, 0, -1)
         self._assign_timer = 0.0
         self.net = CommsNet(world, comms)
@@ -334,59 +360,75 @@ class Squad:
 
     def command(self, cmd: str, pilot_target: Ship | None = None) -> str | None:
         """Apply an operator command ('squadAttack' | 'squadDefend' | 'squadFormUp' | 'squadRecall'); return the
-        acknowledgement. A pending proposal: pressing its order family approves it; anything else vetoes it."""
+        acknowledgement. A pending proposal: pressing its order family approves it; anything else vetoes it.
+        """
         self.command_count += 1
-        self.override_timer = self.hold_now if self.hold_adapt['enabled'] else self.override_hold
+        self.override_timer = self.hold_now if self.hold_adapt["enabled"] else self.override_hold
         ack = None
         pr = self.proposal
         if pr is not None:
             latency = self.world.time - pr.t0
             if cmd in FAMILY and pr.order in FAMILY[cmd]:
-                self._resolve_proposal('accepted', latency)
+                self._resolve_proposal("accepted", latency)
                 self._apply(pr.order, pr.focus)
                 self._publish()
-                self.world.events.emit('squadCommand', {'command': self.order, 'formation': self.formation,
-                                                        'target': self.focus, 'approved': True})
+                self.world.events.emit(
+                    "squadCommand",
+                    {
+                        "command": self.order,
+                        "formation": self.formation,
+                        "target": self.focus,
+                        "approved": True,
+                    },
+                )
                 return f"APPROVED: {ORDERS[pr.order]['label']}"
-            self._resolve_proposal('vetoed', latency)
-        if cmd == 'squadAttack':
-            self.order = 'attack'
+            self._resolve_proposal("vetoed", latency)
+        if cmd == "squadAttack":
+            self.order = "attack"
             self.focus = pilot_target if pilot_target is not None and pilot_target.alive else None
-            ack = f'ATTACKING {self.focus.name.upper()}' if self.focus is not None else 'ENGAGING NEAREST HOSTILE'
-        elif cmd == 'squadDefend':
+            ack = (
+                f"ATTACKING {self.focus.name.upper()}"
+                if self.focus is not None
+                else "ENGAGING NEAREST HOSTILE"
+            )
+        elif cmd == "squadDefend":
             # Pressing Defend again toggles between escort-defend and screen.
-            if self.order == 'defend':
-                self.order = 'screen'
-                ack = 'SCREENING — INTERPOSING ON THREAT AXIS'
+            if self.order == "defend":
+                self.order = "screen"
+                ack = "SCREENING — INTERPOSING ON THREAT AXIS"
             else:
-                self.order = 'defend'
-                ack = 'DEFENDING YOU'
-        elif cmd == 'squadFormUp':
-            if self.order == 'formUp':
+                self.order = "defend"
+                ack = "DEFENDING YOU"
+        elif cmd == "squadFormUp":
+            if self.order == "formUp":
                 self.formation = FORMATIONS[(FORMATIONS.index(self.formation) + 1) % len(FORMATIONS)]
-            self.order = 'formUp'
-            ack = f'FORMING {self.formation.upper()}'
-        elif cmd == 'squadRecall':
-            self.order = 'recall'
-            ack = 'REGROUPING — WEAPONS HOLD'
-        if self.hold_adapt['enabled']:
+            self.order = "formUp"
+            ack = f"FORMING {self.formation.upper()}"
+        elif cmd == "squadRecall":
+            self.order = "recall"
+            ack = "REGROUPING — WEAPONS HOLD"
+        if self.hold_adapt["enabled"]:
             self._hold_command()
         self._publish()
-        self.world.events.emit('squadCommand', {'command': self.order, 'formation': self.formation, 'target': self.focus})
+        self.world.events.emit(
+            "squadCommand", {"command": self.order, "formation": self.formation, "target": self.focus}
+        )
         return ack
 
-    def slot_offset(self, i: int, n: int, out: Vec3, formation: str | None = None, order: str | None = None) -> Vec3:
+    def slot_offset(
+        self, i: int, n: int, out: Vec3, formation: str | None = None, order: str | None = None
+    ) -> Vec3:
         """Write the formation slot offset (leader-local frame) of the i-th of n drones into out and return it."""
         formation = self.formation if formation is None else formation
         order = self.order if order is None else order
-        s = self.spacing * (0.7 if order == 'recall' else 1)
-        if formation == 'line':
+        s = self.spacing * (0.7 if order == "recall" else 1)
+        if formation == "line":
             k = i // 2 + 1
             side = 1 if i % 2 else -1
             return out.set(side * k * s * 1.2, 0, 6)
-        if formation == 'column':
+        if formation == "column":
             return out.set(0, -4, (i + 1) * s * 1.1)
-        if formation == 'ring':
+        if formation == "ring":
             a = (i / n) * math.pi * 2
             return out.set(jsmath.cos(a) * s * 1.6, jsmath.sin(a) * s * 1.6, 10)
         # wedge (V)
@@ -394,7 +436,9 @@ class Squad:
         side = 1 if i % 2 else -1
         return out.set(side * k * s, -3 * k, k * s * 0.9)
 
-    def _threat_split(self, cl: list[Cluster], drones: list[Ship], n_locusts: int, t_: dict[str, Any] | None = None) -> None:
+    def _threat_split(
+        self, cl: list[Cluster], drones: list[Ship], n_locusts: int, t_: dict[str, Any] | None = None
+    ) -> None:
         """Threat-aware split. For each bearing cluster k: size n_k, nearest range r_k, mean closing speed v̄_k,
         time to arrival τ_k = r_k / max(v̄_k, 30 m/s), urgency w_k = n_k / max(τ_k, 1 s). A cluster is a significant
         threat if n_k ≥ max(minN, minShare · N_locusts) and τ_k ≤ horizon. Split only across significant clusters
@@ -402,7 +446,8 @@ class Squad:
         screen's tracking. With late, a later wave still gets its own disk once τ_k ≤ late. With newContact, a
         group that appeared mid-fight gets a disk as soon as it is seen. With commit, a cluster that already had a
         disk passes the filters. Each disk gets minPerDisk drones, the rest ∝ urgency (largest remainder); if the
-        wing can't cover every disk, the least urgent cluster is dropped. Fewer than two clusters → single screen."""
+        wing can't cover every disk, the least urgent cluster is dropped. Fewer than two clusters → single screen.
+        """
         T = self.split_threat if t_ is None else t_
         n_drones = len(drones)
         for c in cl:
@@ -410,26 +455,33 @@ class Squad:
             c.wt = c.n / max(1, c.tau)
 
         def kept(c: Cluster) -> bool:
-            return bool((T.get('commit') and c.covered)
-                        or (((T.get('newContact') or 0) > 0 or (T.get('newAxis') or 0) > 0) and 2 * c.n_new >= c.n))
+            return bool(
+                (T.get("commit") and c.covered)
+                or (((T.get("newContact") or 0) > 0 or (T.get("newAxis") or 0) > 0) and 2 * c.n_new >= c.n)
+            )
 
-        min_groups = T.get('minGroups')
-        min_drones = T.get('minDrones')
-        if ((min_groups is not None and min_groups > 2) or (min_drones is not None and min_drones > 0)) \
-                and not (T.get('latch') and self._map_latched):
-            sig = len([c for c in cl if c.n >= max(T['minN'], T['minShare'] * n_locusts)])
+        min_groups = T.get("minGroups")
+        min_drones = T.get("minDrones")
+        if (
+            (min_groups is not None and min_groups > 2) or (min_drones is not None and min_drones > 0)
+        ) and not (T.get("latch") and self._map_latched):
+            sig = len([c for c in cl if c.n >= max(T["minN"], T["minShare"] * n_locusts)])
             if sig < (min_groups or 2) or n_drones < (min_drones or 0):
                 self.screen_axes = []
                 return
-            if T.get('latch'):
+            if T.get("latch"):
                 self._map_latched = True
-        use = [c for c in cl if kept(c) or (c.n >= max(T['minN'], T['minShare'] * n_locusts) and c.tau <= T['horizon'])]
+        use = [
+            c
+            for c in cl
+            if kept(c) or (c.n >= max(T["minN"], T["minShare"] * n_locusts) and c.tau <= T["horizon"])
+        ]
         if use:
             t0 = min(c.tau for c in use)
-            late = T.get('late')
+            late = T.get("late")
             late = -math.inf if late is None else late
-            use = [c for c in use if kept(c) or c.tau - t0 <= T['overlap'] or c.tau <= late]
-        while len(use) >= 2 and n_drones < T['minPerDisk'] * len(use):
+            use = [c for c in use if kept(c) or c.tau - t0 <= T["overlap"] or c.tau <= late]
+        while len(use) >= 2 and n_drones < T["minPerDisk"] * len(use):
             weakest = use[0]
             for b in use[1:]:
                 if b.wt < weakest.wt:
@@ -438,12 +490,12 @@ class Squad:
         if len(use) < 2:
             self.screen_axes = []
             return
-        spare = n_drones - T['minPerDisk'] * len(use)
+        spare = n_drones - T["minPerDisk"] * len(use)
         w_total = 0.0
         for c in use:
             w_total = w_total + c.wt
         share = [spare * c.wt / w_total for c in use]
-        q = [T['minPerDisk'] + math.floor(x) for x in share]
+        q = [T["minPerDisk"] + math.floor(x) for x in share]
         extra = n_drones - sum(q)
         by_rem = sorted(range(len(use)), key=lambda k: -(share[k] - math.floor(share[k])))
         t = 0
@@ -462,10 +514,13 @@ class Squad:
 
     def set_screen_policy(self, policy_id: str) -> bool:
         """Switch the fixed screen policy mid-fight ('urgency' | 'threat' | 'single'; FINDINGS §30). Logged in
-        policy_log; returns False for an unknown or unchanged id."""
-        if policy_id not in ('urgency', 'threat', 'single') or policy_id == self.screen_policy:
+        policy_log; returns False for an unknown or unchanged id.
+        """
+        if policy_id not in ("urgency", "threat", "single") or policy_id == self.screen_policy:
             return False
-        self.policy_log.append({'t': float(to_fixed(self.world.time, 2)), 'from': self.screen_policy, 'to': policy_id})
+        self.policy_log.append(
+            {"t": float(to_fixed(self.world.time, 2)), "from": self.screen_policy, "to": policy_id}
+        )
         self.screen_policy = policy_id
         return True
 
@@ -473,18 +528,18 @@ class Squad:
         """Value-of-drones policy selector: 'urgency' | 'threat' | 'narrow' | 'single' for the current λ."""
         if self.screen_policy:
             return self.screen_policy
-        breaks = self.drone_value_model['breaks']
+        breaks = self.drone_value_model["breaks"]
         b1, b2 = breaks[0], breaks[1]
         b3 = breaks[2] if len(breaks) > 2 and breaks[2] is not None else b2
         lam = max(0, self.drone_value)
-        return 'urgency' if lam < b1 else 'threat' if lam < b2 else 'narrow' if lam < b3 else 'single'
+        return "urgency" if lam < b1 else "threat" if lam < b2 else "narrow" if lam < b3 else "single"
 
     def _value_threshold(self) -> float:
         """Return n* = (λ·c0 − a0)/(a − λ·c1) (at least 1), or ∞ if a ≤ λ·c1: the smallest group worth a disk."""
         m = self.drone_value_model
-        a0 = m.get('a0')
+        a0 = m.get("a0")
         a0 = 0 if a0 is None else a0
-        a, c0, c1 = m['a'], m['c0'], m['c1']
+        a, c0, c1 = m["a"], m["c0"], m["c1"]
         lam = max(0, self.drone_value)
         if a <= lam * c1:
             return math.inf
@@ -493,7 +548,7 @@ class Squad:
     def _track_near_misses(self) -> None:
         """Count drones entering the near-miss radius of the leader (hysteresis 20%)."""
         lead = self.leader
-        radius = self.safety['nearMiss']
+        radius = self.safety["nearMiss"]
         if lead is None or not lead.alive:
             return
         for d in self.drones:
@@ -504,8 +559,10 @@ class Squad:
             if dist < radius and d not in self._near:
                 self._near[d] = None
                 self.near_misses += 1
-                self.world.events.emit('wingNearMiss', {'ship': d, 'distance': dist,
-                                                        'speed': d.velocity.distance_to(lead.velocity)})
+                self.world.events.emit(
+                    "wingNearMiss",
+                    {"ship": d, "distance": dist, "speed": d.velocity.distance_to(lead.velocity)},
+                )
             elif dist > radius * 1.2:
                 self._near.pop(d, None)
 
@@ -513,7 +570,14 @@ class Squad:
         """Return the current screen range (m): screen_range, or the two-stage schedule when screen_hold is set."""
         if self.screen_hold is None or self._screen_since is None:
             return self.screen_range
-        f = min(1, max(0, (self.world.time - self._screen_since - self.screen_contract_after) / self.screen_contract_time))
+        f = min(
+            1,
+            max(
+                0,
+                (self.world.time - self._screen_since - self.screen_contract_after)
+                / self.screen_contract_time,
+            ),
+        )
         return self.screen_range + (self.screen_hold - self.screen_range) * f
 
     def slot_for(self, drone: Ship, out: Vec3) -> Vec3:
@@ -528,7 +592,7 @@ class Squad:
             u = self.screen_axes[g.k] if g is not None and g.k >= 0 else self.threat_axis
             if g is not None:
                 i = g.j
-            elif b.order != 'screen':
+            elif b.order != "screen":
                 i = self._forward[drone]
             rng = self.reserve_range if g is not None and g.k < 0 else self.screen_range_now()
             _a.set(0, 1, 0).cross(u)
@@ -538,8 +602,12 @@ class Squad:
             _b.cross_vectors(u, _a)
             r = self.screen_spacing * math.sqrt(max(0, i) + 0.5)
             th = max(0, i) * GOLDEN
-            return out.copy(self.leader.position).add_scaled_vector(u, rng).add_scaled_vector(
-                _a, r * jsmath.cos(th)).add_scaled_vector(_b, r * jsmath.sin(th))
+            return (
+                out.copy(self.leader.position)
+                .add_scaled_vector(u, rng)
+                .add_scaled_vector(_a, r * jsmath.cos(th))
+                .add_scaled_vector(_b, r * jsmath.sin(th))
+            )
         self.slot_offset(max(0, i), len(alive), out, b.formation, b.order)
         return out.apply_quaternion(self.leader.quaternion).add(self.leader.position)
 
@@ -556,12 +624,13 @@ class Squad:
 
     def order_of(self, drone: Ship) -> str:
         """Return the order the drone acts on ('screen' for a forward-escort drone)."""
-        return 'screen' if self._screening(drone) else self.task_of(drone).order
+        return "screen" if self._screening(drone) else self.task_of(drone).order
 
     def task_of(self, drone: Ship) -> Message:
         """Return the order message a drone is actually executing. With a re-tasking delay τ, a drone whose
         believed order changes keeps its previous task for τ s and cannot fire meanwhile (is_retasking); a further
-        change restarts the clock. A new focus within the same order costs nothing. τ = 0: the belief itself."""
+        change restarts the clock. A new focus within the same order costs nothing. τ = 0: the belief itself.
+        """
         if not self.retask_delay > 0:
             return drone.belief or self.message
         return (drone.task.belief if drone.task is not None else None) or drone.belief or self.message
@@ -606,7 +675,8 @@ class Squad:
 
     def _picture(self, hostiles: list[Ship]) -> list[Any]:
         """Return the automation's picture of the hostiles: the true ships (track_period 0) or one persistent
-        track per scanned hostile, extrapolated at constant velocity from its last scan. Cached per tick."""
+        track per scanned hostile, extrapolated at constant velocity from its last scan. Cached per tick.
+        """
         if not self.track_period > 0:
             return hostiles
         w = self.world
@@ -657,7 +727,7 @@ class Squad:
             d = h.position.distance_to(lead)
             if d > self.track_range or d < 1:
                 continue
-            k = (1 if h.kind == 'locust' else 0.5) / d  # nearer threats weigh more
+            k = (1 if h.kind == "locust" else 0.5) / d  # nearer threats weigh more
             _u.add_scaled_vector(_a.copy(h.position).sub(lead).divide_scalar(d), k)
             w += k
         if w > 0 and _u.length_sq() > 1e-8:
@@ -667,34 +737,38 @@ class Squad:
 
     def _detected(self, h: Any, d: float) -> bool:
         """Sensor model for the split screen: whether locust h at range d is detected (sensor_delay·Exp(1) after it
-        first comes within contact_range; instant with sensor_delay 0)."""
+        first comes within contact_range; instant with sensor_delay 0).
+        """
         if not self.sensor_delay > 0:
             return True
         s = self._sensor.get(h)
         if s is None:
             if d > self.contact_range:
                 return False
-            s = {'since': self.world.time, 'delay': -self.sensor_delay * jsmath.log(1 - self._sensor_rng.next())}
+            s = {
+                "since": self.world.time,
+                "delay": -self.sensor_delay * jsmath.log(1 - self._sensor_rng.next()),
+            }
             self._sensor[h] = s
-        return self.world.time - s['since'] >= s['delay']
+        return self.world.time - s["since"] >= s["delay"]
 
     @property
     def axes_cap(self) -> int:
         """Return the most bearing clusters for the split screen: max_axes, or 4 (threat-aware and value), else 3."""
         if self.max_axes is not None:
             return self.max_axes
-        return 4 if self.screen_split_rule in ('threat', 'value') else 3
+        return 4 if self.screen_split_rule in ("threat", "value") else 3
 
     def _update_screen_split(self, hostiles: list[Any]) -> None:
         """Split screen: cluster locust bearings, smooth axes against the previous ones, allocate drones."""
         self._screen_group.clear()
-        if not self.screen_split or self.order != 'screen':
+        if not self.screen_split or self.order != "screen":
             self.screen_axes = []
             return
         lead = self.leader.position
         items: list[_Item] = []
         for h in hostiles:
-            if h.kind != 'locust':
+            if h.kind != "locust":
                 continue
             d = h.position.distance_to(lead)
             if d > self.track_range or d < 1 or not self._detected(h, d):
@@ -705,7 +779,7 @@ class Squad:
         n_contacts = 0
         min_seen = math.inf
         for h in hostiles:
-            if h.kind != 'locust':
+            if h.kind != "locust":
                 continue
             d = h.position.distance_to(lead)
             if d > self.contact_range or d < 1 or not self._detected(h, d):
@@ -730,7 +804,7 @@ class Squad:
         elif self._contact_t0 is None:
             self._contact_t0 = min_seen
         # A locust is a new contact if it was first seen more than newContact s after the fight's first contact.
-        grace = self.split_threat['newContact']
+        grace = self.split_threat["newContact"]
         t0 = 0.0 if self._contact_t0 is None else self._contact_t0  # JavaScript: null + grace = grace
         for it in items:
             it.is_new = 1 if grace > 0 and it.seen > t0 + grace else 0
@@ -755,7 +829,7 @@ class Squad:
         # A screen reserve sits out of the split: the last R drones, if at least 2 others remain.
         all_ = self.alive
         r_ = self.screen_reserve if self.screen_reserve > 0 and len(all_) >= self.screen_reserve + 2 else 0
-        drones = all_[:len(all_) - r_] if r_ else all_
+        drones = all_[: len(all_) - r_] if r_ else all_
         if len(cl) < 2 or len(drones) < 2:
             self.screen_axes = []
             return
@@ -775,11 +849,11 @@ class Squad:
             c.az = jsmath.atan2(c.u.x, -c.u.z)  # stable ordering so drones keep their disk
         # New axis: a later cluster more than newAxis° from every cluster at the fight's first split, still inbound
         # (nearest locust beyond new_axis_range), is a new contact (all its locusts count as new).
-        if self.split_threat['newAxis'] > 0:
+        if self.split_threat["newAxis"] > 0:
             if self._known_axes is None:
                 self._known_axes = [c.u.clone() for c in cl]
             else:
-                cos_a = jsmath.cos(self.split_threat['newAxis'] * math.pi / 180)
+                cos_a = jsmath.cos(self.split_threat["newAxis"] * math.pi / 180)
                 any_new = False
                 for c in cl:
                     if c.min_d > self.new_axis_range and all(a.dot(c.u) < cos_a for a in self._known_axes):
@@ -789,37 +863,56 @@ class Squad:
                     self.new_axis_updates += 1
         cl.sort(key=lambda c: c.az)
         commit_default_false = self.split_commit if self.split_commit is not None else False
-        if self.screen_split_rule == 'threat':
-            self._threat_split(cl, drones, len(items), {**self.split_threat, 'commit': commit_default_false})
+        if self.screen_split_rule == "threat":
+            self._threat_split(cl, drones, len(items), {**self.split_threat, "commit": commit_default_false})
             return
-        if self.screen_split_rule == 'value':
+        if self.screen_split_rule == "value":
             policy = self.value_policy()
-            if policy == 'single':
+            if policy == "single":
                 self.screen_axes = []
                 return
             # urgency: every group; narrow: only groups arriving within narrowOverlap s of the first (timing only;
             # FINDINGS §21); threat: the threat-aware filters.
-            if policy == 'urgency':
-                T = {**self.split_threat, 'minShare': 0, 'minN': 1, 'overlap': math.inf, 'horizon': math.inf}
-            elif policy == 'narrow':
-                no = self.drone_value_model.get('narrowOverlap')
-                T = {**self.split_threat, 'minShare': 0, 'minN': 1, 'horizon': math.inf, 'overlap': 2 if no is None else no}
+            if policy == "urgency":
+                T = {**self.split_threat, "minShare": 0, "minN": 1, "overlap": math.inf, "horizon": math.inf}
+            elif policy == "narrow":
+                no = self.drone_value_model.get("narrowOverlap")
+                T = {
+                    **self.split_threat,
+                    "minShare": 0,
+                    "minN": 1,
+                    "horizon": math.inf,
+                    "overlap": 2 if no is None else no,
+                }
             else:
                 T = self.split_threat
-            self._threat_split(cl, drones, len(items), {**T, 'commit': commit_default_false})
+            self._threat_split(cl, drones, len(items), {**T, "commit": commit_default_false})
             return
-        if self.screen_split_rule == 'valueThreshold':
-            self._threat_split(cl, drones, len(items), {
-                **self.split_threat, 'minShare': 0, 'minN': self._value_threshold(), 'overlap': math.inf,
-                'horizon': math.inf, 'newContact': 0, 'newAxis': 0,
-                'commit': self.split_commit if self.split_commit is not None else True})
+        if self.screen_split_rule == "valueThreshold":
+            self._threat_split(
+                cl,
+                drones,
+                len(items),
+                {
+                    **self.split_threat,
+                    "minShare": 0,
+                    "minN": self._value_threshold(),
+                    "overlap": math.inf,
+                    "horizon": math.inf,
+                    "newContact": 0,
+                    "newAxis": 0,
+                    "commit": self.split_commit if self.split_commit is not None else True,
+                },
+            )
             return
         # Largest-remainder allocation proportional to cluster size, at least one drone each.
         n_drones = len(drones)
         tot = sum(c.n for c in cl)
         q = [max(1, math.floor(n_drones * c.n / tot)) for c in cl]
         extra = n_drones - sum(q)
-        order = sorted(range(len(cl)), key=lambda k: -(n_drones * cl[k].n / tot - math.floor(n_drones * cl[k].n / tot)))
+        order = sorted(
+            range(len(cl)), key=lambda k: -(n_drones * cl[k].n / tot - math.floor(n_drones * cl[k].n / tot))
+        )
         t = 0
         while extra > 0:
             q[order[t % len(order)]] += 1
@@ -857,12 +950,12 @@ class Squad:
             return
         self.command_count += 1
         self.override_timer = self.override_hold
-        self._resolve_proposal('vetoed', self.world.time - self.proposal.t0)
+        self._resolve_proposal("vetoed", self.world.time - self.proposal.t0)
 
     def _apply(self, order: str, focus: Ship | None) -> None:
         """Set the order (and the focus, for an attack)."""
         self.order = order
-        if order == 'attack':
+        if order == "attack":
             self.focus = focus
 
     def _resolve_proposal(self, how: str, latency: float | None = None) -> None:
@@ -872,62 +965,79 @@ class Squad:
             return
         self.proposal = None
         st = self.proposal_stats
-        name = 'autoExecuted' if how == 'auto' else how
+        name = "autoExecuted" if how == "auto" else how
         setattr(st, name, getattr(st, name) + 1)
-        if latency is not None and how in ('accepted', 'vetoed'):
+        if latency is not None and how in ("accepted", "vetoed"):
             st.latencies.append(latency)
-        self.world.events.emit('squadProposalResolved', {'command': pr.order, 'how': how, 'latency': latency})
+        self.world.events.emit("squadProposalResolved", {"command": pr.order, "how": how, "latency": latency})
 
     def _recommend(self) -> dict[str, Any] | None:
         """Return the adaptive policy's recommendation {order, focus}, or None if it matches the current order."""
         lead = self.leader.position
         hostiles = self._picture(self.world.hostiles_of(self.leader.team))
         # Dead-time compensation: with re-tasking delay τ, start screening a swarm leadSpeed·τ earlier.
-        trigger = (self.swarm_trigger + self.retask_lead_speed * max(0, self.retask_delay)
-                   + (self.defend_trigger_extra if self.order == 'defend' else 0))
-        swarm = len([h for h in hostiles if h.kind == 'locust' and h.position.distance_to(lead) < trigger])
-        raiders = [h for h in hostiles if h.kind != 'locust']
+        trigger = (
+            self.swarm_trigger
+            + self.retask_lead_speed * max(0, self.retask_delay)
+            + (self.defend_trigger_extra if self.order == "defend" else 0)
+        )
+        swarm = len([h for h in hostiles if h.kind == "locust" and h.position.distance_to(lead) < trigger])
+        raiders = [h for h in hostiles if h.kind != "locust"]
         focus = None
         # Shifted first swarm decision (screen_at): suppress it before the set time, force it at that time.
         shifted = self.screen_at is not None
         # (0.01 s tolerance: screen_at is given to 0.01 s, less than one 1/60 s step)
-        early = (shifted and self.world.time >= self.screen_at - 0.01  # type: ignore[operator]
-                 and any(h.kind == 'locust' for h in hostiles))
+        early = (
+            shifted
+            and self.world.time >= self.screen_at - 0.01  # type: ignore[operator]
+            and any(h.kind == "locust" for h in hostiles)
+        )
         # Hysteresis (swarm_exit H > 0): once screening, keep screening while any locust is within trigger + H.
-        stay = (self.swarm_exit > 0 and self.order == self.swarm_response
-                and any(h.kind == 'locust' and h.position.distance_to(lead) < trigger + self.swarm_exit for h in hostiles))
+        stay = (
+            self.swarm_exit > 0
+            and self.order == self.swarm_response
+            and any(
+                h.kind == "locust" and h.position.distance_to(lead) < trigger + self.swarm_exit
+                for h in hostiles
+            )
+        )
         swarm_now = early if shifted else (swarm >= 4 or stay)
         if not hostiles:
-            order = 'formUp'
+            order = "formUp"
         elif swarm_now:
             order = self.swarm_response
-        elif self.pilot_target is not None and self.pilot_target.alive and self.pilot_target.kind != 'locust':
-            order = 'attack'
+        elif self.pilot_target is not None and self.pilot_target.alive and self.pilot_target.kind != "locust":
+            order = "attack"
             focus = self.pilot_target
         elif raiders and len(raiders) <= len(self.alive):
-            order = 'attack'
+            order = "attack"
         else:
-            order = 'defend'
+            order = "defend"
         if order != self.order or (focus is not None and focus is not self.focus):
-            return {'order': order, 'focus': focus}
+            return {"order": order, "focus": focus}
         return None
 
     def _raider_within(self, r: float) -> bool:
         """Return True if the automation's picture holds a raider (any non-locust hostile) within r m of the leader."""
         lead = self.leader.position
-        return any(h.kind != 'locust' and h.position.distance_to(lead) < r
-                   for h in self._picture(self.world.hostiles_of(self.leader.team)))
+        return any(
+            h.kind != "locust" and h.position.distance_to(lead) < r
+            for h in self._picture(self.world.hostiles_of(self.leader.team))
+        )
 
     def _swarm_in_sight(self, n: int = 1) -> bool:
         """Return True if the automation's picture holds at least n locusts within track_range of the leader."""
         lead = self.leader.position
         pic = self._picture(self.world.hostiles_of(self.leader.team))
-        return len([h for h in pic if h.kind == 'locust' and h.position.distance_to(lead) < self.track_range]) >= n
+        return (
+            len([h for h in pic if h.kind == "locust" and h.position.distance_to(lead) < self.track_range])
+            >= n
+        )
 
     def _update_forward(self) -> None:
         """Forward escort (forward_escort > 0): which defending drones hold screen stations now, drone → index."""
         self._forward.clear()
-        if not self.forward_escort > 0 or self.order != 'defend' or not self._swarm_in_sight(4):
+        if not self.forward_escort > 0 or self.order != "defend" or not self._swarm_in_sight(4):
             return
         a = self.alive
         n = math.ceil(self.forward_escort * len(a))
@@ -939,71 +1049,94 @@ class Squad:
         """Return whether a drone acts as a screen: screen order, or a forward-escort drone whose task is defend."""
         if b is None:
             b = self.task_of(drone)
-        return b.order == 'screen' or (drone in self._forward and b.order == 'defend')
+        return b.order == "screen" or (drone in self._forward and b.order == "defend")
 
     def _automate(self) -> None:
         """Run the automation at the configured level."""
         now = self.world.time
         pr = self.proposal
         if pr is not None:
-            if self.autonomy == 'veto' and now >= pr.deadline:
-                self._resolve_proposal('auto')
+            if self.autonomy == "veto" and now >= pr.deadline:
+                self._resolve_proposal("auto")
                 self._apply(pr.order, pr.focus)
                 self.auto_decisions += 1
                 self._publish()
-                self.world.events.emit('squadAuto', {'command': pr.order, 'formation': self.formation, 'target': pr.focus})
-            elif self.autonomy == 'consent' and now >= pr.deadline:
-                self._resolve_proposal('expired')
+                self.world.events.emit(
+                    "squadAuto", {"command": pr.order, "formation": self.formation, "target": pr.focus}
+                )
+            elif self.autonomy == "consent" and now >= pr.deadline:
+                self._resolve_proposal("expired")
             return
         if self.override_timer > 0:
             return
         rec = self._recommend()
         if rec is None:
             return
-        if self.autonomy == 'adaptive':
+        if self.autonomy == "adaptive":
             # Opening hold: its clock starts when an attack is first recommended, even while decision 1 is held.
-            escorting = self.opening_hold_mode == 4 and self._opening_t0 is not None and self.order == 'defend'
-            fresh = not self.auto_decisions or (self.opening_hold_mode >= 2 and (self.order == 'formUp' or escorting))
+            escorting = (
+                self.opening_hold_mode == 4 and self._opening_t0 is not None and self.order == "defend"
+            )
+            fresh = not self.auto_decisions or (
+                self.opening_hold_mode >= 2 and (self.order == "formUp" or escorting)
+            )
             merged = self.opening_hold_mode != 3 or self._raider_within(self.opening_hold_range)
-            opening = (self.opening_hold > 0 and fresh and merged and rec['order'] == 'attack'
-                       and not (self.opening_hold_mode >= 1 and self._swarm_in_sight()))
+            opening = (
+                self.opening_hold > 0
+                and fresh
+                and merged
+                and rec["order"] == "attack"
+                and not (self.opening_hold_mode >= 1 and self._swarm_in_sight())
+            )
             if opening and self._opening_t0 is None:
                 self._opening_t0 = now
             dd = self.delay_decision
-            if dd and self.auto_decisions + 1 == dd['k'] and now < dd['until'] - 0.01:
+            if dd and self.auto_decisions + 1 == dd["k"] and now < dd["until"] - 0.01:
                 return  # decision k held back
             if opening and now < self._opening_t0 + self.opening_hold - 0.01:  # type: ignore[operator]
-                if self.opening_hold_mode == 4 and self.order == 'formUp':  # mode 4: escort meanwhile
-                    self._apply('defend', None)
+                if self.opening_hold_mode == 4 and self.order == "formUp":  # mode 4: escort meanwhile
+                    self._apply("defend", None)
                     self.auto_decisions += 1
                     self._publish()
-                    self.world.events.emit('squadAuto', {'command': 'defend', 'formation': self.formation, 'target': None})
+                    self.world.events.emit(
+                        "squadAuto", {"command": "defend", "formation": self.formation, "target": None}
+                    )
                 return
-            if self.hold_adapt['enabled'] and self._op_order and self.order == self._op_order and rec['order'] != self.order:
+            if (
+                self.hold_adapt["enabled"]
+                and self._op_order
+                and self.order == self._op_order
+                and rec["order"] != self.order
+            ):
                 self._reverted = Reverted(self.order, self.world.time)
-            if rec['order'] != self.order:
+            if rec["order"] != self.order:
                 self._op_order = None
-            if rec['order'] == self.swarm_response:
+            if rec["order"] == self.swarm_response:
                 self.screen_at = None  # only the first swarm decision is shifted
             self._opening_t0 = None  # a later opening (mode 2) starts its own clock
-            self._apply(rec['order'], rec['focus'])
+            self._apply(rec["order"], rec["focus"])
             self.auto_decisions += 1
             self._publish()
-            self.world.events.emit('squadAuto', {'command': rec['order'], 'formation': self.formation, 'target': rec['focus']})
+            self.world.events.emit(
+                "squadAuto", {"command": rec["order"], "formation": self.formation, "target": rec["focus"]}
+            )
         else:
-            window = self.veto_window if self.autonomy == 'veto' else self.consent_window
-            self.proposal = Proposal(rec['order'], rec['focus'], now, now + window)
+            window = self.veto_window if self.autonomy == "veto" else self.consent_window
+            self.proposal = Proposal(rec["order"], rec["focus"], now, now + window)
             self.proposal_stats.proposed += 1
-            self.world.events.emit('squadProposal', {'command': rec['order'], 'target': rec['focus'], 'mode': self.autonomy})
+            self.world.events.emit(
+                "squadProposal", {"command": rec["order"], "target": rec["focus"], "mode": self.autonomy}
+            )
 
     def _hold_command(self) -> None:
         """Adaptive override hold. Re-issuing an order the automation reverted, within `window` s, means the
         operator insists: the hold is multiplied by `factor`. Not re-issuing it divides it (_hold_evidence;
-        dwell-time model, RESEARCH_NOTES §2.12)."""
+        dwell-time model, RESEARCH_NOTES §2.12).
+        """
         a = self.hold_adapt
         r = self._reverted
         # Insist = the reverted order is re-issued within the window; other orders in between are not evidence.
-        if r is not None and self.world.time - r.t <= a['window'] and self.order == r.order:
+        if r is not None and self.world.time - r.t <= a["window"] and self.order == r.order:
             self._hold_evidence(True)
         self._op_order = self.order
         self.override_timer = self.hold_now
@@ -1011,19 +1144,24 @@ class Squad:
     def _hold_evidence(self, insist: bool) -> None:
         """Lengthen (insist) or shorten the adaptive hold within its bounds."""
         a = self.hold_adapt
-        self.hold_now = min(a['max'], self.hold_now * a['factor']) if insist else max(a['min'], self.hold_now / a['factor'])
-        self.hold_stats['insist' if insist else 'noise'] += 1
-        self.hold_stats['min'] = min(self.hold_stats['min'], self.hold_now)
-        self.hold_stats['max'] = max(self.hold_stats['max'], self.hold_now)
+        self.hold_now = (
+            min(a["max"], self.hold_now * a["factor"])
+            if insist
+            else max(a["min"], self.hold_now / a["factor"])
+        )
+        self.hold_stats["insist" if insist else "noise"] += 1
+        self.hold_stats["min"] = min(self.hold_stats["min"], self.hold_now)
+        self.hold_stats["max"] = max(self.hold_stats["max"], self.hold_now)
         self._reverted = None
 
     def step(self, dt: float) -> None:
         """One tick: comms, re-tasking, near misses; every 0.5 s the automation, threat axis, split screen and
-        target assignment."""
-        if self._reverted is not None and self.world.time - self._reverted.t > self.hold_adapt['window']:
+        target assignment.
+        """
+        if self._reverted is not None and self.world.time - self._reverted.t > self.hold_adapt["window"]:
             self._hold_evidence(False)
         self.order_time[self.order] += dt
-        if self.order != 'screen':
+        if self.order != "screen":
             self._screen_since = None
         elif self._screen_since is None:
             self._screen_since = self.world.time
@@ -1036,7 +1174,7 @@ class Squad:
         if self._assign_timer > 0:
             return
         self._assign_timer = 0.5
-        if self.autonomy != 'manual':
+        if self.autonomy != "manual":
             self._automate()
         self.assignments.clear()
         if not self.leader.alive:
@@ -1063,7 +1201,7 @@ class Squad:
         defenders = 0
         for d in drones:
             b = self.task_of(d)
-            if b.order == 'attack':
+            if b.order == "attack":
                 if b.focus is not None and b.focus.alive:
                     f = b.focus
                 elif self.focus is not None and self.focus.alive and b.version == self.version:
@@ -1087,27 +1225,46 @@ class Squad:
                         best = h
                 if best is not None:
                     self.assignments[d] = best
-            elif b.order == 'defend':
+            elif b.order == "defend":
                 if threats is None:
                     threats = sorted(
-                        (h for h in hostiles if h.position.distance_to(lead) < self.defend_radius
-                         or (h.controller is not None and getattr(h.controller, 'target', None) is self.leader)),
-                        key=lambda h: h.position.distance_to_squared(lead))
+                        (
+                            h
+                            for h in hostiles
+                            if h.position.distance_to(lead) < self.defend_radius
+                            or (
+                                h.controller is not None
+                                and getattr(h.controller, "target", None) is self.leader
+                            )
+                        ),
+                        key=lambda h: h.position.distance_to_squared(lead),
+                    )
                 if threats:
                     self.assignments[d] = threats[defenders % len(threats)]
                     defenders += 1
-        if self.order == 'attack' and self.focus is not None and not self.focus.alive:
+        if self.order == "attack" and self.focus is not None and not self.focus.alive:
             self.focus = None
 
     def status(self) -> dict[str, Any]:
         """Return a summary for displays."""
         pr = self.proposal
         return {
-            'alive': len(self.alive), 'total': len(self.drones), 'order': self.order, 'label': ORDERS[self.order]['label'],
-            'formation': self.formation, 'engaged': len(self.assignments), 'autonomy': self.autonomy,
-            'override': self.override_timer, 'synced': self.synced, 'comms': self.net.mode,
-            'inflight': len(self.net.inflight),
-            'proposal': {'order': pr.order, 'label': ORDERS[pr.order]['label'],
-                         'remaining': max(0, pr.deadline - self.world.time)} if pr is not None else None,
+            "alive": len(self.alive),
+            "total": len(self.drones),
+            "order": self.order,
+            "label": ORDERS[self.order]["label"],
+            "formation": self.formation,
+            "engaged": len(self.assignments),
+            "autonomy": self.autonomy,
+            "override": self.override_timer,
+            "synced": self.synced,
+            "comms": self.net.mode,
+            "inflight": len(self.net.inflight),
+            "proposal": {
+                "order": pr.order,
+                "label": ORDERS[pr.order]["label"],
+                "remaining": max(0, pr.deadline - self.world.time),
+            }
+            if pr is not None
+            else None,
         }
-

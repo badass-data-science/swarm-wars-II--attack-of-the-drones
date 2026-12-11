@@ -13,7 +13,7 @@ import statistics
 import sys
 import unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'analysis'))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "analysis"))
 
 import statkit  # noqa: E402
 
@@ -24,7 +24,10 @@ class TestMean(unittest.TestCase):
         rng = random.Random(1)
         for _ in range(5000):
             n = rng.randint(1, 60)
-            x = [round(rng.uniform(-300, 300), rng.choice([0, 1, 2, 6])) * rng.choice([1, 0.1, 1e-3]) for _ in range(n)]
+            x = [
+                round(rng.uniform(-300, 300), rng.choice([0, 1, 2, 6])) * rng.choice([1, 0.1, 1e-3])
+                for _ in range(n)
+            ]
             self.assertEqual(statkit.mean(x), statistics.mean(x), x)
 
     def test_double_rounding_case(self) -> None:
@@ -45,7 +48,9 @@ class TestSpread(unittest.TestCase):
         rng = random.Random(2)
         for _ in range(500):
             x = [rng.uniform(-50, 50) for _ in range(rng.randint(2, 40))]
-            self.assertAlmostEqual(statkit.var(x), statistics.variance(x), delta=1e-12 * statistics.variance(x))
+            self.assertAlmostEqual(
+                statkit.var(x), statistics.variance(x), delta=1e-12 * statistics.variance(x)
+            )
             self.assertAlmostEqual(statkit.sd(x), statistics.stdev(x), delta=1e-12 * statistics.stdev(x))
         self.assertTrue(math.isnan(statkit.var([3.0])))
 
@@ -68,7 +73,7 @@ class TestIntervals(unittest.TestCase):
         statkit.mean_ci(x, crit)
         self.assertEqual(seen, [4])
         self.assertTrue(math.isnan(statkit.mean_ci([5.0])[1]))
-        self.assertEqual(statkit.mean_ci([5.0], single='zero'), (5.0, 5.0, 5.0))
+        self.assertEqual(statkit.mean_ci([5.0], single="zero"), (5.0, 5.0, 5.0))
         self.assertTrue(all(math.isnan(v) for v in statkit.mean_ci([])))
 
 
@@ -78,7 +83,9 @@ class TestTests(unittest.TestCase):
         for a in range(0, 25):
             for b in range(0, 25):
                 n = a + b
-                ref = 1.0 if not n else min(1.0, 2 * sum(math.comb(n, i) for i in range(min(a, b) + 1)) / 2**n)
+                ref = (
+                    1.0 if not n else min(1.0, 2 * sum(math.comb(n, i) for i in range(min(a, b) + 1)) / 2**n)
+                )
                 self.assertAlmostEqual(statkit.sign_p(a, b), ref, delta=1e-12)
 
 
@@ -105,5 +112,5 @@ class TestRegression(unittest.TestCase):
         self.assertTrue(all(math.isnan(v) for v in statkit.line([1.0, 1.0], [2.0, 3.0])))
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()
