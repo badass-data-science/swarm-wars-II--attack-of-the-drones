@@ -87,3 +87,34 @@ class TestLabRun(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestSpectateEquivalence(unittest.TestCase):
+    """A trial run in a reused host world (the front end spectating) equals the same trial run headless."""
+
+    def test_reused_world(self) -> None:
+        """After a combat run in the game's world, a trial hosted there gives the headless trial's result."""
+        from swarmwars.entities.player_controller import ScriptedInput
+        from swarmwars.game.game import Game
+        from swarmwars.research.experiment import Trial
+        opts = {'seed': 1003, 'drones': 8, 'order': 'screen', 'raiders': 2, 'locusts': 16, 'maxTime': 60}
+        fresh = Trial(dict(opts)).run()
+        g = Game(seed=5, inp=ScriptedInput(), difficulty='normal', settings={'wing': 8, 'autonomy': 'adaptive', 'comms': 'ideal'})
+        g.start_game()
+        for _ in range(60 * 20):  # ships, bolts and missiles in flight when the trial takes the world over
+            g.sim_step(1 / 60)
+        hosted = Trial(dict(opts), world=g.world).run()
+        self.assertEqual(js_json(hosted), js_json(fresh))
+
+    def test_watch_query_reproduces_lab_trial(self) -> None:
+        """The --watch command's options give the lab's own trial for that condition's first seed."""
+        import importlib.util
+        if not importlib.util.find_spec('panda3d'):
+            self.skipTest('Panda3D not installed (python/requirements-frontend.txt)')
+        from swarmwars.frontend.app import spectate_options
+        from swarmwars.research.experiment import Trial
+        lab = Lab('drones=8&orders=screen&comms=degraded&seeds=1&maxTime=40&sweepParam=loss&sweepValues=0.2&set=droneG:20')
+        cell = lab.cells()[0]
+        mine = Trial(lab.trial_opts(cell, lab.seed_idx()[0])).run()
+        watched = Trial(spectate_options(lab.watch_query(cell))).run()
+        self.assertEqual(js_json(watched), js_json(mine))

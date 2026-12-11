@@ -145,9 +145,19 @@ ui/Menus             DOM menus and the controls/calibration screen
   (different summation order). Analysis of results goes in `swarmwars/analysis.py` (pandas, SciPy); the lab's
   own statistics stay byte-identical to the browser's.
 - `scripts/test_py.sh` runs the Python tests (also in CI).
+- The windowed front end is `python/swarmwars/frontend/` (Panda3D, `python/requirements-frontend.txt`,
+  `scripts/play_py.sh`). It reads simulation state and feeds input only through `Game.input` and `Game.act`;
+  keep gameplay logic out of it, as out of the browser's `updateVisuals`. The simulation keeps its axes
+  (+Y up, −Z forward); convert only in `frontend/coords.py`. Check rendering headless with
+  `scripts/play_py.sh --offscreen --presim 30 --screenshot .smoke/py.png`.
 - The Swarm Lab is ported too (`research/experiment.py`, `lab.py`; `scripts/lab_py.sh`). A change to
   `src/research/Experiment.js` or `lab/lab.js` (options, SWEEPABLE, result fields, row formats) needs the same
   change there; `scripts/check.sh` runs `scripts/lab_compare.sh`, which requires byte-identical lab output.
+  The page itself is the notebook `python/notebooks/swarm_lab.ipynb` (`lab_ui.py`, `scripts/lab_notebook.sh`);
+  commit it without outputs.
+- **Figures** come from `swarmwars/plots.py` (matplotlib), made for journal print: column widths
+  (`SINGLE`/`DOUBLE`), `plots.save` with embedded TrueType fonts and 600 dpi rasters. New figures go there,
+  drawn from the trials frame; keep the realtime HUD, map and scopes on the front end's NumPy canvas.
 
 ## Research docs
 `docs/RESEARCH_NOTES.md` is the white-paper source of truth for models and results.

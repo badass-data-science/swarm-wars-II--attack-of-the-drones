@@ -1,0 +1,2 @@
+# The windowed front end (swarmwars/frontend, scripts/play_py.sh), on top of requirements.txt.
+panda3d>=1.10.14

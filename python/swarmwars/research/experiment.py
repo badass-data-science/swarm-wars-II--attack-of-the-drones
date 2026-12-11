@@ -576,7 +576,9 @@ class _Pending:
 class Trial:
     """One headless engagement. Step it with step(n) until it returns True, then read result()."""
 
-    def __init__(self, opts: dict[str, Any]) -> None:
+    def __init__(self, opts: dict[str, Any], world: World | None = None) -> None:
+        """Set up a trial from options (DEFAULTS keys). `world`: a host world to reuse (the front end spectating
+        in 3D, as createTrial's world option): its ships are cleared and its clock and random stream restarted."""
         unknown = set(opts) - set(DEFAULTS)
         if unknown:
             raise TypeError(f'unknown trial options: {sorted(unknown)}')
@@ -587,8 +589,16 @@ class Trial:
         if o['shipCollisions'] is None:
             o['shipCollisions'] = CONFIG['collisions']['ships']
         seed = o['seed']
-        world = World(seed)
-        world.obstacles = shared_obstacles() if o['withAsteroids'] else []
+        if world is not None:
+            world.clear_ships()
+            world.rng.seed(seed)
+            world.time = 0.0
+            world.tick = 0
+            if not o['withAsteroids']:
+                world.obstacles = []
+        else:
+            world = World(seed)
+            world.obstacles = shared_obstacles() if o['withAsteroids'] else []
         rng = world.rng
         self.world = world
         self.max_time = o['maxTime']

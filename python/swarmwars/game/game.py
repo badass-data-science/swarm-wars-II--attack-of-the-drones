@@ -58,6 +58,8 @@ class Game:
         self._seed_cursor = self.base_seed  # seed of the next fresh mission; replays, fly-again and study trials don't advance it
         self.world = World(self.base_seed)
         self.world.obstacles = shared_obstacles()
+        self._field = self.world.obstacles
+        self.spectate: Any = None  # the Swarm Lab Trial being watched
         self.input: Input = inp if inp is not None else ScriptedInput()
         self.telemetry = Telemetry(self.world)
         self.difficulty_id = difficulty
@@ -81,6 +83,8 @@ class Game:
         self.views = {'map': False}
         # HUD lines (text, colour): the browser shows them; a front end may set this.
         self.on_message: Callable[[str, str], None] = lambda text, colour: None
+        # Presentation cues with no world event (wave started, wing order, lesson passed, …): sounds and voice.
+        self.on_cue: Callable[[str, dict[str, Any]], None] = lambda cue, info: None
         self._wire_events()
 
     # ------------------------------------------------------------------ settings
@@ -122,6 +126,8 @@ class Game:
         firstWave, swarm, endAfterWave, screenPolicy, policySwitch, policyOrder, …), replay (a Recording)}."""
         opts = self.last_start if opts is None else opts
         replay: Recording | None = opts.get('replay')
+        self.world.obstacles = self._field  # a spectated trial may have run without asteroids
+        self.spectate = None
         if replay is None:
             self.last_start = opts
         w = self.world
@@ -190,6 +196,46 @@ class Game:
         if run.get('wing', 0) > 0:
             self.deploy_wing(run['wing'])
 
+    def start_spectate(self, opts: dict[str, Any]) -> Any:
+        """Watch a Swarm Lab trial (Game.startSpectate): the same deterministic engagement the lab measures, run
+        in this game's world with its AI leader as the player. Step it with self.spectate.step(1); returns it."""
+        from ..research.experiment import Trial
+        if self.scenario is not None:
+            self.scenario.dispose()
+        self.scenario = None
+        self.replay_rec = None
+        self.recording = None
+        self.world.obstacles = self._field
+        trial = Trial(dict(opts), world=self.world)
+        self.spectate = trial
+        self.player = trial.leader
+        self.squad = trial.squad
+        self.player_controller = None
+        self.targeting = Targeting(CONFIG['player']['missiles'])
+        self.stats = {'score': 0, 'kills': 0, 'shots': 0, 'hits': 0}
+        self.run = {'seed': opts.get('seed'), 'spectate': True, 'simVersion': sim_version()['id']}
+        self.views['map'] = False
+        self.mode = 'spectate'
+        self.on_message('SWARM LAB TRIAL', '#79c9ff')
+        self.on_message(f"seed {opts.get('seed')} · {opts.get('drones')} drones · {opts.get('order')} · "
+                        f"{opts.get('comms') or 'ideal'} comms", '#79c9ff')
+        return trial
+
+    def to_main_menu(self) -> None:
+        """Leave the run for the main menu (Game.toMainMenu): keep the recording as the last one, clear the ships."""
+        if self.recording is not None:
+            self.last_recording = self.recording
+        self.replay_rec = None
+        self.recording = None
+        self.scenario = None
+        self.squad = None
+        self.world.clear_ships()
+        self.world.obstacles = self._field
+        self.spectate = None
+        self.study = None
+        self.player = None
+        self.mode = 'menu'
+
     def fly_again(self) -> None:
         """Fly the current (or last) run's scenario again: same seed and settings, flown fresh."""
         r = self.run
@@ -244,6 +290,8 @@ class Game:
     def on_wave_started(self, wave: int, n: int, locusts: int = 0) -> None:
         """Announce a new wave."""
         self.on_message(f'WAVE {wave}', '#ff5040')
+        self.on_message(f'{n} hostile raiders inbound', '#ffc04d')
+        self.on_cue('waveStarted', {'wave': wave, 'raiders': n, 'locusts': locusts})
         if locusts:
             self.on_message(f'SWARM WARNING: {locusts} kamikaze locusts', '#ff5040')
 
@@ -253,9 +301,12 @@ class Game:
         self.stats['score'] += 250 * wave
         p.missiles.rearm()
         p.hull = min(p.max_hull, p.hull + 30)
-        if self.squad is not None:
-            self.deploy_wing(self.squad.size)
+        made = self.deploy_wing(self.squad.size) if self.squad is not None else 0
         self.on_message('WAVE CLEARED', '#7dffc4')
+        self.on_message('Missiles rearmed, hull repaired +30', '#79c9ff')
+        if made:
+            self.on_message(f'WING RESUPPLIED: +{made} DRONES', '#7dffc4')
+        self.on_cue('waveCleared', {'wave': wave})
 
     # ------------------------------------------------------------------ pilot actions
     def act(self, type_: str) -> None:
@@ -273,6 +324,8 @@ class Game:
             self.targeting.cycle(w, p)
         elif type_ == 'toggleAssist':
             p.flight.assist = not p.flight.assist
+            self.on_message('FLIGHT ASSIST ON' if p.flight.assist else 'FLIGHT ASSIST OFF — Newtonian drift',
+                            '#7dffc4' if p.flight.assist else '#ffc04d')
         elif type_ == 'skipLesson':
             skip = getattr(self.scenario, 'skip', None)
             if skip is not None:
@@ -300,6 +353,7 @@ class Game:
         assert self.targeting is not None
         ack = self.squad.command(cmd, self.targeting.target)
         self.on_message(f'WING: {ack}', '#7dffc4')
+        self.on_cue('squadCommand', {'command': cmd, 'formation': self.squad.formation})
 
     # ------------------------------------------------------------------ events
     def _wire_events(self) -> None:
@@ -461,6 +515,30 @@ class Game:
         if w.tick == end and not self._verified:
             self._verify_replay()
         return self.replay_verified
+
+    def branch_from_replay(self) -> bool:
+        """Take control in a replay (Game.branchFromReplay): a new recording keeps the replay's controls and actions
+        up to this tick, then records live input; the run carries on as a fresh mission from here."""
+        rec, p, w = self.replay_rec, self.player, self.world
+        if rec is None or p is None or not p.alive:
+            return False
+        rc = p.controller
+        nrec = Recording({**rec.header, 'branchOf': rec.header.get('createdAt'), 'branchTick': w.tick,
+                          'createdAt': iso_now(), 'simVersion': sim_version()['id']})
+        nrec.controls = rec.controls[:rc.i]
+        nrec.actions = [a for a in rec.actions if a['tick'] < w.tick]
+        live = PlayerController(self.input)
+        live.boost_cfg = CONFIG['player']['boost']
+        live.throttle = p.controls.throttle
+        p.controller = RecordingController(live, nrec)
+        self.player_controller = p.controller
+        self.recording = nrec
+        self.replay_rec = None
+        self.mode = 'playing'
+        self._run_ended = False
+        self._end_hash_pending = False
+        self.on_message(f'BRANCHED AT t = {w.time:.1f} s — YOU HAVE CONTROL', '#ffc04d')
+        return True
 
     def _verify_replay(self) -> None:
         """At a replay's recorded end, compare the world's state hash with the recording's."""

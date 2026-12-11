@@ -6,3 +6,5 @@ numpy>=1.26
 # Analysis (swarmwars.analysis): data frames and statistics on Swarm Lab results.
 pandas>=2.1
 scipy>=1.11
+# Figures (swarmwars.plots): publication plots of lab results.
+matplotlib>=3.8
