@@ -84,7 +84,7 @@ function libmCase() {
 /** Display formatting of fixed values. */
 function unitsCase() {
   const vals = [0, 0.5, 1.5, 2.5, -0.5, -2.5, 12.345, 999.4, 999.5, 1000, 1234.5, 9999.9, 10000, 10050, 12345.678,
-    -1500, 0.125, 1.005, 1e6, 2.5e6, 0.7853981633974483, 3.141592653589793, 1.25, 1.35];
+    -1500, 0.125, 1.005, 1e6, 2.5e6, Math.PI / 4, Math.PI, 1.25, 1.35];
   return vals.map((x) => [x, fmtDistance(x), fmtSpeed(x), fmtAccel(x), fmtG(x), fmtMass(x), fmtForce(x), fmtAngle(x)]);
 }
 
@@ -318,6 +318,7 @@ function swarmCase() { return Object.keys(SWARM_CFGS).map((seed) => swarmRun(+se
 /**
  * Swarm Lab trials (python/tests/test_equivalence.py LAB_CASES mirrors this table): base options, then SWEEPABLE
  * applications as the lab applies ?set= and sweep values. Each case records the options and result() as JSON text.
+ * @type {Array<[Record<string, any>, Array<[string, number]>]>}
  */
 const LAB_CASES = [
   [{ seed: 1001, drones: 8, order: 'defend', raiders: 6, maxTime: 45 }, []],
@@ -350,6 +351,7 @@ function labCase() {
     const tr = createTrial(opts);
     while (!tr.step(1200));
     const r = tr.result();
+    /** @type {Record<string, any>} */
     const row = { opts: JSON.stringify(opts), result: JSON.stringify(r), obstacles: tr.world.obstacles.length,
       ob3: tr.world.obstacles.slice(0, 3).map((o) => [...v3(o.position), o.radius]) };
     if (opts.recordLeader) {
