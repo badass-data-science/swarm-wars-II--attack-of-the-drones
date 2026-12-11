@@ -28,6 +28,7 @@ class Events:
         hs[fn] = None
 
         def off() -> None:
+            """Unsubscribe this handler (a no-op if it is already gone)."""
             hs.pop(fn, None)
 
         return off

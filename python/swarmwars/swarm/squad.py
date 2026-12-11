@@ -231,23 +231,17 @@ class Squad:
         self.retasks = 0  # drone re-tasking events
         self.swarm_trigger = 1800  # m: the adaptive policy screens against ≥ 4 locusts within this range
         # Value-of-tempo experiments (FINDINGS §31): move the automation's first swarm-response decision to
-        # this
-        # simulated time (s): not before it, and at it even if the trigger has not fired. None = off.
+        # this simulated time (s): not before it, and at it even if the trigger has not fired. None = off.
         self.screen_at: float | None = None
         # Decision-criticality experiments (FINDINGS §32): hold the k-th automation decision (1-based) until
-        # this
-        # time (s); the automation then decides afresh. None = off. {'k': int, 'until': float}
+        # this time (s); the automation then decides afresh. None = off. {'k': int, 'until': float}
         self.delay_decision: dict[str, float] | None = None
         self._map_latched = False
         # Opening hold (FINDINGS §33–35): the adaptive automation's first decision, if it is an attack order,
-        # waits
-        # this many s after it was first recommended (a screen order is never held). 0 = off. Default 6 s,
-        # mode 1
-        # (only while no locust is in the picture within trackRange) since FINDINGS §34. Mode 2: also every
-        # attack
-        # order that follows a form-up. Mode 3: as 2, only with a raider within opening_hold_range. Mode 4: as
-        # 2,
-        # escorting (defend) while the hold runs.
+        # waits this many s after it was first recommended (a screen order is never held). 0 = off. Default 6
+        # s, mode 1 (only while no locust is in the picture within trackRange) since FINDINGS §34. Mode 2:
+        # also every attack order that follows a form-up. Mode 3: as 2, only with a raider within
+        # opening_hold_range. Mode 4: as 2, escorting (defend) while the hold runs.
         self.opening_hold: float = 6
         self._opening_t0: float | None = None
         self.opening_hold_mode = 1
@@ -255,19 +249,16 @@ class Squad:
         self.swarm_exit: float = 300
         self.opening_hold_range: float = 1000  # m: mode 3 holds only while a raider is within this range
         # Tempo counters (FINDINGS §34), off by default. defend_trigger_extra: from defend, screen a swarm
-        # this many
-        # m earlier (chatters between defend and screen, FINDINGS §36). forward_escort f: while the wing
-        # defends
-        # and ≥ 4 locusts are within trackRange, the first ⌈f·N⌉ drones take screen stations on the threat
-        # axis.
+        # this many m earlier (chatters between defend and screen, FINDINGS §36). forward_escort f: while the
+        # wing defends and ≥ 4 locusts are within trackRange, the first ⌈f·N⌉ drones take screen stations on
+        # the threat axis.
         self.defend_trigger_extra: float = 0
         self.forward_escort: float = 0
         self._forward: dict[Ship, int] = {}
         self.forward_updates = 0
         # Split-screen counters (FINDINGS §34): at most max_axes bearing clusters (None: 4 for the
-        # threat-aware and
-        # value rules, 3 otherwise); screen_reserve R drones stay out of a split on a disk reserve_range m
-        # out.
+        # threat-aware and value rules, 3 otherwise); screen_reserve R drones stay out of a split on a disk
+        # reserve_range m out.
         self.max_axes: int | None = None
         self.screen_reserve = 0
         self.reserve_range: float = 200
@@ -284,8 +275,7 @@ class Squad:
         self.order_time: dict[str, float] = {"attack": 0, "defend": 0, "formUp": 0, "recall": 0, "screen": 0}
         self.screen_range: float = 500  # m, disk centre distance from the leader along the threat axis
         # Two-stage screen (optional): deploy at screen_range, then after screen_contract_after s ramp
-        # linearly
-        # over screen_contract_time s to screen_hold (None = single stage).
+        # linearly over screen_contract_time s to screen_hold (None = single stage).
         self.screen_hold: float | None = None
         self.screen_contract_after: float = 8
         self.screen_contract_time: float = 3
@@ -389,9 +379,13 @@ class Squad:
         pressing its order family approves it; anything else vetoes it.
         """
         self.command_count += 1
+        # Every command starts (or restarts) the override hold, during which the adaptive automation does not
+        # countermand the operator.
         self.override_timer = self.hold_now if self.hold_adapt["enabled"] else self.override_hold
         ack = None
         pr = self.proposal
+        # A pending proposal (consent / veto): an order in the proposal's family approves it, any other order
+        # vetoes it and is then applied as a manual command.
         if pr is not None:
             latency = self.world.time - pr.t0
             if cmd in FAMILY and pr.order in FAMILY[cmd]:
@@ -411,6 +405,8 @@ class Squad:
             self._resolve_proposal("vetoed", latency)
         if cmd == "squadAttack":
             self.order = "attack"
+            # Attack focuses the pilot's current target if it is alive; otherwise each drone engages its
+            # nearest hostile.
             self.focus = pilot_target if pilot_target is not None and pilot_target.alive else None
             ack = (
                 f"ATTACKING {self.focus.name.upper()}"
@@ -426,6 +422,7 @@ class Squad:
                 self.order = "defend"
                 ack = "DEFENDING YOU"
         elif cmd == "squadFormUp":
+            # Pressing Form Up while already formed up cycles the formation shape.
             if self.order == "formUp":
                 self.formation = FORMATIONS[(FORMATIONS.index(self.formation) + 1) % len(FORMATIONS)]
             self.order = "formUp"
@@ -435,6 +432,7 @@ class Squad:
             ack = "REGROUPING — WEAPONS HOLD"
         if self.hold_adapt["enabled"]:
             self._hold_command()
+        # Publish the new intent as a versioned message over the radio net (drones act on their belief of it).
         self._publish()
         self.world.events.emit(
             "squadCommand", {"command": self.order, "formation": self.formation, "target": self.focus}
@@ -450,6 +448,7 @@ class Squad:
         """
         formation = self.formation if formation is None else formation
         order = self.order if order is None else order
+        # Recall pulls the slots in to 70% of the spacing (a tight escort).
         s = self.spacing * (0.7 if order == "recall" else 1)
         if formation == "line":
             k = i // 2 + 1
@@ -483,10 +482,17 @@ class Squad:
         threat = self.split_threat if t_ is None else t_
         n_drones = len(drones)
         for c in cl:
+            # Time to arrival τ_k = r_k / max(mean closing speed, 30 m/s); urgency w_k = n_k / max(τ_k, 1 s).
             c.tau = c.min_d / max(30, c.closing / c.n)
             c.wt = c.n / max(1, c.tau)
 
+        # Clusters that pass the filters regardless: already covered (commit), or mostly new contacts
+        # (newContact / newAxis).
         def kept(c: Cluster) -> bool:
+            """Return True if cluster c passes the filters regardless of them.
+
+            That is, it already had a disk (commit) or is mostly new contacts (newContact / newAxis).
+            """
             return bool(
                 (threat.get("commit") and c.covered)
                 or (
@@ -495,6 +501,8 @@ class Squad:
                 )
             )
 
+        # Map rule (minGroups, minDrones): split only against at least minGroups significant groups and with
+        # at least minDrones drones; once split, the latch keeps the split while groups are depleted.
         min_groups = threat.get("minGroups")
         min_drones = threat.get("minDrones")
         if (
@@ -506,6 +514,7 @@ class Squad:
                 return
             if threat.get("latch"):
                 self._map_latched = True
+        # Size and horizon filters: a significant group (n_k ≥ max(minN, minShare·N)) due within the horizon.
         use = [
             c
             for c in cl
@@ -513,10 +522,14 @@ class Squad:
             or (c.n >= max(threat["minN"], threat["minShare"] * n_locusts) and c.tau <= threat["horizon"])
         ]
         if use:
+            # Overlap filter: keep only groups arriving within `overlap` s of the first (or within `late` s,
+            # or kept).
             t0 = min(c.tau for c in use)
             late = threat.get("late")
             late = -math.inf if late is None else late
             use = [c for c in use if kept(c) or c.tau - t0 <= threat["overlap"] or c.tau <= late]
+        # Too few drones for minPerDisk on every disk: drop the least urgent cluster (the first in list order
+        # on ties).
         while len(use) >= 2 and n_drones < threat["minPerDisk"] * len(use):
             weakest = use[0]
             for b in use[1:]:
@@ -526,7 +539,11 @@ class Squad:
         if len(use) < 2:
             self.screen_axes = []
             return
+        # Allocation: minPerDisk drones per disk, the spare drones in proportion to urgency by largest
+        # remainder (Hamilton's method); remainder ties go to the earlier cluster, as the JavaScript's stable
+        # sort.
         spare = n_drones - threat["minPerDisk"] * len(use)
+        # A plain left-to-right sum, as the JavaScript's.
         w_total = 0.0
         for c in use:
             w_total = w_total + c.wt
@@ -539,6 +556,8 @@ class Squad:
             q[by_rem[t % len(by_rem)]] += 1
             extra -= 1
             t += 1
+        # Hand out disk slots in drone order: the first q[0] drones to disk 0, the next q[1] to disk 1, and so
+        # on.
         self.screen_axes = [c.u for c in use]
         k = j = 0
         for d in drones:
@@ -725,18 +744,24 @@ class Squad:
         The true ships (track_period 0), or one persistent track per scanned hostile, extrapolated at constant
         velocity from its last scan.
         """
+        # track_period 0: the automation sees the true ships (perfect sensing).
         if not self.track_period > 0:
             return hostiles
         w = self.world
         t = w.time
         if self._picture_tick == w.tick:
             return self._picture_list or []
+        # Scan: refresh every hostile within track_range, with Gaussian position noise σ = track_noise (m) per
+        # axis.
         if t >= self._next_scan:
             lead = self.leader.position
             sig = self.track_noise
             rng = self._track_rng
 
+            # Box–Muller transform on the tracker's own stream (two uniform draws per normal deviate, in the
+            # JavaScript's order).
             def gauss() -> float:
+                """Return a standard normal deviate (Box–Muller) from the tracker's stream."""
                 return math.sqrt(-2 * jsmath.log(1 - rng.next())) * jsmath.cos(2 * math.pi * rng.next())
 
             for h in hostiles:
@@ -754,6 +779,8 @@ class Squad:
                     tr.p.y += sig * gauss()
                     tr.p.z += sig * gauss()
             self._next_scan = t + self.track_period
+        # Between scans each track is dead-reckoned at its last scanned velocity; tracks of destroyed hostiles
+        # are dropped.
         lst: list[Any] = []
         for h, tr in list(self._tracks.items()):
             if not h.alive:
@@ -1251,6 +1278,7 @@ class Squad:
         """
         if self._reverted is not None and self.world.time - self._reverted.t > self.hold_adapt["window"]:
             self._hold_evidence(False)
+        # Every tick: bookkeeping, the radio net, re-tasking dead time and near-miss counting.
         self.order_time[self.order] += dt
         if self.order != "screen":
             self._screen_since = None
@@ -1261,6 +1289,7 @@ class Squad:
         if self.retask_delay > 0:
             self._update_tasks()
         self._track_near_misses()
+        # The decision layer (automation, threat axis, split screen, target assignment) runs at 2 Hz.
         self._assign_timer -= dt
         if self._assign_timer > 0:
             return
@@ -1282,6 +1311,8 @@ class Squad:
         lead = self.leader.position
 
         def nearest_to_leader() -> Ship:
+            """Return the hostile nearest the leader (ties: the later one, as the JavaScript's reduce)."""
+            # Ties go to the later hostile (`not a < b`), as the JavaScript's reduce does.
             best = hostiles[0]
             for b in hostiles[1:]:
                 if not best.position.distance_to_squared(lead) < b.position.distance_to_squared(lead):
@@ -1290,11 +1321,14 @@ class Squad:
 
         threats: list[Ship] | None = None
         defenders = 0
+        # Each drone fights according to the order it believes in (its task), which can lag the operator's
+        # intent over a degraded radio.
         for d in drones:
             b = self.task_of(d)
             if b.order == "attack":
                 if b.focus is not None and b.focus.alive:
                     f = b.focus
+                # The squad's focus only counts for drones that hold the current order version.
                 elif self.focus is not None and self.focus.alive and b.version == self.version:
                     f = self.focus
                 else:
@@ -1310,6 +1344,8 @@ class Squad:
                         continue
                     dd = h.position.distance_to_squared(slot)
                     taken = sum(1 for x in self.assignments.values() if x is h)
+                    # Spread the screen: each drone already assigned to a hostile adds 80% to its squared
+                    # distance for the next drone.
                     score = dd * (1 + taken * 0.8)
                     if dd < 420 * 420 and score < bd:
                         bd = score
@@ -1317,6 +1353,8 @@ class Squad:
                 if best is not None:
                     self.assignments[d] = best
             elif b.order == "defend":
+                # Defend: hostiles near the leader (within defend_radius) or targeting it, nearest first,
+                # shared round-robin among the defenders.
                 if threats is None:
                     threats = sorted(
                         (

@@ -89,14 +89,18 @@ class Lab:
         sp = q.get("sweepParam", "")
         if sp and sp not in SWEEPABLE:
             raise ValueError(f"unknown sweepParam {sp}")
+        # Form fields not in the query keep the lab page's defaults.
         form = {k: q.get(k, v) for k, v in FORM_DEFAULTS.items()}
         self.fixed: list[tuple[str, float]] = []
+        # set=key:value,… holds SWEEPABLE keys fixed in every cell; unknown keys and non-numbers are dropped,
+        # as the browser does.
         for kv in q.get("set", "").split(","):
             k, _, v = kv.partition(":")
             if k in SWEEPABLE and math.isfinite(parse_float(v)):
                 self.fixed.append((k, _num(parse_float(v))))
         self.seed_base = int(parse_int(q["seedBase"])) if "seedBase" in q else 1000
         self.seed_stride = int(parse_int(q["seedStride"])) if "seedStride" in q else 1
+        # parse_int gives NaN for junk, and NaN >= 0 is False, so bad drone counts are dropped.
         drones = [parse_int(x) for x in form["drones"].split(",")]
         self.d: dict[str, Any] = {
             "drones": [int(x) for x in drones if x >= 0],
@@ -129,11 +133,13 @@ class Lab:
 
     def seed_of(self, s: int) -> int:
         """Return the trial seed for seed index s (1-based)."""
+        # u32: wrap to an unsigned 32-bit integer, as the JavaScript's `>>> 0`.
         return u32(self.seed_base + s * self.seed_stride)
 
     def seed_idx(self) -> list[int]:
         """Return the seed indices in run order."""
         a = list(range(1, self.d["seeds"] + 1))
+        # seedOrder=reverse runs the same seeds backwards (a check that results do not depend on run order).
         return a[::-1] if self.q.get("seedOrder") == "reverse" else a
 
     def cells(self) -> list[dict[str, Any]]:
@@ -142,6 +148,7 @@ class Lab:
         out = []
         for sv in d["sweepValues"] if d["sweepParam"] and d["sweepValues"] else [None]:
             for drones in d["drones"]:
+                # With 0 drones the order and comms cannot matter, so the baseline is a single cell.
                 for order in d["orders"] if drones else d["orders"][:1]:
                     for comms in d["comms"] if drones else d["comms"][:1]:
                         out.append({"drones": drones, "order": order, "comms": comms, "sweep": sv})
@@ -156,6 +163,8 @@ class Lab:
 
         d = self.d
         q: dict[str, Any] = {
+            # Always seed 1001, the first seed at the default seedBase, as lab.js watchURL does (even with
+            # another seedBase).
             "seed": "1001",
             "drones": c["drones"],
             "order": c["order"],
@@ -186,10 +195,13 @@ class Lab:
                 "seed": self.seed_of(s),
             }
         )
+        # Fixed settings first, then the cell's sweep value, so a sweep overrides a fixed value of the same
+        # key.
         for k, v in self.fixed:
             SWEEPABLE[k]["apply"](o, v)
         if cell.get("sweep") is not None:
             SWEEPABLE[d["sweepParam"]]["apply"](o, cell["sweep"])
+        # Pass on only the keys the trial understands (DEFAULTS), as the browser's createTrial reads them.
         return {k: v for k, v in o.items() if k in DEFAULTS}
 
     def base_case(self, s: int) -> dict[str, Any]:
@@ -201,6 +213,8 @@ class Lab:
 
     def run_all(self, opts: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Run trials (in parallel with jobs > 1) and return their results in order."""
+        # Trials are independent and deterministic, so running them in worker processes changes nothing but
+        # speed; ex.map returns the results in submission order.
         if self.jobs <= 1 or len(opts) <= 1:
             out = []
             for i, o in enumerate(opts):
@@ -557,6 +571,7 @@ def main(argv: list[str] | None = None) -> int:
     t0 = time.time()
 
     def progress(s: str) -> None:
+        """Print a progress line in place on stderr (unless --quiet), with the elapsed time."""
         if not a.quiet:
             print(f"\r{s}  ({time.time() - t0:.1f} s)", end="", file=sys.stderr, flush=True)
 

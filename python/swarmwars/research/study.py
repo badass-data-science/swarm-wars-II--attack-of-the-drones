@@ -19,6 +19,9 @@ if TYPE_CHECKING:
 
 def williams_row(n: int, row: int) -> list[int]:
     """Return row `row` of the balanced Latin square (Williams design) for n conditions (n even)."""
+    # Williams' first row for even n: 0, 1, n−1, 2, n−2, …; row r adds r (mod n). Across n rows every
+    # condition appears once in each position and follows every other condition exactly once (first-order
+    # carryover balanced).
     first = [0]
     a, b = 1, n - 1
     for k in range(1, n):
@@ -107,10 +110,8 @@ def _cond(
 
 
 # Revealed value of drones: before each trial the operator picks a screen policy, shown with the expected
-# pilot
-# damage and drones lost for that attack (Swarm Lab means, docs/FINDINGS.md section 14). Source of truth for
-# the
-# conditions: analysis/revealed_design.json.
+# pilot damage and drones lost for that attack (Swarm Lab means, docs/FINDINGS.md section 14). Source of truth
+# for the conditions: analysis/revealed_design.json.
 REVEALED_PROTOCOL: dict[str, Any] = {
     "name": "revealed-drone-value",
     "description": (
@@ -240,11 +241,15 @@ class Study:
         self.game = game
         self.protocol = protocol
         self.participant = str(participant)
+        # The participant number is the digits of the participant id ("P07" → 7; none → 0); it picks the
+        # Latin-square row.
         digits = re.sub(r"\D", "", self.participant)
         self.pnum = int(digits) if digits else 0
         self.choice: str | None = None
         n = len(protocol["conditions"])
         row = williams_row(n, self.pnum % n)
+        # With two blocks the second runs the row in reverse (ABBA), balancing practice effects across the
+        # session.
         self.order = [*row, *reversed(row)] if (protocol.get("blocks") or 1) > 1 else row
         self.trials: list[dict[str, Any]] = []
         self.index = 0
@@ -265,6 +270,8 @@ class Study:
         c = self.current
         protocol = self.protocol
         out: dict[str, Any] = {
+            # Trial k of every participant uses the same seed, so all participants face the same engagements
+            # in each position.
             "seed": protocol["seedBase"] + self.index,
             "wing": c.get("wing") or protocol["wing"],
             "difficulty": protocol["difficulty"],
@@ -292,6 +299,8 @@ class Study:
         Reversed for odd participant numbers.
         """
         ids = [p["id"] for p in SCREEN_POLICIES]
+        # Counterbalance the list order of the screen-policy menu across participants (a position bias would
+        # otherwise look like a preference).
         return ids[::-1] if self.pnum % 2 else ids
 
     def choose_policy(self, id_: str) -> None:
@@ -319,6 +328,7 @@ class Study:
                 shown=self.current.get("expected") if protocol.get("showExpected") else None,
             )
         self.trials.append(t)
+        # A choice applies to one trial only; the next trial asks again.
         self.choice = None
 
     def record_tlx(self, tlx: dict[str, float], comment: str, drone_value: float | None = None) -> None:
@@ -333,6 +343,7 @@ class Study:
             total = total + tlx[s["id"]]
         t["tlx"] = {**tlx, "raw": total / len(TLX_SCALES)}
         t["comment"] = comment
+        # The TLX form closes the trial: advance to the next condition.
         self.index += 1
 
     def bundle(self) -> dict[str, Any]:

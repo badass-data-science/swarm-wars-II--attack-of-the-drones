@@ -145,16 +145,13 @@ def _build() -> dict[str, Any]:
         # same law as asteroid hits. Locusts are excluded (they detonate by proximity).
         "collisions": {"ships": True, "threshold": 15, "damagePerMps": 0.6},
         # Value-of-drones split rules (Squad.screenSplitRule 'value' / 'valueThreshold'). λ: pilot damage
-        # points
-        # (shield + hull, 200 in all) one drone is worth. breaks: λ where the best split policy changes
+        # points (shield + hull, 200 in all) one drone is worth. breaks: λ where the best split policy changes
         # (urgency split → threat-aware → single screen), pooled break-even points from two seed sets.
         # Optional fourth band (off by default): breaks: [6.5, 20.5, 36.5] puts a 'narrow' policy between
         # threat-aware and the single screen (split only for groups arriving within narrowOverlap s of the
-        # first).
-        # Its gain did not replicate on a third seed set (FINDINGS §21), so the default stays three-way.
-        # a0, a, c0, c1: marginal model of one extra disk for the threshold ablation (12 drones, seeds
-        # 2001–2040,
-        # with commitment). See RESEARCH_NOTES §4.
+        # first). Its gain did not replicate on a third seed set (FINDINGS §21), so the default stays
+        # three-way. a0, a, c0, c1: marginal model of one extra disk for the threshold ablation (12 drones,
+        # seeds 2001–2040, with commitment). See RESEARCH_NOTES §4.
         "droneValue": {
             "lambda": 10,
             "breaks": [6.5, 21],

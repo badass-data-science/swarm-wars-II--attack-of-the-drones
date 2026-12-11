@@ -168,9 +168,8 @@ class ProjectileSystem:
         prev = self._prev
         hit_pt = self._hit
         # Pass 1: age and move every bolt (each bolt's motion is its own). Pass 2, in bolt order as before:
-        # the
-        # first ship its path crosses, else the first asteroid. The asteroid tests of all moved bolts are one
-        # NumPy batch (they depend only on each bolt's own path), so the results are the scalar loop's.
+        # the first ship its path crosses, else the first asteroid. The asteroid tests of all moved bolts are
+        # one NumPy batch (they depend only on each bolt's own path), so the results are the scalar loop's.
         moved: list[tuple[Bolt, float, float, float]] = []
         for b in self.bolts:
             if not b.active:

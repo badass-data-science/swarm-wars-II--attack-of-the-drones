@@ -89,9 +89,13 @@ class CommsNet:
             if n is frm or not n.alive or not self.in_range(frm, n):
                 continue
             self.sent += 1
+            # Draw only when loss > 0: in ideal comms the 'comms' stream is never consumed, as in the
+            # JavaScript, so runs stay identical.
             if self.p["loss"] > 0 and self.rng.next() < self.p["loss"]:
                 self.lost += 1
                 continue
+            # Zero latency delivers at once, recursively: with relay, a message floods the whole mesh within
+            # this tick.
             if self.p["latency"] == 0:
                 self._deliver(n, msg, nodes)
             else:
@@ -100,6 +104,7 @@ class CommsNet:
     def _deliver(self, node: Ship, msg: Any, nodes: Sequence[Ship]) -> None:
         """Deliver msg to node; a newer version replaces its belief and is relayed (mesh mode)."""
         self.delivered += 1
+        # Old or already-known versions are ignored; this is what stops relay floods from echoing forever.
         if msg.version <= node.belief.version:
             return
         node.belief = msg
@@ -110,11 +115,15 @@ class CommsNet:
         """Deliver messages that are due, then send the heartbeat when it is time."""
         t = self.world.time
         if self.inflight:
+            # Split the queue into due and pending messages, each in sending order (delivery order matters for
+            # determinism).
             due = [m for m in self.inflight if m.at <= t]
             self.inflight = [m for m in self.inflight if m.at > t]
             for m in due:
+                # A message to a node destroyed in transit is dropped.
                 if m.to.alive:
                     self._deliver(m.to, m.msg, nodes)
+        # Heartbeat: the timer starts at 0, so the leader also transmits on the first tick.
         self._hb -= dt
         if self._hb <= 0:
             self._hb = self.p["heartbeat"]

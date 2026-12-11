@@ -102,6 +102,7 @@ def _split_field(field: str) -> Callable[[dict[str, Any], float], None]:
     """
 
     def apply(o: dict[str, Any], v: float) -> None:
+        """Turn on the threat-aware split if no split is on, then set splitThreat[field] (0 if v ≤ 0)."""
         if not o.get("screenSplit"):
             o["screenSplit"] = True
             o["screenSplitMin"] = 0
@@ -115,6 +116,7 @@ def _set(key: str, f: Callable[[float], Any] = lambda v: v) -> Callable[[dict[st
     """Return an apply function setting o[key] = f(v)."""
 
     def apply(o: dict[str, Any], v: float) -> None:
+        """Set option `key` to f(v)."""
         o[key] = f(v)
 
     return apply
@@ -126,6 +128,7 @@ def _merge(
     """Return an apply function setting o[key] = {...o[key], field: f(v)}."""
 
     def apply(o: dict[str, Any], v: float) -> None:
+        """Set `field` of the dict option `key` to f(v), keeping its other fields."""
         o[key] = {**(o.get(key) or {}), field: f(v)}
 
     return apply
@@ -365,6 +368,12 @@ class OverrideOperator:
         early: float = 2600,
         arms: dict[int, Any] | None = None,
     ) -> None:
+        """Create the operator for the wing squad led by leader.
+
+        type: 'panic', 'random' or 'anticipate'. latency: median reaction time (s). rate: random overrides per
+        second. early: range (m) at which the anticipating operator screens. arms: counterfactual arms by
+        override index ({k: 'suppress' or hold s}).
+        """
         self.world, self.squad, self.leader, self.type = world, squad, leader, type
         self.latency, self.rate, self.early = latency, rate, early
         self.rng = world.stream("overrideOperator")
@@ -381,6 +390,7 @@ class OverrideOperator:
         self.next_random = self._exp()
 
         def on_damaged(p: dict[str, Any]) -> None:
+            """Note that the leader was hit (the panic operator reacts on its next step)."""
             if p["ship"] is leader:
                 self.hit = True
 
@@ -498,6 +508,7 @@ class ScriptedOperator:
     def __init__(
         self, world: World, squad: Squad, script: list[dict[str, Any]], hold: float | None = None
     ) -> None:
+        """Create the operator from a script of {tick, cmds}; hold (s) overrides each order's hold."""
         self.world, self.squad, self.script, self.hold = world, squad, script, hold
         self.i = 0
         self.overrides = 0
@@ -527,6 +538,7 @@ class PolicySwitcher:
     """
 
     def __init__(self, world: World, squad: Squad, damage_taken: Callable[[], float], kind: int) -> None:
+        """Create the switcher; damage_taken returns the leader's damage so far; kind is the rule (1–3)."""
         self.world, self.squad, self.damage_taken, self.kind = world, squad, damage_taken, kind
         self.seen: set[Ship] = set()
         self.rng = world.stream("switcher")
@@ -575,6 +587,7 @@ class FeintPlanner:
         mode: float = 0,
         early_at: float = 0.6,
     ) -> None:
+        """Create the planner for locust group `group`; delay, mode and early_at as in the class docstring."""
         self.world, self.squad, self.leader, self.group, self.delay = world, squad, leader, group, delay
         self.mode, self.early_at = mode, early_at
         self.retag: Callable[[Ship], None] | None = None  # diagnostic hook for the early-split half
@@ -586,6 +599,7 @@ class FeintPlanner:
         """Route ships via leader + u·r (recomputed when read, as the JavaScript closure)."""
 
         def via() -> Vec3:
+            """Return the waypoint r m from the leader along u, following the leader as it moves."""
             return self._via.copy(self.leader.position).add_scaled_vector(u, r)
 
         for s in ships:
@@ -664,6 +678,7 @@ class FeintPlanner:
         lp = self.leader.position
 
         def centroid(g: int) -> tuple[list[Ship], Vec3] | None:
+            """Return group g's living locusts and their centroid, or None if none are left."""
             c = Vec3()
             m = [s for s in self.world.ships if s.alive and s.swarm_group == g]
             for s in m:
@@ -701,6 +716,7 @@ class LeaderRecorder:
     """Records what the leader's controller outputs each tick (same format as replay recordings)."""
 
     def __init__(self, inner: Any) -> None:
+        """Wrap the leader's controller inner, recording its controls every tick."""
         self.inner = inner
         self.controls: list[list[float]] = []
 
@@ -742,6 +758,7 @@ class SimOperator:
     }
 
     def __init__(self, world: World, squad: Squad, *, latency: float = 2.5, accept: float = 0.8) -> None:
+        """Create the operator: median latency (s) and acceptance probability, on its own stream."""
         self.world, self.squad, self.latency, self.accept = world, squad, latency, accept
         self.rng = world.stream("operator")
         self.pending: dict[str, Any] | None = None
@@ -862,16 +879,19 @@ class Trial:
         `world`: a host world to reuse (the front end spectating in 3D, as createTrial's world option): its
         ships are cleared and its clock and random stream restarted.
         """
+        # A misspelt option would silently fall back to its default and change the experiment: refuse it.
         unknown = set(opts) - set(DEFAULTS)
         if unknown:
             raise TypeError(f"unknown trial options: {sorted(unknown)}")
         o = {**DEFAULTS, **opts}
         self.o = o
+        # None means "the game's setting" for these two.
         if o["flak"] is None:
             o["flak"] = CONFIG["drone"]["flak"]["enabled"]
         if o["shipCollisions"] is None:
             o["shipCollisions"] = CONFIG["collisions"]["ships"]
         seed = o["seed"]
+        # Reusing a host world (spectating): reset it to the state a fresh World(seed) would have.
         if world is not None:
             world.clear_ships()
             world.rng.seed(seed)
@@ -881,6 +901,7 @@ class Trial:
                 world.obstacles = []
         else:
             world = World(seed)
+            # The asteroid field is built once per process and shared: it never changes between trials.
             world.obstacles = shared_obstacles() if o["withAsteroids"] else []
         rng = world.rng
         self.world = world
@@ -904,6 +925,7 @@ class Trial:
             controller=leader_ctl,
             pilot=CONFIG["pilot"],
         )
+        # The leader starts 800 m behind the origin, flying at 60 m/s toward −Z (into the fight).
         leader.object.position.set(0, 0, 800)
         leader.velocity.set(0, 0, -60)
         leader.weapons.append(LaserCannons(CONFIG["player"]["lasers"]))
@@ -915,6 +937,9 @@ class Trial:
         if o["commsOver"]:
             squad.net.configure(o["commsOver"])
         order = o["order"]
+        # Order names select the automation level: auto / autoScreen are the adaptive policy (answering a
+        # swarm by defending or by screening), consent / veto propose orders to a simulated operator, anything
+        # else is a fixed manual order.
         if order in ("auto", "autoScreen"):
             squad.autonomy = "adaptive"
             squad.order = "formUp" if o["startOrder"] == 1 else "defend"
@@ -930,12 +955,15 @@ class Trial:
             else None
         )
         self.overrider: OverrideOperator | ScriptedOperator | None = None
+        # At most one simulated human who overrides the wing: a fixed script of commands, or a rule-based
+        # override operator.
         if o["scriptedCommands"] is not None:
             self.overrider = ScriptedOperator(world, squad, o["scriptedCommands"], o["scriptedHold"])
         elif o["overrideOperator"] and o["overrideOperator"] != "none":
             self.overrider = OverrideOperator(
                 world, squad, leader, type=o["overrideOperator"], arms=o["overrideArms"]
             )
+        # Squad settings from the options; a None option keeps the squad's default.
         squad.formation = o["formation"]
         for key, attr in (
             ("screenRange", "screen_range"),
@@ -1017,6 +1045,8 @@ class Trial:
         if o["safety"]:
             squad.safety.update(o["safety"])
         world.ship_collisions = bool(o["shipCollisions"])
+        # Optional uncrewed G limit for the drones; their side-thruster force follows it: mass × min(150 m/s²,
+        # g_lim·9.81).
         g_lim = o["droneGLimit"]
         for i in range(
             math.ceil(o["drones"])
@@ -1026,19 +1056,26 @@ class Trial:
                 p = d.flight.p
                 d.flight.p = dataclasses.replace(p, g_limit=g_lim, rcs_thrust=p.mass * min(150, g_lim * 9.81))
             squad.add(d)
+            # Each drone starts in its formation slot, matching the leader's velocity.
             squad.slot_for(d, d.object.position)
             d.velocity.copy(leader.velocity)
             world.add_ship(d)
 
+        # Raiders: a cluster around a random centre near z = −1800 m (about 2600 m ahead of the leader), each
+        # 60–350 m from it. The draws come from world.rng in a fixed order, so every cell of an experiment
+        # sees the same raiders for the same seed.
         center = Vec3(rng.range(-600, 600), rng.range(-300, 300), -1800)
         pending_raiders: list[_Pending] = []
         raider_delay, raider_skill = o["raiderDelay"], o["raiderSkill"]
         for i in range(math.ceil(o["raiders"])):
             pos = rng.unit_vector(_v).multiply_scalar(rng.range(60, 350)).add(center).clone()
+            # A delayed raider spawns at the same offset from wherever the leader is when it is due.
             if raider_delay > 0:
                 rel = pos.clone().sub(leader.position)
 
+                # Default arguments bind this iteration's values (a closure would see the loop's last ones).
                 def spawn_raider(rel: Vec3 = rel, i: int = i) -> Any:
+                    """Spawn delayed raider i at its offset rel from the leader's position at that moment."""
                     return world.add_ship(
                         create_raider(
                             world,
@@ -1056,9 +1093,8 @@ class Trial:
                 )
 
         # Locust swarm: locust i joins group k (i mod K, or a main/side group); group k's centre is the
-        # single-swarm
-        # centre rotated about the leader by azimuth k·Δ and launches k·stagger s late. RNG draws identical
-        # for any K.
+        # single-swarm centre rotated about the leader by azimuth k·Δ and launches k·stagger s late. RNG draws
+        # identical for any K.
         self.pending: list[_Pending] = []
         self._on_tagged: Callable[[Ship], None] | None = None
         if locusts:
@@ -1066,6 +1102,8 @@ class Trial:
             lc = Vec3(rng.range(-800, 800), rng.range(-300, 300), -(o["swarmRange"] or 1500))
             n_axes = max(1, int(js_round(swarm_axes)))
             spread, stagger = o["swarmSpread"], o["swarmStagger"]
+            # Azimuth step between groups: a full circle split evenly (spread ≥ 360°), else spread degrees
+            # across the groups, centred on the single-swarm bearing.
             d_az = (
                 0
                 if n_axes == 1
@@ -1076,6 +1114,8 @@ class Trial:
             y_axis = Vec3(0, 1, 0)
             main_share, side_share, swarm_delay = o["swarmMainShare"], o["swarmSideShare"], o["swarmDelay"]
             for i in range(math.ceil(locusts)):
+                # Group sizes: a main group of main_share of the locusts (the rest shared by the others), or a
+                # side group of side_share, or an even split i mod K.
                 n_main = int(js_round(main_share * locusts)) if main_share > 0 and n_axes > 1 else 0
                 n_side = (
                     int(js_round(side_share * locusts)) if not n_main and side_share > 0 and n_axes > 1 else 0
@@ -1086,11 +1126,14 @@ class Trial:
                     k = n_axes - 1 if i < n_side else (i - n_side) % (n_axes - 1)
                 else:
                     k = i % n_axes
+                # Drawn for every locust whatever its group, so the random sequence is the same for any number
+                # of groups.
                 jitter = rng.unit_vector(_v).multiply_scalar(rng.range(10, 120)).clone()
                 a = az0 + k * d_az
                 rel = rel0.clone().apply_axis_angle(y_axis, a).add(jitter)
 
                 def tag(sh: Ship, k: int = k) -> Ship:
+                    """Tag a locust with its group k and register it for the group diagnostics."""
                     sh.swarm_group = k
                     if self._on_tagged is not None:
                         self._on_tagged(sh)
@@ -1099,6 +1142,9 @@ class Trial:
                 def spawn(
                     a: float = a, rel: Vec3 = rel, jitter: Vec3 = jitter, i: int = i, tag: Any = tag
                 ) -> Ship:
+                    """Spawn locust i of group k (a staggered group: at its offset from the leader then)."""
+                    # A group on the unrotated bearing (azimuth 0) spawns around the drawn centre itself; the
+                    # others at their rotated offset from the leader, evaluated when they spawn.
                     pos = lc.clone().add(jitter) if a == 0 else rel.clone().add(leader.position)
                     return tag(
                         world.add_ship(
@@ -1107,6 +1153,7 @@ class Trial:
                     )
 
                 def spawn_late(rel: Vec3 = rel, i: int = i, tag: Any = tag) -> Ship:
+                    """Spawn locust i after swarmDelay, at its offset rel from the leader then."""
                     return tag(
                         world.add_ship(
                             create_locust(
@@ -1119,12 +1166,15 @@ class Trial:
                         )
                     )
 
+                # Launch times: swarmDelay delays every group, and group k launches k·stagger s after group 0.
                 if swarm_delay > 0:
                     self.pending.append(_Pending(swarm_delay + k * max(0, stagger), spawn_late))
                 elif k == 0 or stagger <= 0:
                     spawn()
                 else:
                     self.pending.append(_Pending(k * stagger, spawn))
+            # Spawn queue in due-time order (a stable sort keeps creation order for equal times, as in
+            # JavaScript).
             self.pending.sort(key=lambda p: p.at)
         if pending_raiders:
             self.pending.extend(pending_raiders)
@@ -1160,12 +1210,16 @@ class Trial:
             "diag": {"dmgRaider": 0, "dmgOther": 0, "groups": []},
         }
         m = self.m
+        # From here on, metrics are gathered by event handlers that read the simulation without changing it
+        # (no rng draws, no ship changes), so measuring cannot alter the trial.
         for s in world.ships:
             self._on_spawn(s)  # groups launched at t = 0
         self._on_tagged = self._on_spawn
+        # A feint moves locusts into a new group (index K): keep the per-group counts consistent.
         if self.feinter is not None:
 
             def retag(s: Ship) -> None:
+                """Move a locust to the feint's extra group K (the early-split half), keeping group counts."""
                 assert s.swarm_group is not None
                 self._grp(s.swarm_group)["n"] -= 1
                 s.swarm_group = int(js_round(swarm_axes))
@@ -1197,10 +1251,12 @@ class Trial:
         self._last_order = squad.order
 
         def on_auto_ooda(p: dict[str, Any]) -> None:
+            """Time the OODA "order" phase: the first automation order that answers the swarm."""
             if self.ooda["order"] is None and p["command"] == squad.swarm_response:
                 self.ooda["order"] = _fx(world.time, 2)
 
         def on_auto_decision(p: dict[str, Any]) -> None:
+            """Log an automation decision (time, previous order, new order)."""
             self.decisions.append({"t": _fx(world.time, 2), "from": self._last_order, "to": p["command"]})
             self._last_order = p["command"]
 
@@ -1385,7 +1441,10 @@ class Trial:
         i = 0
         while i < n and not self.done:
             i += 1
+            # The tick order below is the JavaScript createTrial's: world, scheduled spawns, simulated
+            # operators, squad, clean-up, sampling, end test. Reordering any of it changes the trial.
             world.step(h)
+            # Late spawns (staggered locust groups, later raiders) are kept sorted by due time.
             while self.pending and world.time >= self.pending[0].at:
                 self.pending.pop(0).spawn()
             if self.operator is not None:
@@ -1397,11 +1456,15 @@ class Trial:
             if self.feinter is not None:
                 self.feinter.step()
             squad.step(h)
+            # Remove the dead (a copy of the list, since removal mutates it); the leader stays so its final
+            # state can be read.
             for s in list(world.ships):
                 if not s.alive and s is not leader:
                     world.remove_ship(s)
             if leader.pilot is not None:
                 m["maxLeaderStrain"] = max(m["maxLeaderStrain"], leader.pilot.strain)
+            # Wing order parameters once per simulated second (hz ticks), summed here and averaged in the
+            # result.
             if world.tick % hz == 0 and squad.drones:
                 op = order_parameters([d for d in squad.drones if d.alive])
                 if op:
@@ -1412,9 +1475,12 @@ class Trial:
                     w["dispersion"] += op["dispersion"]
                     w["nnd"] += op["nnd"]
                     w["alive"] += op["n"]
+            # Per-group and OODA diagnostics at 10 Hz.
             if world.tick % (hz // 10) == 0:
                 self._sample_groups()
                 self._sample_ooda()
+            # End test: the leader's death is a loss; no hostiles left and none still to spawn is a win;
+            # otherwise the run times out at max_time.
             if not leader.alive:
                 m["outcome"] = "loss"
                 self.done = True
@@ -1428,6 +1494,7 @@ class Trial:
 
     def run(self) -> dict[str, Any]:
         """Run to the end and return result()."""
+        # 1200 ticks (20 s) per chunk; step() stops early at the end.
         while not self.step(1200):
             pass
         return self.result()
@@ -1504,6 +1571,8 @@ def run_trial(opts: dict[str, Any]) -> dict[str, Any]:
     return Trial(opts).run()
 
 
+# The lab's own statistics, kept operation for operation as in the JavaScript so the lab's printed output is
+# byte-identical to the browser's. Research analysis should use swarmwars.analysis (SciPy) instead.
 # ---------- statistics helpers
 
 
@@ -1511,6 +1580,7 @@ def mean(xs: list[float]) -> float:
     """Return the mean (NaN for no values), summed left to right as the JavaScript reduce."""
     if not xs:
         return math.nan
+    # A plain left-to-right sum (not math.fsum or NumPy): the JavaScript's reduce rounds after every addition.
     s = 0.0
     for x in xs:
         s = s + x
@@ -1519,6 +1589,7 @@ def mean(xs: list[float]) -> float:
 
 def sd(xs: list[float]) -> float:
     """Return the sample standard deviation (0 for fewer than two values)."""
+    # The browser lab reports SD 0 (not NaN) for fewer than two values; kept for identical output.
     if len(xs) < 2:
         return 0
     m = mean(xs)
@@ -1532,6 +1603,8 @@ def wilson(k: int, n: int, z: float = 1.96) -> list[float]:
     """Return the Wilson score interval [lo, hi] for k successes in n (95% by default)."""
     if not n:
         return [0, 0]
+    # Wilson score interval: centre (p + z²/2n)/(1 + z²/n), half-width z·√(p(1 − p)/n + z²/4n²)/(1 + z²/n),
+    # clipped to [0, 1].
     p = k / n
     d = 1 + (z * z) / n
     c = (p + (z * z) / (2 * n)) / d
@@ -1547,6 +1620,9 @@ def summarize(trials: list[dict[str, Any]]) -> dict[str, Any]:
     lo, hi = wilson(len(wins), n)
 
     def col(key: str, default: Any = None) -> list[float]:
+        """Return field `key` of every trial (missing or falsy counted as 0 when default is given)."""
+        # With a default, a missing or falsy field counts as 0 (JavaScript `t[key] || 0`); without one the
+        # field must exist.
         return [t.get(key) or 0 if default is not None else t[key] for t in trials]
 
     return {
@@ -1581,6 +1657,7 @@ def summarize(trials: list[dict[str, Any]]) -> dict[str, Any]:
 def _log_choose(n: int, k: int) -> float:
     """Return log C(n, k) as the JavaScript sums it."""
     s = 0.0
+    # log C(n, k) = Σ_{i=1..k} log((n − k + i)/i), summed in the JavaScript's order with V8's log.
     for i in range(1, k + 1):
         s += jsmath.log((n - k + i) / i)
     return s
@@ -1594,12 +1671,15 @@ def mcnemar_exact(b: int, c: int) -> float:
     n = b + c
     if not n:
         return 1
+    # Two-sided exact binomial test: 2·P(X ≤ min(b, c)) for X ~ Bin(b + c, 1/2), each term exp(log C(n, k) −
+    # n·ln 2), capped at 1.
     p = 0.0
     for k in range(min(b, c) + 1):
         p += jsmath.exp(_log_choose(n, k) - n * LN2)
     return min(1, 2 * p)
 
 
+# Two-sided 95% Student t critical values for 1–30 degrees of freedom, the browser lab's table (index = df).
 T975 = [
     math.nan,
     12.71,
@@ -1642,6 +1722,7 @@ def t_crit(df: int) -> float:
 
 def paired_diff(a: list[float], b: list[float]) -> dict[str, float]:
     """Return {n, mean, lo, hi}: the mean paired difference b − a with a 95% t-interval."""
+    # Pairs whose difference is not finite (a missing value read as NaN, or ±∞) are dropped.
     d = [y - x for x, y in zip(a, b) if math.isfinite(y - x)]
     m, s, n = mean(d), sd(d), len(d)
     h = t_crit(n - 1) * s / math.sqrt(n) if n else math.nan
@@ -1665,6 +1746,7 @@ def paired_compare(base: list[dict[str, Any]], cond: list[dict[str, Any]]) -> di
         sc += vy and not vx
 
     def pd(key: str, dflt: bool = False) -> dict[str, float]:
+        """Return the paired difference of field `key` (cond − base); dflt: missing fields count as 0."""
         get = (lambda t: t.get(key) or 0) if dflt else (lambda t: t[key])
         return paired_diff([get(x) for x, _ in pairs], [get(y) for _, y in pairs])
 

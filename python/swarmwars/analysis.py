@@ -56,6 +56,8 @@ def trials_frame(trials: Iterable[dict[str, Any]], sweep_param: str = "") -> pd.
     for t in trials:
         r: dict[str, Any] = {}
         for k, v in t.items():
+            # Per-event lists (override log, leader controls, decisions, raider deaths) are not columns; the
+            # *_frame functions give them in long format.
             if k in _LISTS:
                 continue
             if k == "diag":
@@ -63,15 +65,20 @@ def trials_frame(trials: Iterable[dict[str, Any]], sweep_param: str = "") -> pd.
                 r["diag_dmgOther"] = v["dmgOther"]
                 r["nGroups"] = len(v["groups"])
             elif k == "wing":
+                # Wing order parameters are stored as sums over the 1 Hz samples: divide by the sample count
+                # for means.
                 n = v["samples"]
                 r["wing_samples"] = n
                 for q in ("polarization", "milling", "dispersion", "nnd", "alive"):
                     r[f"wing_{q}"] = v[q] / n if n else np.nan
+            # Any other nested record (shots, orderTime, ooda, …) becomes one column per field: <key>_<field>.
             elif isinstance(v, dict):
                 for kk, vv in v.items():
                     r[f"{k}_{kk}"] = vv
             else:
                 r[k] = v
+        # Name the cell by its own wing size (cellDrones, set by the lab): when `drones` is the swept
+        # parameter, the trial's `drones` field holds the swept value instead.
         drones = t.get("cellDrones", t["drones"])
         r["cellDrones"] = drones
         r["cell"] = cell_name(drones, t["order"], t["comms"], t.get("sweep"), sweep_param)
@@ -81,6 +88,7 @@ def trials_frame(trials: Iterable[dict[str, Any]], sweep_param: str = "") -> pd.
         rows.append(r)
     df = pd.DataFrame(rows)
     if "cell" in df:
+        # An ordered categorical keeps the cells in the lab's order (first appearance) in groupby and plots.
         df["cell"] = pd.Categorical(df["cell"], categories=list(dict.fromkeys(df["cell"])), ordered=True)
     return df
 
@@ -106,6 +114,8 @@ def groups_frame(trials: Iterable[dict[str, Any]]) -> pd.DataFrame:
         cell = cell_name(t.get("cellDrones", t["drones"]), t["order"], t["comms"], t.get("sweep"))
         for k, g in enumerate(t["diag"]["groups"]):
             row = {"seed": t["seed"], "cell": cell, "k": k, **g}
+            # Mean screening drones on the group's bearing while it was inbound: a running sum over coverN
+            # samples.
             row["cover"] = g["coverSum"] / g["coverN"] if g["coverN"] else np.nan
             rows.append(row)
     return pd.DataFrame(rows)
@@ -146,7 +156,10 @@ def rates(df: pd.DataFrame, event: str = "win", by: str = "cell", level: float =
 
 def _pairs(df: pd.DataFrame, column: str, by: str, baseline: Any) -> tuple[Any, pd.DataFrame]:
     """Return (baseline label, seed × condition table of `column`)."""
+    # One row per seed, one column per condition; each (seed, condition) holds a single trial, so "first" just
+    # picks it.
     wide = df.pivot_table(index="seed", columns=by, values=column, aggfunc="first", observed=True)
+    # Columns in the lab's order, so the default baseline is the first condition run.
     labels = (
         list(df[by].cat.categories)
         if isinstance(df[by].dtype, pd.CategoricalDtype)
@@ -179,6 +192,7 @@ def compare(
     for c in wide.columns:
         if c == base:
             continue
+        # Paired differences condition − baseline; seeds missing from either condition drop out.
         d = (wide[c] - wide[base]).dropna().to_numpy(dtype=float)
         n = len(d)
         row: dict[str, Any] = {
@@ -192,15 +206,20 @@ def compare(
         }
         if n > 1:
             se = row["sd"] / np.sqrt(n)
+            # Two-sided t interval of the mean difference with the exact Student t quantile (SciPy), not a
+            # table.
             h = stats.t.ppf(0.5 + level / 2, n - 1) * se
             row.update(t_lo=row["mean"] - h, t_hi=row["mean"] + h)
+            # With no spread the t-test is undefined: p = 1 if every difference is 0, else 0.
             row["p_t"] = (
                 float(stats.ttest_1samp(d, 0.0).pvalue)
                 if row["sd"] > 0
                 else (1.0 if row["mean"] == 0 else 0.0)
             )
+            # Wilcoxon signed-rank on the non-zero differences (Wilcoxon's original zero handling).
             nz = d[d != 0]
             row["p_wilcoxon"] = float(stats.wilcoxon(nz).pvalue) if len(nz) else 1.0
+            # BCa bootstrap from the seeded generator, so the same call gives the same interval.
             if row["sd"] > 0:
                 bs = stats.bootstrap(
                     (d,), np.mean, confidence_level=level, n_resamples=n_boot, method="BCa", random_state=rng
@@ -228,8 +247,11 @@ def compare_rates(
         if c == base:
             continue
         pair = wide[[base, c]].dropna()
+        # Booleans were pivoted as floats (NaN marks a missing pair); > 0.5 turns them back into booleans.
         x, y = pair[base].to_numpy() > 0.5, pair[c].to_numpy() > 0.5
+        # Discordant pairs: b seeds where only the baseline had the event, cc where only the condition did.
         b, cc = int((x & ~y).sum()), int((~x & y).sum())
+        # Exact McNemar: under H0 each discordant pair goes either way with probability 1/2.
         p = float(stats.binomtest(b, b + cc, 0.5).pvalue) if b + cc else 1.0
         out.append(
             {

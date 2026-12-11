@@ -173,6 +173,7 @@ class Game:
         opts: {scenario 'combat', wing, overrides (seed, difficulty, autonomy, comms, timeLimit, firstWave,
         swarm, endAfterWave, screenPolicy, policySwitch, policyOrder, …), replay (a Recording)}.
         """
+        # No opts: fly the last mission again (fly-again uses the same settings and seed).
         opts = self.last_start if opts is None else opts
         replay: Recording | None = opts.get("replay")
         self.world.obstacles = self._field  # a spectated trial may have run without asteroids
@@ -185,6 +186,9 @@ class Game:
         w.clear_ships()
         self.run_index += 1
         overrides = opts.get("overrides") or {}
+        # A replay takes everything (seed, scenario, wing, …) from the recording's header; a fresh run builds
+        # its header from the settings and overrides. simVersion is written last so it always describes this
+        # code.
         if replay is not None:
             run = dict(replay.header)
         else:
@@ -200,11 +204,15 @@ class Game:
                 **overrides,
                 "simVersion": sim_version()["id"],
             }
+            # Fresh missions advance the seed cursor; explicit seeds (replays, fly-again, study trials) leave
+            # it alone.
             if "seed" not in overrides:
                 self._seed_cursor = u32(self._seed_cursor + 1)
         self._run_ended = False
         self._end_hash_pending = False
         self.run = run
+        # Restart the world's clock and random numbers: from here the run is a function of the header and the
+        # pilot's inputs.
         w.rng.seed(run["seed"])
         w.time = 0
         w.tick = 0
@@ -219,6 +227,7 @@ class Game:
         )
         self.stats = {"score": 0, "kills": 0, "shots": 0, "hits": 0}
         school = run.get("scenario") == "school"
+        # Flight School always uses the trainee settings.
         diff = (
             CONFIG["difficulty"]["trainee"]
             if school
@@ -230,6 +239,8 @@ class Game:
         self.replay_rec = replay
         self.recording = None if replay is not None else Recording(run)
         pc: Any
+        # The player is flown by the recorded controls (replay) or by live input that is recorded tick by
+        # tick.
         if replay is not None:
             pc = ReplayController(replay.controls)
         else:
@@ -250,6 +261,7 @@ class Game:
             },
         )
         player.shield_regen *= diff["playerShieldRegen"]
+        # The player starts 800 m behind the origin, flying at 50 m/s toward −Z.
         player.object.position.set(0, 0, 800)
         player.lasers = LaserCannons(CONFIG["player"]["lasers"])  # type: ignore[attr-defined]
         player.missiles = MissileRack(CONFIG["player"]["missiles"])  # type: ignore[attr-defined]
@@ -419,6 +431,8 @@ class Game:
         """Perform a discrete pilot action: executed and recorded (live), or replayed."""
         p = self.player
         w = self.world
+        # Record before executing, at this tick: a replay re-issues the action at the same tick, before the
+        # same simulation step, so live and replayed runs stay identical.
         if self.recording is not None and self.mode == "playing":
             self.recording.actions.append({"tick": w.tick, "type": type_})
         assert self.targeting is not None
@@ -440,6 +454,8 @@ class Game:
                 skip()
         elif type_ == "cyclePolicy":
             self._cycle_policy()
+        # Wing orders (squadAttack, squadDefend, squadFormUp, squadRecall) go to the squad with the current
+        # target.
         elif type_.startswith("squad"):
             self.on_squad_command(type_)
 
@@ -472,20 +488,26 @@ class Game:
         ev = self.world.events
 
         def laser_fired(p: dict[str, Any]) -> None:
+            """Count the player's laser shots (for accuracy)."""
             if p["ship"] is self.player:
                 self.stats["shots"] += 1
 
         def bolt_hit(p: dict[str, Any]) -> None:
+            """Count the player's bolt hits (for accuracy)."""
             if p["bolt"].owner is self.player:
                 self.stats["hits"] += 1
 
         def ship_destroyed(p: dict[str, Any]) -> None:
+            """End the run if the player died; score kills by the player and its drones."""
             ship, source = p["ship"], p.get("source")
             if ship is self.player:
                 self.on_message("FIGHTER DESTROYED", "#ff5040")
                 self.game_over()
+            # Losing one of your own drones scores nothing.
             elif ship.kind == "drone":
                 pass
+            # Kills by the player or any blue ship (its drones) score; locusts are worth 25 points, raiders
+            # 100, times the wave number.
             elif source is self.player or (source is not None and source.team == "blue"):
                 self.stats["kills"] += 1
                 if source is not self.player:
@@ -510,13 +532,17 @@ class Game:
             tg = self.targeting
             assert tg is not None
             d = getattr(self.scenario, "difficulty", None)
+            # Trainee difficulty (autoTarget): re-acquire a target automatically twice a second if none is
+            # selected.
             if d and d.get("autoTarget") and tg.target is None and w.tick % 30 == 0:
                 tg.nearest_to_crosshair(w, p)
+            # Missile lock progresses toward the current target; the rack fires only at a completed lock.
             locked = tg.step(w, p, h)
             p.missiles.lock_target = locked
             if self.scenario is not None:
                 self.scenario.step(h)
             if self.squad is not None:
+                # The wing's "engage my target" orders follow the pilot's current target.
                 self.squad.pilot_target = tg.target
                 self.squad.step(h)
         # Remove destroyed non-player ships.
@@ -524,9 +550,13 @@ class Game:
             if not s.alive and s is not p:
                 w.remove_ship(s)
         self.telemetry.sample()
+        # The time limit (study trials) ends the run only while flying live, not in a replay (mode "replay"),
+        # which runs to its recorded end.
         tl = self.run.get("timeLimit") if self.run else None
         if tl and w.time >= tl and self.mode == "playing":
             self.end_run("time")
+        # If the run ended during this tick, hash the state now, at the end of the tick, where replay
+        # verification checks it (see AGENTS.md, "Ending a run mid-tick").
         self._finish_end()
 
     def _mark_end(self) -> None:
@@ -576,14 +606,18 @@ class Game:
         st = self.stats
         w = self.world
         sq = self.squad
+        # Rates per minute use at least one tick of time, so a run that ends at once does not divide by zero.
         mins = max(1 / 60, w.time / 60)
         ev = self.telemetry.events
         pid = p.id if p is not None else None
+        # Damage taken sums the telemetry's shipDamaged events, whose amounts are already rounded to 0.01 (as
+        # the browser computes it); left-to-right sum as in JavaScript.
         dmg = 0.0
         for e in ev:
             if e["type"] == "shipDamaged" and e.get("ship") == pid:
                 dmg = dmg + (e.get("amount") or 0)
         glocs = sum(1 for e in ev if e["type"] == "pilotGLOC" and e.get("ship") == pid)
+        # Contacts: collisions between the player and one of its own drones.
         contacts = 0
         if sq is not None:
             ids = {d.id for d in sq.drones}
@@ -624,6 +658,8 @@ class Game:
             "commands": sq.command_count if sq is not None else 0,
             "commandsPerMin": _fx(sq.command_count / mins, 2) if sq is not None else 0,
             "autoDecisions": sq.auto_decisions if sq is not None else 0,
+            # Dead drones still in the wing's list. A resupply (deploy_wing) removes the dead from the list,
+            # so this counts the drones lost since the last resupply.
             "dronesLost": sum(1 for d in sq.drones if not d.alive) if sq is not None else 0,
             "proposals": proposals,
             "orderTime": dict(sq.order_time) if sq is not None else None,
@@ -672,8 +708,12 @@ class Game:
                 "simVersion": sim_version()["id"],
             }
         )
+        # Keep exactly what has been simulated so far: controls up to the replay controller's cursor and the
+        # actions before this tick; live input is appended from here.
         nrec.controls = rec.controls[: rc.i]
         nrec.actions = [a for a in rec.actions if a["tick"] < w.tick]
+        # The live controller takes over at the replay's current throttle, so the branch starts without a
+        # jump.
         live = PlayerController(self.input)
         live.boost_cfg = CONFIG["player"]["boost"]
         live.throttle = p.controls.throttle
@@ -705,10 +745,14 @@ class Game:
         the pilot is destroyed); the metrics cover that window, with `verified` (state hash) when nothing was
         changed.
         """
+        # A private copy: the caller's recording is never modified.
         rec = Recording.from_json(recording if isinstance(recording, dict) else recording.to_json())
         study = self.study
+        # Detach any study session so the re-simulation does not record a study trial.
         self.study = None
         self.start_game({"replay": rec})
+        # hold: every replayed wing order gets this override hold (s), during which the adaptive automation
+        # does not countermand it.
         if hold is not None and self.squad is not None:
             self.squad.override_hold = hold
             self.squad.hold_now = hold
@@ -716,6 +760,8 @@ class Game:
         h = 1 / CONFIG["simHz"]
         end = rec.end_tick if rec.end_tick is not None else len(rec.controls)
         while w.tick < end and self.player is not None and self.player.alive:
+            # Replay the recorded actions at their ticks, before that tick's simulation step, as in live play;
+            # drop_squad skips the wing orders.
             for a in rec.actions:
                 if a["tick"] == w.tick and not (drop_squad and a["type"].startswith("squad")):
                     self.act(a["type"])
@@ -726,6 +772,7 @@ class Game:
             "dropSquad": drop_squad,
             "hold": hold,
         }
+        # Only an unchanged re-simulation can be checked against the recorded hash.
         if not drop_squad and hold is None:
             out["verified"] = state_hash(w) == rec.end_hash if rec.end_hash else None
         self.replay_rec = None

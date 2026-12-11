@@ -234,6 +234,11 @@ class FlightSchool:
         limit = max(school["warnRadius"] - school["courseMargin"], p.position.distance_to(START))
 
         def fits(q: Quat) -> bool:
+            """Return True if, in frame q, every course point lies within `limit` of the area centre START.
+
+            limit: the warning radius less the course margin, or the player's current distance if that is
+            larger.
+            """
             return all(self._ahead(d, r, u, q).distance_to(START) <= limit for d, r, u in points)
 
         if fits(p.quaternion):
@@ -252,24 +257,30 @@ class FlightSchool:
         g = self.game
 
         def label(action: str, long: bool = True) -> str | None:
+            """Return the bound control's name for an action (None when unbound)."""
             return g.action_label(action, long)
 
         def pad(gp: Any, pad_text: str, kb_text: str) -> str:
+            """Return pad_text with a gamepad connected, else kb_text."""
             return pad_text if gp else kb_text
 
         def control_text(gp: Any, action: str, kb_text: str, long: bool = True) -> str:
+            """Return the bound control's name with a gamepad connected, else the keyboard text kb_text."""
             return (label(action, long) if gp else None) or kb_text
 
         def is_pad(gp: Any) -> bool:
+            """Return True for a gamepad with a known layout (Dual Action or Xbox style)."""
             return g.pad_style(gp) in ("dualAction", "xbox")
 
         def throttle_text(gp: Any) -> str:
+            """Return how to work the throttle with the current bindings."""
             up, dn = label("throttleUp"), label("throttleDown")
             if up and dn:
                 return f"Hold {up} to raise throttle and {dn} to lower it."
             return "Move the throttle slider (or lever) on your stick."
 
         def rudder_text(gp: Any) -> str:
+            """Return how to work the rudder (yaw) with the current bindings."""
             left, right = label("yawLeft"), label("yawRight")
             if left and right:
                 return f"{left[0].upper() + left[1:]} = rudder left, {right} = rudder right."
@@ -277,12 +288,17 @@ class FlightSchool:
             return f"Twist the stick for rudder{f' ({a})' if a else ''}."
 
         def rate(p: Any) -> Vec3:
+            """Return the player's body angular velocity (rad/s; x pitch, y yaw, z roll)."""
             return p.flight.angular_velocity
 
         d = self  # lesson state lives in self.data, reset per lesson
 
         # Throttle
         def throttle_check(p: Any, dt: float) -> float:
+            """Return throttle-lesson progress: push the throttle above 80%, then pull it below 20%.
+
+            Progress is half for reaching full throttle, the rest for bringing it back down.
+            """
             t = p.controls.throttle
             if t > 0.8:
                 d.data["high"] = True
@@ -292,6 +308,10 @@ class FlightSchool:
 
         # Pitch
         def pitch_check(p: Any, dt: float) -> float:
+            """Return pitch-lesson progress: 90° of nose-up rotation (60%) and 45° nose-down (40%).
+
+            Rotation in each direction is accumulated separately from the pitch rate.
+            """
             w = rate(p).x
             d.data["up"] = (d.data.get("up") or 0) + max(0, w) * dt
             d.data["down"] = (d.data.get("down") or 0) + max(0, -w) * dt
@@ -299,11 +319,13 @@ class FlightSchool:
 
         # Roll
         def roll_check(p: Any, dt: float) -> float:
+            """Return roll-lesson progress: one full roll (2π rad, either direction, net)."""
             d.data["roll"] = (d.data.get("roll") or 0) + rate(p).z * dt
             return abs(d.data["roll"]) / (math.pi * 2)
 
         # Rudder
         def yaw_check(p: Any, dt: float) -> float:
+            """Return yaw-lesson progress: 0.52 rad (30°) of rudder each way, half the credit each."""
             w = rate(p).y
             d.data["l"] = (d.data.get("l") or 0) + max(0, w) * dt
             d.data["r"] = (d.data.get("r") or 0) + max(0, -w) * dt
@@ -311,6 +333,10 @@ class FlightSchool:
 
         # Gates
         def gates_setup() -> None:
+            """Lay out the six-ring course, rings 450 m apart ahead of the player.
+
+            The course frame is turned back into the training area if needed (_course_frame).
+            """
             p = g.player
             offsets = [(0, 0), (120, 60), (260, -40), (140, -160), (-120, -60), (-60, 120)]
             q = self._course_frame([(450 * (i + 1), r, u) for i, (r, u) in enumerate(offsets)])
@@ -335,6 +361,11 @@ class FlightSchool:
             d.data["lastSide"] = None
 
         def gates_check(p: Any, dt: float) -> float:
+            """Return ring-course progress: the fraction of rings flown through, in order.
+
+            A ring counts when the player crosses its plane from the back to the front (along its normal)
+            within 34 m of its centre; crossing farther out is a miss and the ring must be flown again.
+            """
             gates, gi = d.data["gates"], d.data["gi"]
             gate = gates[gi] if gi < len(gates) else None
             if gate is None:
@@ -358,6 +389,7 @@ class FlightSchool:
             return d.data["gi"] / len(gates)
 
         def gates_text(gp: Any) -> list[str]:
+            """Return the ring-course instructions."""
             return [
                 "Fly through the 6 rings. The cyan diamond on the HUD marks the next one;",
                 "an arrow at the screen edge points to it when it is off-screen.",
@@ -374,6 +406,11 @@ class FlightSchool:
 
         # Flight assist
         def assist_check(p: Any, dt: float) -> float:
+            """Return flight-assist progress: slip 30° with assist off, then turn assist back on.
+
+            Slip is the angle between the nose and the velocity vector, sampled while moving faster than 10
+            m/s; 0.52 rad is needed.
+            """
             if not p.flight.assist and p.flight.speed > 10:
                 ang = p.forward(_v).angle_to(_v2.copy(p.velocity).normalize())
                 d.data["maxSlip"] = max(d.data.get("maxSlip") or 0, ang)
@@ -384,16 +421,19 @@ class FlightSchool:
 
         # Guns
         def guns_setup() -> None:
+            """Place three stationary targets 600–800 m ahead."""
             pts = [self._ahead(600, -80, 20), self._ahead(700, 90, -30), self._ahead(800, 0, 70)]
             d.data["targets"] = [
                 self._spawn_target(pos, None, f"Target {i + 1}") for i, pos in enumerate(pts)
             ]
 
         def guns_check(p: Any, dt: float) -> float:
+            """Return guns-lesson progress: the fraction of the three targets destroyed."""
             return sum(1 for t in d.data["targets"] if not t.alive) / 3
 
         # Missiles
         def missiles_setup() -> None:
+            """Place one target circling 300 m around a point 900 m ahead."""
             center = self._ahead(900, 0, 0)
             t = self._spawn_target(
                 center.clone().add(Vec3(300, 0, 0)), OrbitController(center, 300, 0.45), "Moving target"
@@ -404,6 +444,10 @@ class FlightSchool:
             g.targeting.set_target(t)
 
         def missiles_check(p: Any, dt: float) -> float:
+            """Return missile-lesson progress: lock (half), then destroy the circling target.
+
+            The rack is refilled whenever fewer than two missiles remain, so the lesson cannot run dry.
+            """
             if p.missiles.count < 2:
                 p.missiles.rearm()
             tg = g.targeting
@@ -414,6 +458,7 @@ class FlightSchool:
 
         # Drone wing
         def wing_text(gp: Any) -> list[str]:
+            """Return the wing-lesson instructions, one line per step."""
             steps = [
                 f"Open the tactical map: {control_text(gp, 'toggleMap', 'M')}. Leave it open or closed as "
                 "you like.",
@@ -431,11 +476,18 @@ class FlightSchool:
             ]
 
         def wing_setup() -> None:
+            """Deploy a wing of four drones, defending."""
             g.deploy_wing(4)
             g.squad.set_order("defend")
             d.data["step"] = 0
 
         def wing_check(p: Any, dt: float) -> float:
+            """Return wing-lesson progress: five steps in order, each worth 1/5.
+
+            Open the tactical map; order Form Up; change the formation (Form Up again); order the wing to
+            attack a target that then appears (selecting it makes it the wing's focus) until it is destroyed;
+            order Recall.
+            """
             sq = g.squad
             dd = d.data
             if sq is None:
@@ -469,6 +521,7 @@ class FlightSchool:
 
         # G-force
         def g_check(p: Any, dt: float) -> float:
+            """Return G-lesson progress: strain above 0.45, then recovery below 0.1 while conscious."""
             s = p.pilot.strain
             if s > 0.45:
                 d.data["peak"] = True

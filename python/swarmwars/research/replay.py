@@ -81,6 +81,8 @@ class ReplayController:
 
     def update(self, ship: Any = None, dt: float = 0.0) -> Controls:
         """Return the next recorded controls."""
+        # Past the end of the recording the stick is centred and the triggers released; the throttle stays
+        # where it was.
         r = self.controls[self.i] if self.i < len(self.controls) else None
         self.i += 1
         c = self.c
@@ -109,6 +111,7 @@ class RecordingController:
 
     @throttle.setter
     def throttle(self, v: float) -> None:
+        """Set the live controller's throttle."""
         self.inner.throttle = v
 
     @property
@@ -130,6 +133,8 @@ class RecordingController:
 
 def state_hash(world: Any) -> str:
     """Return the FNV-1a hash (8 hex digits) of the state that matters for determinism."""
+    # Tick, the world rng's state, then per ship: kind, alive, position and attitude w (6 decimals) and hull
+    # (4 decimals). Rounding with toFixed makes the hash the same in both languages.
     s = f"{world.tick}|{world.rng.state}|"
     for sh in world.ships:
         p, q = sh.position, sh.quaternion
@@ -152,9 +157,13 @@ def control_activity(
     if n < 2:
         return None
     out: dict[str, float] = {"minutes": float(to_fixed(n / hz / 60, 3))}
+    # "Active": any stick axis deflected more than 0.05 on that tick.
     active = sum(1 for c in controls if abs(c[0]) > 0.05 or abs(c[1]) > 0.05 or abs(c[2]) > 0.05)
     out["activity"] = float(to_fixed(active / n, 3))
     for name, k in (("pitch", 0), ("yaw", 1), ("roll", 2)):
+        # Count reversals with hysteresis: track the current extreme `ext` in direction d (+1 rising, −1
+        # falling, 0 not yet moving); a move of more than thresh back from the extreme is one reversal and
+        # starts the opposite direction. Small jitter below thresh is not counted.
         sq = 0.0
         rev = 0
         d = 0
@@ -177,6 +186,7 @@ def control_activity(
                     ext = v
                 elif v - ext > thresh:
                     rev, d, ext = rev + 1, 1, v
+        # Rates per minute of recorded time (n ticks at hz).
         out[f"{name}Rms"] = float(to_fixed(math.sqrt(sq / n), 3))
         out[f"{name}RevPerMin"] = float(to_fixed(rev / (n / hz / 60), 2))
     return out

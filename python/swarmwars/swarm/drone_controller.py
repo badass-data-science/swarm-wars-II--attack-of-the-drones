@@ -95,7 +95,11 @@ class DroneController(FighterAI):
         rv = _r.dot(_v)
         vv = _v.length_sq()
         h = rr - radius * radius
+        # Control-barrier condition ḣ + αh with ḣ = 2 r·v; it is negative when the drone closes on the bubble
+        # faster than α allows.
         barrier = 2 * rv + s_["alpha"] * h
+        # Time of closest approach on the current relative velocity, limited to the look-ahead horizon (0 if
+        # not moving relative to the leader).
         t_star = clamp(-rv / vv, 0, s_["horizon"]) if vv > 1e-6 else 0
         _m.copy(_r).add_scaled_vector(_v, t_star)
         threat = barrier < 0 or (rv < 0 and _m.length() < radius)
@@ -105,11 +109,14 @@ class DroneController(FighterAI):
                 if vv > 1e-6:
                     _m.add_scaled_vector(_v, -_m.dot(_v) / vv)
             _m.normalize()
+            # Already inside the bubble: also push straight outward.
             if h < 0:
                 _m.add(_t.copy(_r).normalize()).normalize()
+            # Steer toward a point 200 m along the escape direction, at full throttle, afterburner off.
             steer_toward(ship, _t.copy(ship.position).add_scaled_vector(_m, 200), c, 3)
             c.throttle = 1
             c.boost = False
+            # Count rising edges only: one override per threat episode.
             if not self.safety_active:
                 self.safety_overrides += 1
                 self.world.events.emit("wingSafety", {"ship": ship, "distance": math.sqrt(rr)})
@@ -151,6 +158,7 @@ class DroneController(FighterAI):
             c.fire_secondary = (
                 assigned.kind == "locust" and ship.position.distance_to_squared(assigned.position) < 650 * 650
             )
+            # Recalled drones and drones still re-tasking (order-switch dead time) hold fire.
             if sq.order_of(ship) == "recall" or sq.is_retasking(ship):
                 c.fire_primary = c.fire_secondary = False
             return c
@@ -182,6 +190,7 @@ class DroneController(FighterAI):
             dist = _d.length()
             if 1e-3 < dist < 28:
                 _sep.add_scaled_vector(_d, (28 - dist) / dist)
+        # Keep a smaller bubble (22 m) around the leader, pushed twice as hard.
         _d.copy(ship.position).sub(leader.position)
         dl = _d.length()
         if 1e-3 < dl < 22:
@@ -207,6 +216,8 @@ class DroneController(FighterAI):
             # PD speed control along the leader's forward axis.
             along = err.dot(_fwd)
             closing = _d.copy(ship.velocity).sub(leader.velocity).dot(_fwd)
+            # Commanded speed: the leader's, plus 0.9·(slot error ahead) − 0.4·(closing speed). P on position,
+            # D on relative velocity, both along the leader's heading.
             v_cmd = leader_speed + 0.9 * along - 0.4 * closing
             c.throttle = clamp(v_cmd / v_max, 0, 1)
             # Match the leader's roll when settled (tidy formations).

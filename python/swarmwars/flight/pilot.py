@@ -73,6 +73,8 @@ class Pilot:
     @property
     def capacity(self) -> float:
         """Return 0..1, how much the pilot can act (degrades near G-LOC)."""
+        # Full capacity up to S = 0.85, then falling linearly to 0.4 at S = 1 (greyout); none while
+        # unconscious.
         return 0.0 if self.gloc > 0 else 1 - max(0.0, self.strain - 0.85) * 4
 
     def step(self, body_force: Vec3, mass: float, dt: float) -> str | None:
@@ -81,27 +83,33 @@ class Pilot:
         Return 'gloc' on the tick G-LOC begins, else None.
         """
         p = self.p
+        # Body frame: +Y up (through the seat), −Z forward, +X right. Specific force per unit mass, in g.
         gz = body_force.y / mass / G0
         gx = -body_force.z / mass / G0
         gy = body_force.x / mass / G0
         self.gz = gz
         self.gx = gx
         self.gy = gy
+        # Positive-G load, with forward and lateral G weighted by kX and kY; negative G (redout) is tracked
+        # separately.
         pos = max(gz, 0.0) + p["kX"] * abs(gx) + p["kY"] * abs(gy)
         neg = max(-gz, 0.0)
         self.load = pos + neg * p["kNeg"]
 
+        # While unconscious the strain is frozen; on waking it drops to glocRecoverTo, not to zero.
         if self.gloc > 0:
             self.gloc -= dt
             if self.gloc <= 0:
                 self.strain = p["glocRecoverTo"]
             return None
         tol = p["tolerance"]
+        # Explicit Euler step of dS/dt (see the module docstring), floored at 0 below.
         self.strain += ((pos - tol) / p["onsetTau"]) * dt if pos > tol else -dt / p["recoverTau"]
         ntol = p["negTolerance"]
         self.redout += ((neg - ntol) / p["onsetTau"]) * dt if neg > ntol else -dt / p["recoverTau"]
         self.strain = max(0.0, self.strain)
         self.redout = max(0.0, self.redout)
+        # Either accumulator reaching 1 means G-LOC for glocDuration s.
         if self.strain >= 1 or self.redout >= 1:
             self.gloc = p["glocDuration"]
             self.strain = 1.0

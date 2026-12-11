@@ -151,12 +151,15 @@ class Ship:
 
         The ship is destroyed at hull ≤ 0. Emits shipDamaged.
         """
+        # Hits on a ship already destroyed this tick (several bolts or a blast) are ignored.
         if not self.alive:
             return
+        # Restart the shield's regeneration delay (shield_regen_delay s without damage).
         self.since_damage = 0
         self.last_attacker = source or None
         total = amount
         shield_hit = False
+        # The shield soaks up damage first; only the remainder reaches the hull.
         if self.shield > 0:
             absorbed = min(self.shield, amount)
             self.shield -= absorbed
@@ -174,6 +177,7 @@ class Ship:
                 "point": point.clone() if point is not None else None,
             },
         )
+        # Let the controller react (an AI pilot may start evading) before a possible destruction.
         on_damaged = getattr(self.controller, "on_damaged", None)
         if on_damaged is not None:
             on_damaged(self, source)

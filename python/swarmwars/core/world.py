@@ -55,6 +55,8 @@ class World:
         Each subsystem or agent draws from its own stream, so changing one factor does not perturb the random
         sequence seen by everything else.
         """
+        # The stream's seed hashes the world seed with the key, so it depends on nothing else drawn in the
+        # run.
         return Rng(keyed_seed(self.rng.initial_seed, key))
 
     def add_ship(self, ship: Ship) -> Ship:
@@ -117,12 +119,14 @@ class World:
                 d2 = dx * dx + dy * dy + dz * dz
                 if d2 >= min_d * min_d:
                     continue
+                # Coincident centres: any normal works; 1e-6 avoids a division by zero.
                 d = math.sqrt(d2) or 1e-6
                 nx = dx / d
                 ny = dy / d
                 nz = dz / d
                 ma = a.flight.p.mass
                 mb = b.flight.p.mass
+                # Each ship moves in proportion to the other's mass: the heavier ship is pushed less.
                 wa = mb / (ma + mb)
                 wb = ma / (ma + mb)
                 pen = min_d - d
@@ -166,6 +170,8 @@ class World:
         sy = np.fromiter((x.position.y for x in ships), np.float64, n)
         sz = np.fromiter((x.position.z for x in ships), np.float64, n)
         sr = np.fromiter((x.radius for x in ships), np.float64, n)
+        # Cheap vectorised test of every ship against every asteroid first; only ships in contact take the
+        # exact scalar path.
         touching = contacts(sx, sy, sz, sr, f).any(axis=1)
         for k in np.flatnonzero(touching):  # rare: the exact scalar loop, in ship order, for ships in contact
             s = ships[int(k)]

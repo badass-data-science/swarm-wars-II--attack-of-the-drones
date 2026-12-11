@@ -47,6 +47,7 @@ class Waves:
         run = self.game.run
         fw = run.get("firstWave") if run else None
         if fw is not None and fw > 1:
+            # Start one wave early: the first spawn_wave() then brings wave firstWave.
             self.wave = fw - 1
 
     @property
@@ -64,12 +65,14 @@ class Waves:
         if g.player is None or not g.player.alive:
             return
         self.time += dt
+        # Staggered locust groups due by now, in due-time order.
         while self.pending and self.time >= self.pending[0][0]:
             self.pending.pop(0)[1]()
         if self.state == "break":
             self.timer -= dt
             if self.timer <= 0:
                 self.spawn_wave()
+        # The wave is cleared when no hostile is alive and no group is still to launch.
         elif len(w.hostiles_of("blue")) == 0 and not self.pending:
             self.state = "break"
             self.timer = CONFIG["waves"]["breakTime"]
@@ -89,9 +92,13 @@ class Waves:
         self.wave += 1
         self.state = "fighting"
         d = self.difficulty
+        # Wave size grows by perWave per wave up to the difficulty's max; skill grows 0.07 per wave up to
+        # skillCap.
         n = min(d["max"], d["first"] + d["perWave"] * (self.wave - 1))
         skill = min(d["skillCap"], 0.3 + 0.07 * self.wave + (d.get("skillBonus") or 0))
         # Spawn as a group in a sector roughly ahead of the player.
+        # A random bearing within ±0.4 rad of elevation and ±1.2 rad of azimuth from the player's nose (Euler
+        # YXZ in the player's frame).
         ex = rng.range(-0.4, 0.4)
         ey = rng.range(-1.2, 1.2)
         _q.set_from_euler_yxz(ex, ey, 0).premultiply(player.quaternion)
@@ -101,6 +108,7 @@ class Waves:
             .multiply_scalar(rng.range(cfg["spawnMin"], cfg["spawnMax"]))
             .add(player.position)
         )
+        # Every third wave is a swarm wave: half the raiders (at least one) plus locusts.
         swarm_wave = self.wave % 3 == 0
         raiders = max(1, math.floor(n / 2)) if swarm_wave else n
         for i in range(raiders):
@@ -109,17 +117,17 @@ class Waves:
         locusts = 0
         if swarm_wave:
             # Every 3rd wave: a locust swarm from a different bearing.
+            # 8 + 4 per wave locusts, at most 36, halved on Trainee (the only setting with enemyDamage < 1).
             locusts = int(min(36, js_round((8 + 4 * self.wave) * (0.5 if d["enemyDamage"] < 1 else 1))))
             # Optional multi-axis swarm (run.swarm = {axes, stagger, mainShare, locusts}; the Swarm Lab's
-            # geometry):
-            # group k's centre is the swarm centre rotated about the player's vertical by k·360°/K and
-            # launches
-            # k·stagger s late; locust i joins group i mod K, or a main group of mainShare·N with the rest
-            # spread.
+            # geometry): group k's centre is the swarm centre rotated about the player's vertical by k·360°/K
+            # and launches k·stagger s late; locust i joins group i mod K, or a main group of mainShare·N with
+            # the rest spread.
             sw = g.run.get("swarm") if g.run else None
             if sw and sw.get("locusts"):
                 locusts = int(sw["locusts"])
             flock = Flock(g.world)
+            # The swarm comes from a wider sector than the raiders: ±2.5 rad of azimuth.
             ex = rng.range(-0.3, 0.3)
             ey = rng.range(-2.5, 2.5)
             _q.set_from_euler_yxz(ex, ey, 0).premultiply(player.quaternion)
@@ -138,14 +146,20 @@ class Waves:
             stagger = (sw.get("stagger") or 0) if sw else 0
             for i in range(locusts):
                 k = (0 if i < n_main else 1 + ((i - n_main) % (n_axes - 1))) if n_main else i % n_axes
+                # The jitter is drawn for every locust whatever its group, so the rng sequence does not depend
+                # on the number of groups.
                 jitter = rng.unit_vector(_dir).multiply_scalar(rng.range(10, 120))
                 pos = (
                     jitter.add(sc)
                     if k == 0
+                    # Group 0 spawns around the drawn centre; group k around that centre rotated k·360°/K
+                    # about the vertical through the player.
                     else rel0.clone().apply_axis_angle(up, k * 2 * math.pi / n_axes).add(jitter).add(p0)
                 )
                 at = k * stagger
                 if at > 0:
+                    # A late group spawns at the position computed now (not relative to where the player will
+                    # be).
                     self.pending.append((self.time + at, _spawner(g, flock, pos, i)))
                 else:
                     g.spawn_locust(flock, pos, i)

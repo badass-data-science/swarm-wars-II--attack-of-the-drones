@@ -120,9 +120,13 @@ class FlightModel:
         w = self.angular_velocity
 
         # ---------- Attitude: rate controller + Euler's equations ----------
+        # Commanded body rates (rad/s). Rotation about +X pitches the nose up; positive yaw (nose right) and
+        # positive roll (right wing down) are negative rotations about +Y and +Z.
         cmd_x = controls.pitch * p.pitch_rate
         cmd_y = -controls.yaw * p.yaw_rate
         cmd_z = -controls.roll * p.roll_rate
+        # Rate P-control: torque = I·K·(ω_cmd − ω) about each axis, saturated at the reaction-control limit
+        # max_torque.
         tx = _clamp_abs(inertia[0] * p.rate_gain * (cmd_x - w.x), p.max_torque[0])
         ty = _clamp_abs(inertia[1] * p.rate_gain * (cmd_y - w.y), p.max_torque[1])
         tz = _clamp_abs(inertia[2] * p.rate_gain * (cmd_z - w.z), p.max_torque[2])
@@ -138,6 +142,7 @@ class FlightModel:
             gz = w.x * iwy - w.y * iwx
         else:
             gx = gy = gz = 0.0
+        # Euler's equations I·dω/dt = τ − ω × Iω (diagonal inertia), explicit Euler step.
         w.x += ((tx - gx) / inertia[0]) * dt
         w.y += ((ty - gy) / inertia[1]) * dt
         w.z += ((tz - gz) / inertia[2]) * dt
@@ -157,9 +162,8 @@ class FlightModel:
         self.boosting = bool(controls.boost)
         mult = p.boost_multiplier if self.boosting else 1
         q = obj.quaternion
-        vb = self._vb.copy(self.velocity).apply_quaternion(
-            self._q_inv.copy(q).invert()
-        )  # body-frame velocity
+        # Body-frame velocity: rotate the world velocity by the inverse attitude.
+        vb = self._vb.copy(self.velocity).apply_quaternion(self._q_inv.copy(q).invert())
         f = self._f
 
         if self.assist:
@@ -185,6 +189,7 @@ class FlightModel:
 
         # Newton's 2nd law in the world frame.
         self.acceleration.copy(f).apply_quaternion(q).divide_scalar(p.mass)
+        # Semi-implicit Euler: velocity first, then position with the new velocity.
         self.velocity.add_scaled_vector(self.acceleration, dt)
         # Safety cap (game-design limit, not physics): keeps assist-off sane.
         cap = p.max_speed * p.boost_multiplier * 1.25

@@ -115,9 +115,11 @@ class LocustController:
         self.retarget -= dt
         if self.target is None or not self.target.alive or self.retarget <= 0:
             self.target = self._pick_target(ship)
+            # Re-evaluate the target every 1.5 s, so a locust switches to a closer or higher-value ship.
             self.retarget = 1.5
         t = self.target
         v_max = ship.flight.p.max_speed
+        # _des accumulates the desired velocity (m/s): pursuit, then separation, alignment and cohesion.
         _des.set(0, 0, 0)
 
         if t is not None:
@@ -162,16 +164,21 @@ class LocustController:
             if d > p["neighborRadius"] or d < 1e-3:
                 continue
             n += 1
+            # Separation: push away from neighbours inside sepRadius, rising linearly from 0 at the edge to
+            # v_max at contact (_d / d is the unit vector away).
             if d < p["sepRadius"]:
                 _sep.add_scaled_vector(_d, ((p["sepRadius"] - d) / p["sepRadius"]) * (v_max / d))
             _ali.add(o.velocity)
             _coh.add(o.position)
         _des.add_scaled_vector(_sep, p["wSep"])
         if n:
+            # Alignment: match the neighbours' mean velocity. Cohesion: steer toward their centroid.
             _ali.divide_scalar(n).sub(ship.velocity).multiply_scalar(p["wAli"])
             _coh.divide_scalar(n).sub(ship.position).multiply_scalar(p["wCoh"])
             _des.add(_ali).add(_coh)
 
+        # Steer toward the point the desired velocity would reach in 1 s; throttle follows the desired speed
+        # (40% to full).
         _pt.copy(ship.position).add_scaled_vector(_des, 1.0)
         steer_toward(ship, _pt, c, 3)
         c.throttle = clamp(_des.length() / v_max, 0.4, 1)

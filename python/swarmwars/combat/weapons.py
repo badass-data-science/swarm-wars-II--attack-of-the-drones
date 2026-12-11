@@ -14,6 +14,8 @@ from .ballistics import lead_point
 if TYPE_CHECKING:
     from ..entities.ship import Ship
 
+# Scratch vectors reused on every call, as the JavaScript's module-level temporaries (no allocation per shot).
+# Never hold on to one across calls: spawn_* copies what it keeps.
 _hp = Vec3()
 _conv = Vec3()
 _dir = Vec3()
@@ -43,6 +45,8 @@ class LaserCannons:
         """Cool down, recharge, and fire when the trigger is held and the gun is ready."""
         c = self.cfg
         self.cooldown -= dt
+        # Recharge: full rate with the trigger released, 35% while firing, so sustained fire runs the energy
+        # down.
         if not ship.controls.fire_primary:
             self.energy = min(c["energyMax"], self.energy + c["energyRegen"] * dt)
         else:
@@ -53,11 +57,15 @@ class LaserCannons:
     def fire(self, ship: Ship) -> None:
         """Fire the next hardpoint toward the convergence point, inheriting the ship's velocity."""
         c = self.cfg
+        # Alternate hardpoints round-robin (left, right, …).
         hp = self.hardpoints[self.next]
         self.next = (self.next + 1) % len(self.hardpoints)
+        # World positions of the hardpoint and of the convergence point `convergence` m ahead on the nose
+        # (local −Z).
         _hp.copy(hp).apply_quaternion(ship.quaternion).add(ship.position)
         _conv.set(0, 0, -c["convergence"]).apply_quaternion(ship.quaternion).add(ship.position)
         _dir.copy(_conv).sub(_hp).normalize()
+        # The bolt inherits the ship's velocity plus its muzzle speed along the aim direction.
         _vel.copy(ship.velocity).add_scaled_vector(_dir, c["speed"])
         ship.world.projectiles.spawn_bolt(
             position=_hp,
@@ -92,6 +100,8 @@ class MissileRack:
         self.cooldown -= dt
         if ship.controls.fire_secondary and self.cooldown <= 0:
             events = ship.world.events
+            # Out of missiles or no lock: report it (for the HUD and voice) and wait a moment before trying
+            # again.
             if self.count <= 0:
                 events.emit("missileEmpty", {"ship": ship})
                 self.cooldown = 0.4
@@ -102,6 +112,7 @@ class MissileRack:
                 return
             self.count -= 1
             self.cooldown = self.cfg["cooldown"]
+            # Launch point 2 m below and 2 m ahead of the ship's centre (body frame: +Y up, −Z forward).
             _hp.set(0, -2, -2).apply_quaternion(ship.quaternion).add(ship.position)
             ship.world.projectiles.spawn_missile(
                 position=_hp, owner=ship, team=ship.team, target=self.lock_target
@@ -126,9 +137,12 @@ class FlakGun:
         """Cool down, then fire one shell if the target has a firing solution inside range and cone."""
         c = self.cfg
         self.cooldown -= dt
+        # The flak gun has no targeting of its own: it fires at the controller's current target.
         t = getattr(ship.controller, "target", None) if ship.controller is not None else None
         if not ship.controls.fire_secondary or self.cooldown > 0 or t is None or not t.alive:
             return
+        # Intercept point of a shell launched at c["speed"] relative to the ship; None means it can never
+        # catch the target.
         if (
             lead_point(_lp, ship.position, ship.velocity, t.position, t.velocity, c["speed"], _la, _lb)
             is None
@@ -139,9 +153,12 @@ class FlakGun:
         if dist > c["range"]:
             return
         direction.divide_scalar(dist)
+        # The turret traverses only ±coneRad around the nose.
         if ship.forward(_lb).angle_to(direction) > c["coneRad"]:
             return
         vel = _lb.copy(ship.velocity).add_scaled_vector(direction, c["speed"])
+        # Time fuse: the predicted flight time to the intercept plus 0.15 s; the proximity fuse usually fires
+        # first.
         time_fuse = dist / c["speed"] + 0.15
         ship.world.projectiles.spawn_flak(
             position=ship.position,

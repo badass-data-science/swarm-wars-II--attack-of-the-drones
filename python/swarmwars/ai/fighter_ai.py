@@ -120,6 +120,7 @@ class FighterAI:
         c.boost = False
         self.state_time += dt
         self.retarget -= dt
+        # Re-pick the target every 2–4 s (or when it dies), so raiders switch to closer threats.
         if self.target is None or not self.target.alive or self.retarget <= 0:
             self.target = self.select_target(ship)
             self.retarget = 2 + self.rng.next() * 2
@@ -133,6 +134,8 @@ class FighterAI:
         dist = ship.distance_to(t)
 
         if self.state == "attack":
+            # Aim at the intercept point for this ship's bolts (650 m/s if it has no laser config), else at
+            # the target itself.
             bolt_speed = (
                 ship.weapons[0].cfg["speed"]
                 if ship.weapons and getattr(ship.weapons[0], "cfg", None)
@@ -148,10 +151,14 @@ class FighterAI:
                 self.aim_error_timer = 0.6 + self.rng.next()
             lead.add(self.aim_error)
             ang = steer_toward(ship, lead, c)
+            # Close fast from afar, slow down when near so as not to overshoot; afterburner beyond 1600 m.
             c.throttle = 1 if dist > 900 else (0.55 if dist < 300 else 0.8)
             c.boost = dist > 1600
+            # Fire discipline: shoot only when the nose is within fire_cone (rad) of the aim point and within
+            # gun range.
             fire_cone = 0.05 + (1 - self.skill) * 0.04
             c.fire_primary = ang < fire_cone and dist < 950
+            # Break off before a collision, or after 9–13 s of attack, to set up a new pass.
             if dist < 140 or self.state_time > 9 + self.rng.next() * 4:
                 self._plan_break(ship)
                 self.set_state("breakoff")
@@ -159,9 +166,11 @@ class FighterAI:
             steer_toward(ship, self.break_point, c)
             c.throttle = 1
             c.boost = True
+            # The 0.02 s jitter keeps the rng draw order of the JavaScript (it draws here every tick).
             if self.state_time > 2.5 + self.rng.next() * 0.02:
                 self.set_state("attack")
         elif self.state == "evade":
+            # Evade: random pitch and roll jinks held for 0.35–0.75 s, full throttle and afterburner.
             self.jink.timer -= dt
             if self.jink.timer <= 0:
                 self.jink.pitch = self.rng.range(0.4, 1) * self.rng.sign()
@@ -175,10 +184,12 @@ class FighterAI:
             if self.state_time > 1.4 + self.rng.next() * 0.1:
                 self.set_state("attack")
 
+        # Crewed ships keep their pilot below G-LOC (the G limiter scales the stick back).
         if ship.pilot is not None:
             limit_g(ship, c)
 
         # Obstacle avoidance overrides steering.
+        # Look-ahead distance grows with speed: 1.6 s of travel plus 40 m.
         look = ship.flight.speed * 1.6 + 40
         if avoid_obstacles(ship, self.world.obstacles, look, _avoid) is not None:
             steer_toward(ship, _avoid, c, 3)
@@ -189,5 +200,6 @@ class FighterAI:
         """Pick a random break-turn direction perpendicular to the nose."""
         ship.forward(_fwd)
         self.rng.unit_vector(_a)
+        # Remove the forward component of a random unit vector: a direction perpendicular to the nose.
         _a.add_scaled_vector(_fwd, -_a.dot(_fwd)).normalize()
         self.break_point.copy(ship.position).add_scaled_vector(_fwd, 500).add_scaled_vector(_a, 600)

@@ -42,6 +42,7 @@ def _cr1(name: str, fallback: Callable[[float], float]) -> Callable[[float], flo
     f = getattr(_CTX, name)
 
     def cr(x: float) -> float:
+        """Return f(x) correctly rounded to a double (MPFR evaluates f exactly, then rounds once)."""
         return float(f(x))
 
     cr.__name__ = name

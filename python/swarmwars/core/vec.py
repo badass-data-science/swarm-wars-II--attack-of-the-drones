@@ -98,6 +98,8 @@ class Vec3:
 
     def divide_scalar(self, s: float) -> Vec3:
         """Divide in place by multiplying by 1/s, as Three.js does (not by dividing); return self."""
+        # JavaScript's 1 / 0 is ±Infinity, where Python raises ZeroDivisionError: give the IEEE result
+        # explicitly.
         return self.multiply_scalar(1 / s if s != 0 else math.copysign(math.inf, s))
 
     def negate(self) -> Vec3:
@@ -117,6 +119,8 @@ class Vec3:
 
     def length(self) -> float:
         """Return |self|."""
+        # math.sqrt is correctly rounded on both sides (IEEE 754 requires it), so it may be used here; the
+        # transcendental functions go through jsmath instead.
         return math.sqrt(self.x * self.x + self.y * self.y + self.z * self.z)
 
     def normalize(self) -> Vec3:
@@ -147,6 +151,8 @@ class Vec3:
 
     def angle_to(self, v: Vec3) -> float:
         """Return the angle between self and v in radians (π/2 if either is zero)."""
+        # Three.js r170: clamp the cosine to [−1, 1] before acos, because rounding can push |cos θ| just past
+        # 1 for (anti)parallel vectors.
         denominator = math.sqrt(self.length_sq() * v.length_sq())
         if denominator == 0:
             return math.pi / 2
@@ -174,6 +180,7 @@ class Vec3:
         """Rotate by the unit quaternion q (Three.js r170 formula: v + 2w(q×v) + 2q×(q×v)); returns self."""
         vx, vy, vz = self.x, self.y, self.z
         qx, qy, qz, qw = q.x, q.y, q.z, q.w
+        # t = 2 (q_vec × v); then v' = v + w·t + q_vec × t. Same terms, same order as Three.js.
         tx = 2 * (qy * vz - qz * vy)
         ty = 2 * (qz * vx - qx * vz)
         tz = 2 * (qx * vy - qy * vx)
@@ -230,12 +237,15 @@ class Quat:
     def normalize(self) -> Quat:
         """Scale to unit norm (zero becomes the identity); returns self."""
         n = self.length()
+        # A zero quaternion has no direction: Three.js resets it to the identity rather than dividing by zero.
         if n == 0:
             self.x = 0.0
             self.y = 0.0
             self.z = 0.0
             self.w = 1.0
         else:
+            # Multiply by the reciprocal (one division), as Three.js does; dividing each component would round
+            # differently.
             n = 1 / n
             self.x = self.x * n
             self.y = self.y * n
@@ -299,11 +309,16 @@ class Quat:
 
         Three.js Matrix4.lookAt followed by Quaternion.setFromRotationMatrix.
         """
+        # Build the rotation matrix of Matrix4.lookAt: z points from target to eye (the camera looks down −Z),
+        # x = up × z, y = z × x.
         z = Vec3().sub_vectors(eye, target)
+        # eye == target: no direction, so look along +Z as Three.js does.
         if z.length_sq() == 0:
             z.z = 1
         z.normalize()
         x = Vec3().cross_vectors(up, z)
+        # up parallel to the view direction: nudge z slightly so the cross product is defined (Three.js's
+        # fix).
         if x.length_sq() == 0:
             if abs(up.z) == 1:
                 z.x += 0.0001
@@ -313,9 +328,12 @@ class Quat:
             x.cross_vectors(up, z)
         x.normalize()
         y = Vec3().cross_vectors(z, x)
+        # The columns of the rotation matrix are the basis vectors x, y, z (mRC = row R, column C).
         m11, m12, m13 = x.x, y.x, z.x
         m21, m22, m23 = x.y, y.y, z.y
         m31, m32, m33 = x.z, y.z, z.z
+        # Quaternion.setFromRotationMatrix (Shoemake): branch on the largest diagonal term for numerical
+        # stability.
         trace = m11 + m22 + m33
         if trace > 0:
             s = 0.5 / math.sqrt(trace + 1.0)
@@ -345,6 +363,7 @@ class Quat:
 
     def set_from_unit_vectors(self, v_from: Vec3, v_to: Vec3) -> Quat:
         """Set to the shortest rotation taking unit vector v_from to unit vector v_to; returns self."""
+        # r = 1 + cos θ between the vectors; near 0 the vectors are opposite and the cross product vanishes.
         r = v_from.dot(v_to) + 1
         if r < sys.float_info.epsilon:  # opposite vectors: any perpendicular axis
             r = 0
@@ -353,6 +372,8 @@ class Quat:
             else:
                 self.x, self.y, self.z, self.w = 0.0, -v_from.z, v_from.y, r
         else:
+            # Otherwise the quaternion (v_from × v_to, 1 + cos θ), normalised below, is the half-angle
+            # rotation.
             self.x = v_from.y * v_to.z - v_from.z * v_to.y
             self.y = v_from.z * v_to.x - v_from.x * v_to.z
             self.z = v_from.x * v_to.y - v_from.y * v_to.x
@@ -360,6 +381,7 @@ class Quat:
         return self.normalize()
 
 
+# Scratch quaternion for apply_axis_angle (module-level, like the JavaScript's, to avoid allocating per call).
 _q_axis = Quat()
 
 

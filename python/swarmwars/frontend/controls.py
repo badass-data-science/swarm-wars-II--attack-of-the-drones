@@ -158,10 +158,9 @@ def is_dual_action(dev: Any) -> bool:
     return bool(dev is not None and dev.vendor_id == 0x046D and dev.product_id == 0xC216)
 
 
-# ---------------------------------------------------------------------- bindings
-# Bindable actions (input/bindings.js AXIS_ACTIONS, BUTTON_ACTIONS), with the direction asked for when
-# capturing an
-# axis: moving it that way reads +1.
+# ---------------------------------------------------------------------- bindings Bindable actions
+# (input/bindings.js AXIS_ACTIONS, BUTTON_ACTIONS), with the direction asked for when capturing an axis:
+# moving it that way reads +1.
 AXIS_ACTIONS: list[tuple[str, str, str]] = [
     ("pitch", "Pitch", "pull the stick BACK (nose up)"),
     ("roll", "Roll", "push the stick RIGHT"),

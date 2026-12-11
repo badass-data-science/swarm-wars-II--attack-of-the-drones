@@ -87,10 +87,13 @@ class Telemetry:
         """Record one event with the ids and rounded numbers the JavaScript keeps."""
         if not self.enabled:
             return
+        # Every bolt and missile-trail tick would swamp the record; they are left out, as in the JavaScript.
         if type_ in ("missileTrail", "laserFired"):  # too chatty
             return
         w = self.world
         e: dict[str, Any] = {"t": _fx(w.time, 3), "tick": w.tick, "type": type_}
+        # Ships are written by id; numbers are rounded as the JavaScript's toFixed does, so files compare as
+        # text.
         if p:
             if p.get("ship") is not None:
                 e["ship"] = p["ship"].id
@@ -122,12 +125,16 @@ class Telemetry:
     def sample(self) -> None:
         """Take a snapshot on every every_ticks-th tick: swarm order parameters and every living ship."""
         w = self.world
+        # Snapshots only on every every_ticks-th tick, and at most max_snapshots (an hour at 10 Hz) per run.
         if not self.enabled or w.tick % self.every_ticks != 0:
             return
         if len(self.snapshots) >= self.max_snapshots:
             return
 
+        # Collective-motion order parameters of one kind of ship (polarization P, milling M, dispersion R,
+        # nearest-neighbour distance), or None if there are none.
         def op(kind: str) -> dict[str, Any] | None:
+            """Return the rounded order parameters of one kind of living ship (None if there are none)."""
             o = order_parameters([s for s in w.ships if s.alive and s.kind == kind])
             if not o:
                 return None
@@ -150,6 +157,7 @@ class Telemetry:
                 "kind": s.kind,
                 "p": [_r(p.x), _r(p.y), _r(p.z)],
                 "v": [_r(v.x), _r(v.y), _r(v.z)],
+                # Attitude kept to two decimals, enough for plots and much smaller files.
                 "q": [_r(q.x * 100) / 100, _r(q.y * 100) / 100, _r(q.z * 100) / 100, _r(q.w * 100) / 100],
                 "hull": _r(s.hull),
                 "shield": _r(s.shield),
