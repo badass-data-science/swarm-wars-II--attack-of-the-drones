@@ -103,7 +103,10 @@ and `Game.act`, so runs are recorded and replay exactly; recordings go to `.smok
 - **Input:** keyboard as the browser; the Logitech Dual Action by raw index in the browser's layout
   (buttons 1–12 as printed, D-pad = wing orders); other gamepads by Panda3D's names. F2 shows the raw
   controller state. Panda3D only learns an axis's position from its first event, so axes are ignored until
-  they move; `--invert-pitch` flips the stick if pull-back pitches down.
+  they move; `--invert-pitch` flips the stick if pull-back pitches down. Flight sticks and HOTAS get the
+  browser's flight-sim layout: stick twist (or rudder pedals) for yaw, added to the rudder buttons, and the
+  throttle lever as an absolute throttle that takes over only on frames it moves (so the throttle buttons
+  still work while it rests); a centred stick can be bound as a throttle-up/down axis instead.
 - **Sound:** the browser's WebAudio recipes (oscillators, noise, swept biquad filters, exponential
   envelopes) rendered once with NumPy and SciPy (`frontend/sounds.py`, cached in `.smoke/sounds/`) and
   played through OpenAL with per-shot gain, pitch and stereo pan; a looping engine that follows throttle and
@@ -143,10 +146,10 @@ and `Game.act`, so runs are recorded and replay exactly; recordings go to `.smok
   stays unanswered until moved; a typed comment), and a summary at the end. The session is saved after every
   trial and rating to `$XDG_DATA_HOME/swarm-wars-ii/studies/` (the browser's localStorage) and exported to
   ~/Downloads as `starfighter-study-<protocol>-P<id>.json`, the browser's bundle, which `analysis/analyze_study.py`
-  reads. During a trial the pause menu offers only settings and *Abort study (keeps data)*. One difference: a
-  trial in which the pilot is destroyed ends on the tick of the death (the browser lets 2.5 s of wall-clock
-  aftermath run first), so its recording ends at the same tick on every machine; the world stands still under
-  the TLX form, as in the browser. `SWARMWARS_OFFSCREEN=1 scripts/test_py.sh` also runs a whole session
+  reads. During a trial the pause menu offers only settings and *Abort study (keeps data)*. A trial in which
+  the pilot is destroyed is recorded on the tick of the death, as in the browser, so its result is the same on
+  every machine (the browser then plays 2.5 s of aftermath before the form; this front end goes straight to
+  it); the world stands still under the TLX form, as in the browser. `SWARMWARS_OFFSCREEN=1 scripts/test_py.sh` also runs a whole session
   offscreen (needs OpenGL).
 
 ## The game in Python (headless)
@@ -172,8 +175,8 @@ Game().replay(Recording.from_json(json.load(open('starfighter-replay-….json'))
 Recordings, telemetry files and study bundles are the browser's formats, so a replay exported from the
 browser plays in Python and the other way round. `start_study(participant, protocol)` and
 `start_study_trial()` run the study protocols, and `start_game({'scenario': 'school'})` runs Flight School
-(lesson text through `hud_info()`; a front end supplies control names by overriding `action_label`); one difference from the browser: a trial in which the pilot
-dies ends on that tick, where the browser lets the aftermath run 2.5 s of wall-clock time first.
+(lesson text through `hud_info()`; a front end supplies control names by overriding `action_label`). A trial
+in which the pilot dies is recorded on that tick, as in the browser.
 
 ## The Swarm Lab in Python
 

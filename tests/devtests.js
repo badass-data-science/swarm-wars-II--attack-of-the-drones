@@ -704,7 +704,7 @@ function goldenBranch(game) {
  * through the input layer, with wing orders (and policy presses in the switch protocol), operator policy choices
  * and NASA-TLX ratings. Returns each session's bundle and the pilot's input per trial (logInput); Python runs the
  * same sessions live (python/tests/test_game.py) and must produce the same bundle. A trial in which the pilot dies
- * is ended on that tick (endRun), as Python does: the game's wall-clock aftermath is not part of the comparison.
+ * is recorded on that tick (Game.gameOver); the wall-clock aftermath that follows is not part of the result.
  */
 function goldenStudies(game) {
   const SESSIONS = [

@@ -270,6 +270,88 @@ class TestControls(unittest.TestCase):
         self.assertEqual(inp.bindings["buttons"]["fire"], {"button": 1})
         self.assertEqual(len(saves), 4)
 
+    def test_flight_stick_axes(self) -> None:
+        """A generic flight stick: twist yaw, an absolute throttle lever and a throttle-rate axis.
+
+        As the browser's InputManager: the lever sets the throttle only on frames it moved (so the throttle
+        buttons still work while it rests), there is no reading before Panda3D has seen it move, the twist
+        adds to the rudder buttons, and the player's controller follows the lever.
+        """
+        from types import SimpleNamespace
+
+        from panda3d.core import InputDevice
+
+        from swarmwars.entities.player_controller import PlayerController
+        from swarmwars.frontend.controls import DeviceInput, default_bindings, shape_axis, shape_throttle
+
+        stick = SimpleNamespace(
+            name="stick",
+            vendor_id=0x044F,
+            product_id=0xB10A,
+            device_class=InputDevice.DeviceClass.flight_stick,
+            buttons=[SimpleNamespace(handle=f"joystick{i + 1}", pressed=False) for i in range(13)],
+            axes=[
+                SimpleNamespace(value=0.0, axis=SimpleNamespace(name=n))
+                for n in ("x", "y", "yaw", "throttle")
+            ],
+        )
+        d = default_bindings(stick)
+        self.assertEqual((d["axes"]["yaw"] or {})["axis"], 2)
+        self.assertEqual(d["axes"]["throttle"], {"axis": 3, "invert": False, "deadzone": 0.03})
+        self.assertEqual(d["buttons"]["fire"], {"button": 0})
+        self.assertEqual(d["buttons"]["cyclePolicy"], {"button": 12})
+        base = SimpleNamespace(
+            devices=SimpleNamespace(get_devices=lambda: [stick]),
+            accept=lambda *a: None,
+            attach_input_device=lambda d: None,
+            detach_input_device=lambda d: None,
+            mouseWatcherNode=None,
+        )
+        inp = DeviceInput(base)
+        inp.poll()
+        self.assertIsNone(inp.axes["throttle"], "no reading before the lever has moved")
+        stick.axes[3].value = 0.75  # Panda3D: 0..1 → −1..1 is +0.5
+        stick.axes[2].value = 0.6
+        inp.poll()
+        self.assertTrue(inp.throttle_moved)
+        self.assertEqual(inp.axes["throttle"], shape_throttle(0.5))
+        self.assertEqual(inp.axes["yaw"], shape_axis(0.6, deadzone=0.1))
+        pc = PlayerController(inp)
+        pc.boost_cfg = {"drain": 25, "regen": 8}
+        pc.update(None, 1 / 60)
+        self.assertEqual(pc.throttle, shape_throttle(0.5))
+        inp.poll()  # resting lever: the throttle buttons are free to change the throttle
+        self.assertFalse(inp.throttle_moved)
+        self.assertEqual(inp.axes["throttle"], shape_throttle(0.5))
+        stick.buttons[0].pressed = True
+        inp.poll()
+        self.assertTrue(inp.is_down("fire"))
+        inp.set_binding("buttons", "yawLeft", {"button": 12})
+        stick.buttons[12].pressed = True
+        inp.poll()
+        self.assertAlmostEqual(inp.axes["yaw"], shape_axis(0.6, deadzone=0.1) - 1)
+        got: list = []
+        inp.start_capture("axes", "throttleRate", got.append)
+        for _ in range(3):
+            inp.poll()
+        self.assertIsNone(inp.axes["throttle"], "no throttle reading while capturing")
+        stick.axes[1].value = -0.9
+        inp.poll()
+        self.assertEqual(got[-1], {"axis": 1, "invert": True, "deadzone": 0.2, "expo": 0.0})
+        inp.poll()
+        self.assertGreater(inp.axes["throttleRate"], 0.8)
+
+    def test_shape_throttle(self) -> None:
+        """Lever travel −1..1 to throttle 0..1 with 3% deadzones at both ends (axisMath.shapeThrottle)."""
+        from swarmwars.frontend.controls import shape_throttle
+
+        self.assertEqual(
+            (shape_throttle(-1), shape_throttle(-0.95), shape_throttle(0.95), shape_throttle(1)), (0, 0, 1, 1)
+        )
+        self.assertEqual(shape_throttle(0), 0.5)
+        self.assertEqual(shape_throttle(0.5), (0.75 - 0.03) / (1 - 0.06))
+        self.assertEqual(shape_throttle(0.5, invert=True), (0.25 - 0.03) / (1 - 0.06))
+
     def test_shape_axis(self) -> None:
         """Deadzone removed and rescaled, expo blend, inversion, clamping."""
         from swarmwars.frontend.controls import apply_deadzone, shape_axis
