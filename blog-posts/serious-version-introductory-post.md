@@ -114,7 +114,7 @@ These results come from the Swarm Lab, with an AI pilot standing in for the huma
 
 ## Study Mode: Experiments with Human Participants
 
-For human participants, the game includes a research study mode with ready-made within-subjects protocols: autonomy × comms (2 × 2), four levels of automation, and a "revealed drone value" protocol, which infers from an operator's choices how much damage to their own ship they will accept to save one drone. Trial order is counterbalanced with a Williams Latin square. After every trial, the participant completes the NASA-TLX workload questionnaire and a question about the value of a drone. All data, including a replay of every trial, is saved in a single JSON bundle, which a Python script (standard library only) analyses.
+For human participants, the game includes a research study mode with ready-made within-subjects protocols: autonomy × comms (2 × 2), four levels of automation, and a "revealed drone value" protocol, which infers from an operator's choices how much damage to their own ship they will accept to save one drone. Trial order is counterbalanced with a Williams Latin square. After every trial, the participant completes the NASA-TLX workload questionnaire and a question about the value of a drone. All data, including a replay of every trial, is saved in a single JSON bundle, which a Python script (pandas and SciPy) analyses.
 
 ![The NASA-TLX workload screen: sliders for mental, physical and temporal demand, performance, effort and frustration, plus a "Value of a drone" slider and a comments box](images/11-nasa-tlx.png)
 

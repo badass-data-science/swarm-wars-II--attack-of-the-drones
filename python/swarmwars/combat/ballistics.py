@@ -29,9 +29,20 @@ def intercept_time(rel_pos: Vec3, rel_vel: Vec3, speed: float) -> float | None:
     return t if t > 0 else None
 
 
-def lead_point(out: Vec3, shooter_pos: Vec3, shooter_vel: Vec3, target_pos: Vec3, target_vel: Vec3, speed: float,
-               tmp_a: Vec3, tmp_b: Vec3) -> Vec3 | None:
-    """Write the aim point for a projectile that inherits the shooter's velocity into out; return out, or None."""
+def lead_point(
+    out: Vec3,
+    shooter_pos: Vec3,
+    shooter_vel: Vec3,
+    target_pos: Vec3,
+    target_vel: Vec3,
+    speed: float,
+    tmp_a: Vec3,
+    tmp_b: Vec3,
+) -> Vec3 | None:
+    """Write into out the aim point for a projectile that inherits the shooter's velocity.
+
+    Return out, or None if there is no firing solution.
+    """
     rel_pos = tmp_a.copy(target_pos).sub(shooter_pos)
     rel_vel = tmp_b.copy(target_vel).sub(shooter_vel)
     t = intercept_time(rel_pos, rel_vel, speed)

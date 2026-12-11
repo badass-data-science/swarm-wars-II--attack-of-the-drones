@@ -7,10 +7,10 @@ which the Python port leaves to a renderer.
 from __future__ import annotations
 
 import math
-
-import numpy as np
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
+
+import numpy as np
 
 from ..config import CONFIG
 from .events import Events
@@ -31,10 +31,13 @@ class Obstacle:
 
 
 class World:
-    """The simulated world: ships, obstacles, projectiles, the event bus and the seeded random numbers
-    (``rng`` for scenario draws, ``stream(key)`` for per-agent streams). ``step(dt)`` is one simulation tick."""
+    """The simulated world: ships, obstacles, projectiles, the event bus and the seeded random numbers.
+
+    ``rng`` serves scenario draws and ``stream(key)`` per-agent streams. ``step(dt)`` is one simulation tick.
+    """
 
     def __init__(self, seed: int | float = 1) -> None:
+        """Create an empty world whose rng and keyed streams derive from seed."""
         from ..combat.projectiles import ProjectileSystem
 
         self.events = Events()
@@ -44,17 +47,22 @@ class World:
         self.time = 0.0
         self.tick = 0
         self.projectiles = ProjectileSystem(self)
-        self.ship_collisions: bool = CONFIG['collisions']['ships']  # ship–ship contact (locusts excluded)
+        self.ship_collisions: bool = CONFIG["collisions"]["ships"]  # ship–ship contact (locusts excluded)
 
     def stream(self, key: str) -> Rng:
-        """Return an independent keyed RNG stream (common random numbers): each subsystem or agent draws from
-        its own stream, so changing one factor does not perturb the random sequence seen by everything else."""
+        """Return an independent keyed RNG stream (common random numbers).
+
+        Each subsystem or agent draws from its own stream, so changing one factor does not perturb the random
+        sequence seen by everything else.
+        """
+        # The stream's seed hashes the world seed with the key, so it depends on nothing else drawn in the
+        # run.
         return Rng(keyed_seed(self.rng.initial_seed, key))
 
     def add_ship(self, ship: Ship) -> Ship:
         """Add a ship and emit shipSpawned; returns the ship."""
         self.ships.append(ship)
-        self.events.emit('shipSpawned', {'ship': ship})
+        self.events.emit("shipSpawned", {"ship": ship})
         return ship
 
     def remove_ship(self, ship: Ship) -> None:
@@ -71,7 +79,10 @@ class World:
         return [s for s in self.ships if s.alive and s.team != team]
 
     def step(self, dt: float) -> None:
-        """One tick: every ship, then projectiles, then ship–obstacle and (if enabled) ship–ship collisions."""
+        """Advance the world one tick.
+
+        Every ship, then projectiles, then ship–obstacle and (if enabled) ship–ship collisions.
+        """
         self.time += dt
         self.tick += 1
         for s in self.ships:  # live list, as in JavaScript (a ship added during the loop also steps)
@@ -82,20 +93,23 @@ class World:
             self._collide_ships()
 
     def _collide_ships(self) -> None:
-        """Ship–ship contact between spheres. Overlap is removed in proportion to the other ship's mass; the
-        normal relative velocity gets a perfectly inelastic impulse (momentum conserved); each ship takes damage
-        linear in the closing speed above a threshold, the same law as obstacle hits. Locusts are skipped (they
-        detonate by proximity in Flock)."""
+        """Ship–ship contact between spheres.
+
+        Overlap is removed in proportion to the other ship's mass; the normal relative velocity gets a
+        perfectly inelastic impulse (momentum conserved); each ship takes damage linear in the closing speed
+        above a threshold, the same law as obstacle hits. Locusts are skipped (they detonate by proximity in
+        Flock).
+        """
         ships = self.ships
-        c = CONFIG['collisions']
+        c = CONFIG["collisions"]
         n = len(ships)
         for i in range(n):
             a = ships[i]
-            if not a.alive or a.kind == 'locust':
+            if not a.alive or a.kind == "locust":
                 continue
             for j in range(i + 1, n):
                 b = ships[j]
-                if not b.alive or b.kind == 'locust':
+                if not b.alive or b.kind == "locust":
                     continue
                 pa, pb = a.position, b.position
                 dx = pa.x - pb.x
@@ -105,12 +119,14 @@ class World:
                 d2 = dx * dx + dy * dy + dz * dz
                 if d2 >= min_d * min_d:
                     continue
+                # Coincident centres: any normal works; 1e-6 avoids a division by zero.
                 d = math.sqrt(d2) or 1e-6
                 nx = dx / d
                 ny = dy / d
                 nz = dz / d
                 ma = a.flight.p.mass
                 mb = b.flight.p.mass
+                # Each ship moves in proportion to the other's mass: the heavier ship is pushed less.
                 wa = mb / (ma + mb)
                 wb = ma / (ma + mb)
                 pen = min_d - d
@@ -132,16 +148,19 @@ class World:
                 vb.y += vn * ny * wb
                 vb.z += vn * nz * wb
                 speed = -vn
-                dmg = max(0, speed - c['threshold']) * c['damagePerMps']
-                self.events.emit('shipsCollided', {'a': a, 'b': b, 'speed': speed})
+                dmg = max(0, speed - c["threshold"]) * c["damagePerMps"]
+                self.events.emit("shipsCollided", {"a": a, "b": b, "speed": speed})
                 if dmg > 0:
                     a.apply_damage(dmg, b, a.position)
                     if b.alive:
                         b.apply_damage(dmg, a, b.position)
 
     def _collide_obstacles(self) -> None:
-        """Asteroid contact: push the ship out to the surface, bounce it (normal velocity reversed at 0.6
-        restitution, then speed halved) and damage it 0.6 per m/s of impact speed above 15 m/s."""
+        """Resolve asteroid contact: push the ship out, bounce it and damage it.
+
+        The ship is pushed out to the surface; its normal velocity is reversed at 0.6 restitution and then its
+        speed halved; damage is 0.6 per m/s of impact speed above 15 m/s.
+        """
         f = field_of(self.obstacles)
         if f is None or not self.ships:
             return
@@ -151,6 +170,8 @@ class World:
         sy = np.fromiter((x.position.y for x in ships), np.float64, n)
         sz = np.fromiter((x.position.z for x in ships), np.float64, n)
         sr = np.fromiter((x.radius for x in ships), np.float64, n)
+        # Cheap vectorised test of every ship against every asteroid first; only ships in contact take the
+        # exact scalar path.
         touching = contacts(sx, sy, sz, sr, f).any(axis=1)
         for k in np.flatnonzero(touching):  # rare: the exact scalar loop, in ship order, for ships in contact
             s = ships[int(k)]
@@ -185,7 +206,7 @@ class World:
                 v.z -= 1.6 * vn * nz
                 v.multiply_scalar(0.5)
                 dmg = max(0, -vn - 15) * 0.6
-                self.events.emit('shipCollided', {'ship': s, 'obstacle': o, 'speed': -vn})
+                self.events.emit("shipCollided", {"ship": s, "obstacle": o, "speed": -vn})
                 if dmg > 0:
                     s.apply_damage(dmg, None, s.position)
 

@@ -1,10 +1,44 @@
-# Ruff (https://docs.astral.sh/ruff/) for the stdlib analysis scripts and scripts/serve.py.
-# Bug-finding rules only: Pyflakes (F: undefined or unused names, f-string mistakes, …) and
-# syntax/IO errors (E9). Style rules stay off on purpose: the analysis scripts use a compact
-# one-statement-per-line-is-optional style (E701/E702/E731), and reformatting working
-# research code buys nothing. CI runs `ruff check` with the version pinned in .github/workflows/lint.yml.
+# Ruff (https://docs.astral.sh/ruff/): formatter and linter for all Python in the repository (the analysis
+# scripts, the Python port in python/, scripts/*.py). CI runs `ruff format --check` and `ruff check` with the
+# version pinned in .github/workflows/lint.yml.
+#
+# Layout is the Ruff (Black-compatible) standard, at 110 columns: the scientific code carries long equations
+# and the 79-column PEP 8 default would split most of them mid-expression.
 target-version = "py312"
+line-length = 110
 extend-exclude = ["brainstorming", "blog-posts", "vendor", ".smoke"]
 
 [lint]
-select = ["F", "E9"]
+select = [
+    "F",   # Pyflakes: undefined or unused names, f-string mistakes
+    "E",   # pycodestyle errors (PEP 8)
+    "W",   # pycodestyle warnings (PEP 8)
+    "I",   # isort: import grouping and order
+    "N",   # pep8-naming
+    "UP",  # pyupgrade: modern syntax for the target version
+    "B",   # flake8-bugbear: likely bugs and design problems
+    "D",   # pydocstyle: every module, class and function documented; PEP 257 layout (convention below)
+]
+ignore = [
+    # zip() without strict=: many zips pair a sequence with its own tail (zip(x, x[1:])), where unequal
+    # lengths are intended; strict=False everywhere would be noise and strict=True would change behaviour.
+    "B905",
+]
+
+[lint.pydocstyle]
+# PEP 257: a one-line summary in the imperative mood ("Return …"), ending in a period; a blank line before any
+# further description.
+convention = "pep257"
+
+[lint.isort]
+# The analysis scripts import their shared kernels as a top-level module (analysis/ is on sys.path).
+known-first-party = ["swarmwars", "statkit"]
+
+[lint.per-file-ignores]
+# The analysis scripts write the quantities of docs/FINDINGS.md and docs/RESEARCH_NOTES.md in their own
+# notation: J (cost), D (pilot damage), L (drones lost), X (design matrix), N0, … Lower-casing them would make
+# the code harder to check against the equations it implements.
+"analysis/*.py" = ["N802", "N803", "N806"]
+
+[format]
+docstring-code-format = false

@@ -14,7 +14,8 @@ The field is cached per obstacle list (by identity and length): asteroids do not
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING, Any, Sequence
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -29,9 +30,10 @@ F64 = Any
 class Field:
     """An obstacle list as arrays: centre coordinates ox, oy, oz and radii r (float64)."""
 
-    __slots__ = ('obstacles', 'n', 'ox', 'oy', 'oz', 'r')
+    __slots__ = ("obstacles", "n", "ox", "oy", "oz", "r")
 
     def __init__(self, obstacles: Sequence[Obstacle]) -> None:
+        """Copy the obstacles' centres and radii into float64 arrays (kept in list order)."""
         self.obstacles = obstacles
         self.n = len(obstacles)
         self.ox: F64 = np.array([o.position.x for o in obstacles], dtype=np.float64)
@@ -55,8 +57,10 @@ def field_of(obstacles: Sequence[Obstacle]) -> Field | None:
 
 
 def first_sphere_hit(p0: Vec3, p1: Vec3, f: Field | None) -> tuple[int, float] | None:
-    """Return (index, t) of the first obstacle in list order that segment p0→p1 touches (segment_sphere ≥ 0),
-    else None. Elementwise form of mathutil.segment_sphere."""
+    """Return (index, t) of the first obstacle in list order that segment p0→p1 touches, else None.
+
+    "Touches" means segment_sphere ≥ 0; this is the elementwise form of mathutil.segment_sphere.
+    """
     if f is None:
         return None
     x0, y0, z0 = p0.x, p0.y, p0.z
@@ -75,7 +79,7 @@ def first_sphere_hit(p0: Vec3, p1: Vec3, f: Field | None) -> tuple[int, float] |
     else:
         b = 2 * (fx * dx + fy * dy + fz * dz)
         disc = b * b - 4 * a * cc
-        with np.errstate(invalid='ignore'):
+        with np.errstate(invalid="ignore"):
             t = (-b - np.sqrt(disc)) / (2 * a)
         hit = inside | ((disc >= 0) & (t >= 0) & (t <= 1))
     if not hit.any():
@@ -85,8 +89,11 @@ def first_sphere_hit(p0: Vec3, p1: Vec3, f: Field | None) -> tuple[int, float] |
 
 
 def first_sphere_hits(x0: F64, y0: F64, z0: F64, x1: F64, y1: F64, z1: F64, f: Field) -> tuple[Any, Any]:
-    """Batch form of first_sphere_hit for segments given as arrays of start and end coordinates: return
-    (index, t) arrays, index −1 where a segment touches no obstacle."""
+    """Return (index, t) arrays of the first obstacle hit by each of many segments.
+
+    Batch form of first_sphere_hit for segments given as arrays of start and end coordinates; index is −1
+    where a segment touches no obstacle.
+    """
     dx = x1 - x0
     dy = y1 - y0
     dz = z1 - z0
@@ -98,7 +105,7 @@ def first_sphere_hits(x0: F64, y0: F64, z0: F64, x1: F64, y1: F64, z1: F64, f: F
     inside = cc <= 0
     b = 2 * (fx * dx[:, None] + fy * dy[:, None] + fz * dz[:, None])
     disc = b * b - 4 * a * cc
-    with np.errstate(invalid='ignore', divide='ignore'):
+    with np.errstate(invalid="ignore", divide="ignore"):
         t = (-b - np.sqrt(disc)) / (2 * a)
     hit = inside | ((a != 0) & (disc >= 0) & (t >= 0) & (t <= 1))
     first = hit.argmax(axis=1)
@@ -108,10 +115,22 @@ def first_sphere_hits(x0: F64, y0: F64, z0: F64, x1: F64, y1: F64, z1: F64, f: F
     return idx, tt
 
 
-def nearest_ahead(px: float, py: float, pz: float, fx: float, fy: float, fz: float, sr: float, lookahead: float,
-                  f: Field | None) -> int:
-    """Return the index of the obstacle avoid_obstacles steers around (the nearest along the heading among those
-    ahead within lookahead + r and laterally within r + sr + 25), or −1."""
+def nearest_ahead(
+    px: float,
+    py: float,
+    pz: float,
+    fx: float,
+    fy: float,
+    fz: float,
+    sr: float,
+    lookahead: float,
+    f: Field | None,
+) -> int:
+    """Return the index of the obstacle avoid_obstacles steers around, or −1.
+
+    That is the nearest along the heading among the obstacles ahead within lookahead + r and laterally within
+    r + sr + 25.
+    """
     if f is None:
         return -1
     tx = f.ox - px
@@ -127,8 +146,11 @@ def nearest_ahead(px: float, py: float, pz: float, fx: float, fy: float, fz: flo
 
 
 def contacts(sx: F64, sy: F64, sz: F64, sr: F64, f: Field | None) -> Any:
-    """Return a ships × obstacles mask of contact (squared distance < (r + ship radius)²) for ship centres and
-    radii given as arrays, in the asteroid-contact test's arithmetic."""
+    """Return a ships × obstacles boolean mask of contact.
+
+    Contact: squared distance < (r + ship radius)², for ship centres and radii given as arrays, in the
+    asteroid-contact test's arithmetic.
+    """
     assert f is not None
     dx = sx[:, None] - f.ox[None, :]
     dy = sy[:, None] - f.oy[None, :]

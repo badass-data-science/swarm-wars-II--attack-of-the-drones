@@ -15,8 +15,20 @@ from swarmwars.flight.pilot import Pilot
 
 def params(**kw: float) -> object:
     """Return the flight params used by the JavaScript unit tests."""
-    spec = dict(mass=10000, inertia=[50000, 50000, 50000], max_speed=100, boost_multiplier=2, accel=40, retro=30,
-                lateral=60, pitch_rate=1.5, yaw_rate=1, roll_rate=3, ang_accel=[10, 10, 10], g_limit=9)
+    spec = dict(
+        mass=10000,
+        inertia=[50000, 50000, 50000],
+        max_speed=100,
+        boost_multiplier=2,
+        accel=40,
+        retro=30,
+        lateral=60,
+        pitch_rate=1.5,
+        yaw_rate=1,
+        roll_rate=3,
+        ang_accel=[10, 10, 10],
+        g_limit=9,
+    )
     spec.update(kw)
     return make_flight_params(**spec)  # type: ignore[arg-type]
 
@@ -41,9 +53,9 @@ class TestJsNum(unittest.TestCase):
     def test_rounding(self) -> None:
         """Math.round rounds halves up; toFixed rounds the exact double, halves away from zero."""
         self.assertEqual([js_round(x) for x in (0.5, 1.5, 2.5, -0.5, -2.5, -2.6)], [1, 2, 3, -0.0, -2, -3])
-        self.assertEqual(to_fixed(1.005, 2), '1.00')  # 1.005 is 1.00499999999999989… as a double
-        self.assertEqual(to_fixed(0.125, 2), '0.13')
-        self.assertEqual(to_fixed(-0.0, 1), '0.0')
+        self.assertEqual(to_fixed(1.005, 2), "1.00")  # 1.005 is 1.00499999999999989… as a double
+        self.assertEqual(to_fixed(0.125, 2), "0.13")
+        self.assertEqual(to_fixed(-0.0, 1), "0.0")
 
 
 class TestMath(unittest.TestCase):
@@ -80,7 +92,7 @@ class TestRng(unittest.TestCase):
         self.assertAlmostEqual(Rng(1).unit_vector(Vec3()).length(), 1, places=9)
 
     def test_int_bounds(self) -> None:
-        """randint covers both ends and nothing outside."""
+        """Rng.randint covers both ends and nothing outside."""
         r = Rng(5)
         seen = {r.randint(-2, 2) for _ in range(500)}
         self.assertEqual(seen, {-2, -1, 0, 1, 2})
@@ -93,12 +105,12 @@ class TestEvents(unittest.TestCase):
         """Typed handlers get the payload, '*' handlers get (type, payload); unsubscribe stops delivery."""
         ev = Events()
         got: list[object] = []
-        off = ev.on('boltHit', got.append)
-        ev.on('*', lambda t, p: got.append((t, p)))
-        ev.emit('boltHit', 1)
+        off = ev.on("boltHit", got.append)
+        ev.on("*", lambda t, p: got.append((t, p)))
+        ev.emit("boltHit", 1)
         off()
-        ev.emit('boltHit', 2)
-        self.assertEqual(got, [1, ('boltHit', 1), ('boltHit', 2)])
+        ev.emit("boltHit", 2)
+        self.assertEqual(got, [1, ("boltHit", 1), ("boltHit", 2)])
 
 
 class TestFlight(unittest.TestCase):
@@ -114,20 +126,35 @@ class TestFlight(unittest.TestCase):
 
     def test_g_limiter(self) -> None:
         """The G limiter caps total acceleration."""
-        p = make_flight_params(mass=1000, inertia=[1, 1, 1], max_speed=1000, boost_multiplier=1, accel=200, retro=200,
-                               lateral=200, pitch_rate=1, yaw_rate=1, roll_rate=1, ang_accel=[1, 1, 1], g_limit=5)
+        p = make_flight_params(
+            mass=1000,
+            inertia=[1, 1, 1],
+            max_speed=1000,
+            boost_multiplier=1,
+            accel=200,
+            retro=200,
+            lateral=200,
+            pitch_rate=1,
+            yaw_rate=1,
+            roll_rate=1,
+            ang_accel=[1, 1, 1],
+            g_limit=5,
+        )
         fm = FlightModel(p)
         fm.velocity.set(300, 0, 0)
         fm.step(Body(), Controls(throttle=1), 1 / 60)
         self.assertLessEqual(fm.g_load, 5.0001)
 
     def test_pilot_gloc(self) -> None:
-        """Strain builds above tolerance to G-LOC in (excess/τ)⁻¹ s, the pilot recovers, forward G is tolerated."""
-        pl = Pilot({'tolerance': 6, 'onsetTau': 6, 'glocDuration': 4})
+        """Strain builds above tolerance to G-LOC in (excess/τ)⁻¹ s, and the pilot recovers.
+
+        Forward G is tolerated.
+        """
+        pl = Pilot({"tolerance": 6, "onsetTau": 6, "glocDuration": 4})
         f = Vec3(0, 8 * 9.81 * 1000, 0)  # 8 g positive
         gloc, t = False, 0.0
         while not gloc and t < 10:
-            gloc = pl.step(f, 1000, 1 / 60) == 'gloc'
+            gloc = pl.step(f, 1000, 1 / 60) == "gloc"
             t += 1 / 60
         self.assertTrue(gloc)
         self.assertAlmostEqual(t, 3, delta=0.05)  # excess 2 g, tau 6 -> 3 s
@@ -143,5 +170,5 @@ class TestFlight(unittest.TestCase):
         self.assertEqual(pl.strain, 0)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

@@ -1,7 +1,7 @@
 # Continuous integration: the same checks a contributor runs before committing (AGENTS.md).
-# No build step and no dependencies to install: the game is static ES modules with Three.js
-# vendored, the test harness is headless Chrome, and the analysis scripts are stdlib Python. The
-# Python port (python/) needs python/requirements.txt (gmpy2 for correctly rounded math, NumPy, pandas, SciPy).
+# No build step: the game is static ES modules with Three.js vendored and the test harness is headless
+# Chrome. The Python port (python/) and the analysis scripts (analysis/) need python/requirements.txt
+# (gmpy2 for correctly rounded math, NumPy, pandas, SciPy); scripts/test_py.sh also tests analysis/statkit.py.
 name: CI
 
 on:
@@ -37,7 +37,7 @@ jobs:
         run: python -m pip install -r python/requirements.txt
       - name: Python port tests (python/)
         run: scripts/test_py.sh
-      - name: Analysis scripts compile (stdlib only)
+      - name: Analysis scripts compile
         run: python -m py_compile analysis/*.py
 
   check:

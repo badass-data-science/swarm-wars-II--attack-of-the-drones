@@ -1,4 +1,7 @@
-"""Unit tests for the combat layer and the rest of the flight tests (Python versions of tests in tests/tests.js)."""
+"""Unit tests for the combat layer and the rest of the flight tests.
+
+Python versions of tests in tests/tests.js.
+"""
 
 from __future__ import annotations
 
@@ -22,7 +25,8 @@ def mini_world(seed: int = 3) -> tuple[World, Any]:
     w = World(seed)
 
     def mk(team: str, kind: str, x: float) -> Ship:
-        sh = Ship(world=w, team=team, kind=kind, name=kind, stats=CONFIG['drone'])
+        """Add a ship of the given team and kind (drone stats) at (x, 0, 0)."""
+        sh = Ship(world=w, team=team, kind=kind, name=kind, stats=CONFIG["drone"])
         sh.object.position.set(x, 0, 0)
         w.add_ship(sh)
         return sh
@@ -61,18 +65,18 @@ class TestCollisions(unittest.TestCase):
     def test_ship_ship(self) -> None:
         """Ship–ship collision: inelastic, momentum conserved, speed-dependent damage, overlap removed."""
         w, mk = mini_world()
-        a, b = mk('blue', 'leader', 0), mk('blue', 'drone', 5)  # overlapping (radii 3.5 + 3.5)
+        a, b = mk("blue", "leader", 0), mk("blue", "drone", 5)  # overlapping (radii 3.5 + 3.5)
         a.velocity.set(50, 0, 0)
         b.velocity.set(-50, 0, 0)
         m = a.flight.p.mass
         p0 = a.velocity.x * m + b.velocity.x * m
         hits: list[dict[str, Any]] = []
-        w.events.on('shipsCollided', hits.append)
+        w.events.on("shipsCollided", hits.append)
         h0 = a.hull + a.shield
         w._collide_ships()
         self.assertAlmostEqual(a.velocity.x * m + b.velocity.x * m, p0, places=6)
         self.assertGreaterEqual(b.velocity.x - a.velocity.x, -1e-9)
-        self.assertAlmostEqual(hits[0]['speed'], 100, places=9)
+        self.assertAlmostEqual(hits[0]["speed"], 100, places=9)
         self.assertGreaterEqual(h0 - max(0, a.hull) - a.shield, min(h0, 51) - 1e-6)  # (100 − 15)·0.6 = 51
         self.assertGreaterEqual(a.position.distance_to(b.position), 7 - 1e-9)
 
@@ -131,10 +135,10 @@ class TestFlightMore(unittest.TestCase):
 
     def test_config(self) -> None:
         """Config sanity."""
-        self.assertEqual(CONFIG['player']['flight'].g_limit, 9)
-        self.assertLess(CONFIG['difficulty']['trainee']['enemyDamage'], 1)
+        self.assertEqual(CONFIG["player"]["flight"].g_limit, 9)
+        self.assertLess(CONFIG["difficulty"]["trainee"]["enemyDamage"], 1)
         self.assertEqual(clamp(5, 0, 1), 1)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

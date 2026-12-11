@@ -13,10 +13,14 @@ if TYPE_CHECKING:
 
 
 class Targeting:
-    """The player's target and missile lock. Lock progress builds while the target stays within lockCone of the
-    nose and inside lockRange (full after lockTime s) and drains 1.5× faster when it leaves."""
+    """The player's target and missile lock.
+
+    Lock progress builds while the target stays within lockCone of the nose and inside lockRange (full after
+    lockTime s) and drains 1.5× faster when it leaves.
+    """
 
     def __init__(self, cfg: dict[str, Any]) -> None:
+        """Create targeting from the missile config (lock time, cone, range); no target."""
         self.cfg = cfg
         self.target: Ship | None = None
         self.lock = 0.0  # 0..1 progress
@@ -27,7 +31,10 @@ class Targeting:
         return sorted(world.hostiles_of(ship.team), key=lambda s: s.distance_to(ship))
 
     def nearest_to_crosshair(self, world: World, ship: Ship) -> None:
-        """Target the hostile closest to the nose (angle, with a small distance tie-break: 20 km counts as 1 rad)."""
+        """Target the hostile closest to the nose.
+
+        Closeness is the angle off the nose, with a small distance tie-break: 20 km counts as 1 rad.
+        """
         best = None
         best_score = math.inf
         for s in world.hostiles_of(ship.team):
@@ -54,7 +61,10 @@ class Targeting:
             self.locked = False
 
     def step(self, world: World, ship: Ship, dt: float) -> Ship | None:
-        """Update lock progress (and re-target if the target died); return the target once locked, else None."""
+        """Update the lock progress; return the target once locked, else None.
+
+        Re-targets if the target died.
+        """
         if self.target is not None and not self.target.alive:
             self.set_target(None)
             # Auto-select the next hostile closest to the nose.
@@ -63,14 +73,17 @@ class Targeting:
         t = self.target
         was_locked = self.locked
         if t is not None:
-            in_cone = angle_to(ship, t.position) < self.cfg['lockCone'] and ship.distance_to(t) < self.cfg['lockRange']
+            in_cone = (
+                angle_to(ship, t.position) < self.cfg["lockCone"]
+                and ship.distance_to(t) < self.cfg["lockRange"]
+            )
             if in_cone:
-                self.lock = min(1, self.lock + dt / self.cfg['lockTime'])
+                self.lock = min(1, self.lock + dt / self.cfg["lockTime"])
             else:
                 self.lock = max(0, self.lock - dt * 1.5)
         else:
             self.lock = 0.0
         self.locked = self.lock >= 1
         if self.locked and not was_locked:
-            world.events.emit('missileLocked', {'ship': ship, 'target': t})
+            world.events.emit("missileLocked", {"ship": ship, "target": t})
         return t if self.locked else None

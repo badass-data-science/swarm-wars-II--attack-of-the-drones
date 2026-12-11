@@ -1,5 +1,8 @@
-"""Dogfighting brain for AI-controlled fighters (port of src/ai/FighterAI.js). Reused by the swarm drones:
-target selection is overridable (``select_target``) and everything else uses the shared steering helpers."""
+"""Dogfighting brain for AI-controlled fighters (port of src/ai/FighterAI.js).
+
+Reused by the swarm drones: target selection is overridable (``select_target``) and everything else uses the
+shared steering helpers.
+"""
 
 from __future__ import annotations
 
@@ -23,17 +26,20 @@ _fwd = Vec3()
 
 
 def limit_g(ship: Ship, c: Controls) -> None:
-    """G-aware stick limiting for AI pilots of crewed ships. Centripetal acceleration a ≈ ω·v, so the commanded
-    pitch rate is capped at ω_max = a_budget / v. The budget sits below the pilot's tolerance and shrinks as
-    strain accumulates; negative G gets its own, smaller budget. Hard turns also pull the throttle back toward
-    corner speed (tighter turn radius r = v²/a at the same G)."""
+    """G-aware stick limiting for AI pilots of crewed ships.
+
+    Centripetal acceleration a ≈ ω·v, so the commanded pitch rate is capped at ω_max = a_budget / v. The
+    budget sits below the pilot's tolerance and shrinks as strain accumulates; negative G gets its own,
+    smaller budget. Hard turns also pull the throttle back toward corner speed (tighter turn radius r = v²/a
+    at the same G).
+    """
     pl = ship.pilot
     assert pl is not None
     f = ship.flight.p
     v = max(25, ship.flight.speed)
     g0 = 9.81
-    pos_budget = max(1.5, pl.p['tolerance'] - 0.6 - pl.strain * 4) * g0
-    neg_budget = max(0.8, pl.p['negTolerance'] - 0.5 - pl.redout * 2) * g0
+    pos_budget = max(1.5, pl.p["tolerance"] - 0.6 - pl.strain * 4) * g0
+    neg_budget = max(0.8, pl.p["negTolerance"] - 0.5 - pl.redout * 2) * g0
     k_up = min(1, pos_budget / v / f.pitch_rate)
     k_down = min(1, neg_budget / v / f.pitch_rate)
     c.pitch = min(c.pitch, k_up) if c.pitch > 0 else max(c.pitch, -k_down)
@@ -47,24 +53,34 @@ def limit_g(ship: Ship, c: Controls) -> None:
 class Jink:
     """Evasive stick inputs and the time until the next change."""
 
-    __slots__ = ('pitch', 'roll', 'timer')
+    __slots__ = ("pitch", "roll", "timer")
 
     def __init__(self) -> None:
+        """Start level: no stick input, a new jink due at once."""
         self.pitch = 0.0
         self.roll = 0.0
         self.timer = 0.0
 
 
 class FighterAI:
-    """State machine (attack, breakoff, evade). skill 0..1 sets aim error, fire discipline and evasion;
-    rng_key names this pilot's random stream (world.stream), else the world's rng is shared."""
+    """Dogfight state machine of an AI pilot: attack, breakoff and evade.
+
+    skill 0..1 sets aim error, fire discipline and evasion. rng_key names this pilot's random stream
+    (world.stream); without one the world's rng is shared.
+    """
 
     def __init__(self, *, world: World, skill: float = 0.5, rng_key: str | None = None) -> None:
+        """Create a pilot in the attack state.
+
+        world: the world it flies in. skill 0..1: higher means smaller aim error, tighter fire discipline and
+        sharper evasion. rng_key: name of this pilot's own random stream (world.stream); None shares
+        world.rng.
+        """
         self.world = world
         self.rng = world.stream(rng_key) if rng_key else world.rng
         self.skill = skill
         self.controls = Controls()
-        self.state = 'attack'
+        self.state = "attack"
         self.state_time = 0.0
         self.target: Ship | None = None
         self.retarget = 0.0
@@ -93,8 +109,8 @@ class FighterAI:
 
     def on_damaged(self, ship: Ship, source: Ship | None = None) -> None:
         """When hit, sometimes start evading (more often for lower skill)."""
-        if self.state != 'evade' and self.rng.next() < 0.35 + 0.3 * (1 - self.skill):
-            self.set_state('evade')
+        if self.state != "evade" and self.rng.next() < 0.35 + 0.3 * (1 - self.skill):
+            self.set_state("evade")
 
     def update(self, ship: Ship, dt: float) -> Controls:
         """Return this tick's controls from the current state and its transitions."""
@@ -104,6 +120,7 @@ class FighterAI:
         c.boost = False
         self.state_time += dt
         self.retarget -= dt
+        # Re-pick the target every 2–4 s (or when it dies), so raiders switch to closer threats.
         if self.target is None or not self.target.alive or self.retarget <= 0:
             self.target = self.select_target(ship)
             self.retarget = 2 + self.rng.next() * 2
@@ -116,8 +133,14 @@ class FighterAI:
 
         dist = ship.distance_to(t)
 
-        if self.state == 'attack':
-            bolt_speed = ship.weapons[0].cfg['speed'] if ship.weapons and getattr(ship.weapons[0], 'cfg', None) else 650
+        if self.state == "attack":
+            # Aim at the intercept point for this ship's bolts (650 m/s if it has no laser config), else at
+            # the target itself.
+            bolt_speed = (
+                ship.weapons[0].cfg["speed"]
+                if ship.weapons and getattr(ship.weapons[0], "cfg", None)
+                else 650
+            )
             lead = lead_point(_aim, ship.position, ship.velocity, t.position, t.velocity, bolt_speed, _a, _b)
             if lead is None:
                 lead = _aim.copy(t.position)
@@ -128,20 +151,26 @@ class FighterAI:
                 self.aim_error_timer = 0.6 + self.rng.next()
             lead.add(self.aim_error)
             ang = steer_toward(ship, lead, c)
+            # Close fast from afar, slow down when near so as not to overshoot; afterburner beyond 1600 m.
             c.throttle = 1 if dist > 900 else (0.55 if dist < 300 else 0.8)
             c.boost = dist > 1600
+            # Fire discipline: shoot only when the nose is within fire_cone (rad) of the aim point and within
+            # gun range.
             fire_cone = 0.05 + (1 - self.skill) * 0.04
             c.fire_primary = ang < fire_cone and dist < 950
+            # Break off before a collision, or after 9–13 s of attack, to set up a new pass.
             if dist < 140 or self.state_time > 9 + self.rng.next() * 4:
                 self._plan_break(ship)
-                self.set_state('breakoff')
-        elif self.state == 'breakoff':
+                self.set_state("breakoff")
+        elif self.state == "breakoff":
             steer_toward(ship, self.break_point, c)
             c.throttle = 1
             c.boost = True
+            # The 0.02 s jitter keeps the rng draw order of the JavaScript (it draws here every tick).
             if self.state_time > 2.5 + self.rng.next() * 0.02:
-                self.set_state('attack')
-        elif self.state == 'evade':
+                self.set_state("attack")
+        elif self.state == "evade":
+            # Evade: random pitch and roll jinks held for 0.35–0.75 s, full throttle and afterburner.
             self.jink.timer -= dt
             if self.jink.timer <= 0:
                 self.jink.pitch = self.rng.range(0.4, 1) * self.rng.sign()
@@ -153,12 +182,14 @@ class FighterAI:
             c.throttle = 1
             c.boost = True
             if self.state_time > 1.4 + self.rng.next() * 0.1:
-                self.set_state('attack')
+                self.set_state("attack")
 
+        # Crewed ships keep their pilot below G-LOC (the G limiter scales the stick back).
         if ship.pilot is not None:
             limit_g(ship, c)
 
         # Obstacle avoidance overrides steering.
+        # Look-ahead distance grows with speed: 1.6 s of travel plus 40 m.
         look = ship.flight.speed * 1.6 + 40
         if avoid_obstacles(ship, self.world.obstacles, look, _avoid) is not None:
             steer_toward(ship, _avoid, c, 3)
@@ -169,5 +200,6 @@ class FighterAI:
         """Pick a random break-turn direction perpendicular to the nose."""
         ship.forward(_fwd)
         self.rng.unit_vector(_a)
+        # Remove the forward component of a random unit vector: a direction perpendicular to the nose.
         _a.add_scaled_vector(_fwd, -_a.dot(_fwd)).normalize()
         self.break_point.copy(ship.position).add_scaled_vector(_fwd, 500).add_scaled_vector(_a, 600)

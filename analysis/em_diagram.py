@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Energy-maneuverability (EM) envelopes of the four ship classes, from src/config.js (stdlib only).
 
-  python3 analysis/em_diagram.py
+Usage: python3 analysis/em_diagram.py
 
 Boyd and Christie's EM theory compares fighters by their specific excess power and turn performance over
 the speed range. In this testbed there is no aerodynamics (no drag, no lift), so:
@@ -20,69 +20,135 @@ This is the "Act" capability of each loop in the OODA analysis (FINDINGS §31).
 import math
 import os
 import re
+from dataclasses import dataclass
 
 G = 9.81
+"""Standard gravity (m/s²), the unit of the G limit and the pilot's tolerance."""
 HERE = os.path.dirname(os.path.abspath(__file__))
-CLASSES = ('player', 'enemy', 'drone', 'locust')
-NAMES = {'player': 'crewed fighter', 'enemy': 'raider', 'drone': 'wing drone', 'locust': 'locust'}
+CLASSES = ("player", "enemy", "drone", "locust")
+"""The ship classes in the order of their makeFlightParams blocks in src/config.js."""
+NAMES = {"player": "crewed fighter", "enemy": "raider", "drone": "wing drone", "locust": "locust"}
 
 
-def read_text(path):
-    """The text of the file at path (the file is closed afterwards)."""
+def read_text(path: str) -> str:
+    """Return the text of the file at path (local, not labdata's, so this script needs only the stdlib)."""
     with open(path) as fh:
         return fh.read()
 
 
-def flight_params():
-    """{class: {spec: number}} parsed from the makeFlightParams({...}) blocks of src/config.js, in file order."""
-    src = read_text(os.path.join(HERE, '..', 'src', 'config.js'))
-    blocks = re.findall(r'makeFlightParams\(\{(.*?)\}\)', src, re.S)
-    out = {}
+def flight_params() -> dict[str, dict[str, float]]:
+    """Return {class: {spec: number}} parsed from the makeFlightParams({...}) blocks of src/config.js.
+
+    The blocks are matched to CLASSES in file order. The vector specs inertia and angAccel are dropped (only
+    scalar specs are kept). The crewed fighter also gets pilotTolerance (g), from CONFIG.pilot.tolerance,
+    if config.js has it.
+    """
+    src = read_text(os.path.join(HERE, "..", "src", "config.js"))
+    blocks = re.findall(r"makeFlightParams\(\{(.*?)\}\)", src, re.S)
+    out: dict[str, dict[str, float]] = {}
     for name, body in zip(CLASSES, blocks):
-        body = re.sub(r'inertia: \[[^\]]*\]|angAccel: \[[^\]]*\]', '', body)
-        out[name] = {k: float(v) for k, v in re.findall(r'(\w+):\s*([\d.]+)', body)}
-    tol = re.search(r'pilot: \{ tolerance: ([\d.]+)', src)
-    out['player']['pilotTolerance'] = float(tol.group(1)) if tol else None
+        body = re.sub(r"inertia: \[[^\]]*\]|angAccel: \[[^\]]*\]", "", body)
+        out[name] = {k: float(v) for k, v in re.findall(r"(\w+):\s*([\d.]+)", body)}
+    tol = re.search(r"pilot: \{ tolerance: ([\d.]+)", src)
+    if tol:
+        out["player"]["pilotTolerance"] = float(tol.group(1))
     return out
 
 
-def envelope(p):
-    """Derived EM quantities for one class (dict)."""
-    a_turn = min(p['lateral'], p['gLimit'] * G)
-    if p.get('pilotTolerance'):
-        a_turn = min(a_turn, p['pilotTolerance'] * G)
-    v_max, v_boost = p['maxSpeed'], p['maxSpeed'] * p['boostMultiplier']
-    omega = lambda v: min(p['pitchRate'], a_turn / v)
-    return {
-        'accel': p['accel'], 'v_max': v_max, 'v_boost': v_boost, 't_top': v_max / p['accel'],
-        'a_turn': a_turn, 'g_turn': a_turn / G, 'corner': a_turn / p['pitchRate'],
-        'omega_max': omega(v_max), 'radius_max': v_max / omega(v_max), 'reverse_max': math.pi / omega(v_max),
-        'omega_boost': omega(v_boost), 'radius_boost': v_boost / omega(v_boost),
-        'ps_max': p['accel'] * v_max, 'omega': omega,
-    }
+@dataclass(frozen=True)
+class Envelope:
+    """The derived EM quantities of one ship class (SI units: m/s, m/s², rad/s, m, s)."""
+
+    accel: float
+    """Main-engine acceleration (m/s²)."""
+    v_max: float
+    """Top speed (m/s)."""
+    v_boost: float
+    """Top speed while boosting (m/s)."""
+    a_turn: float
+    """Largest sustained centripetal acceleration (m/s²): the least of lateral thrust, G limit and pilot."""
+    pitch_rate: float
+    """Attitude-rate limit (rad/s)."""
+
+    def omega(self, v: float) -> float:
+        """Return the sustained turn rate (rad/s) at speed v (m/s): min(pitchRate, a_turn / v)."""
+        return min(self.pitch_rate, self.a_turn / v)
+
+    @property
+    def t_top(self) -> float:
+        """Time from rest to top speed (s)."""
+        return self.v_max / self.accel
+
+    @property
+    def g_turn(self) -> float:
+        """The sustained turn acceleration in g."""
+        return self.a_turn / G
+
+    @property
+    def corner(self) -> float:
+        """Corner speed V* = a_turn / pitchRate (m/s), where the two turn limits meet."""
+        return self.a_turn / self.pitch_rate
+
+    @property
+    def omega_max(self) -> float:
+        """Sustained turn rate at top speed (rad/s)."""
+        return self.omega(self.v_max)
+
+    @property
+    def radius_max(self) -> float:
+        """Turn radius at top speed (m)."""
+        return self.v_max / self.omega(self.v_max)
+
+    @property
+    def reverse_max(self) -> float:
+        """Time for a 180° turn at top speed (s)."""
+        return math.pi / self.omega(self.v_max)
+
+    @property
+    def ps_max(self) -> float:
+        """Specific excess power at top speed, P_s = a · V (W/kg)."""
+        return self.accel * self.v_max
 
 
-def main():
+def envelope(p: dict[str, float]) -> Envelope:
+    """Return the EM envelope of one class from its flight specs."""
+    a_turn = min(p["lateral"], p["gLimit"] * G)
+    if p.get("pilotTolerance"):
+        a_turn = min(a_turn, p["pilotTolerance"] * G)
+    return Envelope(
+        accel=p["accel"],
+        v_max=p["maxSpeed"],
+        v_boost=p["maxSpeed"] * p["boostMultiplier"],
+        a_turn=a_turn,
+        pitch_rate=p["pitchRate"],
+    )
+
+
+def main() -> None:
     """Print the EM table, ω(V) samples and the pairwise turn-rate ratios that matter for the swarm fight."""
     P = flight_params()
     E = {k: envelope(P[k]) for k in CLASSES}
     print("EM envelopes (no drag, no lift: thrust-limited acceleration, RCS/G/pilot-limited sustained turns)")
-    print(f"   {'class':<15} {'accel':>7} {'top speed':>10} {'to top':>7} {'turn accel':>11} {'corner':>8} {'ω at top':>10} {'radius':>8} {'180° turn':>10} {'P_s at top':>11}")
+    print(
+        f"   {'class':<15} {'accel':>7} {'top speed':>10} {'to top':>7} {'turn accel':>11} {'corner':>8}"
+        f" {'ω at top':>10} {'radius':>8} {'180° turn':>10} {'P_s at top':>11}"
+    )
     for k in CLASSES:
         e = E[k]
         print(
-            f"   {NAMES[k]:<15} {e['accel']:>5.0f} m/s² {e['v_max']:>5.0f} m/s {e['t_top']:>5.1f} s {e['a_turn']:>5.0f} ({e['g_turn']:.1f} g)"
-            f" {e['corner']:>5.0f} m/s {math.degrees(e['omega_max']):>6.1f} °/s {e['radius_max']:>5.0f} m {e['reverse_max']:>7.1f} s {e['ps_max'] / 1000:>7.1f} kW/kg"
+            f"   {NAMES[k]:<15} {e.accel:>5.0f} m/s² {e.v_max:>5.0f} m/s {e.t_top:>5.1f} s"
+            f" {e.a_turn:>5.0f} ({e.g_turn:.1f} g) {e.corner:>5.0f} m/s {math.degrees(e.omega_max):>6.1f} °/s"
+            f" {e.radius_max:>5.0f} m {e.reverse_max:>7.1f} s {e.ps_max / 1000:>7.1f} kW/kg"
         )
     print("\n   Sustained turn rate ω(V) in °/s:")
     speeds = (25, 50, 75, 100, 125, 150, 175)
-    print(f"   {'class':<15}" + ''.join(f"{v:>7} m/s" for v in speeds))
+    print(f"   {'class':<15}" + "".join(f"{v:>7} m/s" for v in speeds))
     for k in CLASSES:
-        print(f"   {NAMES[k]:<15}" + ''.join(f"{math.degrees(E[k]['omega'](v)):>11.1f}" for v in speeds))
+        print(f"   {NAMES[k]:<15}" + "".join(f"{math.degrees(E[k].omega(v)):>11.1f}" for v in speeds))
     print("\n   Turn-rate ratio at each class's own top speed (> 1: the first out-turns the second):")
-    for a, b in (('drone', 'locust'), ('player', 'locust'), ('drone', 'enemy'), ('player', 'enemy')):
-        print(f"   {NAMES[a]} / {NAMES[b]}: {E[a]['omega_max'] / E[b]['omega_max']:.2f}")
+    for a, b in (("drone", "locust"), ("player", "locust"), ("drone", "enemy"), ("player", "enemy")):
+        print(f"   {NAMES[a]} / {NAMES[b]}: {E[a].omega_max / E[b].omega_max:.2f}")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

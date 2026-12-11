@@ -16,10 +16,11 @@ SI units, reproducibility and telemetry over arcade hacks.
   Never pipe it through `tail` (that masks failures).
 - **CI** (`.github/workflows/ci.yml`) runs the unit tests, then `scripts/check.sh`,
   on every push to `main` and every pull request. Keep it green.
-- **Lint** (`.github/workflows/lint.yml`): `uvx ruff@0.8.4 check .` and
-  `uvx mypy@1.13.0` must pass for any Python change (Ruff: bug rules only,
-  `ruff.toml`; don't turn on style rules). Give new Python modules type hints
-  so mypy checks them (`mypy.ini`).
+- **Lint** (`.github/workflows/lint.yml`): `uvx ruff@0.8.4 format --check .`,
+  `uvx ruff@0.8.4 check .` and `uvx mypy@1.13.0` must pass for any Python change.
+  Ruff (`ruff.toml`): Black-compatible layout at 110 columns, PEP 8 (pycodestyle,
+  naming), import order, pyupgrade, bugbear and pydocstyle (PEP 257). mypy
+  (`mypy.ini`): every function fully annotated (`disallow_untyped_defs`).
 - **JavaScript lint** (same workflow): Biome (`npx @biomejs/biome@1.9.4 lint .`,
   bug rules only, `biome.jsonc`) and `scripts/typecheck.sh` (tsc --checkJs;
   fails on type errors not in `tests/tsc-baseline.txt`). The baseline is empty
@@ -112,10 +113,20 @@ ui/Menus             DOM menus and the controls/calibration screen
   and make it optional.
 
 ## Readability conventions
+- **Python** (everywhere): a PEP 257 docstring on every module, class and function: a one-line summary in
+  the imperative mood ("Return …", "Print …"), then what an auditor needs: units, allowed values, which file
+  or published method a result comes from. `__init__` docstrings name what the arguments mean. Comments
+  explain *why* (a JavaScript quirk kept for bit-identity, a published method kept for reproducibility).
 - **Analysis scripts** (`analysis/`): every function has a docstring saying what it returns or prints;
-  one statement per line. Layout as produced by
-  `uvx ruff@0.8.4 format --isolated --line-length 110 --config "format.quote-style='preserve'" analysis/`
-  (a one-off tool, not enforced in CI).
+  one statement per line. Shared loading and paired-comparison helpers live in `analysis/labdata.py`
+  (`read_json`, `load_by_sweep`, `J`, `fmt_ci`, `compare`, …); use them rather than local copies.
+  Long reports are split into one function per section.
+- **Analysis numerics** use the scientific stack (NumPy, SciPy, pandas; run with `scripts/analyze.sh NAME …`
+  or a `python3` that has `python/requirements.txt`). Means, SDs, intervals, sign tests and fits come from
+  `analysis/statkit.py`, not the `statistics` module or hand-written sums; vectorize grids, permutations and
+  bootstraps with arrays. Keep each script's published method (its critical values, its seeded
+  `random.Random` draws, in the same order): the reports in docs/FINDINGS.md and docs/RESEARCH_NOTES.md must
+  still reproduce. `statkit.mean` is exactly rounded, so a printed mean does not depend on summation order.
 - **JavaScript:** a doc comment on each exported function, class and non-trivial method; keep lines
   under about 160 characters except data tables, shader source and prose strings.
 - **Simulation files** (`SIM_FILES` in `src/research/version.js`): the fingerprint hashes their source
@@ -162,7 +173,7 @@ ui/Menus             DOM menus and the controls/calibration screen
 ## Research docs
 `docs/RESEARCH_NOTES.md` is the white-paper source of truth for models and results.
 When you change a model or parameter, update its equations and table there.
-`analysis/analyze_study.py` consumes study bundles (stdlib only).
+`analysis/analyze_study.py` consumes study bundles (pandas, SciPy).
 
 ## Automation levels
 `Squad.autonomy` ∈ manual | consent | veto | adaptive. The adaptive policy is

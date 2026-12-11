@@ -88,7 +88,9 @@ class FlightModel:
 
     p: FlightParams
     velocity: Vec3 = field(default_factory=Vec3)  # world frame, m/s
-    angular_velocity: Vec3 = field(default_factory=Vec3)  # body frame, rad/s (x pitch-up, y yaw-left, z roll-left)
+    angular_velocity: Vec3 = field(
+        default_factory=Vec3
+    )  # body frame, rad/s (x pitch-up, y yaw-left, z roll-left)
     force: Vec3 = field(default_factory=Vec3)  # last applied force, body frame (N)
     torque: Vec3 = field(default_factory=Vec3)  # last applied torque, body frame (N·m)
     acceleration: Vec3 = field(default_factory=Vec3)  # last linear acceleration, world frame (m/s²)
@@ -118,14 +120,20 @@ class FlightModel:
         w = self.angular_velocity
 
         # ---------- Attitude: rate controller + Euler's equations ----------
+        # Commanded body rates (rad/s). Rotation about +X pitches the nose up; positive yaw (nose right) and
+        # positive roll (right wing down) are negative rotations about +Y and +Z.
         cmd_x = controls.pitch * p.pitch_rate
         cmd_y = -controls.yaw * p.yaw_rate
         cmd_z = -controls.roll * p.roll_rate
+        # Rate P-control: torque = I·K·(ω_cmd − ω) about each axis, saturated at the reaction-control limit
+        # max_torque.
         tx = _clamp_abs(inertia[0] * p.rate_gain * (cmd_x - w.x), p.max_torque[0])
         ty = _clamp_abs(inertia[1] * p.rate_gain * (cmd_y - w.y), p.max_torque[1])
         tz = _clamp_abs(inertia[2] * p.rate_gain * (cmd_z - w.z), p.max_torque[2])
         self.torque.set(tx, ty, tz)
-        self.saturated.torque = abs(tx) >= p.max_torque[0] or abs(ty) >= p.max_torque[1] or abs(tz) >= p.max_torque[2]
+        self.saturated.torque = (
+            abs(tx) >= p.max_torque[0] or abs(ty) >= p.max_torque[1] or abs(tz) >= p.max_torque[2]
+        )
         if p.gyroscopic:
             # ω × Iω (nonlinear coupling, optional)
             iwx, iwy, iwz = inertia[0] * w.x, inertia[1] * w.y, inertia[2] * w.z
@@ -134,6 +142,7 @@ class FlightModel:
             gz = w.x * iwy - w.y * iwx
         else:
             gx = gy = gz = 0.0
+        # Euler's equations I·dω/dt = τ − ω × Iω (diagonal inertia), explicit Euler step.
         w.x += ((tx - gx) / inertia[0]) * dt
         w.y += ((ty - gy) / inertia[1]) * dt
         w.z += ((tz - gz) / inertia[2]) * dt
@@ -153,7 +162,8 @@ class FlightModel:
         self.boosting = bool(controls.boost)
         mult = p.boost_multiplier if self.boosting else 1
         q = obj.quaternion
-        vb = self._vb.copy(self.velocity).apply_quaternion(self._q_inv.copy(q).invert())  # body-frame velocity
+        # Body-frame velocity: rotate the world velocity by the inverse attitude.
+        vb = self._vb.copy(self.velocity).apply_quaternion(self._q_inv.copy(q).invert())
         f = self._f
 
         if self.assist:
@@ -179,6 +189,7 @@ class FlightModel:
 
         # Newton's 2nd law in the world frame.
         self.acceleration.copy(f).apply_quaternion(q).divide_scalar(p.mass)
+        # Semi-implicit Euler: velocity first, then position with the new velocity.
         self.velocity.add_scaled_vector(self.acceleration, dt)
         # Safety cap (game-design limit, not physics): keeps assist-off sane.
         cap = p.max_speed * p.boost_multiplier * 1.25
@@ -205,7 +216,10 @@ def make_flight_params(
     g_limit: float = 9,
     gyroscopic: bool = False,
 ) -> FlightParams:
-    """Return physical flight params from intuitive targets (accel/retro/lateral in m/s², angular in rad/s²)."""
+    """Return physical flight params from intuitive targets.
+
+    Linear accelerations (accel, retro, lateral) in m/s², angular ones in rad/s².
+    """
     return FlightParams(
         mass=mass,
         inertia=inertia,

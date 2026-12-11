@@ -17,9 +17,13 @@ REPLAY_VERSION = 1
 
 
 class Recording:
-    """A replay: header, per-tick controls [pitch, yaw, roll, throttle, boost, fire, missile], actions {tick, type}."""
+    """A replay: header, per-tick controls and actions.
+
+    Controls per tick: [pitch, yaw, roll, throttle, boost, fire, missile]. Actions: {tick, type}.
+    """
 
     def __init__(self, header: dict[str, Any]) -> None:
+        """Create an empty recording with header (seed, settings, simulation version, …)."""
         self.version = REPLAY_VERSION
         self.header = header
         self.controls: list[list[float]] = []
@@ -30,29 +34,44 @@ class Recording:
     @staticmethod
     def from_json(o: dict[str, Any]) -> Recording:
         """Return a recording from its JSON object (the JavaScript file format)."""
-        r = Recording(o['header'])
-        r.version = o.get('version', REPLAY_VERSION)
-        r.controls = o.get('controls', [])
-        r.actions = o.get('actions', [])
-        r.end_tick = o.get('endTick')
-        r.end_hash = o.get('endHash')
+        r = Recording(o["header"])
+        r.version = o.get("version", REPLAY_VERSION)
+        r.controls = o.get("controls", [])
+        r.actions = o.get("actions", [])
+        r.end_tick = o.get("endTick")
+        r.end_hash = o.get("endHash")
         return r
 
     def to_json(self) -> dict[str, Any]:
         """Return the recording as the JavaScript file format (JSON.stringify(recording))."""
-        return {'version': self.version, 'header': self.header, 'controls': self.controls, 'actions': self.actions,
-                'endTick': self.end_tick, 'endHash': self.end_hash}
+        return {
+            "version": self.version,
+            "header": self.header,
+            "controls": self.controls,
+            "actions": self.actions,
+            "endTick": self.end_tick,
+            "endHash": self.end_hash,
+        }
 
 
 def controls_row(c: Controls) -> list[float]:
     """Return a controls struct as a recording row."""
-    return [c.pitch, c.yaw, c.roll, c.throttle, 1 if c.boost else 0, 1 if c.fire_primary else 0, 1 if c.fire_secondary else 0]
+    return [
+        c.pitch,
+        c.yaw,
+        c.roll,
+        c.throttle,
+        1 if c.boost else 0,
+        1 if c.fire_primary else 0,
+        1 if c.fire_secondary else 0,
+    ]
 
 
 class ReplayController:
     """Plays recorded controls back, one row per tick (neutral once they run out)."""
 
     def __init__(self, controls: list[list[float]]) -> None:
+        """Create a controller that plays controls back from the first tick."""
         self.controls = controls
         self.i = 0
         self.c = Controls()
@@ -62,6 +81,8 @@ class ReplayController:
 
     def update(self, ship: Any = None, dt: float = 0.0) -> Controls:
         """Return the next recorded controls."""
+        # Past the end of the recording the stick is centred and the triggers released; the throttle stays
+        # where it was.
         r = self.controls[self.i] if self.i < len(self.controls) else None
         self.i += 1
         c = self.c
@@ -79,6 +100,7 @@ class RecordingController:
     """Wraps the live PlayerController and records what it outputs each tick."""
 
     def __init__(self, inner: Any, rec: Recording) -> None:
+        """Wrap inner, appending what it outputs each tick to rec."""
         self.inner = inner
         self.rec = rec
 
@@ -89,6 +111,7 @@ class RecordingController:
 
     @throttle.setter
     def throttle(self, v: float) -> None:
+        """Set the live controller's throttle."""
         self.inner.throttle = v
 
     @property
@@ -110,24 +133,37 @@ class RecordingController:
 
 def state_hash(world: Any) -> str:
     """Return the FNV-1a hash (8 hex digits) of the state that matters for determinism."""
-    s = f'{world.tick}|{world.rng.state}|'
+    # Tick, the world rng's state, then per ship: kind, alive, position and attitude w (6 decimals) and hull
+    # (4 decimals). Rounding with toFixed makes the hash the same in both languages.
+    s = f"{world.tick}|{world.rng.state}|"
     for sh in world.ships:
         p, q = sh.position, sh.quaternion
-        s += (f'{sh.kind}:{1 if sh.alive else 0}:{to_fixed(p.x, 6)},{to_fixed(p.y, 6)},{to_fixed(p.z, 6)},'
-              f'{to_fixed(q.w, 6)},{to_fixed(sh.hull, 4)};')
-    return format(fnv1a(s), '08x')
+        s += (
+            f"{sh.kind}:{1 if sh.alive else 0}:{to_fixed(p.x, 6)},{to_fixed(p.y, 6)},{to_fixed(p.z, 6)},"
+            f"{to_fixed(q.w, 6)},{to_fixed(sh.hull, 4)};"
+        )
+    return format(fnv1a(s), "08x")
 
 
-def control_activity(controls: list[list[float]], hz: int = 60, thresh: float = 0.1) -> dict[str, float] | None:
-    """Return manual-control workload from recorded inputs: RMS deflection and reversals per minute per axis,
-    and the fraction of ticks with any stick deflection > 0.05 (None for fewer than 2 ticks)."""
+def control_activity(
+    controls: list[list[float]], hz: int = 60, thresh: float = 0.1
+) -> dict[str, float] | None:
+    """Return manual-control workload from recorded inputs (None for fewer than 2 ticks).
+
+    RMS deflection and reversals per minute per axis, and the fraction of ticks with any stick deflection >
+    0.05.
+    """
     n = len(controls)
     if n < 2:
         return None
-    out: dict[str, float] = {'minutes': float(to_fixed(n / hz / 60, 3))}
+    out: dict[str, float] = {"minutes": float(to_fixed(n / hz / 60, 3))}
+    # "Active": any stick axis deflected more than 0.05 on that tick.
     active = sum(1 for c in controls if abs(c[0]) > 0.05 or abs(c[1]) > 0.05 or abs(c[2]) > 0.05)
-    out['activity'] = float(to_fixed(active / n, 3))
-    for name, k in (('pitch', 0), ('yaw', 1), ('roll', 2)):
+    out["activity"] = float(to_fixed(active / n, 3))
+    for name, k in (("pitch", 0), ("yaw", 1), ("roll", 2)):
+        # Count reversals with hysteresis: track the current extreme `ext` in direction d (+1 rising, −1
+        # falling, 0 not yet moving); a move of more than thresh back from the extreme is one reversal and
+        # starts the opposite direction. Small jitter below thresh is not counted.
         sq = 0.0
         rev = 0
         d = 0
@@ -150,6 +186,7 @@ def control_activity(controls: list[list[float]], hz: int = 60, thresh: float = 
                     ext = v
                 elif v - ext > thresh:
                     rev, d, ext = rev + 1, 1, v
-        out[f'{name}Rms'] = float(to_fixed(math.sqrt(sq / n), 3))
-        out[f'{name}RevPerMin'] = float(to_fixed(rev / (n / hz / 60), 2))
+        # Rates per minute of recorded time (n ticks at hz).
+        out[f"{name}Rms"] = float(to_fixed(math.sqrt(sq / n), 3))
+        out[f"{name}RevPerMin"] = float(to_fixed(rev / (n / hz / 60), 2))
     return out
