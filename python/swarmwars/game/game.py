@@ -1,0 +1,524 @@
+"""The game's simulation core (port of the simulation side of src/game/Game.js), without a window.
+
+What it keeps from the browser's Game: runs and their recordings, the combat scenario (Waves), the player's
+ship and wing, discrete pilot actions (`act`, recorded and replayed), the fixed 60 Hz `sim_step`, scoring,
+run results, replays with state-hash verification and counterfactual re-simulation, telemetry, and study
+sessions. What it leaves out is presentation: renderer, cockpit, HUD, audio, voice and menus. A front end
+subscribes to `world.events` (and `on_message` for the HUD lines the browser shows) and calls `sim_step`.
+
+    g = Game()
+    g.start_game({'scenario': 'combat', 'overrides': {'seed': 7, 'wing': 8, 'autonomy': 'adaptive'}})
+    while g.mode == 'playing': g.input.axes['pitch'] = 0.3; g.sim_step(1 / 60)
+    rec = g.recording                                  # replay it: g.replay(rec) is True when deterministic
+"""
+
+from __future__ import annotations
+
+from typing import Any, Callable
+
+from ..combat.weapons import LaserCannons, MissileRack
+from ..config import CONFIG
+from ..core.jsnum import to_fixed, u32
+from ..core.vec import Vec3
+from ..core.world import World
+from ..entities.player_controller import Input, PlayerController, ScriptedInput
+from ..entities.ship import Ship
+from ..entities.targeting import Targeting
+from ..research.replay import Recording, RecordingController, ReplayController, control_activity, state_hash
+from ..research.study import SCREEN_POLICIES, Study
+from ..research.telemetry import Telemetry, iso_now
+from ..research.version import sim_version
+from ..swarm.flock import Flock
+from ..swarm.squad import Squad
+from ..world.environment import shared_obstacles
+from .factory import create_drone, create_locust, create_raider
+from .flight_school import FlightSchool
+from .waves import Waves
+
+NATO = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel', 'India', 'Juliet', 'Kilo', 'Lima']
+SIM_ACTIONS = ('toggleMap', 'targetNearest', 'targetNext', 'toggleAssist', 'skipLesson', 'cyclePolicy',
+               'squadAttack', 'squadDefend', 'squadFormUp', 'squadRecall')
+_origin = Vec3()
+
+
+def _fx(x: float, d: int) -> float:
+    """Return +x.toFixed(d)."""
+    return float(to_fixed(x, d))
+
+
+class Game:
+    """Runs, recordings, replays and the fixed-step simulation of the game (combat and Flight School). `mode` is 'menu', 'playing',
+    'dead' (the player was destroyed or the time ran out), 'replay' or 'studyBreak'."""
+
+    def __init__(self, seed: int | None = None, inp: Input | None = None, difficulty: str = 'normal',
+                 settings: dict[str, Any] | None = None) -> None:
+        self.settings: dict[str, Any] = {'wing': 0, 'autonomy': 'manual', 'comms': 'ideal', **(settings or {})}
+        self.base_seed = u32(seed if seed is not None else 1)
+        self.run_index = 0
+        self._seed_cursor = self.base_seed  # seed of the next fresh mission; replays, fly-again and study trials don't advance it
+        self.world = World(self.base_seed)
+        self.world.obstacles = shared_obstacles()
+        self.input: Input = inp if inp is not None else ScriptedInput()
+        self.telemetry = Telemetry(self.world)
+        self.difficulty_id = difficulty
+        self.scenario: Any = None
+        self.last_start: dict[str, Any] = {'scenario': 'combat'}
+        self.mode = 'menu'
+        self.player: Any = None
+        self.player_controller: Any = None
+        self.targeting: Targeting | None = None
+        self.squad: Any = None
+        self.study: Study | None = None
+        self.run: dict[str, Any] = {}
+        self.recording: Recording | None = None
+        self.replay_rec: Recording | None = None
+        self.last_recording: Recording | None = None
+        self.replay_verified: bool | None = None
+        self._verified = False
+        self._run_ended = False
+        self._end_hash_pending = False
+        self.stats: dict[str, Any] = {'score': 0, 'kills': 0, 'shots': 0, 'hits': 0}
+        self.views = {'map': False}
+        # HUD lines (text, colour): the browser shows them; a front end may set this.
+        self.on_message: Callable[[str, str], None] = lambda text, colour: None
+        self._wire_events()
+
+    # ------------------------------------------------------------------ settings
+    @property
+    def difficulty(self) -> dict[str, Any]:
+        """The chosen difficulty preset (CONFIG difficulty)."""
+        return CONFIG['difficulty'][self.difficulty_id]
+
+    @property
+    def waves(self) -> Any:
+        """The combat scenario, or an object with wave 0 outside combat."""
+        return self.scenario if self.scenario is not None and self.scenario.kind == 'combat' else _NoWaves
+
+    @property
+    def next_seed(self) -> int:
+        """Seed of the next mission started fresh."""
+        return self._seed_cursor
+
+    def set_next_seed(self, n: int) -> None:
+        """Choose the seed of the next mission; later missions continue from it (n + 1, n + 2, …)."""
+        self._seed_cursor = u32(n)
+
+    # Names of bound controls for lesson texts (input/labels.js in the browser); a front end overrides these.
+    def action_label(self, action: str, long: bool = True) -> str | None:
+        """Return the name of the control bound to an action on the connected device, or None."""
+        return None
+
+    def axis_label(self, axis: str) -> str | None:
+        """Return the name of the stick axis bound to an axis action, or None."""
+        return None
+
+    def pad_style(self, gp: Any) -> str | None:
+        """Return the connected gamepad's style ('dualAction', 'xbox', …), or None."""
+        return None
+
+    # ------------------------------------------------------------------ runs
+    def start_game(self, opts: dict[str, Any] | None = None) -> None:
+        """Start a run: opts {scenario 'combat', wing, overrides (seed, difficulty, autonomy, comms, timeLimit,
+        firstWave, swarm, endAfterWave, screenPolicy, policySwitch, policyOrder, …), replay (a Recording)}."""
+        opts = self.last_start if opts is None else opts
+        replay: Recording | None = opts.get('replay')
+        if replay is None:
+            self.last_start = opts
+        w = self.world
+        if self.scenario is not None:
+            self.scenario.dispose()
+        w.clear_ships()
+        self.run_index += 1
+        overrides = opts.get('overrides') or {}
+        if replay is not None:
+            run = dict(replay.header)
+        else:
+            school0 = opts.get('scenario') == 'school'
+            run = {
+                'seed': overrides['seed'] if 'seed' in overrides else self._seed_cursor,
+                'scenario': opts.get('scenario') or 'combat', 'difficulty': self.difficulty_id,
+                'wing': opts['wing'] if 'wing' in opts else (0 if school0 else self.settings['wing']),
+                'autonomy': self.settings['autonomy'], 'comms': self.settings['comms'], 'createdAt': iso_now(),
+                **overrides, 'simVersion': sim_version()['id'],
+            }
+            if 'seed' not in overrides:
+                self._seed_cursor = u32(self._seed_cursor + 1)
+        self._run_ended = False
+        self._end_hash_pending = False
+        self.run = run
+        w.rng.seed(run['seed'])
+        w.time = 0
+        w.tick = 0
+        self.telemetry.reset({'run': self.run_index, 'baseSeed': self.base_seed, **run,
+                              **({'replayOf': replay.header.get('createdAt')} if replay is not None else {}),
+                              'pageSimVersion': sim_version()['id']})
+        self.stats = {'score': 0, 'kills': 0, 'shots': 0, 'hits': 0}
+        school = run.get('scenario') == 'school'
+        diff = CONFIG['difficulty']['trainee'] if school else CONFIG['difficulty'].get(run.get('difficulty')) or self.difficulty
+        self.telemetry.meta['scenario'] = run['scenario']
+        self.telemetry.meta['difficulty'] = 'school' if school else run.get('difficulty')
+
+        self.replay_rec = replay
+        self.recording = None if replay is not None else Recording(run)
+        pc: Any
+        if replay is not None:
+            pc = ReplayController(replay.controls)
+        else:
+            live = PlayerController(self.input)
+            live.boost_cfg = CONFIG['player']['boost']
+            assert self.recording is not None
+            pc = RecordingController(live, self.recording)
+        player = Ship(world=w, team='blue', kind='player', name='You', stats=CONFIG['player'], controller=pc,
+                      pilot={**CONFIG['pilot'], 'tolerance': CONFIG['pilot']['tolerance'] if school else diff['pilotTolerance']})
+        player.shield_regen *= diff['playerShieldRegen']
+        player.object.position.set(0, 0, 800)
+        player.lasers = LaserCannons(CONFIG['player']['lasers'])  # type: ignore[attr-defined]
+        player.missiles = MissileRack(CONFIG['player']['missiles'])  # type: ignore[attr-defined]
+        player.weapons.extend([player.lasers, player.missiles])  # type: ignore[attr-defined]
+        player.velocity.set(0, 0, -50)
+        w.add_ship(player)
+        self.player = player
+        self.player_controller = pc
+        self.targeting = Targeting(CONFIG['player']['missiles'])
+        self.mode = 'replay' if replay is not None else 'playing'
+        self._verified = False
+        self.replay_verified = None
+        self.views['map'] = False
+        self.scenario = FlightSchool(self) if school else Waves(self, diff)
+        self.scenario.start()
+        self.squad = None
+        if run.get('wing', 0) > 0:
+            self.deploy_wing(run['wing'])
+
+    def fly_again(self) -> None:
+        """Fly the current (or last) run's scenario again: same seed and settings, flown fresh."""
+        r = self.run
+        if not r:
+            return
+        keep = ['seed', 'difficulty', 'wing', 'autonomy', 'comms', 'timeLimit', 'firstWave', 'swarm', 'endAfterWave',
+                'screenPolicy', 'policySwitch', 'policyOrder']
+        self.start_game({'scenario': r.get('scenario') or 'combat', 'overrides': {k: r[k] for k in keep if k in r}})
+
+    def deploy_wing(self, n: int) -> int:
+        """Deploy (or top up to) n drones in formation around the player; return how many were made."""
+        w = self.world
+        p = self.player
+        if self.squad is None:
+            sq = Squad(w, p, comms=self.run.get('comms', 'ideal'))
+            sq.size = n  # type: ignore[attr-defined]
+            sq.autonomy = self.run.get('autonomy', 'manual')
+            # Operator-chosen screen policy (revealed value-of-drones protocol): split screen via the 'value' rule.
+            if self.run.get('screenPolicy'):
+                sq.screen_split = True
+                sq.screen_split_rule = 'value'
+                sq.screen_policy = self.run['screenPolicy']
+            self.squad = sq
+        sq = self.squad
+        made = 0
+        while len(sq.alive) < n:
+            idx = len(sq.drones) + 1
+            d = create_drone(w, name=f'Drone {idx}')
+            sq.drones = [x for x in sq.drones if x.alive]
+            sq.add(d)
+            sq.slot_for(d, d.object.position)
+            d.object.quaternion.copy(p.quaternion)
+            d.velocity.copy(p.velocity)
+            w.add_ship(d)
+            made += 1
+        return made
+
+    def spawn_enemy(self, position: Vec3, skill: float, wave: int, index: int) -> Ship:
+        """Create a raider (difficulty-scaled) aimed at the player and add it to the world."""
+        d = getattr(self.scenario, 'difficulty', None) or self.difficulty
+        ship = create_raider(self.world, position=position, look_at=self.player.position, skill=skill, wave=wave,
+                             index=index, d=d, name=f'Raider {NATO[(wave - 1) % len(NATO)]}-{index + 1}')
+        self.world.add_ship(ship)
+        return ship
+
+    def spawn_locust(self, flock: Flock, position: Vec3, index: int) -> Ship:
+        """Create a locust in flock and add it to the world."""
+        ship = create_locust(self.world, flock, position=position, look_at=self.player.position, index=index)
+        self.world.add_ship(ship)
+        return ship
+
+    def on_wave_started(self, wave: int, n: int, locusts: int = 0) -> None:
+        """Announce a new wave."""
+        self.on_message(f'WAVE {wave}', '#ff5040')
+        if locusts:
+            self.on_message(f'SWARM WARNING: {locusts} kamikaze locusts', '#ff5040')
+
+    def on_wave_cleared(self, wave: int) -> None:
+        """A wave was cleared: score bonus, missiles rearmed, +30 hull, wing resupplied."""
+        p = self.player
+        self.stats['score'] += 250 * wave
+        p.missiles.rearm()
+        p.hull = min(p.max_hull, p.hull + 30)
+        if self.squad is not None:
+            self.deploy_wing(self.squad.size)
+        self.on_message('WAVE CLEARED', '#7dffc4')
+
+    # ------------------------------------------------------------------ pilot actions
+    def act(self, type_: str) -> None:
+        """A discrete pilot action: executed and recorded (live), or replayed."""
+        p = self.player
+        w = self.world
+        if self.recording is not None and self.mode == 'playing':
+            self.recording.actions.append({'tick': w.tick, 'type': type_})
+        assert self.targeting is not None
+        if type_ == 'toggleMap':
+            self.views['map'] = not self.views['map']
+        elif type_ == 'targetNearest':
+            self.targeting.nearest_to_crosshair(w, p)
+        elif type_ == 'targetNext':
+            self.targeting.cycle(w, p)
+        elif type_ == 'toggleAssist':
+            p.flight.assist = not p.flight.assist
+        elif type_ == 'skipLesson':
+            skip = getattr(self.scenario, 'skip', None)
+            if skip is not None:
+                skip()
+        elif type_ == 'cyclePolicy':
+            self._cycle_policy()
+        elif type_.startswith('squad'):
+            self.on_squad_command(type_)
+
+    def _cycle_policy(self) -> None:
+        """Next screen policy, in the study's display order (only in runs that allow mid-fight switching)."""
+        sq = self.squad
+        r = self.run
+        if sq is None or not r or not r.get('policySwitch') or not sq.screen_policy:
+            return
+        order = r.get('policyOrder') or [p['id'] for p in SCREEN_POLICIES]
+        i = order.index(sq.screen_policy) if sq.screen_policy in order else -1
+        sq.set_screen_policy(order[(i + 1) % len(order)])
+
+    def on_squad_command(self, cmd: str) -> None:
+        """Squad orders from the pilot."""
+        if self.squad is None or not self.squad.alive:
+            self.on_message('NO DRONE WING DEPLOYED', 'rgba(125,255,196,0.6)')
+            return
+        assert self.targeting is not None
+        ack = self.squad.command(cmd, self.targeting.target)
+        self.on_message(f'WING: {ack}', '#7dffc4')
+
+    # ------------------------------------------------------------------ events
+    def _wire_events(self) -> None:
+        """Scoring and the end of a run from world events (the browser also drives effects, audio and HUD here)."""
+        ev = self.world.events
+
+        def laser_fired(p: dict[str, Any]) -> None:
+            if p['ship'] is self.player:
+                self.stats['shots'] += 1
+
+        def bolt_hit(p: dict[str, Any]) -> None:
+            if p['bolt'].owner is self.player:
+                self.stats['hits'] += 1
+
+        def ship_destroyed(p: dict[str, Any]) -> None:
+            ship, source = p['ship'], p.get('source')
+            if ship is self.player:
+                self.on_message('FIGHTER DESTROYED', '#ff5040')
+                self.game_over()
+            elif ship.kind == 'drone':
+                pass
+            elif source is self.player or (source is not None and source.team == 'blue'):
+                self.stats['kills'] += 1
+                if source is not self.player:
+                    self.stats['droneKills'] = self.stats.get('droneKills', 0) + 1
+                self.stats['score'] += (25 if ship.kind == 'locust' else 100) * max(1, self.waves.wave)
+
+        ev.on('laserFired', laser_fired)
+        ev.on('boltHit', bolt_hit)
+        ev.on('shipDestroyed', ship_destroyed)
+
+    # ------------------------------------------------------------------ simulation
+    def sim_step(self, h: float) -> None:
+        """One fixed simulation step (the only place the simulation advances): world, targeting and lock, scenario,
+        wing, removal of destroyed ships, telemetry, the run's time limit, and the end-of-run hash."""
+        w = self.world
+        w.step(h)
+        p = self.player
+        if p is not None and p.alive:
+            tg = self.targeting
+            assert tg is not None
+            d = getattr(self.scenario, 'difficulty', None)
+            if d and d.get('autoTarget') and tg.target is None and w.tick % 30 == 0:
+                tg.nearest_to_crosshair(w, p)
+            locked = tg.step(w, p, h)
+            p.missiles.lock_target = locked
+            if self.scenario is not None:
+                self.scenario.step(h)
+            if self.squad is not None:
+                self.squad.pilot_target = tg.target
+                self.squad.step(h)
+        # Remove destroyed non-player ships.
+        for s in list(w.ships):
+            if not s.alive and s is not p:
+                w.remove_ship(s)
+        self.telemetry.sample()
+        tl = self.run.get('timeLimit') if self.run else None
+        if tl and w.time >= tl and self.mode == 'playing':
+            self.end_run('time')
+        self._finish_end()
+
+    def _mark_end(self) -> None:
+        """Mark the recording's end at the current tick; the hash is taken at the end of this tick's sim_step."""
+        if self.recording is not None and self.recording.end_tick is None:
+            self.recording.end_tick = self.world.tick
+            self._end_hash_pending = True
+
+    def _finish_end(self) -> None:
+        """After the tick in which a run ended, store the end-state hash for replay verification."""
+        if self._end_hash_pending and self.recording is not None:
+            self.recording.end_hash = state_hash(self.world)
+        self._end_hash_pending = False
+
+    def game_over(self) -> None:
+        """The player was destroyed: end the run (replays keep going to their recorded end)."""
+        self._mark_end()
+        if self.replay_rec is not None:
+            return
+        self.mode = 'dead'
+        # The browser ends a study trial 2.5 s of wall-clock time later (the world keeps running for the
+        # aftermath, at frame-rate steps); headless, the trial ends on the tick of the pilot's death.
+        if self.study is not None and not self._run_ended:
+            self.end_run('destroyed')
+
+    def end_run(self, reason: str) -> None:
+        """End the current run (time limit, destruction, or the wave cleared in a study trial)."""
+        if self._run_ended or self.replay_rec is not None:
+            return
+        self._run_ended = True
+        self._mark_end()
+        if self.study is not None:
+            self.study.record_trial(self.run_result(reason), self.recording)
+            self.mode = 'studyBreak'
+        elif reason == 'time':
+            self.mode = 'dead'
+
+    def run_result(self, reason: str) -> dict[str, Any]:
+        """Summary metrics for a finished run (as the browser's runResult)."""
+        p = self.player
+        st = self.stats
+        w = self.world
+        sq = self.squad
+        mins = max(1 / 60, w.time / 60)
+        ev = self.telemetry.events
+        pid = p.id if p is not None else None
+        dmg = 0.0
+        for e in ev:
+            if e['type'] == 'shipDamaged' and e.get('ship') == pid:
+                dmg = dmg + (e.get('amount') or 0)
+        glocs = sum(1 for e in ev if e['type'] == 'pilotGLOC' and e.get('ship') == pid)
+        contacts = 0
+        if sq is not None:
+            ids = {d.id for d in sq.drones}
+            for e in ev:
+                if e['type'] == 'shipsCollided' and (e.get('a') == pid or e.get('b') == pid):
+                    other = e.get('b') if e.get('a') == pid else e.get('a')
+                    if other in ids:
+                        contacts += 1
+        proposals = None
+        if sq is not None:
+            ps = sq.proposal_stats
+            lat = ps.latencies
+            total = 0.0
+            for x in lat:
+                total = total + x
+            proposals = {'proposed': ps.proposed, 'accepted': ps.accepted, 'vetoed': ps.vetoed,
+                         'autoExecuted': ps.autoExecuted, 'expired': ps.expired, 'latencies': list(lat),
+                         'meanLatency': _fx(total / len(lat), 2) if lat else None}
+        return {
+            'reason': reason, 'survived': bool(p is not None and p.alive), 'time': _fx(w.time, 2), 'score': st['score'],
+            'kills': st['kills'], 'droneKills': st.get('droneKills', 0),
+            'accuracy': _fx(st['hits'] / st['shots'], 3) if st['shots'] else 0,
+            'hullEnd': _fx(max(0, p.hull), 1) if p is not None else 0,
+            'damageTaken': _fx(dmg, 1), 'glocs': glocs,
+            'wingNearMisses': sq.near_misses if sq is not None else 0, 'wingContacts': contacts,
+            'commands': sq.command_count if sq is not None else 0,
+            'commandsPerMin': _fx(sq.command_count / mins, 2) if sq is not None else 0,
+            'autoDecisions': sq.auto_decisions if sq is not None else 0,
+            'dronesLost': sum(1 for d in sq.drones if not d.alive) if sq is not None else 0,
+            'proposals': proposals, 'orderTime': dict(sq.order_time) if sq is not None else None,
+            'wave': self.waves.wave, 'screenPolicy': self.run.get('screenPolicy') or None,
+            'policySwitches': list(sq.policy_log) if sq is not None else [],
+            'control': control_activity(self.recording.controls) if self.recording is not None else None,
+        }
+
+    # ------------------------------------------------------------------ replays
+    def replay(self, rec: Recording, until: int | None = None) -> bool | None:
+        """Play a recording back to its end (or tick `until`): replayed actions at their ticks, the state hash
+        checked at the recorded end. Return True if it matches, False if not, None without a stored hash."""
+        self.start_game({'replay': rec})
+        w = self.world
+        end = rec.end_tick if rec.end_tick is not None else len(rec.controls)
+        stop = end if until is None else until
+        while w.tick < stop:
+            for a in rec.actions:
+                if a['tick'] == w.tick:
+                    self.act(a['type'])
+            self.sim_step(1 / CONFIG['simHz'])
+        if w.tick == end and not self._verified:
+            self._verify_replay()
+        return self.replay_verified
+
+    def _verify_replay(self) -> None:
+        """At a replay's recorded end, compare the world's state hash with the recording's."""
+        self._verified = True
+        rec = self.replay_rec
+        if rec is None or not rec.end_hash:
+            return
+        self.replay_verified = state_hash(self.world) == rec.end_hash
+
+    def counterfactual_replay(self, recording: Recording | dict[str, Any], drop_squad: bool = False,
+                              hold: float | None = None) -> dict[str, Any]:
+        """Re-simulate a recorded run open-loop (the pilot's controls cannot react to the changed situation):
+        drop_squad removes every wing order; hold (s) gives every replayed order that override hold. Runs to
+        the recorded end tick (or until the pilot is destroyed); returns the run's metrics over that window,
+        with `verified` (state hash) when nothing was changed."""
+        rec = Recording.from_json(recording if isinstance(recording, dict) else recording.to_json())
+        study = self.study
+        self.study = None
+        self.start_game({'replay': rec})
+        if hold is not None and self.squad is not None:
+            self.squad.override_hold = hold
+            self.squad.hold_now = hold
+        w = self.world
+        h = 1 / CONFIG['simHz']
+        end = rec.end_tick if rec.end_tick is not None else len(rec.controls)
+        while w.tick < end and self.player is not None and self.player.alive:
+            for a in rec.actions:
+                if a['tick'] == w.tick and not (drop_squad and a['type'].startswith('squad')):
+                    self.act(a['type'])
+            self.sim_step(h)
+        out: dict[str, Any] = {**self.run_result('counterfactual'), 'endTick': w.tick, 'dropSquad': drop_squad, 'hold': hold}
+        if not drop_squad and hold is None:
+            out['verified'] = state_hash(w) == rec.end_hash if rec.end_hash else None
+        self.replay_rec = None
+        self.mode = 'menu'
+        self.study = study
+        return out
+
+    # ------------------------------------------------------------------ study sessions
+    def start_study(self, participant: str | int, protocol: dict[str, Any] | None = None) -> Study:
+        """Begin a study session for a participant (research/study.py)."""
+        self.study = Study(self, participant, protocol) if protocol is not None else Study(self, participant)
+        return self.study
+
+    def start_study_trial(self) -> None:
+        """Start the study's current trial."""
+        assert self.study is not None
+        self.start_game({'scenario': 'combat', 'overrides': self.study.run_overrides()})
+
+    def bounds_status(self, ship: Ship | None = None) -> dict[str, Any]:
+        """Is the ship (default: the player) outside the scenario's play area?"""
+        ship = ship or self.player
+        a = self.scenario.area if self.scenario is not None else {'center': _origin, 'radius': CONFIG['arenaRadius'], 'label': 'combat area'}
+        d = ship.position.distance_to(a['center']) if ship is not None else 0
+        return {'out': d > a['radius'], 'distance': d, 'radius': a['radius'], 'label': a['label']}
+
+
+class _NoWaves:
+    """Stands in for the wave counter outside combat."""
+
+    wave = 0

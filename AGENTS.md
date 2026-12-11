@@ -125,6 +125,30 @@ ui/Menus             DOM menus and the controls/calibration screen
   `acorn`, ignoring positions and comments), or compare outputs byte for byte (analysis reports, Swarm
   Lab `#labtrials`/`#labresult`/`#labpaired`).
 
+## Python port (python/)
+`python/swarmwars/` is a port of the simulation, held **bit-identical** to the JavaScript
+(python/README.md lists what is ported). While both exist, the JavaScript is the reference.
+- **Change a ported JS module, change the Python too.** `scripts/check.sh` records a fresh
+  JavaScript trace (`scripts/trace.sh`, `tests/trace/trace.js`) and fails if the Python no longer
+  matches. Then re-run `scripts/trace.sh` to update `python/tests/golden/`. The game layer (the simulation side of
+  `Game.js`, `Waves.js`, `FlightSchool.js`, `Telemetry.js`, `Replay.js`, `Study.js`) is checked the same way with browser runs
+  (`scripts/golden_runs.sh`, devtest `goldenRuns`, `python/tests/test_game.py`).
+- Port operation for operation: same order of arithmetic, Three.js formulas from `core/vec.py`,
+  `core/jsnum.py` for integer bit operations, `Math.round` and `toFixed`. Extend
+  `tests/trace/trace.js` with each newly ported module.
+- Never use `math.sin`, `cos`, `atan2`, `acos`, `exp`, `log` or `hypot` in simulation code: use
+  `swarmwars.core.jsmath` (correctly rounded via gmpy2/MPFR, as Chromium's V8; glibc is not).
+- Python names are snake_case; CONFIG keys stay camelCase. Type-hinted. Dependencies: `python/requirements.txt`.
+- **Use the scientific stack (NumPy, SciPy, pandas) wherever it can be exact.** In simulation code NumPy is
+  allowed for elementwise `+ − × ÷`, `sqrt` and comparisons written in the JavaScript's operation order (see
+  `core/obstacles.py`); never for transcendental functions (use `jsmath`) or reductions such as `np.sum`
+  (different summation order). Analysis of results goes in `swarmwars/analysis.py` (pandas, SciPy); the lab's
+  own statistics stay byte-identical to the browser's.
+- `scripts/test_py.sh` runs the Python tests (also in CI).
+- The Swarm Lab is ported too (`research/experiment.py`, `lab.py`; `scripts/lab_py.sh`). A change to
+  `src/research/Experiment.js` or `lab/lab.js` (options, SWEEPABLE, result fields, row formats) needs the same
+  change there; `scripts/check.sh` runs `scripts/lab_compare.sh`, which requires byte-identical lab output.
+
 ## Research docs
 `docs/RESEARCH_NOTES.md` is the white-paper source of truth for models and results.
 When you change a model or parameter, update its equations and table there.

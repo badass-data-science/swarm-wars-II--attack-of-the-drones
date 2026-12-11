@@ -518,3 +518,109 @@ export function gameOpening(game) {
   game.mode = 'menu';
   return out;
 }
+
+/**
+ * Reference runs for the Python port (scripts/golden_runs.sh writes them to python/tests/golden/runs.json.gz).
+ * Combat runs flown through the real input layer (stick, throttle and fire from an AI pilot or a scripted wiggle,
+ * plus scripted pilot actions), covering the difficulty presets, wing sizes, every automation level, degraded and
+ * contested comms, multi-axis staggered swarms, end-after-wave, screen policies with mid-fight switching and the
+ * time limit. Each run is re-simulated from its recording (Game.counterfactualReplay: unchanged, and for some
+ * with wing orders removed or every order held 5 s), with the telemetry of the unchanged replay (snapshots at
+ * 1 Hz). Python replays the recordings and must reproduce every number.
+ */
+export function goldenRuns(game) {
+  const RUNS = [
+    { name: 'normal-adaptive-8', difficulty: 'normal', wing: 8, skill: 0.7, variants: true,
+      overrides: { seed: 91001, autonomy: 'adaptive', comms: 'ideal', timeLimit: 150 },
+      actions: [[600, 'targetNearest'], [1200, 'squadDefend'], [1800, 'toggleMap'], [2400, 'squadFormUp'], [3000, 'squadDefend'], [4800, 'targetNext']] },
+    { name: 'ace-veto-degraded-swarm', difficulty: 'ace', wing: 6, skill: 0.6, variants: true,
+      overrides: { seed: 91002, autonomy: 'veto', comms: 'degraded', timeLimit: 120, firstWave: 3,
+        swarm: { axes: 3, stagger: 4, mainShare: 0.5, locusts: 30 }, endAfterWave: true },
+      actions: [[900, 'squadAttack'], [1500, 'squadDefend'], [2100, 'squadDefend'], [2700, 'squadRecall'], [3300, 'squadDefend']] },
+    { name: 'trainee-solo-wiggle', difficulty: 'trainee', wing: 0, wiggle: true,
+      overrides: { seed: 91003, autonomy: 'manual', comms: 'ideal', timeLimit: 60 },
+      actions: [[600, 'toggleAssist'], [1200, 'toggleAssist'], [1500, 'squadAttack'], [1800, 'targetNext']] },
+    { name: 'revealed-switch-12', difficulty: 'normal', wing: 12, skill: 0.6,
+      overrides: { seed: 91004, autonomy: 'adaptive', comms: 'ideal', timeLimit: 120, firstWave: 3, endAfterWave: true,
+        swarm: { axes: 3, locusts: 48, mainShare: 0.7 }, screenPolicy: 'threat', policySwitch: true, policyOrder: ['single', 'threat', 'urgency'] },
+      actions: [[600, 'cyclePolicy'], [1500, 'cyclePolicy']] },
+    { name: 'consent-contested-8', difficulty: 'normal', wing: 8, skill: 0.5,
+      overrides: { seed: 91005, autonomy: 'consent', comms: 'contested', timeLimit: 100, firstWave: 2 },
+      actions: [[900, 'squadDefend'], [1300, 'squadDefend'], [2000, 'squadAttack'], [2600, 'squadDefend'], [3200, 'squadFormUp']] },
+  ];
+  const ax = game.input.axes, dn = game.input.down;
+  const clear = () => { ax.pitch = ax.yaw = ax.roll = 0; for (const k of Object.keys(dn)) dn[k] = false; };
+  const out = [];
+  for (const R of RUNS) {
+    game.setDifficulty(R.difficulty);
+    game.startGame({ scenario: 'combat', wing: R.wing, overrides: { difficulty: R.difficulty, ...R.overrides } });
+    const w = game.world, rec = game.recording;
+    const ai = R.wiggle ? null : new FighterAI({ world: w, skill: R.skill, rngKey: 'goldenPilot' });
+    let n = 0;
+    while (rec.endTick === null && n++ < 200 * 60) {
+      const i = w.tick;
+      clear();
+      if (ai) {
+        const c = ai.update(game.player, 1 / 60);
+        ax.pitch = c.pitch; ax.yaw = c.yaw; ax.roll = c.roll; dn.fire = c.firePrimary; dn.boost = c.boost;
+        const th = game.playerController.throttle;
+        dn.throttleUp = c.throttle > th + 0.02; dn.throttleDown = c.throttle < th - 0.02;
+      } else {
+        ax.pitch = Math.sin(i / 47) * 0.8; ax.roll = Math.sin(i / 83) * 0.6; ax.yaw = Math.cos(i / 61) * 0.3;
+        dn.fire = (i % 120) < 50; dn.throttleUp = (i % 400) < 100;
+      }
+      dn.missile = i % 240 === 120;
+      if (i % 300 === 0 && !game.targeting.target) game._act('targetNearest');
+      for (const [tick, a] of R.actions) if (tick === i) game._act(a);
+      game.simStep(1 / 60);
+    }
+    clear();
+    out.push(goldenRecord(game, R.name, R.variants));
+  }
+  // Flight School: the autopilot student's whole course, then a run that flies out of the training area at full
+  // throttle and skips to the ring course, which is then laid out back toward the area (FlightSchool._courseFrame).
+  const lessons = school(game);
+  out.push({ ...goldenRecord(game, 'school-student', false), lessonsPassed: lessons.map((l) => l.ok) });
+  game.startGame({ scenario: 'school' });
+  {
+    const sc = game.scenario, c = emptyControls();
+    let turned = null;
+    for (let i = 0; i < 60 * 70; i++) {
+      clear();
+      if (i < 60 * 16) { dn.throttleUp = true; ax.pitch = i < 120 ? 0.3 : 0; }
+      else if (sc.data.waypoint) {
+        steerToward(game.player, sc.data.waypoint, c, 2.5); ax.pitch = c.pitch; ax.yaw = c.yaw; ax.roll = c.roll;
+        dn.throttleDown = game.player.controls.throttle > 0.5; dn.throttleUp = game.player.controls.throttle < 0.45;
+      }
+      if (i >= 60 * 16 && i < 60 * 16 + 4) game._act('skipLesson');
+      game.simStep(1 / 60);
+      if (i === 60 * 16 + 4) turned = { lesson: sc.lesson.title, courseTurned: !!sc.data.courseTurned };
+    }
+    clear();
+    out.push({ ...goldenRecord(game, 'school-turned-course', false), turned, gatesPassed: sc.lessonIndex > 4 ? 6 : sc.data.gi });
+  }
+  game.mode = 'menu';
+  return { runs: out, simVersion: game.run && game.run.simVersion };
+}
+
+/**
+ * Close the current run's recording (at the current tick if it has not ended) and return the golden row: the
+ * recording, the live run result, and its re-simulations (unchanged with telemetry, and optionally without wing
+ * orders and with every order held 5 s).
+ */
+function goldenRecord(game, name, variants) {
+  const rec = game.recording, w = game.world;
+  if (rec.endTick === null) { rec.endTick = w.tick; rec.endHash = stateHash(w); }
+  const live = game.runResult('golden');
+  const recording = JSON.parse(JSON.stringify(rec));
+  const same = game.counterfactualReplay(recording);
+  const tel = game.telemetry.toJSON();
+  const telemetry = { meta: { ...tel.meta, createdAt: undefined }, actions: tel.actions, snapshots: tel.snapshots.filter((_, k) => k % 10 === 0), events: tel.events };
+  /** @type {any} */
+  const row = { name, recording, live, replayPlayerId: game.player.id, same, telemetry };
+  if (variants) {
+    row.drop = game.counterfactualReplay(recording, { dropSquad: true });
+    row.hold5 = game.counterfactualReplay(recording, { hold: 5 });
+  }
+  return JSON.parse(JSON.stringify(row));
+}

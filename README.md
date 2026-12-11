@@ -350,6 +350,9 @@ What changed and when is in [CHANGELOG.md](CHANGELOG.md).
 ## Swarm Lab: headless experiments
 
 Open <http://127.0.0.1:8000/lab/> or run `scripts/lab.sh "drones=0,4,8&orders=defend,attack&seeds=8&raiders=6&locusts=0"`.
+The same query also runs in Python (`scripts/lab_py.sh "…"`, or `python -m swarmwars.lab` with `python/` on the path),
+trials in parallel, with byte-identical results; see python/README.md. It is currently slower than the browser;
+`swarmwars.analysis` gives the results as pandas DataFrames with SciPy statistics paired by seed.
 
 **▶ Watch any condition in 3D.** Every results row has a ▶ link that opens
 the game spectating that exact trial with the chase, orbit, tactical or
@@ -445,6 +448,8 @@ scripts/check.sh   # everything below, plus the replay-determinism and Flight Sc
 scripts/test.sh    # unit tests (physics, control, pilot model, input), headless Chromium
 scripts/smoke.sh   # boots the game headless, prints an error/status report, saves .smoke/smoke.png
 scripts/devtest.sh school   # "autopilot student" completes every Flight School lesson via the input layer
+scripts/test_py.sh # Python port (python/): unit tests and bit-for-bit equivalence with the JavaScript
+scripts/lab_compare.sh "<query>"   # the Swarm Lab query in the browser and in Python: outputs must be identical
 ```
 
 **Continuous integration.** GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `main` and every pull request: first the unit tests and a compile check of the analysis scripts, then the full `scripts/check.sh` suite in headless Chrome. The suite's logs and screenshots (`.smoke/`) are uploaded as a build artifact, so a failure can be inspected without rerunning it. The CI badge at the top shows the state of `main`.
@@ -463,7 +468,8 @@ The JavaScript gets the same two kinds of check, also in the Lint workflow:
 Yes, for this scale. WebGL comfortably handles the cockpit, dozens of ships,
 hundreds of asteroids, particles and bloom at 60+ fps. Large swarms (thousands
 of agents) would need instancing, Web Workers or WASM. The simulation code is
-plain JavaScript, so porting it elsewhere is also feasible.
+plain JavaScript, so porting it elsewhere is also feasible. A Python port of the simulation, for
+research with the Python data stack, is under way in [python/](python/README.md).
 
 ## Layout
 
