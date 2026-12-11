@@ -15,9 +15,11 @@ interval {λ : 2(ℓ_max − max_β ℓ(λ, β)) ≤ 3.84}. With deterministic c
 likelihood is flat over the λ interval consistent with all choices, and the
 CI is that interval.
 
-  python3 analysis/revealed_lambda.py bundles path/to/*.json     # per-participant revealed vs stated λ
-  python3 analysis/revealed_lambda.py simulate [design.json|-] [out.json]   # parameter-recovery experiment
-  python3 analysis/revealed_lambda.py design [design.json]       # break-even λ of each attack in the design
+Usage: python3 analysis/revealed_lambda.py {bundles|simulate|design} …
+
+  bundles path/to/*.json                  per-participant revealed vs stated λ
+  simulate [design.json|-] [out.json]     parameter-recovery experiment
+  design [design.json]                    break-even λ of each attack in the design
 """
 
 import json
@@ -25,35 +27,42 @@ import math
 import os
 import random
 import sys
+from typing import Any
 
 import numpy as np
+from labdata import read_json
+from numpy.typing import NDArray
 from scipy.special import logsumexp
 
 from statkit import sign_p
 
-
-def read_json(path):
-    """Parse the JSON file at path (the file is closed afterwards)."""
-    with open(path) as fh:
-        return json.load(fh)
-
+Expected = dict[str, list[float]]
+"""One attack's expected outcomes as shown to the operator: {policy: [pilot damage D, drones lost L]}."""
+Choice = tuple[Expected, str]
+"""One choice: (the expected outcomes shown, the policy chosen)."""
+type Grid = NDArray[np.float64]
+"""A float array over the λ and/or β grids."""
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 POLICIES = ("urgency", "threat", "single")
+"""Screen policies in the design's order (urgency split, threat-aware split, single screen)."""
 LAM = np.arange(401) / 4  # λ grid 0–100
 BETA = np.array([0.005 * 1.25**i for i in range(40)] + [1e3])  # β grid 0.005–30, plus ≈ deterministic
 BANDS = (6.5, 21)  # pooled break-evens (docs/FINDINGS.md §13)
 CHI2_95 = 3.841
+"""95% quantile of χ² with 1 df: the profile-likelihood cut."""
 
 
-def band(lam):
-    """Best split policy for drone value λ under the shipped breaks: 'urgency', 'threat' or 'single'."""
+def band(lam: float) -> str:
+    """Return the best split policy for drone value λ under the shipped breaks: urgency, threat or single."""
     return "urgency" if lam < BANDS[0] else "threat" if lam < BANDS[1] else "single"
 
 
-def log_probs(exp, lam, beta):
-    """Log choice probabilities of each policy of one attack on a grid: an array (policy, λ, β) for the policies
-    of `exp` ({policy: [D, L]}) in their order, λ values lam and β values beta (1-d arrays).
+def log_probs(exp: Expected, lam: Grid, beta: Grid) -> Grid:
+    """Return the log choice probabilities of each policy of one attack on a grid: an array (policy, λ, β).
+
+    The policies are those of `exp` ({policy: [D, L]}) in their order; lam and beta are 1-d arrays of λ and
+    β values. log P = u − logsumexp(u) over policies, with utility u = −β·(D + λ·L).
     """
     D = np.array([exp[p][0] for p in exp], dtype=float)[:, None, None]
     L = np.array([exp[p][1] for p in exp], dtype=float)[:, None, None]
@@ -61,9 +70,10 @@ def log_probs(exp, lam, beta):
     return u - logsumexp(u, axis=0)
 
 
-def loglik(choices, lam=LAM, beta=BETA):
-    """Log-likelihood of the choices (a list of (expected {policy: [D, L]}, chosen policy)) at every (λ, β) of the
-    grid: an array (λ, β).
+def loglik(choices: list[Choice], lam: Grid = LAM, beta: Grid = BETA) -> Grid:
+    """Return the log-likelihood of the choices at every (λ, β) of the grid: an array (λ, β).
+
+    Choices are independent, so their log-probabilities add.
     """
     ll = np.zeros((len(lam), len(beta)))
     for exp, k in choices:
@@ -71,9 +81,11 @@ def loglik(choices, lam=LAM, beta=BETA):
     return ll
 
 
-def profile_interval(prof):
-    """From a profile log-likelihood over LAM: (λ̂, low, high), λ̂ the middle of the maximising λ values and the
-    interval {λ : 2(ℓ_max − ℓ(λ)) ≤ 3.84}.
+def profile_interval(prof: Grid) -> tuple[float, float, float]:
+    """Return (λ̂, low, high) from a profile log-likelihood over LAM.
+
+    λ̂ is the middle of the maximising λ values (the likelihood can be flat over an interval) and [low, high]
+    the outermost grid values of {λ : 2(ℓ_max − ℓ(λ)) ≤ 3.84}.
     """
     mx = prof.max()
     best = LAM[prof >= mx - 1e-6]
@@ -81,8 +93,12 @@ def profile_interval(prof):
     return float((best[0] + best[-1]) / 2), float(inside[0]), float(inside[-1])
 
 
-def estimate(choices):
-    """Profile-likelihood estimate of λ. Returns dict(lam, lo, hi, beta, upper_open, lower_open)."""
+def estimate(choices: list[Choice]) -> dict[str, Any]:
+    """Return the profile-likelihood estimate of λ: dict(lam, lo, hi, beta, upper_open, lower_open).
+
+    beta is the β grid value that maximises the likelihood at λ̂; upper_open / lower_open flag an interval
+    that reaches the end of the λ grid (the data do not bound λ on that side).
+    """
     lam, lo, hi = profile_interval(loglik(choices).max(axis=1))
     bbest = float(BETA[np.argmax(loglik(choices, np.array([lam]))[0])])
     return {
@@ -95,8 +111,11 @@ def estimate(choices):
     }
 
 
-def breakeven(exp):
-    """Break-even λ between the non-dominated policies of one attack, and the best policy on each side."""
+def breakeven(exp: Expected) -> list[tuple[float, str]]:
+    """Return [(λ from, best policy)] along the λ grid: where the J-optimal policy of one attack changes.
+
+    Ties go to the first policy of exp.
+    """
     names = list(exp)
     J = np.array([[exp[p][0] for p in names]]) + LAM[:, None] * np.array([[exp[p][1] for p in names]])
     b = J.argmin(axis=1)
@@ -104,12 +123,15 @@ def breakeven(exp):
     return [(float(LAM[i]), names[b[i]]) for i in change]
 
 
-def load_design(path=None):
-    """Read the revealed-λ attack design (default: analysis/revealed_design.json)."""
+def load_design(path: str | None = None) -> dict[str, Any]:
+    """Return the revealed-λ attack design (default: analysis/revealed_design.json).
+
+    Its conditions each have an id and the expected outcomes {policy: [D, L]} shown to the operator.
+    """
     return read_json(path or os.path.join(HERE, "revealed_design.json"))
 
 
-def cmd_design(path=None):
+def cmd_design(path: str | None = None) -> None:
     """Print each attack's expected pilot damage / drones lost per policy and its break-even λ values."""
     d = load_design(path)
     print("Attack design: expected pilot damage / drones lost per policy, and where the best policy changes")
@@ -124,8 +146,14 @@ def cmd_design(path=None):
         )
 
 
-def simulate_choices(design, lam, beta, blocks, rng):
-    """Simulate a participant with true drone value lam and choice sharpness beta: for each block and attack, pick a policy by a logit over −J(lam) (the best one if beta is ∞). Returns [(expected outcomes, policy)]."""
+def simulate_choices(
+    design: dict[str, Any], lam: float, beta: float, blocks: int, rng: random.Random
+) -> list[Choice]:
+    """Return the simulated choices of a participant with true drone value lam and choice sharpness beta.
+
+    For each block and attack, the policy is drawn by a logit over −β·J(lam) (the best one if beta is ∞), as
+    [(expected outcomes, policy)] in block-major order. Each logit choice uses one uniform draw from rng.
+    """
     E = np.array([[c["expected"][p] for p in POLICIES] for c in design["conditions"]], dtype=float)
     J = E[..., 0] + lam * E[..., 1]  # (attack, policy)
     if beta == math.inf:
@@ -154,17 +182,19 @@ def simulate_choices(design, lam, beta, blocks, rng):
 class FastLik:
     """Log-likelihood from choice counts per (attack, policy), using a precomputed log-P table."""
 
-    def __init__(self, design):
-        """Precompute the log-probability of each policy choice for every (condition, λ grid, β grid) cell: an
-        array (condition, policy, λ, β).
-        """
+    def __init__(self, design: dict[str, Any]) -> None:
+        """Precompute the log-probability of each policy choice: an array (condition, policy, λ, β)."""
         self.tab = np.stack(
             [log_probs({p: c["expected"][p] for p in POLICIES}, LAM, BETA) for c in design["conditions"]]
         )
-        self.cache = {}
+        self.cache: dict[tuple[tuple[int, ...], ...], dict[str, Any]] = {}  # counts → estimate
 
-    def estimate(self, counts):
-        """counts: tuple over attacks of (n_urgency, n_threat, n_single)."""
+    def estimate(self, counts: tuple[tuple[int, ...], ...]) -> dict[str, Any]:
+        """Return the λ estimate (lam, lo, hi, upper_open) for choice counts, cached by counts.
+
+        counts: tuple over attacks of (n_urgency, n_threat, n_single). The log-likelihood is
+        Σ n · log P, so only the counts matter, not the order of the choices.
+        """
         if counts in self.cache:
             return self.cache[counts]
         ll = np.zeros((len(LAM), len(BETA)))
@@ -178,8 +208,13 @@ class FastLik:
         return r
 
 
-def _sim_cell(args):
-    """One parameter-recovery cell (worker for multiprocessing): simulate `reps` participants at (lam, beta) and return the median and quartiles of the λ estimates, interval coverage, the share in the right policy band, the median interval width and the share with an open upper bound."""
+def _sim_cell(args: tuple[str | None, float, float, int, int, int]) -> dict[str, Any]:
+    """Return one parameter-recovery cell (a multiprocessing worker): `reps` participants at (lam, beta).
+
+    args = (design path, λ, β, blocks, reps, RNG seed). The result holds the median and quartiles of the λ
+    estimates, the interval coverage, the share in the right policy band, the median interval width and the
+    share with an open upper bound.
+    """
     path, lam, beta, blocks, reps, seed = args
     d = load_design(path)
     fl = FastLik(d)
@@ -193,7 +228,8 @@ def _sim_cell(args):
         ests.append(fl.estimate(tuple(tuple(c) for c in counts)))
     lh = sorted(e["lam"] for e in ests)
 
-    def q(f):
+    def q(f: float) -> float:
+        """Return the f-quantile of the λ estimates (the order statistic at ⌊f·reps⌋)."""
         return lh[min(reps - 1, int(f * reps))]
 
     return {
@@ -210,8 +246,13 @@ def _sim_cell(args):
     }
 
 
-def cmd_simulate(path=None, reps=200, out=None):
-    """Parameter-recovery experiment: how well the design recovers λ for a grid of true λ and β. Prints the table and optionally writes it to `out`; returns the rows."""
+def cmd_simulate(path: str | None = None, reps: int = 200, out: str | None = None) -> list[dict[str, Any]]:
+    """Run the parameter-recovery experiment: how well the design recovers λ for a grid of true λ and β.
+
+    Cells cross 1, 2 or 4 blocks with β ∈ {∞, 0.3, 0.1, 0.03} and seven true λ; cell i is seeded 1000·i + 7,
+    so the table does not depend on the number of worker processes. Prints the table, optionally writes it
+    to `out` (β = ∞ as null), and returns the rows.
+    """
     from multiprocessing import Pool
 
     d = load_design(path)
@@ -224,15 +265,20 @@ def cmd_simulate(path=None, reps=200, out=None):
     with Pool() as pool:
         rows = pool.map(_sim_cell, cells)
     print(
-        f"Parameter recovery: {len(d['conditions'])} attacks per block, {reps} simulated logit operators per cell (seeded)"
+        f"Parameter recovery: {len(d['conditions'])} attacks per block,"
+        f" {reps} simulated logit operators per cell (seeded)"
     )
     print(
-        "  true λ     β  choices   median λ̂ [IQR]          CI covers λ   band correct   CI width   CI open above"
+        "  true λ     β  choices   median λ̂ [IQR]          CI covers λ   band correct"
+        "   CI width   CI open above"
     )
     for r in rows:
         bs = "det" if r["beta"] == math.inf else f"{r['beta']:g}"
         print(
-            f"  {r['lam']:>6} {bs:>5} {r['choices']:>8}   {r['median']:6.1f} [{r['q25']:5.1f},{r['q75']:5.1f}]       {r['cover']:6.0%}        {r['band']:6.0%}       {r['width']:6.1f}     {r['open']:5.0%}"
+            f"  {r['lam']:>6} {bs:>5} {r['choices']:>8}"
+            f"   {r['median']:6.1f} [{r['q25']:5.1f},{r['q75']:5.1f}]"
+            f"       {r['cover']:6.0%} "
+            f"       {r['band']:6.0%}       {r['width']:6.1f}     {r['open']:5.0%}"
         )
     if out:
         with open(out, "w") as fh:
@@ -242,9 +288,15 @@ def cmd_simulate(path=None, reps=200, out=None):
     return rows
 
 
-def cmd_bundles(paths):
-    """Revealed λ of each participant in revealed-drone-value study bundles, against their stated λ."""
-    parts = {}
+def cmd_bundles(paths: list[str]) -> None:
+    """Print the revealed λ of each participant in revealed-drone-value study bundles, against their stated λ.
+
+    Then, over participants with a stated λ: how often it lies inside the revealed interval, and a sign test
+    of stated above vs below.
+    """
+    parts: dict[
+        str, tuple[list[Choice], list[float], list[str]]
+    ] = {}  # participant → (choices, stated, policies)
     for p in paths:
         b = read_json(p)
         if b.get("kind") != "starfighter-study" or not b.get("protocol", {}).get("choosePolicy"):
@@ -257,15 +309,18 @@ def cmd_bundles(paths):
         print("no data")
         return
     print(
-        f"{'participant':<12} {'choices':<40} {'revealed λ̂ [95% CI]':<28} {'β̂':>7} {'stated λ (median)':>18}  band revealed / stated"
+        f"{'participant':<12} {'choices':<40} {'revealed λ̂ [95% CI]':<28} {'β̂':>7}"
+        f" {'stated λ (median)':>18}  band revealed / stated"
     )
-    diffs = []
+    diffs: list[tuple[dict[str, Any], float]] = []  # (estimate, stated median λ)
     for pid, (ch, stated, pol) in sorted(parts.items()):
         e = estimate(ch)
         s = np.median(stated) if stated else None
         ci = f"{e['lam']:.1f} [{e['lo']:.1f}, {e['hi']:.1f}{'+' if e['upper_open'] else ''}]"
         print(
-            f"{pid:<12} {' '.join(x[0].upper() for x in pol):<40} {ci:<28} {e['beta']:7.3f} {('—' if s is None else f'{s:.0f}'):>18}  {band(e['lam'])} / {band(s) if s is not None else '—'}"
+            f"{pid:<12} {' '.join(x[0].upper() for x in pol):<40} {ci:<28}"
+            f" {e['beta']:7.3f} {('—' if s is None else f'{s:.0f}'):>18}"
+            f"  {band(e['lam'])} / {band(s) if s is not None else '—'}"
         )
         if s is not None:
             diffs.append((e, s))
@@ -273,9 +328,10 @@ def cmd_bundles(paths):
         inside = sum(e["lo"] <= s <= e["hi"] for e, s in diffs)
         above = sum(s > e["hi"] for e, s in diffs)
         below = sum(s < e["lo"] for e, s in diffs)
-        p = sign_p(above, below)
+        pval = sign_p(above, below)
         print(
-            f"\nStated λ inside the revealed CI for {inside}/{len(diffs)} participants; above {above}, below {below} (sign test p = {p:.3f})."
+            f"\nStated λ inside the revealed CI for {inside}/{len(diffs)} participants;"
+            f" above {above}, below {below} (sign test p = {pval:.3f})."
         )
 
 

@@ -21,7 +21,9 @@ import numpy as np
 from scipy import stats
 
 Interval = tuple[float, float, float]
+"""(mean, low, high)."""
 Crit = float | Callable[[int], float]
+"""A critical value: a constant, or a function of the sample size n."""
 
 
 def as_array(x: Iterable[float]) -> np.ndarray:
@@ -61,7 +63,7 @@ def var(x: Iterable[float]) -> float:
 
 
 def sd(x: Iterable[float]) -> float:
-    """Return the sample standard deviation of x (n − 1 in the denominator), or NaN for fewer than two values."""
+    """Return the sample standard deviation of x (denominator n − 1), or NaN for fewer than 2 values."""
     return math.sqrt(var(x))
 
 
@@ -85,7 +87,11 @@ def mean_ci(x: Iterable[float], crit: Crit = 1.96, single: str = "nan") -> Inter
 
 
 def sign_p(a: int, b: int) -> float:
-    """Return the two-sided exact sign-test (McNemar) p-value for a against b discordant pairs."""
+    """Return the two-sided exact sign-test (McNemar) p-value for a against b discordant pairs.
+
+    Under the null each discordant pair goes either way with probability 1/2: a binomial test of min(a, b)
+    successes in a + b trials. With no discordant pairs there is no evidence either way, and p = 1.
+    """
     n = a + b
     if not n:
         return 1.0
@@ -102,6 +108,9 @@ def line(x: Iterable[float], y: Iterable[float]) -> tuple[float, float, float]:
 
 
 def ols(x: Iterable[float], y: Iterable[float]) -> tuple[float, float, float, float]:
-    """Fit y = b0 + b1·x by least squares; return (b0, b1, SE of b0, SE of b1)."""
+    """Fit y = b0 + b1·x by least squares; return (b0, b1, SE of b0, SE of b1).
+
+    The standard errors are the usual ones from the residual variance on n − 2 degrees of freedom.
+    """
     r = stats.linregress(as_array(x), as_array(y))
     return float(r.intercept), float(r.slope), float(r.intercept_stderr), float(r.stderr)

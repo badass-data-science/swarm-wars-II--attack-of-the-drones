@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Late release for staggered attacks (NumPy, SciPy).
 
-  python3 analysis/staggered_split.py train DIR     training grid (seeds 4001–4080)
-  python3 analysis/staggered_split.py choose DIR    print "H L" of the rule with the lowest pooled J(10)
-  python3 analysis/staggered_split.py test DIR      pre-registered test (seeds 8001–8160)
+Usage: python3 analysis/staggered_split.py {train|choose|test} DIR
+
+  train    training grid (seeds 4001–4080)
+  choose   print "H L" of the rule with the lowest pooled J(10)
+  test     pre-registered test (seeds 8001–8160)
 
 Rule: urgency allocation with the overlap filter (a group gets a disk if it arrives within
 W = 6 s of the first) and a horizon H, plus late release: a later group also gets a disk once
@@ -15,26 +17,20 @@ FINDINGS §12 plus 3-group attacks staggered 5 s (S5) and 20 s (S20).
 J(λ) = pilot damage + λ·drones lost; the pre-registered λ is 10.
 """
 
-import json
 import os
 import sys
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
+from typing import Any
 
-from statkit import mean, mean_ci, sign_p
+from labdata import BySeed, J, fmt_ci, load_by_sweep, lost, read_text
 
+from statkit import Interval, mean, mean_ci, sign_p
 
-def read_json(path):
-    """Parse the JSON file at path (the file is closed afterwards)."""
-    with open(path) as fh:
-        return json.load(fh)
-
-
-def read_text(path):
-    """The text of the file at path (the file is closed afterwards)."""
-    with open(path) as fh:
-        return fh.read()
-
+Policy = str | tuple[int, int]
+"""A policy key: a named policy, or a training rule (H, L) in seconds."""
+Policies = dict[Policy, dict[str, BySeed]]
+"""{policy: {scenario: {seed: row}}}."""
 
 SCEN = ["A8", "A12", "A18", "E", "C", "D", "S5", "B", "S20"]
 LABEL = {
@@ -48,9 +44,10 @@ LABEL = {
     "B": "staggered 10 s",
     "S20": "staggered 20 s",
 }
+"""What each scenario tag means (for readers; the tables print the tags)."""
 STAG = ("S5", "B", "S20")
 SIMUL = ("A8", "A12", "A18", "E", "C", "D")
-GRID = [
+GRID: list[tuple[int, int]] = [
     (15, 0),
     (15, 10),
     (15, 15),
@@ -64,76 +61,54 @@ GRID = [
     (40, 25),
     (40, 40),
 ]
-LAM = 10
+"""Training grid of (horizon H, late release L) in seconds, L ≤ H."""
 
 
-def load(d, prefix):
-    """Load per-trial rows from DIR/<prefix>*.json (non-empty files) as {sweep value: {seed: row}}, so two policies can be paired by seed."""
-    c = defaultdict(dict)
-    for f in sorted(os.listdir(d)):
-        if f.startswith(prefix) and f.endswith(".json") and os.path.getsize(os.path.join(d, f)):
-            for r in read_json(os.path.join(d, f)):
-                c[r["sweep"]][r["seed"]] = r
-    return c
+def ci(x: Iterable[float]) -> Interval:
+    """Return the mean with a 95% normal-approximation confidence interval (±1.96 SE): (mean, low, high).
 
-
-def J(r, lam=LAM):
-    """Engagement cost J(λ) = pilot damage + λ · drones lost (damage in shield + hull points)."""
-    return r["leaderDamage"] + lam * r["dronesLost"]
-
-
-def lost(r):
-    """1 if the pilot was killed in this engagement, else 0."""
-    return 1.0 if r["outcome"] == "loss" else 0.0
-
-
-def ci(x):
-    """Mean with a 95% normal-approximation confidence interval (±1.96 SE): returns (mean, low, high)."""
+    A single value gives the point itself as its interval (this study's published method).
+    """
     return mean_ci(x, single="zero")
 
 
-def fmt(t, p=1):
-    """Format a (mean, low, high) triple as '+m [+lo, +hi]' with p decimals."""
-    return f"{t[0]:+.{p}f} [{t[1]:+.{p}f}, {t[2]:+.{p}f}]"
+def policies(d: str, test: bool = False) -> Policies:
+    """Return {policy: {scenario: {seed: row}}} for the training (or, with test, the test) files.
 
-
-def policies(d, test=False):
-    """{policy name: {scen: {seed: row}}}"""
-    P = defaultdict(dict)
+    Only policies run in all nine scenarios are kept.
+    """
+    P: Policies = defaultdict(dict)
     for s in SCEN:
-        fx = load(d, ("tfix_" if test else "fix_") + s + "_")
+        fx = load_by_sweep(d, ("tfix_" if test else "fix_") + s + "_")
         for k, n in ((0, "single"), (3, "threat-aware"), (4, "urgency split")):
             if k in fx:
                 P[n][s] = fx[k]
         if test:
-            t = load(d, f"ttim_{s}_")
+            t = load_by_sweep(d, f"ttim_{s}_")
             if 6 in t:
                 P["timing only"][s] = t[6]
-            nw = load(d, f"tnew_{s}_")
-            # The test runs sweep a single release setting, so this keeps that one cell (the last, were there more).
+            nw = load_by_sweep(d, f"tnew_{s}_")
+            # The test runs sweep a single release setting, so this keeps that one cell (the last, were there
+            # more).
             for _setting, rows in nw.items():
                 P["late release"][s] = rows
         else:
             for H in (15, 25, 40):
-                g = load(d, f"g{H}_{s}_")
+                g = load_by_sweep(d, f"g{H}_{s}_")
                 for L, rows in g.items():
                     P[(H, L)][s] = rows
     return {k: v for k, v in P.items() if all(s in v for s in SCEN)}
 
 
-def name(k):
-    """Display name of a policy key: a string as is, or (H, L) as 'H 25, L 10' with timing/horizon-only tags."""
-    return (
-        k
-        if isinstance(k, str)
-        else (
-            f"H {k[0]}, L {k[1]}"
-            + (" (timing only)" if k == (15, 0) else " (horizon only)" if k[0] == k[1] else "")
-        )
-    )
+def name(k: Policy) -> str:
+    """Return a policy's display name: a string as is, (H, L) as 'H 25, L 10' plus a timing/horizon tag."""
+    if isinstance(k, str):
+        return k
+    tag = " (timing only)" if k == (15, 0) else " (horizon only)" if k[0] == k[1] else ""
+    return f"H {k[0]}, L {k[1]}" + tag
 
 
-def summary(P, keys):
+def summary(P: Policies, keys: list[Any]) -> None:
     """Print pilot damage / drones lost per scenario and pooled, and pooled J(10), for each policy in keys."""
     print(f"   {'policy':<30}" + "".join(f"{s:>16}" for s in SCEN) + f"{'pooled':>16}{'J(10)':>8}")
     for k in keys:
@@ -147,15 +122,22 @@ def summary(P, keys):
                 f"{mean([r['leaderDamage'] for r in c]):>9.1f} / {mean([r['dronesLost'] for r in c]):4.2f}"
                 for c in cells
             )
-            + f"{mean([r['leaderDamage'] for r in allr]):>9.1f} / {mean([r['dronesLost'] for r in allr]):4.2f}{mean([J(r) for r in allr]):>8.1f}"
+            + f"{mean([r['leaderDamage'] for r in allr]):>9.1f}"
+            + f" / {mean([r['dronesLost'] for r in allr]):4.2f}"
+            + f"{mean([J(r) for r in allr]):>8.1f}"
         )
 
 
-def train(d):
-    """Print the training grid of horizon H × late release L, the chosen rule, and each rule against timing only."""
+def train(d: str) -> None:
+    """Print the training grid of horizon H × late release L, the chosen rule, and each rule vs timing only.
+
+    Each rule's differences from timing only (H 15, L 0) are paired by scenario and seed and shown separately
+    for the staggered and the simultaneous scenarios.
+    """
     P = policies(d)
     print(
-        f"Training seeds: pilot damage / drones lost per scenario; {len(next(iter(P.values()))['A12'])} seeds per scenario"
+        "Training seeds: pilot damage / drones lost per scenario;"
+        f" {len(next(iter(P.values()))['A12'])} seeds per scenario"
     )
     summary(P, ["single", "urgency split", "threat-aware"] + GRID)
     best = choose(d, quiet=True)
@@ -165,46 +147,62 @@ def train(d):
         if k == base or k not in P:
             continue
         for grp, ss in (("staggered", STAG), ("simultaneous", SIMUL)):
-            units = [(s, x) for s in ss for x in P[k][s] if x in P[base][s]]
+            units = [(s, x) for s in ss for x in P[k][s] if x in P[base][s]]  # (scenario, seed) pairs
             dD = ci([P[k][s][x]["leaderDamage"] - P[base][s][x]["leaderDamage"] for s, x in units])
             dL = ci([P[k][s][x]["dronesLost"] - P[base][s][x]["dronesLost"] for s, x in units])
             print(
-                f"      {name(k):<26} − timing only, {grp:<12} Δdamage {fmt(dD)}   Δdrones lost {fmt(dL, 2)}"
+                f"      {name(k):<26} − timing only, {grp:<12} Δdamage {fmt_ci(dD)}"
+                f"   Δdrones lost {fmt_ci(dL, 2)}"
             )
 
 
-def choose(d, quiet=False):
-    """Rule (H, L) with the lowest pooled J(10) on the training seeds; prints 'H L' unless quiet."""
+def choose(d: str, quiet: bool = False) -> tuple[int, int]:
+    """Return the rule (H, L) with the lowest pooled J(10) on the training seeds; print 'H L' unless quiet.
+
+    Ties go to the earlier rule of GRID.
+    """
     P = policies(d)
     pooled = {k: mean([J(r) for s in SCEN for r in P[k][s].values()]) for k in GRID if k in P}
-    best = min(pooled, key=pooled.get)
+    best = min(pooled, key=lambda k: pooled[k])
     if not quiet:
         print(best[0], best[1])
     return best
 
 
-def test(d):
-    """Pre-registered test on fresh seeds: late release against timing only (primary) and the other policies, the stagger curve, and per-scenario ΔJ(10)."""
+def test(d: str) -> None:
+    """Print the pre-registered test on fresh seeds.
+
+    Late release against timing only over all nine scenarios (primary) and the other policies, the stagger
+    curve (pilot damage, drones lost and pilot losses at stagger 0, 5, 10 and 20 s) and per-scenario ΔJ(10).
+    DIR/choice.txt holds the chosen "H L" (from `choose` on the training seeds).
+    """
     P = policies(d, test=True)
     if "late release" not in P:
         print("test incomplete")
         return
     ch = read_text(os.path.join(d, "choice.txt")).split()
     print(
-        f"Pre-registered test, seeds 8001–8160: late release = H {ch[0]}, L {ch[1]} (chosen on training seeds); {len(P['late release']['A12'])} seeds per scenario"
+        f"Pre-registered test, seeds 8001–8160: late release = H {ch[0]}, L {ch[1]}"
+        " (chosen on training seeds);"
+        f" {len(P['late release']['A12'])} seeds per scenario"
     )
     summary(P, ["single", "urgency split", "threat-aware", "timing only", "late release"])
 
-    def cmp(a, b, ss, label):
-        """Print one paired comparison a − b over scenarios ss: Δdamage, Δdrones lost, ΔJ(10) with 95% CIs and pilots saved / lost with a sign test."""
+    def cmp(a: Policy, b: Policy, ss: Iterable[str], label: str) -> None:
+        """Print one paired comparison a − b over scenarios ss.
+
+        Δdamage, Δdrones lost and ΔJ(10) with 95% intervals, and pilots saved / lost with an exact sign test,
+        paired by (scenario, seed).
+        """
         units = [(s, x) for s in ss for x in P[a][s] if x in P[b][s]]
         dD = ci([P[a][s][x]["leaderDamage"] - P[b][s][x]["leaderDamage"] for s, x in units])
         dL = ci([P[a][s][x]["dronesLost"] - P[b][s][x]["dronesLost"] for s, x in units])
         dJ = ci([J(P[a][s][x]) - J(P[b][s][x]) for s, x in units])
-        sa = sum(bool(lost(P[b][s][x])) and not lost(P[a][s][x]) for s, x in units)
-        sb = sum(bool(lost(P[a][s][x])) and not lost(P[b][s][x]) for s, x in units)
+        sa = sum(lost(P[b][s][x]) and not lost(P[a][s][x]) for s, x in units)  # saved by a
+        sb = sum(lost(P[a][s][x]) and not lost(P[b][s][x]) for s, x in units)  # lost by a
         print(
-            f"   {label:<58} n = {len(units):4}  Δdamage {fmt(dD)}  Δdrones lost {fmt(dL, 2)}  ΔJ(10) {fmt(dJ)}  pilot saved/lost {sa}/{sb} (p = {sign_p(sa, sb):.3f})"
+            f"   {label:<58} n = {len(units):4}  Δdamage {fmt_ci(dD)}  Δdrones lost {fmt_ci(dL, 2)}"
+            f"  ΔJ(10) {fmt_ci(dJ)}  pilot saved/lost {sa}/{sb} (p = {sign_p(sa, sb):.3f})"
         )
 
     print("\n   Primary: late release − timing only, all nine scenarios")
@@ -219,19 +217,18 @@ def test(d):
         "\n   Stagger curve (3 groups, 12 drones): pilot damage / drones lost / pilot lost by arrival stagger"
     )
     for k in ("single", "urgency split", "threat-aware", "timing only", "late release"):
-        print(
-            f"      {k:<16}"
-            + "".join(
-                f"   Δ {dt:>2} s: {mean([r['leaderDamage'] for r in P[k][s].values()]):5.1f} / {mean([r['dronesLost'] for r in P[k][s].values()]):4.2f} / {mean([lost(r) for r in P[k][s].values()]):4.0%}"
-                for s, dt in (("A12", 0), ("S5", 5), ("B", 10), ("S20", 20))
+        parts = []
+        for s, dt in (("A12", 0), ("S5", 5), ("B", 10), ("S20", 20)):
+            rs = list(P[k][s].values())
+            parts.append(
+                f"   Δ {dt:>2} s: {mean([r['leaderDamage'] for r in rs]):5.1f}"
+                f" / {mean([r['dronesLost'] for r in rs]):4.2f} / {mean([lost(r) for r in rs]):4.0%}"
             )
-        )
+        print(f"      {k:<16}" + "".join(parts))
+    late, timing = P["late release"], P["timing only"]
     print(
         "\n   Per scenario, late release − timing only, ΔJ(10):  "
-        + "; ".join(
-            f"{s} {fmt(ci([J(P['late release'][s][x]) - J(P['timing only'][s][x]) for x in P['late release'][s]]))}"
-            for s in SCEN
-        )
+        + "; ".join(f"{s} {fmt_ci(ci([J(late[s][x]) - J(timing[s][x]) for x in late[s]]))}" for s in SCEN)
     )
 
 
