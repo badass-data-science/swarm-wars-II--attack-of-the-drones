@@ -2,6 +2,11 @@
 
 All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfighter"), the cockpit combat game and human–swarm research testbed. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project has no numbered releases yet, so entries are grouped by date, newest first. Research results behind each change are in [docs/FINDINGS.md](docs/FINDINGS.md) and [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md).
 
+## 2026-12-11
+
+### Fixed
+- Python port: `Math.atan2` now matches Chromium in every case. V8 takes it from LLVM libc, which is not correctly rounded for `atan2` (about one argument pair in a million is one unit in the last place off), while the port used correctly rounded math, so one Swarm Lab trial in 5,600 diverged (S10b, seed 47069, one drone kill). `jsmath.atan2` now repeats LLVM's algorithm operation for operation: no difference from Chromium in 3,000,000 argument pairs, and the reference trace pins down the hard cases. Rerunning all 70 S10b jobs in Python gave 69 byte-identical and the follow-up report unchanged; the 70th is now identical too.
+
 ## 2026-12-10
 
 ### Added

@@ -12,6 +12,7 @@ import json
 import math
 import os
 import re
+import struct
 import unittest
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict
@@ -158,6 +159,28 @@ class TestEquivalence(unittest.TestCase):
             rows["hypot"].append(jsmath.hypot(x, y, z))
         for k, js in trace()["libm"].items():
             self.assert_same(js, rows[k], f"Math.{k}")
+
+    def test_atan2_hard(self) -> None:
+        """jsmath.atan2 matches the browser bit for bit where V8's atan2 is not correctly rounded.
+
+        The trace holds the pair that split Swarm Lab seed 47069, a second near-halfway pair, and every
+        combination of zeros, infinities, NaN, subnormals and huge values of both signs.
+        """
+
+        def f(h: str) -> float:
+            """Return the double with these 16 hex digits of IEEE bits."""
+            return float(struct.unpack(">d", bytes.fromhex(h))[0])
+
+        def h(v: float) -> str:
+            """Return the IEEE bits of a double as 16 hex digits."""
+            return struct.pack(">d", v).hex()
+
+        rows = trace()["atan2Hard"]
+        self.assertGreater(len(rows), 200)
+        for y, x, r in rows:
+            got = jsmath.atan2(f(y), f(x))
+            # NaN has many bit patterns; any NaN matches.
+            self.assertTrue(h(got) == r or (math.isnan(got) and math.isnan(f(r))), (f(y), f(x), f(r), got))
 
     def test_units(self) -> None:
         """Display strings match JavaScript formatting (toFixed and Math.round rounding)."""

@@ -628,16 +628,19 @@ upward (the mean of n random unit vectors has length ≈ 1/√n).
   the same state hash under the same scripted inputs.
 - **Browser math.** A run also depends on how the JavaScript engine rounds
   `Math.sin`, `cos`, `atan2`, `acos`, `exp` and `log`, which the fingerprint
-  does not capture. Chromium 158 rounds them correctly (exact value to the
-  nearest double; checked on 20,000 arguments per function). glibc, by
-  comparison, differs from that in about 1 call in 1,000, and Firefox and
-  older Chromium versions use fdlibm, which is not correctly rounded either.
+  does not capture. Chromium 158's V8 takes them from LLVM libc, which rounds
+  `sin`, `cos`, `acos`, `exp` and `log` correctly (exact value to the nearest
+  double) but not `atan2`: about one argument pair in a million comes out one
+  unit in the last place off, and one Swarm Lab trial in 5,600 (S10b, seed
+  47069) depended on such a pair. glibc differs from correct rounding in
+  about 1 call in 1,000, and Firefox and older Chromium versions use fdlibm,
+  which is not correctly rounded either.
   In a dogfight a single last-bit difference changes the trial within
   seconds. The same seed and fingerprint can therefore give a different
   trial in another browser. Results over many seeds should agree
   statistically, but trial-for-trial comparisons need the same browser. The Python port
-  (`python/`, see python/README.md) uses correctly rounded math (MPFR) and reproduces
-  Chromium 158 bit for bit.
+  (`python/`, see python/README.md) uses correctly rounded math (MPFR) and
+  LLVM's `atan2` algorithm, and reproduces Chromium 158 bit for bit.
 - **Common random numbers.** Every agent and subsystem has its own keyed RNG
   stream, so a seed is a true paired replicate across conditions. *Lesson
   learned:* a single shared stream made comms conditions appear to differ

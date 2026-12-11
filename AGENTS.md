@@ -151,7 +151,8 @@ ui/Menus             DOM menus and the controls/calibration screen
   `core/jsnum.py` for integer bit operations, `Math.round` and `toFixed`. Extend
   `tests/trace/trace.js` with each newly ported module.
 - Never use `math.sin`, `cos`, `atan2`, `acos`, `exp`, `log` or `hypot` in simulation code: use
-  `swarmwars.core.jsmath` (correctly rounded via gmpy2/MPFR, as Chromium's V8; glibc is not).
+  `swarmwars.core.jsmath` (as Chromium's V8, which uses LLVM libc: correctly rounded via gmpy2/MPFR,
+  except `atan2`, which repeats LLVM's algorithm; glibc matches neither).
 - Python names are snake_case; CONFIG keys stay camelCase. Type-hinted. Dependencies: `python/requirements.txt`.
 - **Use the scientific stack (NumPy, SciPy, pandas) wherever it can be exact.** In simulation code NumPy is
   allowed for elementwise `+ − × ÷`, `sqrt` and comparisons written in the JavaScript's operation order (see
