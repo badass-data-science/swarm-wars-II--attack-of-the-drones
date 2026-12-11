@@ -55,7 +55,10 @@ class TestStatistics(unittest.TestCase):
         self.assertAlmostEqual(r["p_mcnemar"], mcnemar_exact(5, 4), places=12)
 
     def test_paired_compare(self) -> None:
-        """Paired differences: mean, t-interval (exact quantile), tests and a bootstrap interval around the mean."""
+        """Paired differences: mean, t-interval, tests and a bootstrap interval.
+
+        The t-interval uses the exact quantile; the bootstrap interval is around the mean.
+        """
         a = [10.0, 0.0, 30.0, 5.0, 0.0, 12.0, 8.0, 40.0]
         b = [x - d for x, d in zip(a, [4, 0, 9, 1, 0, 6, 2, 10])]
         df = fake({"base": [("win", x) for x in a], "cond": [("win", x) for x in b]})

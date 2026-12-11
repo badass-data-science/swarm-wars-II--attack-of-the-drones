@@ -33,7 +33,10 @@ def williams_row(n: int, row: int) -> list[int]:
 
 DEFAULT_PROTOCOL: dict[str, Any] = {
     "name": "autonomy-x-comms-2x2",
-    "description": "Within-subjects 2×2: wing autonomy (manual, adaptive) × C2 comms (ideal, contested). 8 drones, Normal difficulty, 150 s trials.",
+    "description": (
+        "Within-subjects 2×2: wing autonomy (manual, adaptive) × C2 comms (ideal, contested). 8 drones, "
+        "Normal difficulty, 150 s trials."
+    ),
     "trialSeconds": 150,
     "wing": 8,
     "difficulty": "normal",
@@ -48,7 +51,10 @@ DEFAULT_PROTOCOL: dict[str, Any] = {
 
 LOA_PROTOCOL: dict[str, Any] = {
     "name": "loa-4level",
-    "description": "Within-subjects, 4 levels of automation (manual, consent, veto, adaptive), ideal comms. 8 drones, Normal difficulty, 150 s trials with locust swarms.",
+    "description": (
+        "Within-subjects, 4 levels of automation (manual, consent, veto, adaptive), ideal comms. 8 drones, "
+        "Normal difficulty, 150 s trials with locust swarms."
+    ),
     "trialSeconds": 150,
     "wing": 8,
     "difficulty": "normal",
@@ -72,7 +78,10 @@ SCREEN_POLICIES: list[dict[str, str]] = [
     {
         "id": "threat",
         "label": "Cover the big groups arriving together",
-        "hint": "Separate screens only for large groups that arrive at about the same time; the rest are left to the nearest screen.",
+        "hint": (
+            "Separate screens only for large groups that arrive at about the same time; the rest are left to "
+            "the nearest screen."
+        ),
     },
     {
         "id": "single",
@@ -97,12 +106,18 @@ def _cond(
     }
 
 
-# Revealed value of drones: before each trial the operator picks a screen policy, shown with the expected pilot
-# damage and drones lost for that attack (Swarm Lab means, docs/FINDINGS.md section 14). Source of truth for the
+# Revealed value of drones: before each trial the operator picks a screen policy, shown with the expected
+# pilot
+# damage and drones lost for that attack (Swarm Lab means, docs/FINDINGS.md section 14). Source of truth for
+# the
 # conditions: analysis/revealed_design.json.
 REVEALED_PROTOCOL: dict[str, Any] = {
     "name": "revealed-drone-value",
-    "description": "Within-subjects, 6 swarm attacks of different shapes, each flown twice (12 trials). Before each one you choose how the adaptive wing screens you, seeing what each choice is expected to cost. 2 raiders + a locust swarm, ideal comms, up to 150 s per trial.",
+    "description": (
+        "Within-subjects, 6 swarm attacks of different shapes, each flown twice (12 trials). Before each one "
+        "you choose how the adaptive wing screens you, seeing what each choice is expected to cost. 2 "
+        "raiders + a locust swarm, ideal comms, up to 150 s per trial."
+    ),
     "blocks": 2,
     "trialSeconds": 150,
     "wing": 12,
@@ -130,7 +145,8 @@ REVEALED_PROTOCOL: dict[str, Any] = {
             "E8",
             8,
             {"axes": 3, "locusts": 48, "mainShare": 0.5},
-            "48 locusts: groups of 24, 12 and 12 from three directions, arriving together. Your wing has only 8 drones.",
+            "48 locusts: groups of 24, 12 and 12 from three directions, arriving together. Your wing has "
+            "only 8 drones.",
             {"urgency": [63, 5.8], "threat": [75, 4.7], "single": [90, 3.5]},
         ),
         _cond(
@@ -162,7 +178,10 @@ REVEALED_PROTOCOL: dict[str, Any] = {
 REVEALED_SWITCH_PROTOCOL: dict[str, Any] = {
     **REVEALED_PROTOCOL,
     "name": "revealed-drone-value-switch",
-    "description": f"{REVEALED_PROTOCOL['description']} During each trial you may also switch the screen policy (next screen policy).",
+    "description": (
+        f"{REVEALED_PROTOCOL['description']} During each trial you may also switch the screen policy (next "
+        f"screen policy)."
+    ),
     "policySwitch": True,
 }
 
@@ -194,7 +213,10 @@ TLX_SCALES: list[dict[str, str]] = [
 # Stated value-of-drones item, asked after each trial with the TLX (λ in docs/RESEARCH_NOTES.md).
 DRONE_VALUE_ITEM: dict[str, Any] = {
     "label": "Value of a drone",
-    "hint": "To keep one of your drones from being destroyed, how much damage to your own ship would you accept? Your ship has 200 points (shield 100 + hull 100).",
+    "hint": (
+        "To keep one of your drones from being destroyed, how much damage to your own ship would you accept? "
+        "Your ship has 200 points (shield 100 + hull 100)."
+    ),
     "min": 0,
     "max": 100,
     "step": 5,
@@ -265,7 +287,10 @@ class Study:
 
     @property
     def policy_order(self) -> list[str]:
-        """Order the screen policies are listed in for this participant (reversed for odd participant numbers)."""
+        """Return the order the screen policies are listed in for this participant.
+
+        Reversed for odd participant numbers.
+        """
         ids = [p["id"] for p in SCREEN_POLICIES]
         return ids[::-1] if self.pnum % 2 else ids
 
@@ -297,7 +322,10 @@ class Study:
         self.choice = None
 
     def record_tlx(self, tlx: dict[str, float], comment: str, drone_value: float | None = None) -> None:
-        """Store the last trial's NASA-TLX ratings (raw TLX = unweighted mean), comment and stated drone value."""
+        """Store the last trial's NASA-TLX ratings, comment and stated drone value.
+
+        Raw TLX is the unweighted mean of the subscales.
+        """
         t = self.trials[-1]
         t["droneValue"] = drone_value
         total: float = 0

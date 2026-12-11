@@ -219,7 +219,8 @@ class Squad:
             "overrideHold"
         ]  # s an operator order suppresses the automation
         self.override_timer = 0.0
-        # Adaptive hold (see _hold_evidence): current hold, the operator's standing order, a pending reversion.
+        # Adaptive hold (see _hold_evidence): current hold, the operator's standing order, a pending
+        # reversion.
         self.hold_adapt: dict[str, Any] = dict(CONFIG["holdAdapt"])
         self.hold_now: float = self.override_hold
         self._op_order: str | None = None
@@ -229,17 +230,23 @@ class Squad:
         self.retask_delay: float = CONFIG["retask"]["delay"]
         self.retasks = 0  # drone re-tasking events
         self.swarm_trigger = 1800  # m: the adaptive policy screens against ≥ 4 locusts within this range
-        # Value-of-tempo experiments (FINDINGS §31): move the automation's first swarm-response decision to this
+        # Value-of-tempo experiments (FINDINGS §31): move the automation's first swarm-response decision to
+        # this
         # simulated time (s): not before it, and at it even if the trigger has not fired. None = off.
         self.screen_at: float | None = None
-        # Decision-criticality experiments (FINDINGS §32): hold the k-th automation decision (1-based) until this
+        # Decision-criticality experiments (FINDINGS §32): hold the k-th automation decision (1-based) until
+        # this
         # time (s); the automation then decides afresh. None = off. {'k': int, 'until': float}
         self.delay_decision: dict[str, float] | None = None
         self._map_latched = False
-        # Opening hold (FINDINGS §33–35): the adaptive automation's first decision, if it is an attack order, waits
-        # this many s after it was first recommended (a screen order is never held). 0 = off. Default 6 s, mode 1
-        # (only while no locust is in the picture within trackRange) since FINDINGS §34. Mode 2: also every attack
-        # order that follows a form-up. Mode 3: as 2, only with a raider within opening_hold_range. Mode 4: as 2,
+        # Opening hold (FINDINGS §33–35): the adaptive automation's first decision, if it is an attack order,
+        # waits
+        # this many s after it was first recommended (a screen order is never held). 0 = off. Default 6 s,
+        # mode 1
+        # (only while no locust is in the picture within trackRange) since FINDINGS §34. Mode 2: also every
+        # attack
+        # order that follows a form-up. Mode 3: as 2, only with a raider within opening_hold_range. Mode 4: as
+        # 2,
         # escorting (defend) while the hold runs.
         self.opening_hold: float = 6
         self._opening_t0: float | None = None
@@ -247,15 +254,20 @@ class Squad:
         # m: swarm-trigger hysteresis (see _recommend). 300 by default since FINDINGS §38. 0 = off.
         self.swarm_exit: float = 300
         self.opening_hold_range: float = 1000  # m: mode 3 holds only while a raider is within this range
-        # Tempo counters (FINDINGS §34), off by default. defend_trigger_extra: from defend, screen a swarm this many
-        # m earlier (chatters between defend and screen, FINDINGS §36). forward_escort f: while the wing defends
-        # and ≥ 4 locusts are within trackRange, the first ⌈f·N⌉ drones take screen stations on the threat axis.
+        # Tempo counters (FINDINGS §34), off by default. defend_trigger_extra: from defend, screen a swarm
+        # this many
+        # m earlier (chatters between defend and screen, FINDINGS §36). forward_escort f: while the wing
+        # defends
+        # and ≥ 4 locusts are within trackRange, the first ⌈f·N⌉ drones take screen stations on the threat
+        # axis.
         self.defend_trigger_extra: float = 0
         self.forward_escort: float = 0
         self._forward: dict[Ship, int] = {}
         self.forward_updates = 0
-        # Split-screen counters (FINDINGS §34): at most max_axes bearing clusters (None: 4 for the threat-aware and
-        # value rules, 3 otherwise); screen_reserve R drones stay out of a split on a disk reserve_range m out.
+        # Split-screen counters (FINDINGS §34): at most max_axes bearing clusters (None: 4 for the
+        # threat-aware and
+        # value rules, 3 otherwise); screen_reserve R drones stay out of a split on a disk reserve_range m
+        # out.
         self.max_axes: int | None = None
         self.screen_reserve = 0
         self.reserve_range: float = 200
@@ -271,7 +283,8 @@ class Squad:
         self.proposal_stats = ProposalStats()
         self.order_time: dict[str, float] = {"attack": 0, "defend": 0, "formUp": 0, "recall": 0, "screen": 0}
         self.screen_range: float = 500  # m, disk centre distance from the leader along the threat axis
-        # Two-stage screen (optional): deploy at screen_range, then after screen_contract_after s ramp linearly
+        # Two-stage screen (optional): deploy at screen_range, then after screen_contract_after s ramp
+        # linearly
         # over screen_contract_time s to screen_hold (None = single stage).
         self.screen_hold: float | None = None
         self.screen_contract_after: float = 8
@@ -298,7 +311,8 @@ class Squad:
         # Value-of-drones rules. λ = pilot damage points one drone is worth (CONFIG droneValue).
         self.drone_value: float = CONFIG["droneValue"]["lambda"]
         self.drone_value_model: dict[str, Any] = dict(CONFIG["droneValue"])
-        # Operator's chosen split policy ('urgency' | 'threat' | 'narrow' | 'single'); overrides λ (study mode).
+        # Operator's chosen split policy ('urgency' | 'threat' | 'narrow' | 'single'); overrides λ (study
+        # mode).
         self.screen_policy: str | None = None
         self.policy_log: list[dict[str, Any]] = []
         # Commitment: a group that already has a disk keeps it (None = rule default).
@@ -430,7 +444,10 @@ class Squad:
     def slot_offset(
         self, i: int, n: int, out: Vec3, formation: str | None = None, order: str | None = None
     ) -> Vec3:
-        """Write the formation slot offset (leader-local frame) of the i-th of n drones into out and return it."""
+        """Write into out the formation slot offset of the i-th of n drones and return it.
+
+        The offset is in the leader-local frame.
+        """
         formation = self.formation if formation is None else formation
         order = self.order if order is None else order
         s = self.spacing * (0.7 if order == "recall" else 1)
@@ -555,7 +572,10 @@ class Squad:
         return "urgency" if lam < b1 else "threat" if lam < b2 else "narrow" if lam < b3 else "single"
 
     def _value_threshold(self) -> float:
-        """Return n* = (λ·c0 − a0)/(a − λ·c1) (at least 1), or ∞ if a ≤ λ·c1: the smallest group worth a disk."""
+        """Return the smallest group worth a disk, n* = (λ·c0 − a0)/(a − λ·c1), at least 1.
+
+        ∞ if a ≤ λ·c1.
+        """
         m = self.drone_value_model
         a0 = m.get("a0")
         a0 = 0 if a0 is None else a0
@@ -587,7 +607,10 @@ class Squad:
                 self._near.pop(d, None)
 
     def screen_range_now(self) -> float:
-        """Return the current screen range (m): screen_range, or the two-stage schedule when screen_hold is set."""
+        """Return the current screen range (m).
+
+        screen_range, or the two-stage schedule when screen_hold is set.
+        """
         if self.screen_hold is None or self._screen_since is None:
             return self.screen_range
         f = min(
@@ -607,7 +630,8 @@ class Squad:
         b = self.task_of(drone)
         if self._screening(drone, b):
             # Sunflower disk perpendicular to the threat axis (or this drone's split-screen axis), centred
-            # screen_range out; a reserve drone (k = −1) at reserve_range; a forward-escort drone by its index.
+            # screen_range out; a reserve drone (k = −1) at reserve_range; a forward-escort drone by its
+            # index.
             g = self._screen_group.get(drone)
             u = self.screen_axes[g.k] if g is not None and g.k >= 0 else self.threat_axis
             if g is not None:
@@ -743,7 +767,10 @@ class Squad:
         return lst
 
     def _update_threat_axis(self, hostiles: list[Any]) -> None:
-        """Steer the threat axis halfway toward the inverse-distance-weighted bearing of the hostiles in range."""
+        """Steer the threat axis halfway toward the hostiles' bearing.
+
+        The bearing of the hostiles in range, weighted by inverse distance.
+        """
         lead = self.leader.position
         _u.set(0, 0, 0)
         w = 0.0
@@ -780,7 +807,10 @@ class Squad:
 
     @property
     def axes_cap(self) -> int:
-        """Return the most bearing clusters for the split screen: max_axes, or 4 (threat-aware and value), else 3."""
+        """Return the most bearing clusters for the split screen.
+
+        max_axes, or 4 (threat-aware and value rules), else 3.
+        """
         if self.max_axes is not None:
             return self.max_axes
         return 4 if self.screen_split_rule in ("threat", "value") else 3
@@ -829,7 +859,8 @@ class Squad:
             self._known_axes = None
         elif self._contact_t0 is None:
             self._contact_t0 = min_seen
-        # A locust is a new contact if it was first seen more than newContact s after the fight's first contact.
+        # A locust is a new contact if it was first seen more than newContact s after the fight's first
+        # contact.
         grace = self.split_threat["newContact"]
         t0 = 0.0 if self._contact_t0 is None else self._contact_t0  # JavaScript: null + grace = grace
         for it in items:
@@ -873,7 +904,8 @@ class Squad:
                 c.u.copy(p).lerp(c.u, 0.5).normalize()
             c.covered = p is not None  # matches an axis that had a disk at the last update
             c.az = jsmath.atan2(c.u.x, -c.u.z)  # stable ordering so drones keep their disk
-        # New axis: a later cluster more than newAxis° from every cluster at the fight's first split, still inbound
+        # New axis: a later cluster more than newAxis° from every cluster at the fight's first split, still
+        # inbound
         # (nearest locust beyond new_axis_range), is a new contact (all its locusts count as new).
         if self.split_threat["newAxis"] > 0:
             if self._known_axes is None:
@@ -897,7 +929,8 @@ class Squad:
             if policy == "single":
                 self.screen_axes = []
                 return
-            # urgency: every group; narrow: only groups arriving within narrowOverlap s of the first (timing only;
+            # urgency: every group; narrow: only groups arriving within narrowOverlap s of the first (timing
+            # only;
             # FINDINGS §21); threat: the threat-aware filters.
             if policy == "urgency":
                 threat = {
@@ -967,7 +1000,10 @@ class Squad:
             j += 1
 
     def _assign_reserve(self) -> None:
-        """Screen reserve: while the screen is split, drones left out of the split hold the reserve disk (k = −1)."""
+        """Assign the screen reserve.
+
+        While the screen is split, drones left out of the split hold the reserve disk (k = −1).
+        """
         if not self.screen_reserve > 0 or len(self.screen_axes) < 2:
             return
         j = 0
@@ -1005,7 +1041,10 @@ class Squad:
         self.world.events.emit("squadProposalResolved", {"command": pr.order, "how": how, "latency": latency})
 
     def _recommend(self) -> dict[str, Any] | None:
-        """Return the adaptive policy's recommendation {order, focus}, or None if it matches the current order."""
+        """Return the adaptive policy's recommendation {order, focus}.
+
+        None if it matches the current order.
+        """
         lead = self.leader.position
         hostiles = self._picture(self.world.hostiles_of(self.leader.team))
         # Dead-time compensation: with re-tasking delay τ, start screening a swarm leadSpeed·τ earlier.
@@ -1025,7 +1064,8 @@ class Squad:
             and self.world.time >= self.screen_at - 0.01  # type: ignore[operator]
             and any(h.kind == "locust" for h in hostiles)
         )
-        # Hysteresis (swarm_exit H > 0): once screening, keep screening while any locust is within trigger + H.
+        # Hysteresis (swarm_exit H > 0): once screening, keep screening while any locust is within trigger +
+        # H.
         stay = (
             self.swarm_exit > 0
             and self.order == self.swarm_response
@@ -1051,7 +1091,10 @@ class Squad:
         return None
 
     def _raider_within(self, r: float) -> bool:
-        """Return True if the automation's picture holds a raider (any non-locust hostile) within r m of the leader."""
+        """Return True if the automation's picture holds a raider within r m of the leader.
+
+        A raider is any non-locust hostile.
+        """
         lead = self.leader.position
         return any(
             h.kind != "locust" and h.position.distance_to(lead) < r
@@ -1059,7 +1102,10 @@ class Squad:
         )
 
     def _swarm_in_sight(self, n: int = 1) -> bool:
-        """Return True if the automation's picture holds at least n locusts within track_range of the leader."""
+        """Return True if the automation's picture holds at least n locusts near the leader.
+
+        Near: within track_range.
+        """
         lead = self.leader.position
         pic = self._picture(self.world.hostiles_of(self.leader.team))
         return (
@@ -1068,7 +1114,10 @@ class Squad:
         )
 
     def _update_forward(self) -> None:
-        """Forward escort (forward_escort > 0): which defending drones hold screen stations now, drone → index."""
+        """Return which defending drones hold forward-escort screen stations now.
+
+        A map drone → index (only with forward_escort > 0).
+        """
         self._forward.clear()
         if not self.forward_escort > 0 or self.order != "defend" or not self._swarm_in_sight(4):
             return
@@ -1079,7 +1128,10 @@ class Squad:
         self.forward_updates += 1  # diagnostic: 0.5 s updates with a forward escort out
 
     def _screening(self, drone: Ship, b: Message | None = None) -> bool:
-        """Return whether a drone acts as a screen: screen order, or a forward-escort drone whose task is defend."""
+        """Return whether a drone acts as a screen.
+
+        Screen order, or a forward-escort drone whose task is defend.
+        """
         if b is None:
             b = self.task_of(drone)
         return b.order == "screen" or (drone in self._forward and b.order == "defend")
@@ -1106,7 +1158,8 @@ class Squad:
         if rec is None:
             return
         if self.autonomy == "adaptive":
-            # Opening hold: its clock starts when an attack is first recommended, even while decision 1 is held.
+            # Opening hold: its clock starts when an attack is first recommended, even while decision 1 is
+            # held.
             escorting = (
                 self.opening_hold_mode == 4 and self._opening_t0 is not None and self.order == "defend"
             )
@@ -1170,7 +1223,8 @@ class Squad:
         """
         a = self.hold_adapt
         r = self._reverted
-        # Insist = the reverted order is re-issued within the window; other orders in between are not evidence.
+        # Insist = the reverted order is re-issued within the window; other orders in between are not
+        # evidence.
         if r is not None and self.world.time - r.t <= a["window"] and self.order == r.order:
             self._hold_evidence(True)
         self._op_order = self.order

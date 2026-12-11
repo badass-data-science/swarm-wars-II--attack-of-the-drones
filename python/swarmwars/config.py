@@ -127,7 +127,8 @@ def _build() -> dict[str, Any]:
                 "color": 0x66DDFF,
             },
             # Turreted proximity flak for point defense against small fast targets.
-            # Enabled on evidence: vs 32 locusts it raised drone kill share 2–12% → 62–73% (RESEARCH_NOTES §4).
+            # Enabled on evidence: vs 32 locusts it raised drone kill share 2–12% → 62–73% (RESEARCH_NOTES
+            # §4).
             "flak": {
                 "enabled": True,
                 "speed": 520,
@@ -143,13 +144,16 @@ def _build() -> dict[str, Any]:
         # Ship–ship contact (World._collide_ships): damage = max(0, v_n − threshold) · damagePerMps,
         # same law as asteroid hits. Locusts are excluded (they detonate by proximity).
         "collisions": {"ships": True, "threshold": 15, "damagePerMps": 0.6},
-        # Value-of-drones split rules (Squad.screenSplitRule 'value' / 'valueThreshold'). λ: pilot damage points
+        # Value-of-drones split rules (Squad.screenSplitRule 'value' / 'valueThreshold'). λ: pilot damage
+        # points
         # (shield + hull, 200 in all) one drone is worth. breaks: λ where the best split policy changes
         # (urgency split → threat-aware → single screen), pooled break-even points from two seed sets.
         # Optional fourth band (off by default): breaks: [6.5, 20.5, 36.5] puts a 'narrow' policy between
-        # threat-aware and the single screen (split only for groups arriving within narrowOverlap s of the first).
+        # threat-aware and the single screen (split only for groups arriving within narrowOverlap s of the
+        # first).
         # Its gain did not replicate on a third seed set (FINDINGS §21), so the default stays three-way.
-        # a0, a, c0, c1: marginal model of one extra disk for the threshold ablation (12 drones, seeds 2001–2040,
+        # a0, a, c0, c1: marginal model of one extra disk for the threshold ablation (12 drones, seeds
+        # 2001–2040,
         # with commitment). See RESEARCH_NOTES §4.
         "droneValue": {
             "lambda": 10,
@@ -162,7 +166,8 @@ def _build() -> dict[str, Any]:
         },
         # Order switching (Squad): overrideHold = s an operator order suppresses adaptive automation;
         # delay = re-tasking dead time τ per drone and order change (0 = no switching cost);
-        # leadSpeed = dead-time compensation, screen a swarm leadSpeed·τ m earlier (0 = off). RESEARCH_NOTES §4.
+        # leadSpeed = dead-time compensation, screen a swarm leadSpeed·τ m earlier (0 = off). RESEARCH_NOTES
+        # §4.
         # 230 m/s (the locusts' boost speed) by default since FINDINGS §37; it acts only when delay > 0.
         "retask": {"overrideHold": 20, "delay": 0, "leadSpeed": 230},
         # Adaptive override hold (off by default): after the automation reverts an operator order, a re-issue

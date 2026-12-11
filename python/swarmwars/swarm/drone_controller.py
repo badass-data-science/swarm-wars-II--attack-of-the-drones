@@ -56,7 +56,10 @@ class DroneController(FighterAI):
         return ship.squad.target_for(ship) if ship.squad is not None else super().select_target(ship)
 
     def on_damaged(self, ship: Ship, source: Ship | None = None) -> None:
-        """Evasion on being hit applies only while dogfighting, not while holding a formation slot or screening."""
+        """Evade on being hit, but only while dogfighting.
+
+        Not while holding a formation slot or screening.
+        """
         if self.mode == "combat":
             super().on_damaged(ship, source)
 
@@ -156,7 +159,10 @@ class DroneController(FighterAI):
         return self._formation(ship, dt)
 
     def _formation(self, ship: Ship, dt: float) -> Controls:
-        """Station-keeping on the drone's slot: PD control on position, boids-style separation from other drones."""
+        """Keep station on the drone's slot.
+
+        PD control on position, boids-style separation from the other drones.
+        """
         c = self.controls
         sq = ship.squad
         leader = sq.leader

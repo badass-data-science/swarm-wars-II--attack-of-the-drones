@@ -161,7 +161,10 @@ class Cues:
 
     # ------------------------------------------------------------------ per frame
     def update(self, dt: float, hud: dict[str, Any]) -> None:
-        """Continuous sounds and edge-triggered warnings, once per frame. `hud`: incoming (missiles), bounds."""
+        """Update continuous sounds and edge-triggered warnings, once per frame.
+
+        `hud` carries incoming (missiles) and bounds.
+        """
         g = self.game
         p = g.player
         now = g.world.time

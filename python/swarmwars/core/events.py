@@ -13,7 +13,10 @@ Handler = Callable[..., Any]
 
 
 class Events:
-    """Event bus: ``on(type, fn)`` subscribes and returns an unsubscribe function; ``emit`` calls handlers in order."""
+    """Event bus: subscribe with ``on``, publish with ``emit``.
+
+    ``on(type, fn)`` subscribes and returns an unsubscribe function; ``emit`` calls the handlers in order.
+    """
 
     def __init__(self) -> None:
         """Create a bus with no handlers."""

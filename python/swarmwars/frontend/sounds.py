@@ -37,13 +37,19 @@ def env(n: int, attack: float, peak: float, dur: float) -> np.ndarray:
 
 
 def sweep(f0: float, f1: float, ramp: float, n: int) -> np.ndarray:
-    """Return an exponential frequency ramp f0 → f1 over `ramp` s, then held (exponentialRampToValueAtTime)."""
+    """Return an exponential frequency ramp f0 → f1 over `ramp` s, then held.
+
+    As WebAudio's exponentialRampToValueAtTime.
+    """
     t = np.arange(n) / SR
     return f0 * (f1 / f0) ** np.clip(t / ramp, 0, 1)
 
 
 def osc(kind: str, freq: np.ndarray | float, n: int) -> np.ndarray:
-    """Return an oscillator ('sine', 'square', 'sawtooth', 'triangle') following a frequency (Hz, per sample)."""
+    """Return an oscillator following a frequency (Hz, per sample).
+
+    Wave shapes: 'sine', 'square', 'sawtooth', 'triangle'.
+    """
     f = np.broadcast_to(np.asarray(freq, dtype=float), (n,))
     phase = np.cumsum(f) / SR % 1.0
     if kind == "sine":
@@ -63,7 +69,10 @@ def noise(n: int) -> np.ndarray:
 def biquad(
     x: np.ndarray, kind: str, freq: np.ndarray | float, q: float = 0.7071, block: int = 256
 ) -> np.ndarray:
-    """Filter x with a WebAudio-style biquad ('lowpass' or 'bandpass'); a time-varying cutoff runs block by block."""
+    """Filter x with a WebAudio-style biquad ('lowpass' or 'bandpass').
+
+    A time-varying cutoff runs block by block.
+    """
     f = np.broadcast_to(np.asarray(freq, dtype=float), (len(x),))
     out = np.empty_like(x)
     zi = np.zeros(2)
@@ -79,7 +88,10 @@ def biquad(
 
 # ---------------------------------------------------------------------- the sounds (AudioEngine.js recipes)
 def laser() -> np.ndarray:
-    """Square wave 1400 → 180 Hz in 0.12 s, low-passed at 3.5 kHz, 0.14 s envelope (gain applied at playback)."""
+    """Return the laser sound: a square wave 1400 → 180 Hz in 0.12 s.
+
+    Low-passed at 3.5 kHz, 0.14 s envelope (gain applied at playback).
+    """
     n = int(0.16 * SR)
     x = osc("square", sweep(1400, 180, 0.12, n), n)
     return biquad(x, "lowpass", 3500) * env(n, 0.005, 1.0, 0.14)
@@ -171,7 +183,10 @@ def catalogue() -> dict[str, np.ndarray]:
 
 
 def write_clips(directory: Path) -> dict[str, Path]:
-    """Render the catalogue to 16-bit WAV files in `directory` (once per version of this module); return paths."""
+    """Render the catalogue to 16-bit WAV files in `directory`; return their paths.
+
+    Rendered once per version of this module.
+    """
     version = hashlib.sha1(Path(__file__).read_bytes()).hexdigest()[:10]
     d = directory / version
     names = [

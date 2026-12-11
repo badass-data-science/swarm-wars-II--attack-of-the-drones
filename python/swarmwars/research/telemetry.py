@@ -58,7 +58,10 @@ def iso_now() -> str:
 
 
 class Telemetry:
-    """Records snapshots every `every_ticks` ticks (6: 10 Hz at 60 Hz) and every event except the chatty ones."""
+    """Records snapshots every `every_ticks` ticks and every event except the chatty ones.
+
+    every_ticks 6 gives 10 Hz at 60 Hz.
+    """
 
     def __init__(self, world: World, every_ticks: int = 6, max_snapshots: int = 36000) -> None:
         """Start recording world: a snapshot every every_ticks ticks, at most max_snapshots of them."""

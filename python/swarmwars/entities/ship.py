@@ -123,7 +123,10 @@ class Ship:
         )
 
     def step(self, dt: float) -> None:
-        """One simulation step: controller → (G-LOC override) → flight model → pilot strain → weapons → shield."""
+        """Advance the ship one simulation step.
+
+        In order: controller → (G-LOC override) → flight model → pilot strain → weapons → shield.
+        """
         if not self.alive:
             return
         if self.controller is not None:
@@ -144,7 +147,10 @@ class Ship:
             self.shield = min(self.max_shield, self.shield + self.shield_regen * dt)
 
     def apply_damage(self, amount: float, source: Ship | None, point: Vec3 | None) -> None:
-        """Take damage: the shield absorbs first, the rest hits the hull; destroyed at hull ≤ 0. Emits shipDamaged."""
+        """Take damage: the shield absorbs first, the rest hits the hull.
+
+        The ship is destroyed at hull ≤ 0. Emits shipDamaged.
+        """
         if not self.alive:
             return
         self.since_damage = 0

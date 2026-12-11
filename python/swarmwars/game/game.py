@@ -128,7 +128,8 @@ class Game:
         self.views = {"map": False}
         # HUD lines (text, colour): the browser shows them; a front end may set this.
         self.on_message: Callable[[str, str], None] = lambda text, colour: None
-        # Presentation cues with no world event (wave started, wing order, lesson passed, …): sounds and voice.
+        # Presentation cues with no world event (wave started, wing order, lesson passed, …): sounds and
+        # voice.
         self.on_cue: Callable[[str, dict[str, Any]], None] = lambda cue, info: None
         self._wire_events()
 
@@ -301,7 +302,10 @@ class Game:
         return trial
 
     def to_main_menu(self) -> None:
-        """Leave the run for the main menu (Game.toMainMenu): keep the recording as the last one, clear the ships."""
+        """Leave the run for the main menu (Game.toMainMenu).
+
+        Keeps the recording as the last one and clears the ships.
+        """
         if self.recording is not None:
             self.last_recording = self.recording
         self.replay_rec = None
@@ -346,7 +350,8 @@ class Game:
             sq = Squad(w, p, comms=self.run.get("comms", "ideal"))
             sq.size = n  # type: ignore[attr-defined]
             sq.autonomy = self.run.get("autonomy", "manual")
-            # Operator-chosen screen policy (revealed value-of-drones protocol): split screen via the 'value' rule.
+            # Operator-chosen screen policy (revealed value-of-drones protocol): split screen via the 'value'
+            # rule.
             if self.run.get("screenPolicy"):
                 sq.screen_split = True
                 sq.screen_split_rule = "value"
@@ -460,7 +465,10 @@ class Game:
 
     # ------------------------------------------------------------------ events
     def _wire_events(self) -> None:
-        """Scoring and the end of a run from world events (the browser also drives effects, audio and HUD here)."""
+        """Score the run and end it from world events.
+
+        The browser also drives effects, audio and HUD here.
+        """
         ev = self.world.events
 
         def laser_fired(p: dict[str, Any]) -> None:
@@ -522,7 +530,10 @@ class Game:
         self._finish_end()
 
     def _mark_end(self) -> None:
-        """Mark the recording's end at the current tick; the hash is taken at the end of this tick's sim_step."""
+        """Mark the recording's end at the current tick.
+
+        The hash is taken at the end of this tick's sim_step.
+        """
         if self.recording is not None and self.recording.end_tick is None:
             self.recording.end_tick = self.world.tick
             self._end_hash_pending = True

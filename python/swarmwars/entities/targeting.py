@@ -31,7 +31,10 @@ class Targeting:
         return sorted(world.hostiles_of(ship.team), key=lambda s: s.distance_to(ship))
 
     def nearest_to_crosshair(self, world: World, ship: Ship) -> None:
-        """Target the hostile closest to the nose (angle, with a small distance tie-break: 20 km counts as 1 rad)."""
+        """Target the hostile closest to the nose.
+
+        Closeness is the angle off the nose, with a small distance tie-break: 20 km counts as 1 rad.
+        """
         best = None
         best_score = math.inf
         for s in world.hostiles_of(ship.team):
@@ -58,7 +61,10 @@ class Targeting:
             self.locked = False
 
     def step(self, world: World, ship: Ship, dt: float) -> Ship | None:
-        """Update lock progress (and re-target if the target died); return the target once locked, else None."""
+        """Update the lock progress; return the target once locked, else None.
+
+        Re-targets if the target died.
+        """
         if self.target is not None and not self.target.alive:
             self.set_target(None)
             # Auto-select the next hostile closest to the nose.

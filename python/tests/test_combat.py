@@ -1,4 +1,7 @@
-"""Unit tests for the combat layer and the rest of the flight tests (Python versions of tests in tests/tests.js)."""
+"""Unit tests for the combat layer and the rest of the flight tests.
+
+Python versions of tests in tests/tests.js.
+"""
 
 from __future__ import annotations
 

@@ -48,7 +48,10 @@ class TestSpread(unittest.TestCase):
     """statkit.var and statkit.sd: sample variance and standard deviation."""
 
     def test_variance_and_sd(self) -> None:
-        """Sample variance and SD agree with the statistics module to within a few ulps; NaN below two values."""
+        """Sample variance and SD agree with the statistics module to within a few ulps.
+
+        NaN below two values.
+        """
         rng = random.Random(2)
         for _ in range(500):
             x = [rng.uniform(-50, 50) for _ in range(rng.randint(2, 40))]

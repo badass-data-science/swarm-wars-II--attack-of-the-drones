@@ -55,7 +55,10 @@ class TestLabDesign(unittest.TestCase):
     """Cells, seeds and ?set= handling."""
 
     def test_cells_and_seeds(self) -> None:
-        """0 drones gets one cell; seeds follow seedBase/seedStride/seedOrder; set= applies SWEEPABLE (bad pairs dropped)."""
+        """Lab cells and seeds: 0 drones is one cell; seeds and set= follow the query.
+
+        Seeds follow seedBase/seedStride/seedOrder; set= applies SWEEPABLE keys (bad pairs dropped).
+        """
         lab = Lab(
             "drones=0,4&orders=defend,attack&comms=ideal,degraded&seeds=3&seedBase=10&seedStride=5&seedOrder=reverse"
             "&set=loss:0.2,bogus:1,flak:x&sweepParam=screenRange&sweepValues=300,500"

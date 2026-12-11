@@ -8,8 +8,8 @@ exports (CSV and JSON as the browser lab's, figures as PDF + 600 dpi PNG).
     ui = LabUI('drones=0,4,8&orders=defend,screen&seeds=8')
     ui                      # shows the form; after a run: ui.lab, ui.out, ui.df for further analysis
 
-The tables and exports are plain functions (results_table, paired_table, trials_csv, trials_json), usable without
-widgets. The lab's numbers are the command line's (swarmwars.lab), byte for byte the browser's.
+The tables and exports are plain functions (results_table, paired_table, trials_csv, trials_json), usable
+without widgets. The lab's numbers are the command line's (swarmwars.lab), byte for byte the browser's.
 """
 
 from __future__ import annotations
@@ -140,7 +140,10 @@ def paired_table(out: dict[str, Any]) -> pd.DataFrame:
 
 
 def trials_csv(lab: Lab) -> str:
-    """Return the trials as the lab page's CSV export (same columns; missing fields empty, as JavaScript's join)."""
+    """Return the trials as the lab page's CSV export.
+
+    Same columns; missing fields are empty, as JavaScript's join leaves them.
+    """
 
     def cell(t: dict[str, Any], c: str) -> str:
         v = t.get(c)
@@ -156,7 +159,10 @@ def trials_csv(lab: Lab) -> str:
 
 
 def trials_json(lab: Lab) -> str:
-    """Return {design, trials} as the lab page's JSON export (NaN and infinities as null, as JSON.stringify)."""
+    """Return {design, trials} as the lab page's JSON export.
+
+    NaN and infinities become null, as in JSON.stringify.
+    """
     return json.dumps(
         json.loads(js_json({"design": lab.d, "trials": lab.trials})), indent=1, ensure_ascii=False
     )
@@ -246,7 +252,8 @@ class LabUI:
         self.widget = w.VBox(
             [
                 w.HTML(
-                    "<b>Swarm Lab</b>: a grid of conditions × seeds; every condition sees the same seeds (paired)."
+                    "<b>Swarm Lab</b>: a grid of conditions × seeds; every condition sees the same seeds "
+                    "(paired)."
                 ),
                 w.HBox(
                     [

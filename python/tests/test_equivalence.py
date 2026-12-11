@@ -77,7 +77,7 @@ def trace() -> dict[str, Any]:
 
 
 def first_mismatch(js: list[Any], py: list[Any]) -> str | None:
-    """Return a description of the first position where two flat lists differ (exact float equality), or None."""
+    """Return where two flat lists first differ (exact float equality), or None."""
     if len(js) != len(py):
         return f"length {len(py)} != {len(js)}"
     for i, (a, b) in enumerate(zip(js, py)):
@@ -138,7 +138,10 @@ class TestEquivalence(unittest.TestCase):
         self.assert_same([x for row in trace()["math"] for x in row], rows, "math")
 
     def test_libm(self) -> None:
-        """The jsmath module reproduces the browser's sin, cos, acos, atan2, exp, log and hypot on random arguments."""
+        """The jsmath module reproduces the browser's Math functions on random arguments.
+
+        sin, cos, acos, atan2, exp, log and hypot.
+        """
         self.assertTrue(jsmath.EXACT, "gmpy2 is missing: jsmath falls back to glibc (pip install gmpy2)")
         r = Rng(2024)
         scales = [1e-3, 0.5, 1, 4, 40, 1e3]
@@ -203,7 +206,10 @@ class TestEquivalence(unittest.TestCase):
                 self.assertEqual([list(e) for e in events], run["events"])
 
     def test_combat(self) -> None:
-        """A 40 s fight (raiders, fighters, drone; lasers, missiles, flak; asteroids, collisions) is identical."""
+        """A 40 s fight is identical to the browser's.
+
+        Raiders, fighters, a drone; lasers, missiles, flak; asteroids, collisions.
+        """
         for run in trace()["combat"]:
             with self.subTest(seed=run["seed"]):
                 py = combat_run(run["seed"], asteroids=run["asteroids"], ticks=run["ticks"])
@@ -223,7 +229,10 @@ class TestEquivalence(unittest.TestCase):
                 self.assertEqual(py["counts"], run["counts"])
 
     def test_swarm(self) -> None:
-        """Wing fights (every automation level, comms mode and split rule) match ships, squad state and events."""
+        """Wing fights match the browser's ships, squad state and events.
+
+        Every automation level, comms mode and split rule.
+        """
         for run in trace()["swarm"]:
             with self.subTest(seed=run["seed"]):
                 py = swarm_run(run["seed"], _swarm_cfg(run["seed"]))
@@ -231,7 +240,8 @@ class TestEquivalence(unittest.TestCase):
                 for i, (a, b) in enumerate(zip(run["chk"], py["chk"])):
                     if a != b:
                         self.fail(
-                            f"seed {run['seed']}: position checksum differs first at tick {30 * (i + 1)}: {b!r} != {a!r}"
+                            f"seed {run['seed']}: position checksum differs first at tick {30 * (i + 1)}: "
+                            f"{b!r} != {a!r}"
                         )
                 self.assertEqual(len(py["chk"]), len(run["chk"]))
                 for js_snap, py_snap in zip(run["snaps"], py["snaps"]):
@@ -527,7 +537,10 @@ LAB_CASES: list[tuple[dict[str, Any], list[tuple[str, float]]]] = [
 
 
 def lab_case(base: dict[str, Any], sweeps: list[tuple[str, float]]) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Return (options, {result, openLoop?, branches?} as JSON text) for a lab case; mirrors labCase in trace.js."""
+    """Return (options, {result, openLoop?, branches?} as JSON text) for a lab case.
+
+    Mirrors labCase in trace.js.
+    """
     opts = dict(base)
     for k, v in sweeps:
         SWEEPABLE[k]["apply"](opts, v)

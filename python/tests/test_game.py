@@ -35,7 +35,10 @@ def load_runs() -> dict[str, Any]:
 
 
 def relative_ids(tel: dict[str, Any], pid: int) -> dict[str, Any]:
-    """Return telemetry with every ship id made relative to the player's (and the page-dependent meta removed)."""
+    """Return telemetry with every ship id made relative to the player's.
+
+    The page-dependent meta is removed.
+    """
 
     def fix(e: dict[str, Any]) -> dict[str, Any]:
         return {k: (v - pid if k in _ID_KEYS and isinstance(v, int) else v) for k, v in e.items()}
@@ -68,7 +71,10 @@ class TestGoldenRuns(unittest.TestCase):
     """Browser recordings replay identically in Python."""
 
     def test_runs(self) -> None:
-        """Every run (combat and Flight School): hash verified, results and telemetry identical to the browser's."""
+        """Every run (combat and Flight School) is identical to the browser's.
+
+        Hash verified; results and telemetry identical.
+        """
         d = load_runs()
         self.assertEqual(
             d["simVersion"], sim_version()["id"], "golden runs recorded by another simulation version"
@@ -108,7 +114,10 @@ def _fly(g: Game, seconds: float, actions: dict[int, str] | None = None) -> None
 
 
 class TestPythonRuns(unittest.TestCase):
-    """Runs flown in Python: recordings replay deterministically, fly-again repeats the fight, study sessions."""
+    """Runs flown in Python: replays, fly-again and study sessions.
+
+    Recordings replay deterministically and fly-again repeats the fight.
+    """
 
     def test_record_and_replay(self) -> None:
         """A live Python run with a wing and pilot orders replays to the same end hash."""
@@ -235,7 +244,10 @@ class TestBranch(unittest.TestCase):
     """Taking control in a replay (devtest `branch`): the branched recording replays to the same end state."""
 
     def test_branch_from_replay(self) -> None:
-        """Record, replay to tick 900, branch with different input and a wing order, replay the branch, verify."""
+        """Record, replay to tick 900 and branch; the branch replays and verifies.
+
+        The branch has different input and a wing order.
+        """
         import math
 
         from swarmwars.entities.player_controller import ScriptedInput

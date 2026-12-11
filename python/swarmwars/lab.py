@@ -148,7 +148,10 @@ class Lab:
         return out
 
     def watch_query(self, c: dict[str, Any]) -> str:
-        """Return the spectate query for a cell's first seed (lab.js watchURL; scripts/play_py.sh --spectate)."""
+        """Return the spectate query for a cell's first seed.
+
+        As lab.js watchURL; open it with scripts/play_py.sh --spectate.
+        """
         from urllib.parse import urlencode
 
         d = self.d
@@ -495,32 +498,40 @@ def summary_lines(out: dict[str, Any]) -> Iterable[str]:
         for r in out["labpaired"]:
             dt, dd = _nan(r["dTime"]), _nan(r["dLeaderDamage"])
             s = (
-                f"  {r['cell']:<34} pairs={r['n']} wins b/c={r['aOnlyWins']}/{r['bOnlyWins']} p={r['pMcNemar']:.3f} "
-                f"survival b/c={r['aOnlySurv']}/{r['bOnlySurv']} p={r['pSurvival']:.3f}  "
-                f"dTime={dt['mean']:+.1f}s [{dt['lo']:+.1f},{dt['hi']:+.1f}]  dDmg={dd['mean']:+.1f} [{dd['lo']:+.1f},{dd['hi']:+.1f}]"
+                f"  {r['cell']:<34} pairs={r['n']} wins b/c={r['aOnlyWins']}/{r['bOnlyWins']} "
+                f"p={r['pMcNemar']:.3f} survival b/c={r['aOnlySurv']}/{r['bOnlySurv']} "
+                f"p={r['pSurvival']:.3f}  dTime={dt['mean']:+.1f}s [{dt['lo']:+.1f},{dt['hi']:+.1f}]  "
+                f"dDmg={dd['mean']:+.1f} [{dd['lo']:+.1f},{dd['hi']:+.1f}]"
             )
             c, n, dl = _nan(r["dContacts"]), _nan(r["dNearMisses"]), _nan(r["dDronesLost"])
             s += (
-                f"  dContacts={c['mean']:+.2f} [{c['lo']:+.2f},{c['hi']:+.2f}] dNear={n['mean']:+.1f} [{n['lo']:+.1f},{n['hi']:+.1f}]"
-                f"  dDronesLost={dl['mean']:+.2f} [{dl['lo']:+.2f},{dl['hi']:+.2f}]"
+                f"  dContacts={c['mean']:+.2f} [{c['lo']:+.2f},{c['hi']:+.2f}] dNear={n['mean']:+.1f} "
+                f"[{n['lo']:+.1f},{n['hi']:+.1f}]  dDronesLost={dl['mean']:+.2f} "
+                f"[{dl['lo']:+.2f},{dl['hi']:+.2f}]"
             )
             yield s
     for r in out.get("labresult", []):
         tw = r["timeToWin"] if r["timeToWin"] is not None and not math.isnan(r["timeToWin"]) else float("nan")
         yield (
-            f"{('sweep=' + js_str(r['sweep']) + ' ') if r.get('sweep') is not None else ''}drones={r['drones']:>2} "
-            f"{r['order']:<7} {r.get('comms', 'ideal'):<9} n={r['n']} win={_pct(r['winRate'])} "
-            f"[{_pct(r['winCI'][0])}-{_pct(r['winCI'][1])}] loss={_pct(r['lossRate'])} [{_pct(r['lossCI'][0])}-{_pct(r['lossCI'][1])}] "
-            f"tWin={tw:.1f}s dronesLost={r['dronesLost']:.1f} leaderDmg={r['leaderDamage']:.0f} "
-            f"droneKillShare={_pct(r['droneKillShare'])} glocs={r['glocs']:.2f} accB={r.get('accBlue', 0):.1%} "
-            f"accR={r.get('accRed', 0):.1%} autoSw={r.get('autoDecisions', 0):.1f} props={r.get('proposals', 0):.1f} "
-            f"contacts={r.get('contacts', 0):.2f} ({_pct(r.get('contactTrials', 0))} of fights) near={r.get('nearMisses', 0):.1f} "
-            f"safety={r.get('safetyOverrides', 0):.1f} hold={r.get('holdFires', 0):.0f} rammed={r.get('rammed', 0):.2f}"
+            f"{('sweep=' + js_str(r['sweep']) + ' ') if r.get('sweep') is not None else ''}"
+            f"drones={r['drones']:>2} {r['order']:<7} {r.get('comms', 'ideal'):<9} n={r['n']} "
+            f"win={_pct(r['winRate'])} [{_pct(r['winCI'][0])}-{_pct(r['winCI'][1])}] "
+            f"loss={_pct(r['lossRate'])} [{_pct(r['lossCI'][0])}-{_pct(r['lossCI'][1])}] tWin={tw:.1f}s "
+            f"dronesLost={r['dronesLost']:.1f} leaderDmg={r['leaderDamage']:.0f} "
+            f"droneKillShare={_pct(r['droneKillShare'])} glocs={r['glocs']:.2f} "
+            f"accB={r.get('accBlue', 0):.1%} accR={r.get('accRed', 0):.1%} "
+            f"autoSw={r.get('autoDecisions', 0):.1f} props={r.get('proposals', 0):.1f} "
+            f"contacts={r.get('contacts', 0):.2f} ({_pct(r.get('contactTrials', 0))} of fights) "
+            f"near={r.get('nearMisses', 0):.1f} safety={r.get('safetyOverrides', 0):.1f} "
+            f"hold={r.get('holdFires', 0):.0f} rammed={r.get('rammed', 0):.2f}"
         )
 
 
 def _nan(d: dict[str, Any]) -> dict[str, float]:
-    """Return a paired-difference record with None (JSON null) read as NaN, as the browser's JSON round trip gives."""
+    """Return a paired-difference record with None (JSON null) read as NaN.
+
+    That is what the browser's JSON round trip gives.
+    """
     return {k: math.nan if v is None else v for k, v in d.items()}
 
 

@@ -112,7 +112,8 @@ def summary_rows(a: dict[str, Any]) -> list[tuple[str, str]]:
         rows.append(
             (
                 "Stick activity",
-                f"{round(c['activity'] * 100)}% of time · RMS pitch {c['pitchRms']:g} roll {c['rollRms']:g} yaw {c['yawRms']:g}",
+                f"{round(c['activity'] * 100)}% of time · RMS pitch {c['pitchRms']:g} roll {c['rollRms']:g} "
+                f"yaw {c['yawRms']:g}",
             )
         )
         rows.append(
@@ -130,8 +131,9 @@ def summary_rows(a: dict[str, Any]) -> list[tuple[str, str]]:
             rows.append(
                 (
                     "Wing proposals",
-                    f"{len(a['proposals'])}: approved {cnt.get('accepted', 0)}, vetoed {cnt.get('vetoed', 0)}, "
-                    f"auto-executed {cnt.get('auto', 0)}, expired {cnt.get('expired', 0)}",
+                    f"{len(a['proposals'])}: approved {cnt.get('accepted', 0)}, vetoed "
+                    f"{cnt.get('vetoed', 0)}, auto-executed {cnt.get('auto', 0)}, expired "
+                    f"{cnt.get('expired', 0)}",
                 )
             )
             lat = res["latency"].dropna()
@@ -141,7 +143,8 @@ def summary_rows(a: dict[str, Any]) -> list[tuple[str, str]]:
         rows.append(
             (
                 "Wing near misses (< 25 m)",
-                f"{a['nearMisses']} · safety dodges {a['safetyDodges']} · collisions with you (any ship) {a['collisions']}",
+                f"{a['nearMisses']} · safety dodges {a['safetyDodges']} · collisions with you (any ship) "
+                f"{a['collisions']}",
             )
         )
         rows.append(

@@ -364,7 +364,8 @@ class FlightSchool:
                 'Tip: roll so the gate is "above" your nose, then pull back. Use ~50% throttle.',
                 *(
                     [
-                        "The course is laid out back toward the training area, so turn around and follow the arrow."
+                        "The course is laid out back toward the training area, so turn around and follow the "
+                        "arrow."
                     ]
                     if d.data.get("courseTurned")
                     else []
@@ -414,11 +415,14 @@ class FlightSchool:
         # Drone wing
         def wing_text(gp: Any) -> list[str]:
             steps = [
-                f"Open the tactical map: {control_text(gp, 'toggleMap', 'M')}. Leave it open or closed as you like.",
+                f"Open the tactical map: {control_text(gp, 'toggleMap', 'M')}. Leave it open or closed as "
+                "you like.",
                 f"Order FORM UP: {control_text(gp, 'squadFormUp', 'key 3')}. Drones take slots behind you.",
                 "Press FORM UP again to cycle the formation (wedge → line → column → ring).",
-                f"Select the orange drone with {control_text(gp, 'targetNearest', 'R', False)}, then order ATTACK: {control_text(gp, 'squadAttack', 'key 1', False)}.",
-                f"Order RECALL: {control_text(gp, 'squadRecall', 'key 4', False)} (weapons hold, tight escort).",
+                f"Select the orange drone with {control_text(gp, 'targetNearest', 'R', False)}, then order "
+                f"ATTACK: {control_text(gp, 'squadAttack', 'key 1', False)}.",
+                f"Order RECALL: {control_text(gp, 'squadRecall', 'key 4', False)} (weapons hold, tight "
+                "escort).",
             ]
             k = d.data.get("step") or 0
             return [
@@ -524,7 +528,8 @@ class FlightSchool:
                 "Flight assist",
                 lambda gp: [
                     "The flight computer normally makes you travel where the nose points.",
-                    f"Turn it OFF with {control_text(gp, 'toggleAssist', 'the V key')}, then turn hard: momentum carries you sideways (Newton's 1st law).",
+                    f"Turn it OFF with {control_text(gp, 'toggleAssist', 'the V key')}, then turn hard: "
+                    "momentum carries you sideways (Newton's 1st law).",
                     "The circle-with-wings symbol shows where you are actually going (velocity vector).",
                     "Goal: with assist OFF, get 30° between nose and velocity. Then turn assist back ON.",
                 ],
@@ -533,8 +538,10 @@ class FlightSchool:
             Lesson(
                 "Guns",
                 lambda gp: [
-                    f"Fire lasers with {control_text(gp, 'fire', 'Space or left mouse')}. Lasers converge 450 m ahead of the reticle.",
-                    f"Target the nearest drone with {control_text(gp, 'targetNearest', 'R')}. Moving targets: aim at the small LEAD circle.",
+                    f"Fire lasers with {control_text(gp, 'fire', 'Space or left mouse')}. Lasers converge "
+                    "450 m ahead of the reticle.",
+                    f"Target the nearest drone with {control_text(gp, 'targetNearest', 'R')}. Moving "
+                    "targets: aim at the small LEAD circle.",
                     "Goal: destroy the 3 orange target drones. They are harmless.",
                 ],
                 guns_check,
@@ -545,7 +552,8 @@ class FlightSchool:
                 lambda gp: [
                     "Missiles home on a LOCKED target. Select it, keep it inside the reticle area",
                     'until the diamond closes and turns red ("LOCK" + steady tone),',
-                    f"then fire with {control_text(gp, 'missile', 'F or right mouse')}. Goal: destroy the circling drone.",
+                    f"then fire with {control_text(gp, 'missile', 'F or right mouse')}. Goal: destroy the "
+                    "circling drone.",
                 ],
                 missiles_check,
                 missiles_setup,

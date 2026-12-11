@@ -77,7 +77,10 @@ class World:
         return [s for s in self.ships if s.alive and s.team != team]
 
     def step(self, dt: float) -> None:
-        """One tick: every ship, then projectiles, then ship–obstacle and (if enabled) ship–ship collisions."""
+        """Advance the world one tick.
+
+        Every ship, then projectiles, then ship–obstacle and (if enabled) ship–ship collisions.
+        """
         self.time += dt
         self.tick += 1
         for s in self.ships:  # live list, as in JavaScript (a ship added during the loop also steps)

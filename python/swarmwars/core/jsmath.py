@@ -87,7 +87,10 @@ def atan2(y: float, x: float) -> float:
 
 
 def hypot(*args: float) -> float:
-    """Return Math.hypot(...args): V8 scales by the largest magnitude and sums squares with Kahan compensation."""
+    """Return Math.hypot(...args), as V8 computes it.
+
+    V8 scales by the largest magnitude and sums the squares with Kahan compensation.
+    """
     if not args:
         return 0.0
     one_nan = False

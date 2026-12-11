@@ -17,7 +17,10 @@ REPLAY_VERSION = 1
 
 
 class Recording:
-    """A replay: header, per-tick controls [pitch, yaw, roll, throttle, boost, fire, missile], actions {tick, type}."""
+    """A replay: header, per-tick controls and actions.
+
+    Controls per tick: [pitch, yaw, roll, throttle, boost, fire, missile]. Actions: {tick, type}.
+    """
 
     def __init__(self, header: dict[str, Any]) -> None:
         """Create an empty recording with header (seed, settings, simulation version, …)."""

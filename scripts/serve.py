@@ -73,7 +73,8 @@ def main(argv: list[str]) -> int:
         raise
     with srv:
         print(
-            f"Swarm Wars II: http://127.0.0.1:{port}/  (Ctrl+C to stop; caching is off, so a reload always shows the latest code)",
+            f"Swarm Wars II: http://127.0.0.1:{port}/  (Ctrl+C to stop; caching is off, so a reload always "
+            "shows the latest code)",
             flush=True,
         )
         try:

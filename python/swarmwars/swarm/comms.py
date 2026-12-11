@@ -70,7 +70,10 @@ class CommsNet:
         self.p = dict(COMMS_MODES.get(mode, COMMS_MODES["ideal"]))
 
     def configure(self, over: dict[str, Any] | None) -> None:
-        """Override individual parameters (range, latency, loss, relay, heartbeat); the mode becomes 'custom'."""
+        """Override individual parameters; the mode becomes 'custom'.
+
+        Parameters: range, latency, loss, relay, heartbeat.
+        """
         if over:
             self.p.update(over)
             self.mode = "custom"

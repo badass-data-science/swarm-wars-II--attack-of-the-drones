@@ -1,4 +1,7 @@
-"""Unit tests of the swarm layer (ported from the C2, LOA, screen, split, safety and re-tasking tests in tests/tests.js)."""
+"""Unit tests of the swarm layer.
+
+Ported from the C2, LOA, screen, split, safety and re-tasking tests in tests/tests.js.
+"""
 
 from __future__ import annotations
 
@@ -24,7 +27,10 @@ def msg(version: int) -> Message:
 
 
 def wing(n: int = 12, seed: int = 3) -> tuple[Any, Any, Squad, list[Ship]]:
-    """Return (world, mk, squad, drones): a leader at the origin and n drones 10 m on, screening with a split."""
+    """Return (world, mk, squad, drones): a leader at the origin and n drones screening with a split.
+
+    The drones start 10 m on.
+    """
     w, mk = mini_world(seed)
     lead = mk("blue", "leader", 0)
     ds = [mk("blue", "drone", 10 + i) for i in range(n)]

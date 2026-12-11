@@ -146,7 +146,10 @@ class TestFlight(unittest.TestCase):
         self.assertLessEqual(fm.g_load, 5.0001)
 
     def test_pilot_gloc(self) -> None:
-        """Strain builds above tolerance to G-LOC in (excess/τ)⁻¹ s, the pilot recovers, forward G is tolerated."""
+        """Strain builds above tolerance to G-LOC in (excess/τ)⁻¹ s, and the pilot recovers.
+
+        Forward G is tolerated.
+        """
         pl = Pilot({"tolerance": 6, "onsetTau": 6, "glocDuration": 4})
         f = Vec3(0, 8 * 9.81 * 1000, 0)  # 8 g positive
         gloc, t = False, 0.0

@@ -159,7 +159,8 @@ def is_dual_action(dev: Any) -> bool:
 
 
 # ---------------------------------------------------------------------- bindings
-# Bindable actions (input/bindings.js AXIS_ACTIONS, BUTTON_ACTIONS), with the direction asked for when capturing an
+# Bindable actions (input/bindings.js AXIS_ACTIONS, BUTTON_ACTIONS), with the direction asked for when
+# capturing an
 # axis: moving it that way reads +1.
 AXIS_ACTIONS: list[tuple[str, str, str]] = [
     ("pitch", "Pitch", "pull the stick BACK (nose up)"),
@@ -515,7 +516,10 @@ class DeviceInput:
         return base + sign + (" (inverted)" if b.get("invert") and long else "")
 
     def label(self, action: str, long: bool = True) -> str | None:
-        """Return the control bound to an action as printed on the connected controller (None: keyboard or unbound)."""
+        """Return the control bound to an action, as printed on the connected controller.
+
+        None for the keyboard or an unbound action.
+        """
         if self.device is None:
             return None
         b = self.bindings["buttons"].get(action)

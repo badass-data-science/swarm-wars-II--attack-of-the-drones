@@ -44,7 +44,10 @@ def _fx(x: float, digits: int) -> float:
 
 
 def _comms_over(o: dict[str, Any], **set_: Any) -> None:
-    """Merge comms overrides as the loss/latency/range sweeps do (relay on; other fields default unless set)."""
+    """Merge comms overrides as the loss/latency/range sweeps do.
+
+    Relay is on; other fields keep their defaults unless set.
+    """
     co = dict(o.get("commsOver") or {})
     base = {
         k: co[k] if co.get(k) is not None else dflt
@@ -77,7 +80,10 @@ def _split(o: dict[str, Any], threat: dict[str, Any] | None = None) -> None:
 
 
 def _split_rule(o: dict[str, Any], v: float) -> None:
-    """Set the screen-split options in o for a `splitRule` sweep value: 0 single, 1 always split, 2 gate 4/disk, 3 threat-aware, 4 urgency, 5 map rule, 6 latched."""
+    """Set the screen-split options in o for a `splitRule` sweep value.
+
+    0 single, 1 always split, 2 gate 4/disk, 3 threat-aware, 4 urgency, 5 map rule, 6 latched.
+    """
     o["screenSplit"] = v >= 1
     o["screenSplitMin"] = 4 if v == 2 else 0
     o["screenSplitRule"] = "threat" if v >= 3 else "proportional"
@@ -157,7 +163,10 @@ SWEEPABLE: dict[str, dict[str, Any]] = {
         "apply": _split_rule,
     },
     "splitFilter": {
-        "label": "threat-aware split filters as a bitmask: +1 size, +2 horizon, +4 overlap; 0 = urgency, 7 = threat-aware",
+        "label": (
+            "threat-aware split filters as a bitmask: +1 size, +2 horizon, +4 overlap; 0 = urgency, 7 = "
+            "threat-aware"
+        ),
         "apply": lambda o, v: _split(
             o,
             {
@@ -362,7 +371,8 @@ class OverrideOperator:
         self.pending: dict[str, Any] | None = None
         self.hit = False
         self.overrides = 0
-        # Counterfactual arms for trust calibration: {k: 'suppress' | hold s} for the episode starting at attempt k.
+        # Counterfactual arms for trust calibration: {k: 'suppress' | hold s} for the episode starting at
+        # attempt k.
         self.arms = arms or {}
         self.attempts = 0
         self.suppressed = 0
@@ -391,7 +401,8 @@ class OverrideOperator:
         k = self.attempts
         self.attempts += 1
         sq, lp, t, key = self.squad, self.leader.position, self.world.time, "+".join(cmds)
-        # An arm applies to the whole override episode: override k and any repeat of the same order within 20 s.
+        # An arm applies to the whole override episode: override k and any repeat of the same order within 20
+        # s.
         ep = self.episode
         if ep is not None and ep["key"] == key and t < ep["until"]:
             arm = ep["arm"]
@@ -1044,8 +1055,10 @@ class Trial:
                     create_raider(world, position=pos, look_at=leader.position, skill=raider_skill, index=i)
                 )
 
-        # Locust swarm: locust i joins group k (i mod K, or a main/side group); group k's centre is the single-swarm
-        # centre rotated about the leader by azimuth k·Δ and launches k·stagger s late. RNG draws identical for any K.
+        # Locust swarm: locust i joins group k (i mod K, or a main/side group); group k's centre is the
+        # single-swarm
+        # centre rotated about the leader by azimuth k·Δ and launches k·stagger s late. RNG draws identical
+        # for any K.
         self.pending: list[_Pending] = []
         self._on_tagged: Callable[[Ship], None] | None = None
         if locusts:
@@ -1636,7 +1649,10 @@ def paired_diff(a: list[float], b: list[float]) -> dict[str, float]:
 
 
 def paired_compare(base: list[dict[str, Any]], cond: list[dict[str, Any]]) -> dict[str, Any]:
-    """Compare condition B against baseline A, pairing trials by seed (McNemar on wins and survival, t-CIs)."""
+    """Compare condition B against baseline A, pairing trials by seed.
+
+    McNemar on wins and survival, t-CIs on the differences.
+    """
     by_seed = {t["seed"]: t for t in base}
     pairs = [(by_seed[t["seed"]], t) for t in cond if t["seed"] in by_seed]
     b = c = sb = sc = 0

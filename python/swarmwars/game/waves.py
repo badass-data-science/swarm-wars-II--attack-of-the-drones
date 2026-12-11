@@ -110,9 +110,12 @@ class Waves:
         if swarm_wave:
             # Every 3rd wave: a locust swarm from a different bearing.
             locusts = int(min(36, js_round((8 + 4 * self.wave) * (0.5 if d["enemyDamage"] < 1 else 1))))
-            # Optional multi-axis swarm (run.swarm = {axes, stagger, mainShare, locusts}; the Swarm Lab's geometry):
-            # group k's centre is the swarm centre rotated about the player's vertical by k·360°/K and launches
-            # k·stagger s late; locust i joins group i mod K, or a main group of mainShare·N with the rest spread.
+            # Optional multi-axis swarm (run.swarm = {axes, stagger, mainShare, locusts}; the Swarm Lab's
+            # geometry):
+            # group k's centre is the swarm centre rotated about the player's vertical by k·360°/K and
+            # launches
+            # k·stagger s late; locust i joins group i mod K, or a main group of mainShare·N with the rest
+            # spread.
             sw = g.run.get("swarm") if g.run else None
             if sw and sw.get("locusts"):
                 locusts = int(sw["locusts"])

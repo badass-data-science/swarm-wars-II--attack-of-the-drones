@@ -1,4 +1,6 @@
-"""The asteroid field as the simulation sees it (port of Environment.buildAsteroids in src/world/Environment.js).
+"""The asteroid field as the simulation sees it.
+
+Port of Environment.buildAsteroids in src/world/Environment.js.
 
 Only positions and radii matter to the simulation; the meshes, materials and spin are cosmetic. The RNG draws
 are repeated in the JavaScript's order (including the ones for rotation and spin), so the field is identical.
@@ -16,7 +18,10 @@ ASTEROID_SEED = 0xA57E01D  # the game's field (Experiment.js obstacles())
 def build_asteroids(
     rng: Rng, count: int = 170, center: Vec3 | None = None, spread: float = 2200
 ) -> list[Obstacle]:
-    """Return the asteroid obstacles (position, radius 0.92·r) drawn from rng, as buildAsteroids places them."""
+    """Return the asteroid obstacles drawn from rng, as buildAsteroids places them.
+
+    Each obstacle keeps the asteroid's position and a collision radius of 0.92·r.
+    """
     center = Vec3(0, 0, -600) if center is None else center
     spawn = Vec3(0, 0, 800)
     variants, mats = 8, 3

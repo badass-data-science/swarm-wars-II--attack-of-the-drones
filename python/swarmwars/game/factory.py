@@ -59,7 +59,10 @@ def create_raider(
 
 
 def create_drone(world: World, *, name: str, flak: bool | None = None) -> Ship:
-    """Return an uncrewed wing drone on stream drone:<name> (the caller adds it to a Squad and positions it)."""
+    """Return an uncrewed wing drone on stream drone:<name>.
+
+    The caller adds it to a Squad and positions it.
+    """
     if flak is None:
         flak = CONFIG["drone"]["flak"]["enabled"]
     d = Ship(

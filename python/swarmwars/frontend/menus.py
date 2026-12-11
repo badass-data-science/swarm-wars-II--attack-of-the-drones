@@ -614,8 +614,8 @@ class Menus:
         if ended and tr is not None:
             r = tr.result()
             sub = (
-                f"Outcome: {r['outcome']} · {r['time']:.1f} s · raiders killed {r.get('raidersKilled', '—')} · "
-                f"drones lost {r.get('dronesLost', '—')}"
+                f"Outcome: {r['outcome']} · {r['time']:.1f} s · raiders killed {r.get('raidersKilled', '—')} "
+                f"· drones lost {r.get('dronesLost', '—')}"
             )
         items: list[tuple[str, Callable[[], None]]] = [] if ended else [("Resume", a.resume)]
         items += [
@@ -638,8 +638,8 @@ class Menus:
                 )
                 + wrap(
                     cv,
-                    "While watching: throttle up/down = speed · target buttons = camera (chase, orbit, tactical, cockpit) · "
-                    "map and F3 scopes as in a mission.",
+                    "While watching: throttle up/down = speed · target buttons = camera (chase, orbit, "
+                    "tactical, cockpit) · map and F3 scopes as in a mission.",
                     x,
                     y + 60,
                     w,
@@ -692,10 +692,10 @@ class Menus:
             h += (
                 wrap(
                     cv,
-                    "Each participant flies the protocol's trials in a counterbalanced order (balanced Latin square "
-                    "keyed to the participant number), then rates workload on the NASA-TLX. Scenarios use fixed seeds, "
-                    "so every participant faces the same engagements. The session, with a full deterministic replay of "
-                    "each trial, is saved after every trial in "
+                    "Each participant flies the protocol's trials in a counterbalanced order (balanced Latin "
+                    "square keyed to the participant number), then rates workload on the NASA-TLX. Scenarios "
+                    "use fixed seeds, so every participant faces the same engagements. The session, with a "
+                    "full deterministic replay of each trial, is saved after every trial in "
                     + str(a.study_dir())
                     + " and exported as one JSON file "
                     "to " + str(a.downloads()) + " at the end.",
@@ -713,7 +713,10 @@ class Menus:
         self.show(Screen("study", "RESEARCH STUDY", "Human–swarm interaction protocol", items, body), focus)
 
     def study_brief(self) -> None:
-        """Briefing before each study trial: what the wing's autonomy level means (or the screen-policy choice)."""
+        """Show the briefing before each study trial.
+
+        It explains what the wing's autonomy level means, or offers the screen-policy choice.
+        """
         a = self.app
         st = a.game.study
         if st is None:
@@ -724,10 +727,18 @@ class Menus:
             return
         c = st.current
         auto = {
-            "adaptive": "Your wing is ADAPTIVE: it chooses its own orders. Any order you give takes priority for 20 seconds.",
-            "veto": "Your wing is in VETO mode: it announces orders and carries them out after 5 seconds unless you give any order.",
-            "consent": "Your wing is in CONSENT mode: it requests orders; press the matching wing-order direction to approve. "
-            "Requests expire after 10 seconds.",
+            "adaptive": (
+                "Your wing is ADAPTIVE: it chooses its own orders. Any order you give takes priority for 20 "
+                "seconds."
+            ),
+            "veto": (
+                "Your wing is in VETO mode: it announces orders and carries them out after 5 seconds unless "
+                "you give any order."
+            ),
+            "consent": (
+                "Your wing is in CONSENT mode: it requests orders; press the matching wing-order direction "
+                "to approve. Requests expire after 10 seconds."
+            ),
             "manual": "Your wing is MANUAL: it does only what you order (wing-order buttons / keys 1–4).",
         }.get(c["autonomy"], "")
         title = f"TRIAL {st.index + 1} OF {len(st.order)}"
@@ -780,7 +791,10 @@ class Menus:
         how = (
             f"{key} (or the C key)"
             if key
-            else 'the C key (on a controller, bind "Cycle split policy" in Settings & controls → Controller bindings)'
+            else (
+                'the C key (on a controller, bind "Cycle split policy" in Settings & controls → Controller '
+                "bindings)"
+            )
         )
 
         def body(cv: Canvas, x: float, y: float, w: float) -> float:
@@ -820,7 +834,8 @@ class Menus:
                 h += wrap(cv, p["hint"], x + 12, y + h, w * (0.52 if show else 1) - 12, dim, 11) + 6
             h += 6 + wrap(
                 cv,
-                f"The trial ends when the attack is cleared, after at most {protocol['trialSeconds']} seconds.",
+                f"The trial ends when the attack is cleared, after at most {protocol['trialSeconds']} "
+                "seconds.",
                 x,
                 y + h + 6,
                 w,
@@ -916,8 +931,9 @@ class Menus:
         items.append(("Submit ratings", submit))
         r = st.trials[-1]["result"]
         sub = (
-            f"Trial {st.index + 1} complete — {'survived' if r['survived'] else 'destroyed'}, {r['kills']} kills. "
-            'Rate the trial you just flew: up/down picks a scale, left/right (or a click on the bar) sets it.'
+            f"Trial {st.index + 1} complete — {'survived' if r['survived'] else 'destroyed'}, {r['kills']} "
+            "kills. Rate the trial you just flew: up/down picks a scale, left/right (or a click on the bar) "
+            "sets it."
         )
         self.show(
             Screen(
@@ -996,7 +1012,8 @@ class Menus:
                 cv,
                 "Newest first, from "
                 + " and ".join(str(d) for d in a.replay_dirs())
-                + ". Browser exports (starfighter-replay-*.json) play too; play_py.sh --replay FILE opens any other.",
+                + ". Browser exports (starfighter-replay-*.json) play too;"
+                " play_py.sh --replay FILE opens any other.",
                 x,
                 y,
                 w,
@@ -1057,7 +1074,8 @@ class Menus:
                 y2 += 20
             ax = inp.axes
             cv.text(
-                f"→ pitch {ax['pitch']:+.2f}  roll {ax['roll']:+.2f}  yaw {ax['yaw']:+.0f}  look {ax['lookX']:+.2f},{ax['lookY']:+.2f}",
+                f"→ pitch {ax['pitch']:+.2f}  roll {ax['roll']:+.2f}  yaw {ax['yaw']:+.0f}  look "
+                f"{ax['lookX']:+.2f},{ax['lookY']:+.2f}",
                 x,
                 y2 + 6,
                 main,
@@ -1156,8 +1174,8 @@ class Menus:
                 h += (
                     wrap(
                         cv,
-                        "No controller connected: plug one in to bind it. The keyboard keys are fixed (see the "
-                        "Settings & controls screen).",
+                        "No controller connected: plug one in to bind it. The keyboard keys are fixed (see "
+                        "the Settings & controls screen).",
                         x,
                         y + h + 8,
                         w,
@@ -1170,8 +1188,8 @@ class Menus:
             h += (
                 wrap(
                     cv,
-                    "Pick an action, then press the button for it, or move the stick the way asked (that sets "
-                    "its direction). Bindings are saved per controller. The keyboard keys are fixed.",
+                    "Pick an action, then press the button for it, or move the stick the way asked (that "
+                    "sets its direction). Bindings are saved per controller. The keyboard keys are fixed.",
                     x,
                     y + h + 8,
                     w,
@@ -1213,7 +1231,8 @@ class Menus:
             ]
             cv.text(f"held: {', '.join(held) or '—'}", x, y2, dim, 12)
             cv.text(
-                f"→ pitch {ax['pitch']:+.2f}  roll {ax['roll']:+.2f}  look {ax['lookX']:+.2f},{ax['lookY']:+.2f}",
+                f"→ pitch {ax['pitch']:+.2f}  roll {ax['roll']:+.2f}  look "
+                f"{ax['lookX']:+.2f},{ax['lookY']:+.2f}",
                 x,
                 y2 + 20,
                 css("#7dffc4"),

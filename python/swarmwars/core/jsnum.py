@@ -38,7 +38,10 @@ def imul(a: int, b: int) -> int:
 
 
 def js_round(x: float) -> float:
-    """Return ``Math.round(x)``: nearest integer, halves rounded toward +∞ (Python's round() rounds them to even)."""
+    """Return ``Math.round(x)``: the nearest integer, halves rounded toward +∞.
+
+    Python's round() rounds halves to even, so it cannot be used.
+    """
     if not math.isfinite(x):
         return x
     f = math.floor(x)

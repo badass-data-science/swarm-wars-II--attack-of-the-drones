@@ -211,7 +211,10 @@ def make_flight_params(
     g_limit: float = 9,
     gyroscopic: bool = False,
 ) -> FlightParams:
-    """Return physical flight params from intuitive targets (accel/retro/lateral in m/s², angular in rad/s²)."""
+    """Return physical flight params from intuitive targets.
+
+    Linear accelerations (accel, retro, lateral) in m/s², angular ones in rad/s².
+    """
     return FlightParams(
         mass=mass,
         inertia=inertia,

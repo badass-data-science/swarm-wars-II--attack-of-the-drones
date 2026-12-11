@@ -136,7 +136,10 @@ class ProjectileSystem:
         self.flak.append(Flak(position.clone(), velocity.clone(), owner, team, life, fuse, blast, damage))
 
     def _detonate_flak(self, f: Flak) -> None:
-        """Flak burst: damage to every hostile within `blast` m of its surface, falling linearly to 0 at the edge."""
+        """Burst a flak shell: damage every hostile within `blast` m of its surface.
+
+        The damage falls linearly to 0 at the edge of the blast.
+        """
         world = self.world
         for s in world.ships:
             if not s.alive or s.team == f.team:
@@ -147,7 +150,10 @@ class ProjectileSystem:
         world.events.emit("flakBurst", {"position": f.pos.clone(), "owner": f.owner})
 
     def spawn_missile(self, *, position: Vec3, owner: Ship, team: str, target: Ship | None) -> None:
-        """Launch a homing missile at target: ejected below and ahead of the owner with the owner's velocity."""
+        """Launch a homing missile at target.
+
+        It is ejected below and ahead of the owner, with the owner's velocity.
+        """
         vel = owner.velocity.clone().add(Vec3(0, -8, -40).apply_quaternion(owner.quaternion))
         self.missiles.append(Missile(position.clone(), vel, owner, team, target, CONFIG["missile"]["life"]))
 
@@ -161,7 +167,8 @@ class ProjectileSystem:
         world = self.world
         prev = self._prev
         hit_pt = self._hit
-        # Pass 1: age and move every bolt (each bolt's motion is its own). Pass 2, in bolt order as before: the
+        # Pass 1: age and move every bolt (each bolt's motion is its own). Pass 2, in bolt order as before:
+        # the
         # first ship its path crosses, else the first asteroid. The asteroid tests of all moved bolts are one
         # NumPy batch (they depend only on each bolt's own path), so the results are the scalar loop's.
         moved: list[tuple[Bolt, float, float, float]] = []

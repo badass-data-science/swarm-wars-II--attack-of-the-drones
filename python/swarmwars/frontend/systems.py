@@ -2,9 +2,9 @@
 
 The browser's hud/SystemsViews.js and Game._sampleScope, _sampleSwarm, _tacMapData.
 
-Samples go into NumPy ring buffers after each simulation step; the overlays are drawn with a small immediate-mode
-2D canvas over Panda3D's pixel2d (pixel coordinates, y down, as the browser's canvas). Read-only: nothing here
-feeds back into the simulation.
+Samples go into NumPy ring buffers after each simulation step; the overlays are drawn with a small
+immediate-mode 2D canvas over Panda3D's pixel2d (pixel coordinates, y down, as the browser's canvas).
+Read-only: nothing here feeds back into the simulation.
 """
 
 from __future__ import annotations
@@ -473,7 +473,10 @@ def draw_scope(
     vmax: float,
     tol: float,
 ) -> None:
-    """Control-loop strip charts: commanded vs actual pitch rate, roll rate, speed; G and strain; saturation."""
+    """Draw the control-loop strip charts.
+
+    Commanded vs actual pitch rate, roll rate and speed; G and strain; saturation.
+    """
     rows = [
         ("PITCH RATE  cmd ┄  actual ─  (rad/s)", -pitch_rate, pitch_rate, ("pc", "pa"), "tsat", None),
         ("ROLL RATE  cmd ┄  actual ─  (rad/s)", -roll_rate, roll_rate, ("rc", "ra"), "tsat", None),
@@ -534,7 +537,8 @@ def draw_swarm_scope(cv: Canvas, x: float, y: float, w: float, buf: Ring) -> Non
                 )
     nb, nr = buf.col("nb"), buf.col("nr")
     cv.text(
-        f"50 s · wing n={int(nb[-1]) if len(nb) else 0} · locusts n={int(nr[-1]) if len(nr) else 0} · F3 next",
+        f"50 s · wing n={int(nb[-1]) if len(nb) else 0}"
+        f" · locusts n={int(nr[-1]) if len(nr) else 0} · F3 next",
         x + 10,
         y + panel_h - 8,
         C["dim"],
@@ -611,7 +615,8 @@ def draw_tac_map(cv: Canvas, cx: float, cy: float, radius: float, d: dict[str, A
         title += f" — C2: {d['comms']}"
     cv.text(title, cx, cy - radius - 18, C["blue"], 12, "center")
     cv.text(
-        "green dashes: drone → target · red dots: raider → target · blue: radio links · amber drone: stale orders",
+        "green dashes: drone → target · red dots: raider → target · blue: radio links · amber drone: stale "
+        "orders",
         cx,
         cy + radius + 22,
         C["dim"],

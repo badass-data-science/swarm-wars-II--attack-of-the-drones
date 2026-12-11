@@ -34,7 +34,7 @@ class TestCoords(unittest.TestCase):
         self.assertEqual(coords.pos(Vec3(1, 0, 0)), (1, 0, 0))
 
     def test_rotation_commutes(self) -> None:
-        """Rotating in the simulation then converting equals converting then rotating with the converted quaternion."""
+        """Rotating then converting equals converting then rotating by the converted quaternion."""
         rng = np.random.default_rng(1)
         for _ in range(50):
             a = rng.normal(size=3)
@@ -75,7 +75,10 @@ class TestSounds(unittest.TestCase):
     """Synthesized clips (NumPy + SciPy) follow the browser's WebAudio recipes."""
 
     def test_envelope(self) -> None:
-        """Exponential attack–decay: 0.0001 at start, the peak at the attack time, 0.0001 at the end, then 0."""
+        """Exponential attack–decay envelope.
+
+        0.0001 at start, the peak at the attack time, 0.0001 at the end, then 0.
+        """
         from swarmwars.frontend import sounds
 
         e = sounds.env(int(0.2 * sounds.SR), 0.01, 0.5, 0.1)
@@ -105,7 +108,10 @@ class TestControls(unittest.TestCase):
     """Axis shaping as the browser's axisMath.js."""
 
     def test_ring_and_map_rotation(self) -> None:
-        """Scope ring buffer keeps the newest samples in order; the map's NumPy frame change matches Ship.to_local."""
+        """Scope ring buffer keeps the newest samples in order; map frame change matches Ship.to_local.
+
+        The map's frame change is the NumPy one.
+        """
         from swarmwars.frontend.systems import Ring
 
         r = Ring(("a",), 4)
@@ -121,7 +127,10 @@ class TestControls(unittest.TestCase):
         np.testing.assert_allclose(mine, [ref.x, ref.y, ref.z], atol=1e-12)
 
     def test_debrief(self) -> None:
-        """The debrief analyses a headless run's telemetry: series per snapshot, order time adding up to the run."""
+        """The debrief analyses a headless run's telemetry.
+
+        Series per snapshot; order times add up to the run.
+        """
         from swarmwars.entities.player_controller import ScriptedInput
         from swarmwars.frontend import debrief
         from swarmwars.game.game import Game
@@ -166,7 +175,10 @@ class TestControls(unittest.TestCase):
                     os.environ["XDG_CONFIG_HOME"] = old
 
     def test_bindings_and_capture(self) -> None:
-        """Defaults per controller, capture of a button and of an axis (direction sets inversion), saving, reset."""
+        """Controller bindings: defaults, capture, saving and reset.
+
+        Defaults per controller; capture of a button and of an axis (its direction sets the inversion).
+        """
         from types import SimpleNamespace
 
         from panda3d.core import InputDevice

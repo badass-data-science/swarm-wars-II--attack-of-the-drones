@@ -319,7 +319,10 @@ class SwarmWarsApp(ShowBase):
         self._after_start()
 
     def watch_replay(self, src: Path | Recording | None) -> None:
-        """Watch a recording (a file, browser or Python, or a Recording); the state hash is checked at its end."""
+        """Watch a recording; its state hash is checked at its end.
+
+        The recording is a file (from the browser or Python) or a Recording.
+        """
         if src is None:
             return
         self.save_recording()
@@ -357,7 +360,10 @@ class SwarmWarsApp(ShowBase):
 
     # ------------------------------------------------------------------ study mode
     def study_dir(self) -> Path:
-        """Where sessions are saved as they go ($XDG_DATA_HOME/swarm-wars-ii/studies; the browser's localStorage)."""
+        """Return the directory where sessions are saved as they go.
+
+        $XDG_DATA_HOME/swarm-wars-ii/studies (the browser keeps them in localStorage).
+        """
         base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
         return base / "swarm-wars-ii" / "studies"
 
@@ -789,7 +795,10 @@ class SwarmWarsApp(ShowBase):
         return task.cont
 
     def _spectate_steps(self, dt: float) -> None:
-        """Advance a spectated trial at the chosen speed; announce its outcome and offer the menu after it ends."""
+        """Advance a spectated trial at the chosen speed.
+
+        Announce its outcome and offer the menu after it ends.
+        """
         tr = self.game.spectate
         self.acc += dt * self.speed
         steps = 0
@@ -1378,7 +1387,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--spectate",
         default=None,
         metavar="QUERY",
-        help='watch a Swarm Lab trial, e.g. "seed=1001&drones=12&order=screen&locusts=32" (a lab ▶ link\'s query)',
+        help=(
+            'watch a Swarm Lab trial, e.g. "seed=1001&drones=12&order=screen&locusts=32" (a lab ▶ link\'s '
+            "query)"
+        ),
     )
     ap.add_argument("--autopilot", action="store_true", help="an AI pilot flies (through the input path)")
     ap.add_argument("--invert-pitch", action="store_true", help="invert the controller pitch axis")
@@ -1418,7 +1430,8 @@ def main(argv: list[str] | None = None) -> None:
         app.graphicsEngine.render_frame()
         ok = app.win.save_screenshot(Filename.from_os_specific(str(Path(args.screenshot).resolve())))
         print(
-            f'screenshot {"saved" if ok else "FAILED"}: {args.screenshot} (fps n/a, bloom {app.bloom}, ships {len(app.world.ships)})'
+            f'screenshot {"saved" if ok else "FAILED"}: {args.screenshot}'
+            f" (fps n/a, bloom {app.bloom}, ships {len(app.world.ships)})"
         )
         app.destroy()
         sys.exit(0 if ok else 1)

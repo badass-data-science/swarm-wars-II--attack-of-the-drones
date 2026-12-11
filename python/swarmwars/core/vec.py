@@ -364,7 +364,10 @@ _q_axis = Quat()
 
 
 class Body:
-    """Position and attitude of a simulated object (the parts of a Three.js ``Object3D`` the simulation uses)."""
+    """Position and attitude of a simulated object.
+
+    The parts of a Three.js ``Object3D`` that the simulation uses.
+    """
 
     __slots__ = ("position", "quaternion")
 

@@ -36,7 +36,8 @@ ONE_HALF = 120 * MM
 DOUBLE = 183 * MM  # full page width
 PRINT_DPI = 600
 
-# Categorical slots (fixed order, validated for colour-vision deficiency on white); the baseline is neutral grey.
+# Categorical slots (fixed order, validated for colour-vision deficiency on white); the baseline is neutral
+# grey.
 PALETTE = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 BASELINE = "#8a8a8a"
 OTHER = "#bdbdbd"
@@ -152,7 +153,10 @@ def _fig(ax: Axes | None, size: tuple[float, float]) -> tuple[Figure, Axes]:
 
 
 def plot_rates(df: pd.DataFrame, event: str = "win", ax: Axes | None = None, level: float = 0.95) -> Figure:
-    """Dot plot of the rate of `event` (win, loss, survived) per cell, with Wilson intervals; cells top to bottom."""
+    """Draw a dot plot of the rate of `event` (win, loss, survived) per cell.
+
+    With Wilson intervals; cells from top to bottom.
+    """
     with style():
         r = rates(df, event, "cell", level)
         fig, ax = _fig(ax, (SINGLE, 0.35 + 0.17 * len(r)))

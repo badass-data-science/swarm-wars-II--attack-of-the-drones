@@ -286,7 +286,10 @@ def ship(kind: str, radius: float) -> tuple[Mesh, Mesh]:
 
 
 def torus(ring_r: float, tube_r: float, color: np.ndarray, nu: int = 48, nv: int = 8) -> Mesh:
-    """Return a ring of radius ring_r and tube radius tube_r in the XZ plane (axis +Y: a gate faced along Y)."""
+    """Return a ring of radius ring_r and tube radius tube_r in the XZ plane.
+
+    Its axis is +Y: a gate faced along Y.
+    """
     u = np.linspace(0, 2 * np.pi, nu, endpoint=False)
     w = np.linspace(0, 2 * np.pi, nv, endpoint=False)
     uu, ww = np.meshgrid(u, w, indexing="ij")

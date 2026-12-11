@@ -67,7 +67,10 @@ def _hex(h: int) -> str:
 
 @lru_cache(maxsize=1)
 def sim_version() -> dict[str, Any]:
-    """Return {id, files, configHash}; id is "sim-<code hash>-cfg-<config hash>" ("sim-unknown-…" without sources)."""
+    """Return {id, files, configHash}.
+
+    id is "sim-<code hash>-cfg-<config hash>" ("sim-unknown-…" without sources).
+    """
     config_hash = _hex(fnv1a(js_json(CONFIG)))
     try:
         h = 0x811C9DC5

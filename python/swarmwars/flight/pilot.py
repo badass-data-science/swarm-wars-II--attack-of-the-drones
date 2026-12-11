@@ -39,7 +39,10 @@ DEFAULTS: dict[str, float] = {
 
 
 class Pilot:
-    """G-tolerance state of a crewed ship's pilot. ``step`` returns 'gloc' on the tick consciousness is lost."""
+    """G-tolerance state of a crewed ship's pilot.
+
+    ``step`` returns 'gloc' on the tick consciousness is lost.
+    """
 
     def __init__(self, params: dict[str, Any] | None = None) -> None:
         """Create a rested, conscious pilot; params override DEFAULTS."""
@@ -73,7 +76,10 @@ class Pilot:
         return 0.0 if self.gloc > 0 else 1 - max(0.0, self.strain - 0.85) * 4
 
     def step(self, body_force: Vec3, mass: float, dt: float) -> str | None:
-        """Integrate strain for one tick under the body-frame force; return 'gloc' when G-LOC begins, else None."""
+        """Integrate strain for one tick under the body-frame force.
+
+        Return 'gloc' on the tick G-LOC begins, else None.
+        """
         p = self.p
         gz = body_force.y / mass / G0
         gx = -body_force.z / mass / G0
