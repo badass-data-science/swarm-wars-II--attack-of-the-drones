@@ -170,7 +170,8 @@ class _Item:
 class ProposalStats:
     """Consent/veto bookkeeping: how the wing's automation proposals were resolved, and how fast.
 
-    Exported in run results under the browser's camelCase keys (autoExecuted for auto_executed)."""
+    Exported in run results under the browser's camelCase keys (autoExecuted for auto_executed).
+    """
 
     proposed: int = 0
     accepted: int = 0
@@ -441,14 +442,17 @@ class Squad:
     def _threat_split(
         self, cl: list[Cluster], drones: list[Ship], n_locusts: int, t_: dict[str, Any] | None = None
     ) -> None:
-        """Threat-aware split. For each bearing cluster k: size n_k, nearest range r_k, mean closing speed v̄_k,
-        time to arrival τ_k = r_k / max(v̄_k, 30 m/s), urgency w_k = n_k / max(τ_k, 1 s). A cluster is a significant
-        threat if n_k ≥ max(minN, minShare · N_locusts) and τ_k ≤ horizon. Split only across significant clusters
-        that arrive together (τ_k − τ_min ≤ overlap); later waves and small decoy groups are left to the single
+        """Threat-aware split.
+
+        For each bearing cluster k: size n_k, nearest range r_k, mean closing speed v̄_k, time to arrival τ_k
+        = r_k / max(v̄_k, 30 m/s), urgency w_k = n_k / max(τ_k, 1 s). A cluster is a significant threat if n_k
+        ≥ max(minN, minShare · N_locusts) and τ_k ≤ horizon. Split only across significant clusters that
+        arrive together (τ_k − τ_min ≤ overlap); later waves and small decoy groups are left to the single
         screen's tracking. With late, a later wave still gets its own disk once τ_k ≤ late. With newContact, a
-        group that appeared mid-fight gets a disk as soon as it is seen. With commit, a cluster that already had a
-        disk passes the filters. Each disk gets minPerDisk drones, the rest ∝ urgency (largest remainder); if the
-        wing can't cover every disk, the least urgent cluster is dropped. Fewer than two clusters → single screen.
+        group that appeared mid-fight gets a disk as soon as it is seen. With commit, a cluster that already
+        had a disk passes the filters. Each disk gets minPerDisk drones, the rest ∝ urgency (largest
+        remainder); if the wing can't cover every disk, the least urgent cluster is dropped. Fewer than two
+        clusters → single screen.
         """
         threat = self.split_threat if t_ is None else t_
         n_drones = len(drones)
@@ -519,8 +523,9 @@ class Squad:
             j += 1
 
     def set_screen_policy(self, policy_id: str) -> bool:
-        """Switch the fixed screen policy mid-fight ('urgency' | 'threat' | 'single'; FINDINGS §30). Logged in
-        policy_log; returns False for an unknown or unchanged id.
+        """Switch the fixed screen policy mid-fight ('urgency' | 'threat' | 'single'; FINDINGS §30).
+
+        Logged in policy_log; returns False for an unknown or unchanged id.
         """
         if policy_id not in ("urgency", "threat", "single") or policy_id == self.screen_policy:
             return False
@@ -633,9 +638,11 @@ class Squad:
         return "screen" if self._screening(drone) else self.task_of(drone).order
 
     def task_of(self, drone: Ship) -> Message:
-        """Return the order message a drone is actually executing. With a re-tasking delay τ, a drone whose
-        believed order changes keeps its previous task for τ s and cannot fire meanwhile (is_retasking); a further
-        change restarts the clock. A new focus within the same order costs nothing. τ = 0: the belief itself.
+        """Return the order message a drone is actually executing.
+
+        With a re-tasking delay τ, a drone whose believed order changes keeps its previous task for τ s and
+        cannot fire meanwhile (is_retasking); a further change restarts the clock. A new focus within the same
+        order costs nothing. τ = 0: the belief itself.
         """
         if not self.retask_delay > 0:
             return drone.belief or self.message
@@ -1142,9 +1149,11 @@ class Squad:
             )
 
     def _hold_command(self) -> None:
-        """Adaptive override hold. Re-issuing an order the automation reverted, within `window` s, means the
-        operator insists: the hold is multiplied by `factor`. Not re-issuing it divides it (_hold_evidence;
-        dwell-time model, RESEARCH_NOTES §2.12).
+        """Adaptive override hold.
+
+        Re-issuing an order the automation reverted, within `window` s, means the operator insists: the hold
+        is multiplied by `factor`. Not re-issuing it divides it (_hold_evidence; dwell-time model,
+        RESEARCH_NOTES §2.12).
         """
         a = self.hold_adapt
         r = self._reverted

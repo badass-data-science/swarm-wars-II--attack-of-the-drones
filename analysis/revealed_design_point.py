@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """A new design point for the revealed drone-value study, between λ = 12.75 and 20.75 (NumPy, SciPy).
 
-  python3 analysis/revealed_design_point.py candidates DIR   expected outcomes and break-evens of each candidate
-  python3 analysis/revealed_design_point.py choose DIR       print "name drones locusts set" of the chosen one (or "none")
-  python3 analysis/revealed_design_point.py replicate DIR    break-even of the chosen attack on fresh seeds, bootstrap CI
+  python3 analysis/revealed_design_point.py candidates DIR   expected outcomes and break-evens of each
+  candidate
+  python3 analysis/revealed_design_point.py choose DIR       print "name drones locusts set" of the chosen
+  one (or "none")
+  python3 analysis/revealed_design_point.py replicate DIR    break-even of the chosen attack on fresh seeds,
+  bootstrap CI
 
 Candidates whose files are not in DIR are skipped, so the same script serves later batches (E9: .smoke/s4).
 

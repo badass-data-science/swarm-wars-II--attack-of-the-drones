@@ -94,9 +94,10 @@ def load(paths):
 
 
 def main():
-    """Command line: summarize study bundles. Prints per-condition means with 95% CIs, the within-subject
-    main effects of each factor and paired differences against the baseline condition, and writes trials.csv
-    and participant_means.csv to --outdir.
+    """Command line: summarize study bundles.
+
+    Prints per-condition means with 95% CIs, the within-subject main effects of each factor and paired
+    differences against the baseline condition, and writes trials.csv and participant_means.csv to --outdir.
     """
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("bundles", nargs="+")

@@ -67,7 +67,8 @@ def choice(x, rule, post):
 
     'raw' takes the arm with the lowest raw mean; otherwise each arm's mean is first shrunk toward its prior
     mean pm with weight B/(B + w) (empirical Bayes). post lists (arm, pm, B, w) per arm. Holding 20 s is the
-    reference arm, with advantage 0, so another arm wins only with a negative (better) advantage."""
+    reference arm, with advantage 0, so another arm wins only with a negative (better) advantage.
+    """
     b, bv = 20, 0.0
     for a, pm, B, w in post:
         v = x[a] if rule == "raw" else (pm + (x[a] - pm) * B / (B + w) if B + w > 0 else pm)

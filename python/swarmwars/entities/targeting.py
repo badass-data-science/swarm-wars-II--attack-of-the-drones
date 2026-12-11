@@ -13,8 +13,10 @@ if TYPE_CHECKING:
 
 
 class Targeting:
-    """The player's target and missile lock. Lock progress builds while the target stays within lockCone of the
-    nose and inside lockRange (full after lockTime s) and drains 1.5× faster when it leaves.
+    """The player's target and missile lock.
+
+    Lock progress builds while the target stays within lockCone of the nose and inside lockRange (full after
+    lockTime s) and drains 1.5× faster when it leaves.
     """
 
     def __init__(self, cfg: dict[str, Any]) -> None:

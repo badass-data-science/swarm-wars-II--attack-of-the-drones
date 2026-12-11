@@ -84,10 +84,12 @@ class World:
             self._collide_ships()
 
     def _collide_ships(self) -> None:
-        """Ship–ship contact between spheres. Overlap is removed in proportion to the other ship's mass; the
-        normal relative velocity gets a perfectly inelastic impulse (momentum conserved); each ship takes damage
-        linear in the closing speed above a threshold, the same law as obstacle hits. Locusts are skipped (they
-        detonate by proximity in Flock).
+        """Ship–ship contact between spheres.
+
+        Overlap is removed in proportion to the other ship's mass; the normal relative velocity gets a
+        perfectly inelastic impulse (momentum conserved); each ship takes damage linear in the closing speed
+        above a threshold, the same law as obstacle hits. Locusts are skipped (they detonate by proximity in
+        Flock).
         """
         ships = self.ships
         c = CONFIG["collisions"]

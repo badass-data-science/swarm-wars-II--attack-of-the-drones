@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Fourth batch: the map rule with 8 drones, a gap feint, decision criticality (NumPy, SciPy).
 
-  python3 analysis/followups_s4.py s4b DIR    threat-aware vs map rule vs latched map rule, 3 directions, 8 drones
+  python3 analysis/followups_s4.py s4b DIR    threat-aware vs map rule vs latched map rule, 3 directions, 8
+  drones
   python3 analysis/followups_s4.py s4c DIR    feint through the gap vs through the weakest disk vs none
-  python3 analysis/followups_s4.py s4d DIR    decision criticality: ΔJ when each automation decision is held 3 s
+  python3 analysis/followups_s4.py s4d DIR    decision criticality: ΔJ when each automation decision is held
+  3 s
   python3 analysis/followups_s4.py all DIR
 
 DIR is .smoke/s4. Pre-registered in docs/PREREGISTRATION.md (fourth 2026-11-29 batch); results in FINDINGS

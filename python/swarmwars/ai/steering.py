@@ -1,4 +1,5 @@
 """Steering helpers: turn "fly toward this point" into stick controls (port of src/ai/steering.js).
+
 Shared by the raider AI and the swarm drones.
 """
 

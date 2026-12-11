@@ -1,6 +1,8 @@
-"""Brain of an uncrewed wing drone (port of src/swarm/DroneController.js). Combat behaviour is inherited from
-FighterAI; formation keeping is a PD-style position/speed controller on the assigned slot, plus boids-like
-separation from neighbours. Every drone's controls then pass through the safety layer around the leader.
+"""Brain of an uncrewed wing drone (port of src/swarm/DroneController.js).
+
+Combat behaviour is inherited from FighterAI; formation keeping is a PD-style position/speed controller on the
+assigned slot, plus boids-like separation from neighbours. Every drone's controls then pass through the safety
+layer around the leader.
 """
 
 from __future__ import annotations
@@ -61,8 +63,9 @@ class DroneController(FighterAI):
         return self._safety(ship, c) if ship.squad is not None else c
 
     def _safety(self, ship: Ship, c: Controls) -> Controls:
-        """Safety layer around the crewed leader, applied after the mission controller in every mode. With r, v
-        the drone's position and velocity relative to the leader and R the keep-out radius:
+        """Safety layer around the crewed leader, applied after the mission controller in every mode.
+
+        With r, v the drone's position and velocity relative to the leader and R the keep-out radius:
 
         * barrier: h = |r|² − R²; the drone must satisfy ḣ + αh = 2 r·v + α(|r|² − R²) ≥ 0 (a control barrier
           function; the condition is linear in v)
@@ -70,8 +73,8 @@ class DroneController(FighterAI):
           m = r + v t*; threat if |m| < R while closing
 
         On a threat the drone dodges along m̂ (sideways is the cheapest escape for a 20 g airframe; braking
-        head-on needs v²/2a), blended with r̂ inside the bubble. It also withholds fire when the leader is close
-        to the line of fire.
+        head-on needs v²/2a), blended with r̂ inside the bubble. It also withholds fire when the leader is
+        close to the line of fire.
         """
         sq = ship.squad
         s_ = sq.safety

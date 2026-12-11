@@ -1,8 +1,8 @@
 """Procedural meshes as NumPy arrays (no Panda3D here; scene.py turns them into nodes).
 
-A mesh is flat-shaded triangle soup: `Mesh(p, n, c)` with positions p (N×3), normals n (N×3) and colours c (N×4),
-three rows per triangle, in Panda3D's frame (+Y forward, +Z up). Cosmetic only, so any random numbers will do
-(NumPy's Generator, never the simulation's streams).
+A mesh is flat-shaded triangle soup: `Mesh(p, n, c)` with positions p (N×3), normals n (N×3) and colours c
+(N×4), three rows per triangle, in Panda3D's frame (+Y forward, +Z up). Cosmetic only, so any random numbers
+will do (NumPy's Generator, never the simulation's streams).
 """
 
 from __future__ import annotations
@@ -60,7 +60,8 @@ def _midpoint(verts: list[np.ndarray], cache: dict[tuple[int, int], int], a: int
     """Return the index of the unit-sphere vertex halfway along edge (a, b), adding it to verts if new.
 
     The midpoint of the chord is pushed out to the sphere (normalized); cache maps each edge, as its sorted
-    vertex pair, to the vertex already made for it, so neighbouring triangles share it."""
+    vertex pair, to the vertex already made for it, so neighbouring triangles share it.
+    """
     key = (a, b) if a < b else (b, a)
     if key not in cache:
         m = verts[a] + verts[b]

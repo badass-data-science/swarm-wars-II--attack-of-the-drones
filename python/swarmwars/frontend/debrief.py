@@ -173,7 +173,10 @@ def draw(cv: Canvas, a: dict[str, Any], x: float, y: float, w: float, avail: flo
     def chart(
         title: str, h: float, lines: Sequence[tuple[Any, float, float, Any]], ticks: bool = True
     ) -> tuple[Any, float, float, float]:
-        """One chart box with a time axis; lines are (values, lo, hi, colour). Returns X(t), top, plot height, y."""
+        """One chart box with a time axis; lines are (values, lo, hi, colour).
+
+        Returns X(t), top, plot height, y.
+        """
         nonlocal y
         px0, py0 = x + 34, y + 16
         plot_w, plot_h = w - 42, h - 34

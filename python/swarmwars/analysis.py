@@ -1,8 +1,9 @@
 """Analysis of Swarm Lab results with pandas and SciPy.
 
 The lab's own statistics (research/experiment.py: Wilson interval, McNemar exact, t-intervals from a table)
-are kept byte-identical to the browser so lab output can be compared. This module is the analysis layer on top:
-results as DataFrames, and paired comparisons with SciPy's exact distributions, a rank test and bootstrap CIs.
+are kept byte-identical to the browser so lab output can be compared. This module is the analysis layer on
+top: results as DataFrames, and paired comparisons with SciPy's exact distributions, a rank test and bootstrap
+CIs.
 
     from swarmwars.lab import Lab
     from swarmwars import analysis as an
@@ -164,10 +165,10 @@ def compare(
 ) -> pd.DataFrame:
     """Compare every condition with the baseline (default: the first) on a numeric metric, paired by seed.
 
-    Per condition: pairs n; mean, median and SD of the differences (condition − baseline); a t-interval with the
-    exact t quantile and the paired t-test p; the Wilcoxon signed-rank p (zero differences dropped, the usual
-    choice when many fights tie at zero damage); and a bootstrap BCa interval for the mean difference (fixed
-    `seed`, so the analysis reproduces).
+    Per condition: pairs n; mean, median and SD of the differences (condition − baseline); a t-interval with
+    the exact t quantile and the paired t-test p; the Wilcoxon signed-rank p (zero differences dropped, the
+    usual choice when many fights tie at zero damage); and a bootstrap BCa interval for the mean difference
+    (fixed `seed`, so the analysis reproduces).
     """
     base, wide = _pairs(df, metric, by, baseline)
     rng = np.random.default_rng(seed)

@@ -71,8 +71,10 @@ def _fx(x: float, d: int) -> float:
 
 
 class Game:
-    """Runs, recordings, replays and the fixed-step simulation of the game (combat and Flight School). `mode` is 'menu', 'playing',
-    'dead' (the player was destroyed or the time ran out), 'replay' or 'studyBreak'.
+    """Runs, recordings, replays and the fixed-step simulation of the game (combat and Flight School).
+
+    `mode` is 'menu', 'playing', 'dead' (the player was destroyed or the time ran out), 'replay' or
+    'studyBreak'.
     """
 
     def __init__(

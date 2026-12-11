@@ -5,8 +5,8 @@ fixed constant) and what it does with fewer than two values. These functions tak
 so a script's report is unchanged when its arithmetic moves here.
 
 Sums are exactly rounded (math.fsum over the NumPy array), not NumPy's pairwise sum, and means are exactly
-rounded too, as the statistics module's were. A printed mean sitting next to a rounding tie (12.25 → 12.2) then
-does not depend on the order of the data, and the published reports reproduce digit for digit.
+rounded too, as the statistics module's were. A printed mean sitting next to a rounding tie (12.25 → 12.2)
+then does not depend on the order of the data, and the published reports reproduce digit for digit.
 
     from statkit import mean, sd, var, mean_ci, sign_p, line, ols
 """
@@ -68,9 +68,9 @@ def sd(x: Iterable[float]) -> float:
 def mean_ci(x: Iterable[float], crit: Crit = 1.96, single: str = "nan") -> Interval:
     """Return (mean, low, high): the mean of x and an interval of half-width crit · SD / √n.
 
-    crit is a number (1.96 for the normal approximation) or a function of n giving the critical value (a t table,
-    say). For a single value the interval is (NaN, NaN) with single='nan', or the point itself with single='zero'.
-    No values give NaNs.
+    crit is a number (1.96 for the normal approximation) or a function of n giving the critical value (a t
+    table, say). For a single value the interval is (NaN, NaN) with single='nan', or the point itself with
+    single='zero'. No values give NaNs.
     """
     a = as_array(x)
     n = a.size

@@ -51,7 +51,10 @@ def J(r):
 
 
 def ci(x):
-    """Mean with a 95% normal-approximation confidence interval (±1.96 SE): returns (mean, low, high). NaNs for an empty list."""
+    """Mean with a 95% normal-approximation confidence interval (±1.96 SE): returns (mean, low, high).
+
+    NaNs for an empty list.
+    """
     return mean_ci(x, single="zero")
 
 

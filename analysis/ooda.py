@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The Boyd Cycle (OODA loop) studies T1–T4 (NumPy, SciPy). Pre-registered in docs/PREREGISTRATION.md.
 
-  python3 analysis/ooda.py t1 DIR    value of tempo: J against the shift Δt of the automation's screen decision
+  python3 analysis/ooda.py t1 DIR    value of tempo: J against the shift Δt of the automation's screen
+  decision
   python3 analysis/ooda.py t2 DIR    OODA phase latencies of the automation's swarm response
   python3 analysis/ooda.py t3 DIR    do key conclusions survive imperfect observation (track picture)?
   python3 analysis/ooda.py t4 DIR    an enemy that orients: the feint, with and without commitment

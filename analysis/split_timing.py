@@ -2,7 +2,8 @@
 """Timing-aware split rule (NumPy, SciPy).
 
   python3 analysis/split_timing.py decompose DIR      A1: which threat-aware filter saves drones
-  python3 analysis/split_timing.py grid DIR           A2: timing grid → rule H(λ), W(λ) chosen on training seeds
+  python3 analysis/split_timing.py grid DIR           A2: timing grid → rule H(λ), W(λ) chosen on training
+  seeds
   python3 analysis/split_timing.py test DIR           A3: chosen timing rules vs the λ selector, fresh seeds
   python3 analysis/split_timing.py choices DIR        the chosen (λ, H, W), one per line
   python3 analysis/split_timing.py breaks DIR [DIR3]  break-even λ: threat-aware → 2 s window → single screen
@@ -77,7 +78,10 @@ def lost(r):
 
 
 def decompose(d):
-    """A1: which of the threat-aware rule's filters (size, horizon, overlap) saves drones. Prints the 2×2×2 factorial means and the main effects and interactions on paired seeds."""
+    """A1: which of the threat-aware rule's filters (size, horizon, overlap) saves drones.
+
+    Prints the 2×2×2 factorial means and the main effects and interactions on paired seeds.
+    """
     data = {s: load(d, f"a1_{s}_") for s in SCEN}
     single = {s: load(d, f"a1s_{s}_").get(0, {}) for s in SCEN}
     data = {s: c for s, c in data.items() if all(len(c.get(m, {})) for m in range(8))}

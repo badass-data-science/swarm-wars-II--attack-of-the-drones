@@ -1,7 +1,7 @@
 """Tests of analysis/statkit.py, the statistical kernels of the analysis scripts.
 
-The scripts' published reports were made with the statistics module and hand-written formulas; statkit must give
-the same printed numbers, so its means are checked against statistics.mean bit for bit.
+The scripts' published reports were made with the statistics module and hand-written formulas; statkit must
+give the same printed numbers, so its means are checked against statistics.mean bit for bit.
 """
 
 from __future__ import annotations

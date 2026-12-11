@@ -1,4 +1,5 @@
 """Swarm Lab runner: JavaScript-compatible parsing and output formatting, design, and a small end-to-end run.
+
 (Byte-for-byte agreement with the browser lab: scripts/lab_compare.sh, run by scripts/check.sh.)
 """
 

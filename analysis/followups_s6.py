@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """Sixth batch: a 6 s opening hold, counters to the early split, removing the tempo cost of leaving defend.
 
-  python3 analysis/followups_s6.py s6a DIR    opening hold 6 s (mode 1), generalisation, decision rule, mechanism
-  python3 analysis/followups_s6.py s6b DIR    early split under each counter (four axes, reserve) and at other ranges
-  python3 analysis/followups_s6.py s6c DIR    forward escort and earlier trigger from defend (C1, C2), C1 tempo cost
+  python3 analysis/followups_s6.py s6a DIR    opening hold 6 s (mode 1), generalisation, decision rule,
+  mechanism
+  python3 analysis/followups_s6.py s6b DIR    early split under each counter (four axes, reserve) and at
+  other ranges
+  python3 analysis/followups_s6.py s6c DIR    forward escort and earlier trigger from defend (C1, C2), C1
+  tempo cost
   python3 analysis/followups_s6.py all DIR
 
-DIR is .smoke/s6. Pre-registered in docs/PREREGISTRATION.md (sixth batch, 2026-11-30); results in FINDINGS §34.
-J(10) = pilot damage + 10 · drones lost; negative differences favour the first-named arm. NumPy and SciPy (statkit.py).
+DIR is .smoke/s6. Pre-registered in docs/PREREGISTRATION.md (sixth batch, 2026-11-30); results in FINDINGS
+§34. J(10) = pilot damage + 10 · drones lost; negative differences favour the first-named arm. NumPy and SciPy
+(statkit.py).
 """
 
 import json

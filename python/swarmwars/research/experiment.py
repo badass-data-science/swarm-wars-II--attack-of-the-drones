@@ -6,8 +6,8 @@ JavaScript's option names (camelCase, as in Swarm Lab queries) and returns a Tri
 the same per-trial metrics, in the same key order, as ``createTrial(...).result()``, so ``js_json`` of it is
 byte-identical to the JavaScript's JSON.
 
-Also here, as in the JavaScript: SWEEPABLE (the parameters the lab can sweep), the simulated operators, and the
-statistics helpers (Wilson interval, McNemar exact test, paired t-intervals).
+Also here, as in the JavaScript: SWEEPABLE (the parameters the lab can sweep), the simulated operators, and
+the statistics helpers (Wilson interval, McNemar exact test, paired t-intervals).
 """
 
 from __future__ import annotations
@@ -335,11 +335,12 @@ SWEEPABLE: dict[str, dict[str, Any]] = {
 
 
 class OverrideOperator:
-    """Simulated operator who overrides an adaptive wing (management by exception). Each override is a squad
-    command; the automation then stays suppressed for overrideHold s. Reaction latency lognormal (median
-    `latency` s, σ = 0.5), own stream. Types: panic ("cover me": Defend when the leader is hit), random (a
-    uniformly random command at Poisson rate `rate`), anticipate (Screen once ≥ 4 locusts are within `early` m;
-    Attack once none is within early + 400 m while screening).
+    """Simulated operator who overrides an adaptive wing (management by exception).
+
+    Each override is a squad command; the automation then stays suppressed for overrideHold s. Reaction
+    latency lognormal (median `latency` s, σ = 0.5), own stream. Types: panic ("cover me": Defend when the
+    leader is hit), random (a uniformly random command at Poisson rate `rate`), anticipate (Screen once ≥ 4
+    locusts are within `early` m; Attack once none is within early + 400 m while screening).
     """
 
     def __init__(
@@ -477,8 +478,9 @@ class OverrideOperator:
 
 
 class ScriptedOperator:
-    """Replays recorded operator orders open-loop: each entry {tick, cmds} is issued at that tick. `hold` (s)
-    replaces the hold of every replayed order; None keeps the squad's own.
+    """Replays recorded operator orders open-loop: each entry {tick, cmds} is issued at that tick.
+
+    `hold` (s) replaces the hold of every replayed order; None keeps the squad's own.
     """
 
     def __init__(
@@ -835,8 +837,10 @@ class Trial:
     """One headless engagement. Step it with step(n) until it returns True, then read result()."""
 
     def __init__(self, opts: dict[str, Any], world: World | None = None) -> None:
-        """Set up a trial from options (DEFAULTS keys). `world`: a host world to reuse (the front end spectating
-        in 3D, as createTrial's world option): its ships are cleared and its clock and random stream restarted.
+        """Set up a trial from options (DEFAULTS keys).
+
+        `world`: a host world to reuse (the front end spectating in 3D, as createTrial's world option): its
+        ships are cleared and its clock and random stream restarted.
         """
         unknown = set(opts) - set(DEFAULTS)
         if unknown:

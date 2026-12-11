@@ -1,5 +1,7 @@
-"""Ship-mounted weapons (port of src/combat/Weapons.js). Weapons read ship.controls and spawn projectiles via
-the world. Configuration dicts keep the CONFIG camelCase keys.
+"""Ship-mounted weapons (port of src/combat/Weapons.js).
+
+Weapons read ship.controls and spawn projectiles via the world. Configuration dicts keep the CONFIG camelCase
+keys.
 """
 
 from __future__ import annotations
@@ -22,8 +24,10 @@ _lb = Vec3()
 
 
 class LaserCannons:
-    """Alternating laser hardpoints converging `convergence` m ahead. Each shot costs energy; energy regenerates
-    (at 35% of the rate while the trigger is held) and the guns fire only when cooled down and charged.
+    """Alternating laser hardpoints converging `convergence` m ahead.
+
+    Each shot costs energy; energy regenerates (at 35% of the rate while the trigger is held) and the guns
+    fire only when cooled down and charged.
     """
 
     def __init__(self, cfg: dict[str, Any]) -> None:
@@ -104,9 +108,11 @@ class MissileRack:
 
 
 class FlakGun:
-    """Turreted proximity-fused flak (point defense). Fires at the controller's target when
-    ship.controls.fire_secondary is set: the shell leads the target (intercept solution) within a ±coneRad
-    turret cone and detonates within `fuse` metres of any hostile, or at the predicted intercept time.
+    """Turreted proximity-fused flak (point defense).
+
+    Fires at the controller's target when ship.controls.fire_secondary is set: the shell leads the target
+    (intercept solution) within a ±coneRad turret cone and detonates within `fuse` metres of any hostile, or
+    at the predicted intercept time.
     """
 
     def __init__(self, cfg: dict[str, Any]) -> None:

@@ -63,9 +63,9 @@ def chi2_sf(x, k):
 def perm_F(blocks, N=5000, seed=7):
     """Between-block variance of means relative to the pooled within variance; permutation p.
 
-    The N permutations come from the seeded shuffles the published p-values used (random.Random(seed) shuffling
-    the pooled seeds again and again); shuffling an index list makes the same swaps. Their F statistics are
-    computed together, one row per arrangement.
+    The N permutations come from the seeded shuffles the published p-values used (random.Random(seed)
+    shuffling the pooled seeds again and again); shuffling an index list makes the same swaps. Their F
+    statistics are computed together, one row per arrangement.
     """
     sizes = np.array([len(b) for b in blocks])
     pool = np.concatenate([as_array(b) for b in blocks])
@@ -105,8 +105,10 @@ def report(name, blocks, labels):
 
 
 def main(hd, td=None, fd=None, s3=None):
-    """Are seed blocks heterogeneous? Compares contiguous and strided seed blocks (HET_DIR) and, if given,
-    the three earlier seed sets (TRUST_DIR, FIXED_DIR, SET3_DIR) for the same paired ΔJ.
+    """Are seed blocks heterogeneous?
+
+    Compares contiguous and strided seed blocks (HET_DIR) and, if given, the three earlier seed sets
+    (TRUST_DIR, FIXED_DIR, SET3_DIR) for the same paired ΔJ.
     """
     groups = {"contiguous": [], "strided": []}
     for f in sorted(os.listdir(hd)):

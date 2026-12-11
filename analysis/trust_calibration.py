@@ -74,7 +74,8 @@ def fixed_test(fd, tau, op):
 def test_j(rows, pick):
     """Mean test J over summary rows when each responds with the arm pick(row) chooses.
 
-    A summary row is (τ, operator, calibrated choice, oracle best arm, {arm: test J})."""
+    A summary row is (τ, operator, calibrated choice, oracle best arm, {arm: test J}).
+    """
     return mean([x[4][pick(x)] for x in rows])
 
 

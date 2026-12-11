@@ -41,8 +41,10 @@ class Weapon(Protocol):
 
 
 class Ship:
-    """Any craft in the world: the player, raiders, wing drones and locusts. Health is a regenerating shield
-    over a hull (the shield regenerates after shieldRegenDelay s without damage); a crewed ship has a Pilot.
+    """Any craft in the world: the player, raiders, wing drones and locusts.
+
+    Health is a regenerating shield over a hull (the shield regenerates after shieldRegenDelay s without
+    damage); a crewed ship has a Pilot.
     """
 
     def __init__(

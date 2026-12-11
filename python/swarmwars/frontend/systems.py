@@ -89,9 +89,11 @@ def _vertex_format() -> GeomVertexFormat:
 
 
 class Canvas:
-    """Immediate-mode 2D drawing in pixels (y down) under pixel2d. Primitives collect NumPy arrays of segments
-    (x0, y0, x1, y1) and triangles (x0, y0, x1, y1, x2, y2), each with one colour; `end` writes them into one
-    Geom node in a single copy. Text comes from a pool of TextNodes.
+    """Immediate-mode 2D drawing in pixels (y down) under pixel2d.
+
+    Primitives collect NumPy arrays of segments (x0, y0, x1, y1) and triangles (x0, y0, x1, y1, x2, y2), each
+    with one colour; `end` writes them into one Geom node in a single copy. Text comes from a pool of
+    TextNodes.
     """
 
     def __init__(self, parent: NodePath, font: Any, sort: int = 50) -> None:

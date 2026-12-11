@@ -1,12 +1,14 @@
 """Publication figures for Swarm Lab results (matplotlib), shared by the lab notebook, scripts and papers.
 
-Every plot takes the trials frame (``analysis.trials_frame`` / ``Lab.frame()``), so a paper's figure is drawn by
-the same code used to explore. Figures are made for print:
+Every plot takes the trials frame (``analysis.trials_frame`` / ``Lab.frame()``), so a paper's figure is drawn
+by the same code used to explore. Figures are made for print:
 
 * sizes are journal column widths: ``SINGLE`` (89 mm) and ``DOUBLE`` (183 mm), with 7–9 pt type at that size;
-* ``save`` writes vector PDF / SVG with TrueType (Type 42) fonts embedded, which journals accept and which stay
+* ``save`` writes vector PDF / SVG with TrueType (Type 42) fonts embedded, which journals accept and which
+  stay
   editable, and raster PNG / TIFF at 600 dpi (``dpi=1200`` for pure line art, as some journals ask);
-* colours carry the condition (fixed order, a colour-vision-deficiency-checked palette; the no-drone baseline is
+* colours carry the condition (fixed order, a colour-vision-deficiency-checked palette; the no-drone baseline
+  is
   grey), and every condition is also named on an axis or in a label, so nothing relies on colour alone.
 
 Use ``with style():`` (or the functions here, which apply it) so screen previews match the saved files.
@@ -91,6 +93,7 @@ def save(
     fig: Figure, path: str | Path, formats: Sequence[str] = ("pdf", "png"), dpi: int = PRINT_DPI
 ) -> list[Path]:
     """Write the figure as path.<fmt> for each format (pdf/svg vector with embedded fonts; png/tiff at `dpi`).
+
     Return the files written.
     """
     base = Path(path)

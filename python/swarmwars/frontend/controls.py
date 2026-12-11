@@ -7,9 +7,9 @@ Profiles follow the browser's layouts by physical position (twin-stick, console 
 pitch/roll (pull back = nose up), bumpers rudder, triggers throttle, face buttons weapons and targeting, L3
 afterburner, R3 flight assist, back = tactical map, start = pause, D-pad = wing orders.
 
-Panda3D reports the Logitech Dual Action (046d:c216) as a flight stick with misleading axis names; its axes and
-buttons are read by index here, buttons 1–12 as printed on the pad. Panda3D only learns an axis's position from
-its first event, so each axis is ignored until it has moved.
+Panda3D reports the Logitech Dual Action (046d:c216) as a flight stick with misleading axis names; its axes
+and buttons are read by index here, buttons 1–12 as printed on the pad. Panda3D only learns an axis's position
+from its first event, so each axis is ignored until it has moved.
 """
 
 from __future__ import annotations
@@ -250,8 +250,9 @@ def _button_index(dev: Any, name: str) -> int | None:
 
 
 class DeviceInput:
-    """Keyboard plus at most one controller, polled once per frame. Controller bindings come from `store`
-    (profile key → bindings, saved by the app) or the defaults.
+    """Keyboard plus at most one controller, polled once per frame.
+
+    Controller bindings come from `store` (profile key → bindings, saved by the app) or the defaults.
     """
 
     def __init__(

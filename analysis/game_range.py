@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """New contact across the game's spawn range, detection range and sensor delay (NumPy, SciPy).
 
-  python3 analysis/game_range.py a1 DIR     A1: new contact (G 4 s) vs off at 1.8 / 2.2 / 2.6 km (pre-registered)
+  python3 analysis/game_range.py a1 DIR     A1: new contact (G 4 s) vs off at 1.8 / 2.2 / 2.6 km
+  (pre-registered)
   python3 analysis/game_range.py a2 DIR     A2: detection (track) range 2500 vs 4000 m at 3.0-3.5 km
-  python3 analysis/game_range.py a3 DIR     A3: why waves arriving together hurt less farther out (descriptive)
+  python3 analysis/game_range.py a3 DIR     A3: why waves arriving together hurt less farther out
+  (descriptive)
   python3 analysis/game_range.py a4 DIR     A4: sensor delay 0 / 2 / 5 s at 2.2 km
   python3 analysis/game_range.py all DIR    all four
 

@@ -1,5 +1,7 @@
-"""Dogfighting brain for AI-controlled fighters (port of src/ai/FighterAI.js). Reused by the swarm drones:
-target selection is overridable (``select_target``) and everything else uses the shared steering helpers.
+"""Dogfighting brain for AI-controlled fighters (port of src/ai/FighterAI.js).
+
+Reused by the swarm drones: target selection is overridable (``select_target``) and everything else uses the
+shared steering helpers.
 """
 
 from __future__ import annotations
@@ -24,10 +26,12 @@ _fwd = Vec3()
 
 
 def limit_g(ship: Ship, c: Controls) -> None:
-    """G-aware stick limiting for AI pilots of crewed ships. Centripetal acceleration a ≈ ω·v, so the commanded
-    pitch rate is capped at ω_max = a_budget / v. The budget sits below the pilot's tolerance and shrinks as
-    strain accumulates; negative G gets its own, smaller budget. Hard turns also pull the throttle back toward
-    corner speed (tighter turn radius r = v²/a at the same G).
+    """G-aware stick limiting for AI pilots of crewed ships.
+
+    Centripetal acceleration a ≈ ω·v, so the commanded pitch rate is capped at ω_max = a_budget / v. The
+    budget sits below the pilot's tolerance and shrinks as strain accumulates; negative G gets its own,
+    smaller budget. Hard turns also pull the throttle back toward corner speed (tighter turn radius r = v²/a
+    at the same G).
     """
     pl = ship.pilot
     assert pl is not None

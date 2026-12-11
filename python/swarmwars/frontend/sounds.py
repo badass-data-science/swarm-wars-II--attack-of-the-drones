@@ -1,10 +1,10 @@
 """Synthesized sound effects (the browser's audio/AudioEngine.js), as NumPy waveforms filtered with SciPy.
 
 The browser builds each sound live from WebAudio oscillators, noise, biquad filters and exponential envelopes.
-Here each one is rendered once to a WAV clip with the same recipe; per-play variation (pitch, gain, stereo pan)
-is applied at playback (audio.py). Filters whose cutoff sweeps over time are run in short blocks, each with its
-own biquad coefficients and the filter state carried over. Cosmetic only (NumPy's generator, never the
-simulation's random streams).
+Here each one is rendered once to a WAV clip with the same recipe; per-play variation (pitch, gain, stereo
+pan) is applied at playback (audio.py). Filters whose cutoff sweeps over time are run in short blocks, each
+with its own biquad coefficients and the filter state carried over. Cosmetic only (NumPy's generator, never
+the simulation's random streams).
 """
 
 from __future__ import annotations
@@ -119,8 +119,9 @@ def missile_launch() -> np.ndarray:
 
 
 def engine() -> np.ndarray:
-    """Engine loop (2 s): noise low-passed at 300 Hz plus a 55 Hz sawtooth low-passed at 200 Hz. Pitch and level
-    follow throttle and afterburner at playback.
+    """Engine loop (2 s): noise low-passed at 300 Hz plus a 55 Hz sawtooth low-passed at 200 Hz.
+
+    Pitch and level follow throttle and afterburner at playback.
     """
     n = 2 * SR
     x = biquad(noise(n), "lowpass", 300) + 0.08 * 4 * biquad(osc("sawtooth", 55, n), "lowpass", 200)

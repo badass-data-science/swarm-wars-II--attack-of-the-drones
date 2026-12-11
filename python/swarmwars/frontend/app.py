@@ -285,8 +285,9 @@ class SwarmWarsApp(ShowBase):
 
     # ------------------------------------------------------------------ runs
     def start_run(self, scenario: str | None) -> None:
-        """Start a fresh mission: 'combat', 'school', or None for the same kind as the last one. The command-line
-        seed and time limit apply to the first run only.
+        """Start a fresh mission: 'combat', 'school', or None for the same kind as the last one.
+
+        The command-line seed and time limit apply to the first run only.
         """
         a = self.args
         overrides: dict[str, Any] = {}
