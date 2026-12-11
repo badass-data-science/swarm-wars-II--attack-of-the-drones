@@ -11,11 +11,15 @@ extend-exclude = ["brainstorming", "blog-posts", "vendor", ".smoke"]
 [lint]
 select = [
     "F",   # Pyflakes: undefined or unused names, f-string mistakes
-    "E9",  # syntax and IO errors
+    "E",   # pycodestyle errors (PEP 8)
     "W",   # pycodestyle warnings (PEP 8)
     "I",   # isort: import grouping and order
+    "N",   # pep8-naming
+    "UP",  # pyupgrade: modern syntax for the target version
+    "B",   # flake8-bugbear: likely bugs and design problems
 ]
 ignore = [
+    "E501",  # line length: being brought under 110 columns (docstrings and long report strings)
     # zip() without strict=: many zips pair a sequence with its own tail (zip(x, x[1:])), where unequal
     # lengths are intended; strict=False everywhere would be noise and strict=True would change behaviour.
     "B905",

@@ -26,7 +26,7 @@ Crit = float | Callable[[int], float]
 
 def as_array(x: Iterable[float]) -> np.ndarray:
     """Return the values of x (a list, tuple, array or any iterable) as a float array."""
-    return np.asarray(x if isinstance(x, (list, tuple, np.ndarray)) else list(x), dtype=float)
+    return np.asarray(x if isinstance(x, list | tuple | np.ndarray) else list(x), dtype=float)
 
 
 def total(a: np.ndarray) -> float:

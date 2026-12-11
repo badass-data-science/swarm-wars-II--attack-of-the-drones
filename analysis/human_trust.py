@@ -57,6 +57,25 @@ def fit(xs, ys):
     return line(xs, ys)
 
 
+def test_j(cells, pick):
+    """Mean test J over (τ, operator) cells when each responds with the arm pick(cell) chooses."""
+    return mean([c["tj"][pick(c)] for c in cells])
+
+
+def choice(x, rule, post):
+    """Arm chosen by a rule from one participant's mean advantages x ({arm: advantage}).
+
+    'raw' takes the arm with the lowest raw mean; otherwise each arm's mean is first shrunk toward its prior
+    mean pm with weight B/(B + w) (empirical Bayes). post lists (arm, pm, B, w) per arm. Holding 20 s is the
+    reference arm, with advantage 0, so another arm wins only with a negative (better) advantage."""
+    b, bv = 20, 0.0
+    for a, pm, B, w in post:
+        v = x[a] if rule == "raw" else (pm + (x[a] - pm) * B / (B + w) if B + w > 0 else pm)
+        if v < bv:
+            b, bv = a, v
+    return b
+
+
 def validate(hd, tp, lam=10.0):
     """Check that open-loop counterfactuals of recorded fights predict closed-loop branch results.
 
@@ -66,7 +85,10 @@ def validate(hd, tp, lam=10.0):
     effects, and the hold policy each record would choose. Part B simulates participants who score k
     early trials open-loop and choose a per-person hold policy.
     """
-    J = lambda r: r["leaderDamage"] + lam * r["dronesLost"]
+
+    def J(r):
+        return r["leaderDamage"] + lam * r["dronesLost"]
+
     cells = {}
     for tau in (0, 2, 5):
         pol0 = {r["seed"]: r for r in rows(tp, f"trpol_tau{tau}_op0_")}
@@ -176,10 +198,9 @@ def validate(hd, tp, lam=10.0):
         cs = [c for (t, op), c in cells.items() if tau == "all" or t == tau]
         if not cs:
             continue
-        f = lambda g: mean([c["tj"][g(c)] for c in cs])
         print(
-            f"      τ = {tau}: open-loop record {f(lambda c: pick(c, 'olad')):6.1f}   closed-loop record {f(lambda c: pick(c, 'clad')):6.1f}   "
-            f"always 20 s {f(lambda c: 20):6.1f}   always ignore {f(lambda c: 'ignore'):6.1f}   hindsight {f(lambda c: min(ARMS, key=c['tj'].get)):6.1f}"
+            f"      τ = {tau}: open-loop record {test_j(cs, lambda c: pick(c, 'olad')):6.1f}   closed-loop record {test_j(cs, lambda c: pick(c, 'clad')):6.1f}   "
+            f"always 20 s {test_j(cs, lambda c: 20):6.1f}   always ignore {test_j(cs, lambda c: 'ignore'):6.1f}   hindsight {test_j(cs, lambda c: min(ARMS, key=c['tj'].get)):6.1f}"
         )
 
     # B. Simulated study participants: k early trials scored open-loop → per-person hold choice.
@@ -208,27 +229,21 @@ def validate(hd, tp, lam=10.0):
                 B = max(0.0, var(mu[a]) - within)
                 post.append((a, pm, B, within))
 
-            def choice(x, rule):
-                """Arm chosen by a rule from one participant's advantages x: 'raw' takes the lowest raw mean; otherwise each arm is shrunk toward its prior mean pm with weight B/(B + w) (empirical Bayes)."""
-                b, bv = 20, 0.0
-                for a, pm, B, w in post:
-                    v = x[a] if rule == "raw" else (pm + (x[a] - pm) * B / (B + w) if B + w > 0 else pm)
-                    if v < bv:
-                        b, bv = a, v
-                return b
-
             pop_arm = min(ARMS, key=lambda a: 0.0 if a == 20 else mean([x[a] for x in means]))
+            # The arm each simulated participant ends up with under each policy (one entry per person).
+            shrunk = [choice(m, "shrunk", post) for m in means]
+            arms = {
+                "per-person": [choice(m, "raw", post) for m in means],
+                "per-person shrunk": shrunk,
+                "one policy for all": [pop_arm] * len(persons),
+                "always 20 s": [20] * len(persons),
+            }
             res = {}
-            for name, g in (
-                ("per-person", lambda i: choice(means[i], "raw")),
-                ("per-person shrunk", lambda i: choice(means[i], "shrunk")),
-                ("one policy for all", lambda i: pop_arm),
-                ("always 20 s", lambda i: 20),
-            ):
-                Js = [cs[op]["tj"][g(i)] for i, (op, _) in enumerate(persons)]
-                regs = [cs[op]["tj"][g(i)] - cs[op]["tj"][best[op]] for i, (op, _) in enumerate(persons)]
+            for name, chosen in arms.items():
+                Js = [cs[op]["tj"][arm] for arm, (op, _) in zip(chosen, persons)]
+                regs = [cs[op]["tj"][arm] - cs[op]["tj"][best[op]] for arm, (op, _) in zip(chosen, persons)]
                 res[name] = (mean(Js), mean(regs))
-            right = mean([choice(means[i], "shrunk") == best[op] for i, (op, _) in enumerate(persons)])
+            right = mean([arm == best[op] for arm, (op, _) in zip(shrunk, persons)])
             print(
                 f"   τ = {tau}, k = {k:>2}: "
                 + "   ".join(f"{n} {v[0]:6.1f} (+{v[1]:.1f})" for n, v in res.items())
@@ -240,7 +255,10 @@ def bundles(path, lam=10.0):
     """Open-loop counterfactuals of human study bundles (counterfactuals.json from the study page):
     d = J(counterfactual) − J(as flown) per arm, by participant and pooled.
     """
-    J = lambda r: r["damage"] + lam * r["dronesLost"]
+
+    def J(r):
+        return r["damage"] + lam * r["dronesLost"]
+
     data = read_json(path)
     rows_ = [r for b in data for r in (b if isinstance(b, list) else [])]
     by = defaultdict(list)
@@ -253,7 +271,10 @@ def bundles(path, lam=10.0):
         ok = all(r["same"].get("verified") is not False for r in rs)
         di = [J(r["drop"]) - J(r["factual"]) for r in rs if r["commands"]]
         d5 = [J(r["hold5"]) - J(r["factual"]) for r in rs if r["commands"] and r["autonomy"] == "adaptive"]
-        f = lambda x: f"{mean(x):+6.1f} (n={len(x)})" if x else "   —"
+
+        def f(x):
+            return f"{mean(x):+6.1f} (n={len(x)})" if x else "   —"
+
         arm = min(
             (("ignore", mean(di) if di else 0.0), (5, mean(d5) if d5 else 0.0), (20, 0.0)),
             key=lambda t: t[1],

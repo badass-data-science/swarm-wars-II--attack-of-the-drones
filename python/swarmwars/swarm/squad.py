@@ -168,12 +168,14 @@ class _Item:
 
 @dataclass
 class ProposalStats:
-    """Consent/veto bookkeeping."""
+    """Consent/veto bookkeeping: how the wing's automation proposals were resolved, and how fast.
+
+    Exported in run results under the browser's camelCase keys (autoExecuted for auto_executed)."""
 
     proposed: int = 0
     accepted: int = 0
     vetoed: int = 0
-    autoExecuted: int = 0
+    auto_executed: int = 0
     expired: int = 0
     latencies: list[float] = field(default_factory=list)
 
@@ -448,7 +450,7 @@ class Squad:
         disk passes the filters. Each disk gets minPerDisk drones, the rest ∝ urgency (largest remainder); if the
         wing can't cover every disk, the least urgent cluster is dropped. Fewer than two clusters → single screen.
         """
-        T = self.split_threat if t_ is None else t_
+        threat = self.split_threat if t_ is None else t_
         n_drones = len(drones)
         for c in cl:
             c.tau = c.min_d / max(30, c.closing / c.n)
@@ -456,32 +458,36 @@ class Squad:
 
         def kept(c: Cluster) -> bool:
             return bool(
-                (T.get("commit") and c.covered)
-                or (((T.get("newContact") or 0) > 0 or (T.get("newAxis") or 0) > 0) and 2 * c.n_new >= c.n)
+                (threat.get("commit") and c.covered)
+                or (
+                    ((threat.get("newContact") or 0) > 0 or (threat.get("newAxis") or 0) > 0)
+                    and 2 * c.n_new >= c.n
+                )
             )
 
-        min_groups = T.get("minGroups")
-        min_drones = T.get("minDrones")
+        min_groups = threat.get("minGroups")
+        min_drones = threat.get("minDrones")
         if (
             (min_groups is not None and min_groups > 2) or (min_drones is not None and min_drones > 0)
-        ) and not (T.get("latch") and self._map_latched):
-            sig = len([c for c in cl if c.n >= max(T["minN"], T["minShare"] * n_locusts)])
+        ) and not (threat.get("latch") and self._map_latched):
+            sig = len([c for c in cl if c.n >= max(threat["minN"], threat["minShare"] * n_locusts)])
             if sig < (min_groups or 2) or n_drones < (min_drones or 0):
                 self.screen_axes = []
                 return
-            if T.get("latch"):
+            if threat.get("latch"):
                 self._map_latched = True
         use = [
             c
             for c in cl
-            if kept(c) or (c.n >= max(T["minN"], T["minShare"] * n_locusts) and c.tau <= T["horizon"])
+            if kept(c)
+            or (c.n >= max(threat["minN"], threat["minShare"] * n_locusts) and c.tau <= threat["horizon"])
         ]
         if use:
             t0 = min(c.tau for c in use)
-            late = T.get("late")
+            late = threat.get("late")
             late = -math.inf if late is None else late
-            use = [c for c in use if kept(c) or c.tau - t0 <= T["overlap"] or c.tau <= late]
-        while len(use) >= 2 and n_drones < T["minPerDisk"] * len(use):
+            use = [c for c in use if kept(c) or c.tau - t0 <= threat["overlap"] or c.tau <= late]
+        while len(use) >= 2 and n_drones < threat["minPerDisk"] * len(use):
             weakest = use[0]
             for b in use[1:]:
                 if b.wt < weakest.wt:
@@ -490,12 +496,12 @@ class Squad:
         if len(use) < 2:
             self.screen_axes = []
             return
-        spare = n_drones - T["minPerDisk"] * len(use)
+        spare = n_drones - threat["minPerDisk"] * len(use)
         w_total = 0.0
         for c in use:
             w_total = w_total + c.wt
         share = [spare * c.wt / w_total for c in use]
-        q = [T["minPerDisk"] + math.floor(x) for x in share]
+        q = [threat["minPerDisk"] + math.floor(x) for x in share]
         extra = n_drones - sum(q)
         by_rem = sorted(range(len(use)), key=lambda k: -(share[k] - math.floor(share[k])))
         t = 0
@@ -874,10 +880,16 @@ class Squad:
             # urgency: every group; narrow: only groups arriving within narrowOverlap s of the first (timing only;
             # FINDINGS §21); threat: the threat-aware filters.
             if policy == "urgency":
-                T = {**self.split_threat, "minShare": 0, "minN": 1, "overlap": math.inf, "horizon": math.inf}
+                threat = {
+                    **self.split_threat,
+                    "minShare": 0,
+                    "minN": 1,
+                    "overlap": math.inf,
+                    "horizon": math.inf,
+                }
             elif policy == "narrow":
                 no = self.drone_value_model.get("narrowOverlap")
-                T = {
+                threat = {
                     **self.split_threat,
                     "minShare": 0,
                     "minN": 1,
@@ -885,8 +897,8 @@ class Squad:
                     "overlap": 2 if no is None else no,
                 }
             else:
-                T = self.split_threat
-            self._threat_split(cl, drones, len(items), {**T, "commit": commit_default_false})
+                threat = self.split_threat
+            self._threat_split(cl, drones, len(items), {**threat, "commit": commit_default_false})
             return
         if self.screen_split_rule == "valueThreshold":
             self._threat_split(
@@ -965,7 +977,8 @@ class Squad:
             return
         self.proposal = None
         st = self.proposal_stats
-        name = "autoExecuted" if how == "auto" else how
+        # Count the outcome on the field of the same name (how == "auto" counts as auto_executed).
+        name = "auto_executed" if how == "auto" else how
         setattr(st, name, getattr(st, name) + 1)
         if latency is not None and how in ("accepted", "vetoed"):
             st.latencies.append(latency)

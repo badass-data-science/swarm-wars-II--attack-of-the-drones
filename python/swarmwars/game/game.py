@@ -575,7 +575,7 @@ class Game:
                 "proposed": ps.proposed,
                 "accepted": ps.accepted,
                 "vetoed": ps.vetoed,
-                "autoExecuted": ps.autoExecuted,
+                "autoExecuted": ps.auto_executed,
                 "expired": ps.expired,
                 "latencies": list(lat),
                 "meanLatency": _fx(total / len(lat), 2) if lat else None,

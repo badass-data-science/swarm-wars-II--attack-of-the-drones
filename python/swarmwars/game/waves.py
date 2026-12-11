@@ -124,20 +124,20 @@ class Waves:
                 .multiply_scalar(rng.range(cfg["spawnMin"], cfg["spawnMax"]))
                 .add(player.position)
             )
-            K = int(max(1, js_round(sw.get("axes") or 1))) if sw else 1
+            n_axes = int(max(1, js_round(sw.get("axes") or 1))) if sw else 1
             main_share = (sw.get("mainShare") or 0) if sw else 0
-            n_main = int(js_round(main_share * locusts)) if sw and main_share > 0 and K > 1 else 0
+            n_main = int(js_round(main_share * locusts)) if sw and main_share > 0 and n_axes > 1 else 0
             rel0 = sc.clone().sub(player.position)
             up = Vec3(0, 1, 0)
             p0 = player.position.clone()
             stagger = (sw.get("stagger") or 0) if sw else 0
             for i in range(locusts):
-                k = (0 if i < n_main else 1 + ((i - n_main) % (K - 1))) if n_main else i % K
+                k = (0 if i < n_main else 1 + ((i - n_main) % (n_axes - 1))) if n_main else i % n_axes
                 jitter = rng.unit_vector(_dir).multiply_scalar(rng.range(10, 120))
                 pos = (
                     jitter.add(sc)
                     if k == 0
-                    else rel0.clone().apply_axis_angle(up, k * 2 * math.pi / K).add(jitter).add(p0)
+                    else rel0.clone().apply_axis_angle(up, k * 2 * math.pi / n_axes).add(jitter).add(p0)
                 )
                 at = k * stagger
                 if at > 0:

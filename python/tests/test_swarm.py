@@ -134,7 +134,7 @@ class TestAutomation(unittest.TestCase):
                 w.time += 5.1
                 sq._assign_timer = 0
                 sq.step(0.01)
-                self.assertTrue(sq.order == "formUp" and sq.proposal_stats.autoExecuted == 1)
+                self.assertTrue(sq.order == "formUp" and sq.proposal_stats.auto_executed == 1)
 
     def test_other_order_vetoes(self) -> None:
         """Any other order vetoes a pending proposal."""
@@ -447,12 +447,12 @@ class TestScreen(unittest.TestCase):
                 out.append(g)
             return out
 
-        def setup(angles: list[float], drones: int = 12, T: dict[str, Any] | None = None) -> int:
+        def setup(angles: list[float], drones: int = 12, threat: dict[str, Any] | None = None) -> int:
             w, mk, sq, _ = wing(drones)
             ring(mk, angles)
             sq.screen_split_rule = "threat"
             sq.set_order("screen")
-            sq.split_threat.update(T or {})
+            sq.split_threat.update(threat or {})
             sq._update_screen_split(w.hostiles_of("blue"))
             return len(sq.screen_axes)
 

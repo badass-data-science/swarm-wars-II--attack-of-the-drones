@@ -56,6 +56,19 @@ def triangles(verts: np.ndarray, faces: np.ndarray, color: np.ndarray) -> Mesh:
     return Mesh(p, n.astype(F), np.ascontiguousarray(c))
 
 
+def _midpoint(verts: list[np.ndarray], cache: dict[tuple[int, int], int], a: int, b: int) -> int:
+    """Return the index of the unit-sphere vertex halfway along edge (a, b), adding it to verts if new.
+
+    The midpoint of the chord is pushed out to the sphere (normalized); cache maps each edge, as its sorted
+    vertex pair, to the vertex already made for it, so neighbouring triangles share it."""
+    key = (a, b) if a < b else (b, a)
+    if key not in cache:
+        m = verts[a] + verts[b]
+        verts.append(m / np.linalg.norm(m))
+        cache[key] = len(verts) - 1
+    return cache[key]
+
+
 def _outward(verts: np.ndarray, faces: np.ndarray, center: np.ndarray | None = None) -> np.ndarray:
     """Return faces reordered so each winds counter-clockwise seen from outside (normal away from center)."""
     tri = verts[faces]
@@ -114,19 +127,16 @@ def icosphere(subdiv: int = 2) -> tuple[np.ndarray, np.ndarray]:
     verts = list(v / np.linalg.norm(v, axis=1, keepdims=True))
     faces = f
     for _ in range(subdiv):
+        # Each subdivision splits every triangle into four. An edge shared by two triangles gets one midpoint
+        # vertex, found again through the cache (keyed by the edge's sorted vertex pair).
         cache: dict[tuple[int, int], int] = {}
-
-        def mid(a: int, b: int) -> int:
-            key = (a, b) if a < b else (b, a)
-            if key not in cache:
-                m = verts[a] + verts[b]
-                verts.append(m / np.linalg.norm(m))
-                cache[key] = len(verts) - 1
-            return cache[key]
-
         nf = []
         for a, b, c in faces:
-            ab, bc, ca = mid(a, b), mid(b, c), mid(c, a)
+            ab, bc, ca = (
+                _midpoint(verts, cache, a, b),
+                _midpoint(verts, cache, b, c),
+                _midpoint(verts, cache, c, a),
+            )
             nf += [[a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]]
         faces = np.array(nf)
     vv = np.array(verts)
@@ -274,14 +284,14 @@ def ship(kind: str, radius: float) -> tuple[Mesh, Mesh]:
     return body, glow
 
 
-def torus(R: float, r: float, color: np.ndarray, nu: int = 48, nv: int = 8) -> Mesh:
-    """Return a ring of radius R and tube radius r in the XZ plane (axis +Y: a gate faced along Y)."""
+def torus(ring_r: float, tube_r: float, color: np.ndarray, nu: int = 48, nv: int = 8) -> Mesh:
+    """Return a ring of radius ring_r and tube radius tube_r in the XZ plane (axis +Y: a gate faced along Y)."""
     u = np.linspace(0, 2 * np.pi, nu, endpoint=False)
     w = np.linspace(0, 2 * np.pi, nv, endpoint=False)
     uu, ww = np.meshgrid(u, w, indexing="ij")
-    x = (R + r * np.cos(ww)) * np.cos(uu)
-    z = (R + r * np.cos(ww)) * np.sin(uu)
-    y = r * np.sin(ww)
+    x = (ring_r + tube_r * np.cos(ww)) * np.cos(uu)
+    z = (ring_r + tube_r * np.cos(ww)) * np.sin(uu)
+    y = tube_r * np.sin(ww)
     verts = np.stack([x, y, z], axis=-1).reshape(-1, 3)
     idx = np.arange(nu * nv).reshape(nu, nv)
     a, b = idx, np.roll(idx, -1, axis=0)
@@ -290,9 +300,9 @@ def torus(R: float, r: float, color: np.ndarray, nu: int = 48, nv: int = 8) -> M
     tri = verts[faces]
     centre_ring = np.stack(
         [
-            np.cos(np.arctan2(tri[..., 2].mean(1), tri[..., 0].mean(1))) * R,
+            np.cos(np.arctan2(tri[..., 2].mean(1), tri[..., 0].mean(1))) * ring_r,
             np.zeros(len(faces)),
-            np.sin(np.arctan2(tri[..., 2].mean(1), tri[..., 0].mean(1))) * R,
+            np.sin(np.arctan2(tri[..., 2].mean(1), tri[..., 0].mean(1))) * ring_r,
         ],
         -1,
     )

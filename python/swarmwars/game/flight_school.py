@@ -109,15 +109,15 @@ class FlightSchool:
         """Clean up the current lesson and start the next one (or finish the school)."""
         self._cleanup()
         self.lesson_index += 1
-        L = self.lesson
-        if L is None:
+        lesson = self.lesson
+        if lesson is None:
             return
         self.progress = 0
         self.data = {}
         self.done_timer = -1
-        if L.setup is not None:
-            L.setup()
-        self.game.on_message(f"LESSON {self.lesson_index + 1}: {L.title.upper()}", "#79c9ff")
+        if lesson.setup is not None:
+            lesson.setup()
+        self.game.on_message(f"LESSON {self.lesson_index + 1}: {lesson.title.upper()}", "#79c9ff")
         self.game.on_cue("lessonStarted", {"index": self.lesson_index})
 
     def skip(self) -> None:
@@ -127,8 +127,8 @@ class FlightSchool:
 
     def step(self, dt: float) -> None:
         """Run the current lesson's check; after it passes, wait briefly, then move on."""
-        L = self.lesson
-        if L is None:
+        lesson = self.lesson
+        if lesson is None:
             return
         p = self.game.player
         if self.done_timer >= 0:
@@ -136,7 +136,7 @@ class FlightSchool:
             if self.done_timer < 0:
                 self.next()
             return
-        self.progress = min(1, L.check(p, dt))
+        self.progress = min(1, lesson.check(p, dt))
         if self.progress >= 1:
             self.done_timer = 2.2
             self.game.on_message("WELL DONE", "#7dffc4")
@@ -150,9 +150,9 @@ class FlightSchool:
 
     def hud_info(self, gp: Any = None) -> dict[str, Any]:
         """Info for the lesson panel and the HUD waypoint."""
-        L = self.lesson
+        lesson = self.lesson
         n = len(self.lessons)
-        if L is None:
+        if lesson is None:
             return {
                 "title": "Flight School complete",
                 "lines": [
@@ -164,8 +164,8 @@ class FlightSchool:
                 "total": n,
             }
         return {
-            "title": L.title,
-            "lines": L.text(gp),
+            "title": lesson.title,
+            "lines": lesson.text(gp),
             "progress": self.progress,
             "index": self.lesson_index + 1,
             "total": n,
@@ -221,8 +221,8 @@ class FlightSchool:
         fits inside the training area (with a margin), otherwise a frame aimed at the area's centre.
         """
         p = self.game.player
-        S = CONFIG["school"]
-        limit = max(S["warnRadius"] - S["courseMargin"], p.position.distance_to(START))
+        school = CONFIG["school"]
+        limit = max(school["warnRadius"] - school["courseMargin"], p.position.distance_to(START))
 
         def fits(q: Quat) -> bool:
             return all(self._ahead(d, r, u, q).distance_to(START) <= limit for d, r, u in points)
@@ -248,7 +248,7 @@ class FlightSchool:
         def pad(gp: Any, pad_text: str, kb_text: str) -> str:
             return pad_text if gp else kb_text
 
-        def K(gp: Any, action: str, kb_text: str, long: bool = True) -> str:
+        def control_text(gp: Any, action: str, kb_text: str, long: bool = True) -> str:
             return (label(action, long) if gp else None) or kb_text
 
         def is_pad(gp: Any) -> bool:
@@ -405,11 +405,11 @@ class FlightSchool:
         # Drone wing
         def wing_text(gp: Any) -> list[str]:
             steps = [
-                f"Open the tactical map: {K(gp, 'toggleMap', 'M')}. Leave it open or closed as you like.",
-                f"Order FORM UP: {K(gp, 'squadFormUp', 'key 3')}. Drones take slots behind you.",
+                f"Open the tactical map: {control_text(gp, 'toggleMap', 'M')}. Leave it open or closed as you like.",
+                f"Order FORM UP: {control_text(gp, 'squadFormUp', 'key 3')}. Drones take slots behind you.",
                 "Press FORM UP again to cycle the formation (wedge → line → column → ring).",
-                f"Select the orange drone with {K(gp, 'targetNearest', 'R', False)}, then order ATTACK: {K(gp, 'squadAttack', 'key 1', False)}.",
-                f"Order RECALL: {K(gp, 'squadRecall', 'key 4', False)} (weapons hold, tight escort).",
+                f"Select the orange drone with {control_text(gp, 'targetNearest', 'R', False)}, then order ATTACK: {control_text(gp, 'squadAttack', 'key 1', False)}.",
+                f"Order RECALL: {control_text(gp, 'squadRecall', 'key 4', False)} (weapons hold, tight escort).",
             ]
             k = d.data.get("step") or 0
             return [
@@ -515,7 +515,7 @@ class FlightSchool:
                 "Flight assist",
                 lambda gp: [
                     "The flight computer normally makes you travel where the nose points.",
-                    f"Turn it OFF with {K(gp, 'toggleAssist', 'the V key')}, then turn hard: momentum carries you sideways (Newton's 1st law).",
+                    f"Turn it OFF with {control_text(gp, 'toggleAssist', 'the V key')}, then turn hard: momentum carries you sideways (Newton's 1st law).",
                     "The circle-with-wings symbol shows where you are actually going (velocity vector).",
                     "Goal: with assist OFF, get 30° between nose and velocity. Then turn assist back ON.",
                 ],
@@ -524,8 +524,8 @@ class FlightSchool:
             Lesson(
                 "Guns",
                 lambda gp: [
-                    f"Fire lasers with {K(gp, 'fire', 'Space or left mouse')}. Lasers converge 450 m ahead of the reticle.",
-                    f"Target the nearest drone with {K(gp, 'targetNearest', 'R')}. Moving targets: aim at the small LEAD circle.",
+                    f"Fire lasers with {control_text(gp, 'fire', 'Space or left mouse')}. Lasers converge 450 m ahead of the reticle.",
+                    f"Target the nearest drone with {control_text(gp, 'targetNearest', 'R')}. Moving targets: aim at the small LEAD circle.",
                     "Goal: destroy the 3 orange target drones. They are harmless.",
                 ],
                 guns_check,
@@ -536,7 +536,7 @@ class FlightSchool:
                 lambda gp: [
                     "Missiles home on a LOCKED target. Select it, keep it inside the reticle area",
                     'until the diamond closes and turns red ("LOCK" + steady tone),',
-                    f"then fire with {K(gp, 'missile', 'F or right mouse')}. Goal: destroy the circling drone.",
+                    f"then fire with {control_text(gp, 'missile', 'F or right mouse')}. Goal: destroy the circling drone.",
                 ],
                 missiles_check,
                 missiles_setup,

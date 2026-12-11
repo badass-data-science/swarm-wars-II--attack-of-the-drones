@@ -35,20 +35,22 @@ class Cues:
         self._laser_pan = 0.35
         self._warn = {"shields": False, "hull": False}
         self._pending: list[tuple[float, float]] = []  # delayed blips (due time on the world clock, freq)
+        # Simulation events (the browser's camelCase names) and the handler that sounds each one.
+        handlers = {
+            "laserFired": self._on_laser_fired,
+            "boltHit": self._on_bolt_hit,
+            "shipDestroyed": self._on_ship_destroyed,
+            "missileFired": self._on_missile_fired,
+            "flakBurst": self._on_flak_burst,
+            "missileLocked": self._on_missile_locked,
+            "shipCollided": self._on_ship_collided,
+            "locustDetonated": self._on_locust_detonated,
+            "squadProposal": self._on_squad_proposal,
+            "pilotGLOC": self._on_pilot_gloc,
+        }
         ev = game.world.events
-        for name in (
-            "laserFired",
-            "boltHit",
-            "shipDestroyed",
-            "missileFired",
-            "flakBurst",
-            "missileLocked",
-            "shipCollided",
-            "locustDetonated",
-            "squadProposal",
-            "pilotGLOC",
-        ):
-            ev.on(name, getattr(self, "_" + name))
+        for name, handler in handlers.items():
+            ev.on(name, handler)
         game.on_cue = self._cue
 
     # ------------------------------------------------------------------ helpers
@@ -65,7 +67,7 @@ class Cues:
         return self.game.player is not None
 
     # ------------------------------------------------------------------ world events
-    def _laserFired(self, e: dict[str, Any]) -> None:
+    def _on_laser_fired(self, e: dict[str, Any]) -> None:
         p = self.game.player
         if e["ship"] is p:
             self._laser_pan = -self._laser_pan
@@ -75,12 +77,12 @@ class Cues:
             if d < 1500:
                 self.audio.laser(self._pan(e["ship"].position), 0.1 * min(1, 200 / (d + 1)), 0.7)
 
-    def _boltHit(self, e: dict[str, Any]) -> None:
+    def _on_bolt_hit(self, e: dict[str, Any]) -> None:
         if e["ship"] is self.game.player:
             self.audio.hit(e["shieldHit"])
             self.shake = min(1.0, self.shake + (0.25 if e["shieldHit"] else 0.5))
 
-    def _shipDestroyed(self, e: dict[str, Any]) -> None:
+    def _on_ship_destroyed(self, e: dict[str, Any]) -> None:
         p = self.game.player
         s = e["ship"]
         if p is None:
@@ -92,38 +94,38 @@ class Cues:
         if s.kind == "drone" and s is not p:
             self.voice.say(f"{s.name} is down.", key="droneLost", cooldown=3, priority=1, kind="radio")
 
-    def _missileFired(self, e: dict[str, Any]) -> None:
+    def _on_missile_fired(self, e: dict[str, Any]) -> None:
         self.audio.missile_launch()
 
-    def _flakBurst(self, e: dict[str, Any]) -> None:
+    def _on_flak_burst(self, e: dict[str, Any]) -> None:
         p = self.game.player
         if p is not None:
             d = e["position"].distance_to(p.position)
             if d < 900:
                 self.audio.thump(min(0.25, 60 / (d + 40)), self._pan(e["position"]))
 
-    def _missileLocked(self, e: dict[str, Any]) -> None:
+    def _on_missile_locked(self, e: dict[str, Any]) -> None:
         self.audio.blip(1300, 0.1, 0.1, "square")
         if e["ship"] is self.game.player:
             self.voice.say("Lock", cooldown=2, priority=1)
 
-    def _shipCollided(self, e: dict[str, Any]) -> None:
+    def _on_ship_collided(self, e: dict[str, Any]) -> None:
         if e["ship"] is self.game.player:
             self.shake = 1.0
             self.audio.hit(False)
 
-    def _locustDetonated(self, e: dict[str, Any]) -> None:
+    def _on_locust_detonated(self, e: dict[str, Any]) -> None:
         if e["target"] is self.game.player:
             self.shake = min(1.0, self.shake + 0.6)
             self.voice.say("Impact!", key="impact", priority=2, cooldown=3)
 
-    def _squadProposal(self, e: dict[str, Any]) -> None:
+    def _on_squad_proposal(self, e: dict[str, Any]) -> None:
         words = PROPOSAL_WORDS.get(e["command"], e["command"])
         text = f"Wing will {words} in five." if e["mode"] == "veto" else f"Wing requests {words}."
         self.voice.say(text, key="proposal", priority=2, cooldown=1, kind="radio")
         self.audio.blip(990, 0.08, 0.1, "triangle")
 
-    def _pilotGLOC(self, e: dict[str, Any]) -> None:
+    def _on_pilot_gloc(self, e: dict[str, Any]) -> None:
         if e["ship"] is self.game.player:
             self.voice.cancel()
 
@@ -160,7 +162,8 @@ class Cues:
         g = self.game
         p = g.player
         now = g.world.time
-        for due, f in [x for x in self._pending if x[0] <= now]:
+        # Play the delayed tones that have come due, then keep only those still pending.
+        for _due, f in [x for x in self._pending if x[0] <= now]:
             self.audio.blip(f, 0.05, 0.08, "sine")
         self._pending = [x for x in self._pending if x[0] > now]
         self.shake = max(0.0, self.shake - dt * 2)

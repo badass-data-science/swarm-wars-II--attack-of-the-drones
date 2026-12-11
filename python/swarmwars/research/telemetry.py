@@ -47,7 +47,7 @@ def _r(v: float) -> float:
 
 def _num(v: Any) -> bool:
     """Return whether v is a JavaScript number (`typeof v === 'number'`): an int or float, not a bool."""
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
+    return isinstance(v, int | float) and not isinstance(v, bool)
 
 
 def iso_now() -> str:

@@ -101,6 +101,12 @@ def t1(d):
         print(f"     seeds where any shift changed J: {anyc}/{len(seeds)}")
 
 
+def latency(rs, a, b):
+    """Median time from OODA mark a to mark b over the fights rs that reached both, and how many did."""
+    v = [r["ooda"][b] - r["ooda"][a] for r in rs if r["ooda"][a] is not None and r["ooda"][b] is not None]
+    return (np.median(v) if v else float("nan")), len(v)
+
+
 def t2(d):
     """OODA phase latencies (factual runs): detection → trigger → order → delivered → on station, and arrival."""
     R = [r for r in rows(d, "t2_") if r.get("ooda")]
@@ -109,15 +115,6 @@ def t2(d):
         rs = [r for r in R if r["comms"] == comms and r["ooda"]["detect"] is not None]
         if not rs:
             continue
-
-        def lat(a, b):
-            v = [
-                r["ooda"][b] - r["ooda"][a]
-                for r in rs
-                if r["ooda"][a] is not None and r["ooda"][b] is not None
-            ]
-            return (np.median(v) if v else float("nan")), len(v)
-
         parts = []
         for name, (a, b) in (
             ("observe→orient (detect→trigger)", ("detect", "trigger")),
@@ -127,7 +124,7 @@ def t2(d):
             ("detect→arrival (the swarm)", ("detect", "arrival")),
             ("on station→arrival (margin)", ("onStation", "arrival")),
         ):
-            m, n = lat(a, b)
+            m, n = latency(rs, a, b)
             parts.append(f"{name} {m:.1f} s (n {n})")
         margin = [
             r["ooda"]["arrival"] - r["ooda"]["onStation"]

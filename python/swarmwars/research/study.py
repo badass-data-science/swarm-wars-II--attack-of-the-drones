@@ -233,24 +233,24 @@ class Study:
     def run_overrides(self) -> dict[str, Any]:
         """Return the run settings of the current trial (Game.start_game overrides)."""
         c = self.current
-        P = self.protocol
+        protocol = self.protocol
         out: dict[str, Any] = {
-            "seed": P["seedBase"] + self.index,
-            "wing": c.get("wing") or P["wing"],
-            "difficulty": P["difficulty"],
+            "seed": protocol["seedBase"] + self.index,
+            "wing": c.get("wing") or protocol["wing"],
+            "difficulty": protocol["difficulty"],
             "autonomy": c["autonomy"],
             "comms": c["comms"],
-            "timeLimit": P["trialSeconds"],
+            "timeLimit": protocol["trialSeconds"],
             "studyCondition": c["id"],
-            "firstWave": P.get("firstWave") or 1,
+            "firstWave": protocol.get("firstWave") or 1,
         }
         if c.get("swarm"):
             out["swarm"] = c["swarm"]
-        if P.get("endAfterWave"):
+        if protocol.get("endAfterWave"):
             out["endAfterWave"] = True
-        if P.get("choosePolicy") and self.choice:
+        if protocol.get("choosePolicy") and self.choice:
             out["screenPolicy"] = self.choice
-        if P.get("choosePolicy") and P.get("policySwitch"):
+        if protocol.get("choosePolicy") and protocol.get("policySwitch"):
             out["policySwitch"] = True
             out["policyOrder"] = self.policy_order
         return out
@@ -269,21 +269,21 @@ class Study:
 
     def record_trial(self, result: dict[str, Any], recording: Any) -> None:
         """Store a finished trial (called by the Game when a trial ends)."""
-        P = self.protocol
+        protocol = self.protocol
         t: dict[str, Any] = {
             "index": self.index,
             "condition": self.current,
-            "seed": P["seedBase"] + self.index,
+            "seed": protocol["seedBase"] + self.index,
             "result": result,
             "replay": recording,  # the Recording; its end hash is set at the end of the tick
             "tlx": None,
             "comment": "",
         }
-        if P.get("choosePolicy"):
+        if protocol.get("choosePolicy"):
             t.update(
                 policy=self.choice,
                 policyOrder=self.policy_order,
-                shown=self.current.get("expected") if P.get("showExpected") else None,
+                shown=self.current.get("expected") if protocol.get("showExpected") else None,
             )
         self.trials.append(t)
         self.choice = None

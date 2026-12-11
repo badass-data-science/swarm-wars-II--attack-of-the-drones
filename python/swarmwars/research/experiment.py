@@ -421,7 +421,7 @@ class OverrideOperator:
         for c in cmds:
             sq.command(c, None)
         self.log[-1]["orderAfter"] = sq.order
-        if isinstance(arm, (int, float)) and not isinstance(arm, bool):
+        if isinstance(arm, int | float) and not isinstance(arm, bool):
             sq.override_timer = arm
         self.overrides += 1
 
@@ -1038,22 +1038,28 @@ class Trial:
         if locusts:
             flock = Flock(world)
             lc = Vec3(rng.range(-800, 800), rng.range(-300, 300), -(o["swarmRange"] or 1500))
-            K = max(1, int(js_round(swarm_axes)))
+            n_axes = max(1, int(js_round(swarm_axes)))
             spread, stagger = o["swarmSpread"], o["swarmStagger"]
-            d_az = 0 if K == 1 else (2 * math.pi / K if spread >= 360 else (spread * math.pi / 180) / (K - 1))
-            az0 = 0 if spread >= 360 else -d_az * (K - 1) / 2
+            d_az = (
+                0
+                if n_axes == 1
+                else (2 * math.pi / n_axes if spread >= 360 else (spread * math.pi / 180) / (n_axes - 1))
+            )
+            az0 = 0 if spread >= 360 else -d_az * (n_axes - 1) / 2
             rel0 = lc.clone().sub(leader.position)
             y_axis = Vec3(0, 1, 0)
             main_share, side_share, swarm_delay = o["swarmMainShare"], o["swarmSideShare"], o["swarmDelay"]
             for i in range(math.ceil(locusts)):
-                n_main = int(js_round(main_share * locusts)) if main_share > 0 and K > 1 else 0
-                n_side = int(js_round(side_share * locusts)) if not n_main and side_share > 0 and K > 1 else 0
+                n_main = int(js_round(main_share * locusts)) if main_share > 0 and n_axes > 1 else 0
+                n_side = (
+                    int(js_round(side_share * locusts)) if not n_main and side_share > 0 and n_axes > 1 else 0
+                )
                 if n_main:
-                    k = 0 if i < n_main else 1 + ((i - n_main) % (K - 1))
+                    k = 0 if i < n_main else 1 + ((i - n_main) % (n_axes - 1))
                 elif n_side:
-                    k = K - 1 if i < n_side else (i - n_side) % (K - 1)
+                    k = n_axes - 1 if i < n_side else (i - n_side) % (n_axes - 1)
                 else:
-                    k = i % K
+                    k = i % n_axes
                 jitter = rng.unit_vector(_v).multiply_scalar(rng.range(10, 120)).clone()
                 a = az0 + k * d_az
                 rel = rel0.clone().apply_axis_angle(y_axis, a).add(jitter)
@@ -1304,7 +1310,7 @@ class Trial:
         if not groups:
             return
         squad, world, lp = self.squad, self.world, self.leader.position
-        R = squad.contact_range
+        contact_r = squad.contact_range
         live = [d for d in squad.drones if d.alive]
         for k, g in enumerate(groups):
             _c.set(0, 0, 0)
@@ -1322,7 +1328,7 @@ class Trial:
             for d in live:
                 if squad.order_of(d) == "screen" and squad.facing_for(d, _ax).dot(_c) >= SQRT1_2:
                     cov += 1
-            if g["seenT"] is None and dmin <= R:
+            if g["seenT"] is None and dmin <= contact_r:
                 g["seenT"] = world.time
                 g["coverSeen"] = cov
             if g["seenT"] is not None and g["arriveT"] is None:
@@ -1432,7 +1438,7 @@ class Trial:
                 "proposals": ps.proposed,
                 "approved": ps.accepted,
                 "vetoed": ps.vetoed,
-                "autoExecuted": ps.autoExecuted,
+                "autoExecuted": ps.auto_executed,
                 "expired": ps.expired,
                 "msgsSent": squad.net.sent,
                 "msgsLost": squad.net.lost,
@@ -1616,10 +1622,10 @@ def paired_diff(a: list[float], b: list[float]) -> dict[str, float]:
     return {"n": n, "mean": m, "lo": m - h, "hi": m + h}
 
 
-def paired_compare(A: list[dict[str, Any]], B: list[dict[str, Any]]) -> dict[str, Any]:
+def paired_compare(base: list[dict[str, Any]], cond: list[dict[str, Any]]) -> dict[str, Any]:
     """Compare condition B against baseline A, pairing trials by seed (McNemar on wins and survival, t-CIs)."""
-    by_seed = {t["seed"]: t for t in A}
-    pairs = [(by_seed[t["seed"]], t) for t in B if t["seed"] in by_seed]
+    by_seed = {t["seed"]: t for t in base}
+    pairs = [(by_seed[t["seed"]], t) for t in cond if t["seed"] in by_seed]
     b = c = sb = sc = 0
     for x, y in pairs:
         wx, wy = x["outcome"] == "win", y["outcome"] == "win"

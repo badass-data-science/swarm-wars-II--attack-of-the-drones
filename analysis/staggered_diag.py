@@ -65,6 +65,33 @@ def G(r):
     return (r.get("diag") or {}).get("groups", [])
 
 
+def late(rows, xs, f):
+    """f(group) for every late group (k = 1, 2) of the paired seeds xs that arrived and was covered."""
+    return [
+        f(G(rows[x])[k])
+        for x in xs
+        for k in (1, 2)
+        if len(G(rows[x])) > k
+        and G(rows[x])[k]["arriveT"] is not None
+        and G(rows[x])[k]["coverT"] is not None
+    ]
+
+
+def lead(g):
+    """Lead time of a covered group: its arrival time minus the time it was first covered (s)."""
+    return g["arriveT"] - g["coverT"]
+
+
+def cover_at_arrival(g):
+    """Screening drones on a group's bearing when it arrived."""
+    return g["coverArrive"]
+
+
+def late_damage(rows, x):
+    """Pilot damage done by the late groups (k = 1, 2) of seed x."""
+    return sum(G(rows[x])[k]["dmg"] for k in (1, 2) if len(G(rows[x])) > k)
+
+
 def main(d):
     """Print the four diagnostic tables: pilot damage by source; late-group timing; late-group coverage rule on − off; late-group damage by arrival direction."""
     D = {(R, s): load(d, R, s) for R in SPAWN for s, _ in SCEN}
@@ -127,26 +154,12 @@ def main(d):
                 continue
             off, on = D[(R, s)][0], D[(R, s)].get(4, {})
             xs = [x for x in on if x in off]
-
-            def late(rows, f):
-                """f(group) for every late group (k = 1, 2) of the paired seeds that arrived and was covered."""
-                return [
-                    f(G(rows[x])[k])
-                    for x in xs
-                    for k in (1, 2)
-                    if len(G(rows[x])) > k
-                    and G(rows[x])[k]["arriveT"] is not None
-                    and G(rows[x])[k]["coverT"] is not None
-                ]
-
-            lead = lambda g: g["arriveT"] - g["coverT"]
-            ld = lambda rows, x: sum(G(rows[x])[k]["dmg"] for k in (1, 2) if len(G(rows[x])) > k)
             print(
-                f"   {R:>6} {s:<6} {mean(late(off, lead)):8.1f}s {mean(late(on, lead)):7.1f}s"
+                f"   {R:>6} {s:<6} {mean(late(off, xs, lead)):8.1f}s {mean(late(on, xs, lead)):7.1f}s"
                 f" {mean([G(off[x])[k]['cover'] for x in xs for k in (1, 2) if len(G(off[x])) > k and G(off[x])[k]['cover'] is not None]):10.1f}"
                 f" {mean([G(on[x])[k]['cover'] for x in xs for k in (1, 2) if len(G(on[x])) > k and G(on[x])[k]['cover'] is not None]):9.1f}"
-                f" {mean(late(off, lambda g: g['coverArrive'])):9.1f} {mean(late(on, lambda g: g['coverArrive'])):8.1f}"
-                f" {fmt(ci([ld(on, x) - ld(off, x) for x in xs])):>22} {fmt(ci([(G(on[x])[0]['dmg'] if G(on[x]) else 0) - (G(off[x])[0]['dmg'] if G(off[x]) else 0) for x in xs])):>20}"
+                f" {mean(late(off, xs, cover_at_arrival)):9.1f} {mean(late(on, xs, cover_at_arrival)):8.1f}"
+                f" {fmt(ci([late_damage(on, x) - late_damage(off, x) for x in xs])):>22} {fmt(ci([(G(on[x])[0]['dmg'] if G(on[x]) else 0) - (G(off[x])[0]['dmg'] if G(off[x]) else 0) for x in xs])):>20}"
                 f" {fmt(ci([J(on[x]) - J(off[x]) for x in xs])):>20}"
             )
 

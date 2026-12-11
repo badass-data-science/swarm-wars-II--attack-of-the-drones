@@ -156,13 +156,14 @@ def s7b(d: str) -> None:
         n = col(R, k, "n")
         if not n:
             continue
-
-        def m(key: str) -> str:
-            v = col(R, k, key)
-            return f"{mean(v):.2f}" if v else "—"
-
+        # Mean of each per-group field over the rows that have it, formatted; "—" when no row has it.
+        cells = {
+            key: col(R, k, key)
+            for key in ("dmg", "cover", "coverArrive", "arriveT", "offAxis", "killedDrone")
+        }
+        m = {key: f"{mean(v):.2f}" if v else "—" for key, v in cells.items()}
         print(
-            f"   {label:<34} {mean(n):5.1f} {m('dmg'):>10} {m('cover'):>14} {m('coverArrive'):>17} {m('arriveT'):>12} {m('offAxis'):>11} {m('killedDrone'):>17}"
+            f"   {label:<34} {mean(n):5.1f} {m['dmg']:>10} {m['cover']:>14} {m['coverArrive']:>17} {m['arriveT']:>12} {m['offAxis']:>11} {m['killedDrone']:>17}"
         )
     d2 = []
     for s in split:

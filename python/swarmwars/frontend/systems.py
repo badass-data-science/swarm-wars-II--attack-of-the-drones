@@ -447,10 +447,10 @@ def _shade(cv: Canvas, flags: np.ndarray, x: float, top: float, w: float, h: flo
 def _panel(cv: Canvas, x: float, y: float, w: float, rows: int) -> tuple[float, float]:
     """Background box for a scope with `rows` charts; return (height, row height)."""
     row_h, pad = 62, 18
-    H = rows * (row_h + pad) + 14
-    cv.fill_rect(x, y, w, H, (2 / 255, 10 / 255, 16 / 255, 0.78))
-    cv.rect(x, y, w, H, css("#79c9ff", 0.5))
-    return H, row_h
+    panel_h = rows * (row_h + pad) + 14
+    cv.fill_rect(x, y, w, panel_h, (2 / 255, 10 / 255, 16 / 255, 0.78))
+    cv.rect(x, y, w, panel_h, css("#79c9ff", 0.5))
+    return panel_h, row_h
 
 
 def draw_scope(
@@ -471,7 +471,7 @@ def draw_scope(
         ("SPEED  cmd ┄  actual ─  (m/s)", 0, vmax, ("vc", "va"), "lsat", None),
         ("LOAD (g) ─  strain ━ (0–1)  tolerance ┄", 0, 10, ("g", "strain"), None, tol),
     ]
-    H, row_h = _panel(cv, x, y, w, len(rows))
+    panel_h, row_h = _panel(cv, x, y, w, len(rows))
     for i, (title, lo, hi, (k0, k1), sat, tl) in enumerate(rows):
         ry, rx, rw = y + 10 + i * 80 + 14, x + 10, w - 20
         cv.text(title, rx, ry - 8, C["blue"])
@@ -493,7 +493,7 @@ def draw_scope(
             last = buf.col(k1)
         if len(last):
             cv.text(f"{last[-1]:.2f}", rx + rw, ry - 8, C["main"], align="right")
-    cv.text("10 s · red = actuator/G-limit saturation · F3 next", x + 10, y + H - 8, C["dim"])
+    cv.text("10 s · red = actuator/G-limit saturation · F3 next", x + 10, y + panel_h - 8, C["dim"])
 
 
 def draw_swarm_scope(cv: Canvas, x: float, y: float, w: float, buf: Ring) -> None:
@@ -504,7 +504,7 @@ def draw_swarm_scope(cv: Canvas, x: float, y: float, w: float, buf: Ring) -> Non
         ("DISPERSION (RMS radius, m)", "bR", "rR", 0, 800),
         ("MEAN NEAREST-NEIGHBOUR DIST (m)", "bN", "rN", 0, 200),
     ]
-    H, row_h = _panel(cv, x, y, w, len(rows))
+    panel_h, row_h = _panel(cv, x, y, w, len(rows))
     for i, (title, kb, kr, lo, hi) in enumerate(rows):
         ry, rx, rw = y + 10 + i * 80 + 14, x + 10, w - 20
         cv.text(title, rx, ry - 8, C["blue"])
@@ -527,47 +527,47 @@ def draw_swarm_scope(cv: Canvas, x: float, y: float, w: float, buf: Ring) -> Non
     cv.text(
         f"50 s · wing n={int(nb[-1]) if len(nb) else 0} · locusts n={int(nr[-1]) if len(nr) else 0} · F3 next",
         x + 10,
-        y + H - 8,
+        y + panel_h - 8,
         C["dim"],
     )
 
 
-def draw_tac_map(cv: Canvas, cx: float, cy: float, R: float, d: dict[str, Any]) -> None:
+def draw_tac_map(cv: Canvas, cx: float, cy: float, radius: float, d: dict[str, Any]) -> None:
     """Heading-up top-down map in the player's frame: rings, asteroids, radio links, engagement network,
     formation slots and every ship and missile with an elevation stalk.
     """
-    cv.fill_circle(cx, cy, R + 8, (2 / 255, 10 / 255, 16 / 255, 0.82))
-    s = R / d["range"]
+    cv.fill_circle(cx, cy, radius + 8, (2 / 255, 10 / 255, 16 / 255, 0.82))
+    s = radius / d["range"]
 
-    def P(o: dict[str, float]) -> tuple[float, float]:
+    def to_map(o: dict[str, float]) -> tuple[float, float]:
         return cx + o["x"] * s, cy + o["z"] * s  # local +z is behind → down on the map
 
     def inside(px: float, py: float) -> bool:
-        return (px - cx) ** 2 + (py - cy) ** 2 <= (R + 8) ** 2
+        return (px - cx) ** 2 + (py - cy) ** 2 <= (radius + 8) ** 2
 
     for f in (0.25, 0.5, 0.75, 1):
-        cv.circle(cx, cy, R * f, C["grid"])
-        cv.text(_fmt_distance(d["range"] * f), cx + 4, cy - R * f + 8, C["dim"])
-    cv.line(cx - R, cy, cx + R, cy, C["grid"])
-    cv.line(cx, cy - R, cx, cy + R, C["grid"])
+        cv.circle(cx, cy, radius * f, C["grid"])
+        cv.text(_fmt_distance(d["range"] * f), cx + 4, cy - radius * f + 8, C["dim"])
+    cv.line(cx - radius, cy, cx + radius, cy, C["grid"])
+    cv.line(cx, cy - radius, cx, cy + radius, C["grid"])
     if len(d["obstacles"]):
         ob = np.asarray(d["obstacles"], dtype=np.float64)
         px, py = cx + ob[:, 0] * s, cy + ob[:, 1] * s
-        ok = (px - cx) ** 2 + (py - cy) ** 2 <= (R + 8) ** 2
+        ok = (px - cx) ** 2 + (py - cy) ** 2 <= (radius + 8) ** 2
         cv.circles(
             px[ok], py[ok], np.maximum(1.5, ob[ok, 2] * s), (160 / 255, 140 / 255, 120 / 255, 0.22), 16
         )
     for a, b in d["radio"]:
-        cv.line(*P(a), *P(b), css("#79c9ff", 0.18))
+        cv.line(*to_map(a), *to_map(b), css("#79c9ff", 0.18))
     for a, b, team in d["links"]:
         if team == "blue":
-            cv.dashed(*P(a), *P(b), css("#7dffc4", 0.55), 5, 4)
+            cv.dashed(*to_map(a), *to_map(b), css("#7dffc4", 0.55), 5, 4)
         else:
-            cv.dashed(*P(a), *P(b), css("#ff5040", 0.35), 2, 4)
+            cv.dashed(*to_map(a), *to_map(b), css("#ff5040", 0.35), 2, 4)
     for sl in d["slots"]:
-        cv.circle(*P(sl), 3, css("#7dffc4", 0.4), 12)
+        cv.circle(*to_map(sl), 3, css("#7dffc4", 0.4), 12)
     for it in d["items"]:
-        px, py = P(it)
+        px, py = to_map(it)
         if not inside(px, py):
             continue
         col = (
@@ -598,11 +598,11 @@ def draw_tac_map(cv: Canvas, cx: float, cy: float, R: float, d: dict[str, Any]) 
         title += f" — WING: {d['order']}" + (f" ({d['formation']})" if d["formation"] else "")
     if d["comms"] and d["comms"] != "ideal":
         title += f" — C2: {d['comms']}"
-    cv.text(title, cx, cy - R - 18, C["blue"], 12, "center")
+    cv.text(title, cx, cy - radius - 18, C["blue"], 12, "center")
     cv.text(
         "green dashes: drone → target · red dots: raider → target · blue: radio links · amber drone: stale orders",
         cx,
-        cy + R + 22,
+        cy + radius + 22,
         C["dim"],
         11,
         "center",

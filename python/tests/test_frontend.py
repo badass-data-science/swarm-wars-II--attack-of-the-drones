@@ -166,13 +166,13 @@ class TestControls(unittest.TestCase):
 
     def test_bindings_and_capture(self) -> None:
         """Defaults per controller, capture of a button and of an axis (direction sets inversion), saving, reset."""
-        from types import SimpleNamespace as NS
+        from types import SimpleNamespace
 
         from panda3d.core import InputDevice
 
         from swarmwars.frontend.controls import DeviceInput, default_bindings, profile_key
 
-        def device(dual: bool) -> NS:
+        def device(dual: bool) -> SimpleNamespace:
             names = (
                 ["trigger"]
                 + [f"joystick{i}" for i in range(2, 13)]
@@ -200,15 +200,15 @@ class TestControls(unittest.TestCase):
                 if dual
                 else ["left_x", "left_y", "right_x", "right_y", "left_trigger", "right_trigger"]
             )
-            return NS(
+            return SimpleNamespace(
                 name="pad",
                 vendor_id=0x046D if dual else 0x045E,
                 product_id=0xC216 if dual else 0x028E,
                 device_class=InputDevice.DeviceClass.flight_stick
                 if dual
                 else InputDevice.DeviceClass.gamepad,
-                buttons=[NS(handle=n, pressed=False) for n in names],
-                axes=[NS(value=0.0, axis=NS(name=n)) for n in axes],
+                buttons=[SimpleNamespace(handle=n, pressed=False) for n in names],
+                axes=[SimpleNamespace(value=0.0, axis=SimpleNamespace(name=n)) for n in axes],
             )
 
         dual, pad = device(True), device(False)
@@ -222,8 +222,8 @@ class TestControls(unittest.TestCase):
 
         saves = []
         store: dict = {}
-        base = NS(
-            devices=NS(get_devices=lambda: [dual]),
+        base = SimpleNamespace(
+            devices=SimpleNamespace(get_devices=lambda: [dual]),
             accept=lambda *a: None,
             attach_input_device=lambda d: None,
             detach_input_device=lambda d: None,

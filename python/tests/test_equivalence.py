@@ -828,7 +828,7 @@ def swarm_run(seed: int, cfg: dict[str, Any]) -> dict[str, Any]:
                         st.proposed,
                         st.accepted,
                         st.vetoed,
-                        st.autoExecuted,
+                        st.auto_executed,
                         st.expired,
                     ],
                     "axes": [

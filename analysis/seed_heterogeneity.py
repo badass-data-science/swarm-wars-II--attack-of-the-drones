@@ -32,7 +32,8 @@ def read_json(path):
         return json.load(fh)
 
 
-J = lambda r: r["leaderDamage"] + 10 * r["dronesLost"]
+def J(r):
+    return r["leaderDamage"] + 10 * r["dronesLost"]
 
 
 def load(path):
@@ -120,9 +121,9 @@ def main(hd, td=None, fd=None, s3=None):
         if not items:
             continue
         bs = [[J(c[3][s]) - J(c[0][s]) for s in sorted(c[0])] for _, c in items]
-        report(f"Primary, {g} blocks", bs, [l for l, _ in items])
+        report(f"Primary, {g} blocks", bs, [label for label, _ in items])
         allb += bs
-        alll += [l for l, _ in items]
+        alll += [label for label, _ in items]
     if allb:
         report("All new blocks", allb, alll)
     # Secondary: baseline J and pilot loss across blocks
@@ -192,8 +193,12 @@ def main(hd, td=None, fd=None, s3=None):
             for b0 in range(lo, hi, 40):
                 ss = [s for s in range(b0, b0 + 40) if s in B]
                 old.append(([J(A[s]) - J(B[s]) for s in ss], f"earlier {b0}"))
-        report("Earlier seed sets as 40-seed blocks", [b for b, _ in old], [l for _, l in old])
-        report("Everything (earlier + new blocks)", [b for b, _ in old] + allb, [l for _, l in old] + alll)
+        report("Earlier seed sets as 40-seed blocks", [b for b, _ in old], [label for _, label in old])
+        report(
+            "Everything (earlier + new blocks)",
+            [b for b, _ in old] + allb,
+            [label for _, label in old] + alll,
+        )
 
 
 if __name__ == "__main__":

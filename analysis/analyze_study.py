@@ -152,7 +152,10 @@ def main():
     def effect(metric, factor, a_level, b_level):
         """Within-subject effect of one factor on `metric`: for each participant, mean(metric at b_level) − mean(metric at a_level) over the other factor's levels; returns ci() of those differences."""
         w = wide[metric]
-        level = lambda lv: w[[c for c in w.columns if meta.loc[c, factor] == lv]]
+
+        def level(lv):
+            return w[[c for c in w.columns if meta.loc[c, factor] == lv]]
+
         A = level(a_level).apply(lambda r: mean(r.dropna()), axis=1)
         B = level(b_level).apply(lambda r: mean(r.dropna()), axis=1)
         return ci((B - A).dropna())

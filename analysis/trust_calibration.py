@@ -71,15 +71,43 @@ def fixed_test(fd, tau, op):
     return cells
 
 
+def test_j(rows, pick):
+    """Mean test J over summary rows when each responds with the arm pick(row) chooses.
+
+    A summary row is (τ, operator, calibrated choice, oracle best arm, {arm: test J})."""
+    return mean([x[4][pick(x)] for x in rows])
+
+
 def main(td, fd, lam=10.0):
     """Trust calibration: learn from override branches (TRUST_DIR) which response to an operator override
     is best per (τ, operator), then test the learned choice against fixed holds (FIXED_DIR) on fresh
     seeds. lam: λ in J.
     """
-    J = lambda r: r["leaderDamage"] + lam * r["dronesLost"]
+
+    def J(r):
+        """Cost of one fight: pilot damage + λ · drones lost."""
+        return r["leaderDamage"] + lam * r["dronesLost"]
+
     taus = sorted(
         {int(f.split("_tau")[1].split("_")[0]) for f in os.listdir(td) if f.startswith("train_tau")}
     )
+
+    def est(arm, ss, fact, br):
+        """Estimated mean J of responding with `arm` over seeds ss: the factual run's J (fact[s]) plus, for each
+        logged override, the change in J of the branch (br[(s, k)]) that answered it that way."""
+        js = []
+        for s in ss:
+            j = J(fact[s])
+            if arm != 20:
+                key = "suppress" if arm == "ignore" else 5
+                j += sum(
+                    J(br[(s, e["k"])][key]) - J(fact[s])
+                    for e in fact[s]["log"]
+                    if (s, e["k"]) in br and key in br[(s, e["k"])]
+                )
+            js.append(j)
+        return mean(js)
+
     rng = random.Random(1)
     summary = []
     print(
@@ -129,27 +157,12 @@ def main(td, fd, lam=10.0):
                 )
             )
             ctx = defaultdict(list)
-            for (s, k, b), a in zip(ev, A):
+            for (s, k, _), a in zip(ev, A):
                 ctx["swarm near" if fact[s]["log"][k]["locustsNear"] >= 4 else "no swarm near"].append(a)
             print("   by context: " + "; ".join(f"{c} n={len(v)} A={mean(v):+.1f}" for c, v in ctx.items()))
 
             # Engagement-level estimate for each arm applied to every override (additive), vs direct policy runs.
-            def est(arm, ss):
-                """Estimated mean J of responding with `arm` over seeds ss: the factual run's J plus, for each logged override, the change in J of the branch that answered it that way."""
-                js = []
-                for s in ss:
-                    j = J(fact[s])
-                    if arm != 20:
-                        key = "suppress" if arm == "ignore" else 5
-                        j += sum(
-                            J(br[(s, e["k"])][key]) - J(fact[s])
-                            for e in fact[s]["log"]
-                            if (s, e["k"]) in br and key in br[(s, e["k"])]
-                        )
-                    js.append(j)
-                return mean(js)
-
-            E = {a: est(a, seeds) for a in ARMS}
+            E = {a: est(a, seeds, fact, br) for a in ARMS}
             pol = load_cells(os.path.join(td, f"pol_tau{tau}_op{op}.json"))
             pol0 = load_cells(os.path.join(td, f"pol_tau{tau}_op0.json"))
             direct = {}
@@ -180,7 +193,7 @@ def main(td, fd, lam=10.0):
             for nn in (1, 2, 5, 10, 20, 40):
                 if nn > len(seeds):
                     break
-                picks = [min(ARMS, key=lambda a: est(a, rng.sample(seeds, nn))) for _ in range(300)]
+                picks = [min(ARMS, key=lambda a: est(a, rng.sample(seeds, nn), fact, br)) for _ in range(300)]
                 curve.append(
                     f"n={nn}: {sum(p == best for p in picks) / 300:.0%} right, regret {mean([tj[p] - tj[best] for p in picks]):+.1f}"
                 )
@@ -191,9 +204,8 @@ def main(td, fd, lam=10.0):
         rows = [x for x in summary if x[0] == tau]
         if len(rows) < 3:
             continue
-        f = lambda pick: mean([x[4][pick(x)] for x in rows])
         print(
-            f"   τ = {tau}: trust-calibrated {f(lambda x: x[2]):6.1f}   oracle {f(lambda x: x[3]):6.1f}   always 20 s {f(lambda x: 20):6.1f}   always 5 s {f(lambda x: 5):6.1f}   always ignore {f(lambda x: 'ignore'):6.1f}"
+            f"   τ = {tau}: trust-calibrated {test_j(rows, lambda x: x[2]):6.1f}   oracle {test_j(rows, lambda x: x[3]):6.1f}   always 20 s {test_j(rows, lambda x: 20):6.1f}   always 5 s {test_j(rows, lambda x: 5):6.1f}   always ignore {test_j(rows, lambda x: 'ignore'):6.1f}"
         )
 
 

@@ -112,19 +112,24 @@ def main(d):
         + "".join(f"{s:>15}" for s in SCEN)
         + f"{'staggered':>15}{'simult.':>15}{'J10 stag':>9}{'J10 all':>9}"
     )
+
+    def pooled(policy, scenarios):
+        """All fights of one policy over the given scenarios, scenario by scenario."""
+        return [r for s in scenarios for r in P[policy][s].values()]
+
+    def damage_lost(rs):
+        """Mean pilot damage / mean drones lost over the fights rs, formatted for the table."""
+        return f"{mean([r['leaderDamage'] for r in rs]):>8.1f} /{mean([r['dronesLost'] for r in rs]):5.2f}"
+
     for k in names:
         if k not in P:
             continue
-        cell = lambda ss: [r for s in ss for r in P[k][s].values()]
-        f = (
-            lambda rs: f"{mean([r['leaderDamage'] for r in rs]):>8.1f} /{mean([r['dronesLost'] for r in rs]):5.2f}"
-        )
         print(
             f"   {k:<28}"
-            + "".join(f(list(P[k][s].values())) for s in SCEN)
-            + f(cell(STAG))
-            + f(cell(SIMUL))
-            + f"{mean([J(r) for r in cell(STAG)]):>9.1f}{mean([J(r) for r in cell(SCEN)]):>9.1f}"
+            + "".join(damage_lost(list(P[k][s].values())) for s in SCEN)
+            + damage_lost(pooled(k, STAG))
+            + damage_lost(pooled(k, SIMUL))
+            + f"{mean([J(r) for r in pooled(k, STAG)]):>9.1f}{mean([J(r) for r in pooled(k, SCEN)]):>9.1f}"
         )
 
     def cmp(a, b, ss, label):

@@ -16,6 +16,7 @@ import json
 import re
 import subprocess
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, urlencode
@@ -142,7 +143,7 @@ def trials_csv(lab: Lab) -> str:
             return ""  # undefined and null join as empty
         if isinstance(v, bool):
             return "true" if v else "false"
-        return js_str(v) if isinstance(v, (int, float)) else str(v)
+        return js_str(v) if isinstance(v, int | float) else str(v)
 
     return "\n".join(
         [",".join(CSV_COLUMNS)] + [",".join(cell(t, c) for c in CSV_COLUMNS) for t in lab.trials]
@@ -165,6 +166,15 @@ def downloads() -> Path:
 def watch(query: str) -> subprocess.Popen[bytes]:
     """Open the 3D front end spectating a trial (the lab page's ▶); returns the process."""
     return subprocess.Popen([str(ROOT / "scripts" / "play_py.sh"), "--spectate", query], cwd=ROOT)
+
+
+def _watch_handler(query: str) -> Callable[[Any], None]:
+    """Return a button click handler that opens the 3D front end on `query` (bound now, not at click time)."""
+
+    def on_click(_button: Any) -> None:
+        watch(query)
+
+    return on_click
 
 
 class LabUI:
@@ -320,7 +330,7 @@ class LabUI:
                     tooltip="watch seed 1001 of this condition in 3D",
                     layout=w.Layout(width="auto"),
                 )
-                b.on_click(lambda _, q=lab.watch_query(c): watch(q))
+                b.on_click(_watch_handler(lab.watch_query(c)))
                 buttons.append(b)
             self.watches.children = (
                 w.HTML("Watch in 3D (first seed):"),

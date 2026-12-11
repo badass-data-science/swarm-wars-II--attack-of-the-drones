@@ -55,12 +55,20 @@ def load_rows(d, prefix):
     return rows
 
 
+def test_j(cells, pick):
+    """Mean test J over (τ, operator) cells when each responds with the arm pick(cell) chooses."""
+    return mean([c["tj"][pick(c)] for c in cells])
+
+
 def main(d, lam=10.0):
     """Policy-level trust record: estimate each override arm's advantage per (τ, operator) from pooled
     branches, compare raw, shrunk (empirical Bayes) and hybrid selection rules on held-out seeds, and
     check calibration of the estimates, the test-set policies and the learning curve (regret by record size).
     """
-    J = lambda r: r["leaderDamage"] + lam * r["dronesLost"]
+
+    def J(r):
+        return r["leaderDamage"] + lam * r["dronesLost"]
+
     taus = sorted({int(f.split("_tau")[1].split("_")[0]) for f in os.listdir(d) if f.startswith("train_tau")})
     cells = {}
     for tau in taus:
@@ -179,7 +187,7 @@ def main(d, lam=10.0):
                 f"   {str(a) + (' s' if a == 5 else ''):<7} training estimate {m:+6.1f} [{m - 1.96 * se:+6.1f}, {m + 1.96 * se:+6.1f}] (shrunk {post:+6.1f});   measured on test {tm:+6.1f} [{tm - 1.96 * tse:+6.1f}, {tm + 1.96 * tse:+6.1f}]"
             )
         byo = defaultdict(list)
-        for o, near, a in c["events"]:
+        for o, _near, a in c["events"]:
             byo[o].append(a)
         print(
             "   value of trusting one override (ignored − held), by order: "
@@ -238,17 +246,16 @@ def main(d, lam=10.0):
     names = list(next(iter(cells.values()))["picks"].keys())
     for tau in list(taus) + ["all"]:
         cs = [c for (t, op), c in cells.items() if tau == "all" or t == tau]
-        f = lambda pick: mean([c["tj"][pick(c)] for c in cs])
         parts = [
-            f"{n} {f(lambda c, n=n: c['picks'][n]):6.1f}"
+            f"{n} {test_j(cs, lambda c, n=n: c['picks'][n]):6.1f}"
             for n in names
             if all(c["picks"].get(n) is not None for c in cs)
         ]
         parts += [
-            f"always 20 s {f(lambda c: 20):6.1f}",
-            f"always 5 s {f(lambda c: 5):6.1f}",
-            f"always ignore {f(lambda c: 'ignore'):6.1f}",
-            f"hindsight {f(lambda c: c['best']):6.1f}",
+            f"always 20 s {test_j(cs, lambda c: 20):6.1f}",
+            f"always 5 s {test_j(cs, lambda c: 5):6.1f}",
+            f"always ignore {test_j(cs, lambda c: 'ignore'):6.1f}",
+            f"hindsight {test_j(cs, lambda c: c['best']):6.1f}",
         ]
         print(f"   τ = {tau}: " + "   ".join(parts))
     allc = list(cells.values())

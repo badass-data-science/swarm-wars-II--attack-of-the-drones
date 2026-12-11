@@ -60,8 +60,13 @@ def main(fd, ad, lam=10.0, start=20.0):
     pooled comparison over the three operators and all τ. lam: λ in J; start: the adaptive hold's
     starting value (s).
     """
-    J = lambda r: r["leaderDamage"] + lam * r["dronesLost"]
-    lost = lambda r: r["outcome"] == "loss"
+
+    def J(r):
+        return r["leaderDamage"] + lam * r["dronesLost"]
+
+    def lost(r):
+        return r["outcome"] == "loss"
+
     pooled = defaultdict(list)
     pooled_s = defaultdict(lambda: [0, 0])
     print(
@@ -88,7 +93,10 @@ def main(fd, ad, lam=10.0, start=20.0):
             hend = mean([a[s]["holdEnd"] for s in seeds])
             ins = mean([a[s]["holdInsist"] for s in seeds])
             noi = mean([a[s]["holdNoise"] for s in seeds])
-            f = lambda x: f"{x[0]:+6.1f} [{x[1]:+6.1f}, {x[2]:+6.1f}]"
+
+            def f(x):
+                return f"{x[0]:+6.1f} [{x[1]:+6.1f}, {x[2]:+6.1f}]"
+
             print(
                 f"   {tau}   {ja:9.1f}   {hend:10.1f} s        {ins:4.2f}/{noi:4.2f}    {best:>4g} s ({fj[best]:6.1f})   {f(d20)}   {f(d25)}   {f(db)}   {b}/{c} ({sign_p(b, c):.3f})"
             )

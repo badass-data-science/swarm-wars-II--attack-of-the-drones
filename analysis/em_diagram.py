@@ -52,7 +52,10 @@ def envelope(p):
     if p.get("pilotTolerance"):
         a_turn = min(a_turn, p["pilotTolerance"] * G)
     v_max, v_boost = p["maxSpeed"], p["maxSpeed"] * p["boostMultiplier"]
-    omega = lambda v: min(p["pitchRate"], a_turn / v)
+
+    def omega(v):
+        return min(p["pitchRate"], a_turn / v)
+
     return {
         "accel": p["accel"],
         "v_max": v_max,

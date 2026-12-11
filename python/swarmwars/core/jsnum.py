@@ -104,7 +104,7 @@ def js_json(v: object) -> str:
         return "true"
     if v is False:
         return "false"
-    if isinstance(v, (int, float)):
+    if isinstance(v, int | float):
         return js_str(v) if math.isfinite(v) else "null"
     if isinstance(v, str):
         return _json.dumps(v, ensure_ascii=False)
@@ -114,7 +114,7 @@ def js_json(v: object) -> str:
             + ",".join(_json.dumps(str(k), ensure_ascii=False) + ":" + js_json(x) for k, x in v.items())
             + "}"
         )
-    if isinstance(v, (list, tuple)):
+    if isinstance(v, list | tuple):
         return "[" + ",".join(js_json(x) for x in v) + "]"
     if dataclasses.is_dataclass(v) and not isinstance(
         v, type

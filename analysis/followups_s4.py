@@ -90,9 +90,13 @@ def s4b(d):
     print("  Secondary:")
     compare("latched map − map rule", C.get(6, {}), C.get(5, {}))
     compare("latched map − threat-aware", C.get(6, {}), C.get(3, {}))
+
+    def at_swarm_size(rule: int, locusts: int) -> dict:
+        """The cells of split rule `rule` whose key starts with the swarm size `locusts`."""
+        return {key: v for key, v in C.get(rule, {}).items() if key[0] == locusts}
+
     for L in (24, 48):
-        sub = lambda k: {key: v for key, v in C.get(k, {}).items() if key[0] == L}  # noqa: E731
-        compare(f"threat-aware − map rule, {L} locusts", sub(3), sub(5))
+        compare(f"threat-aware − map rule, {L} locusts", at_swarm_size(3, L), at_swarm_size(5, L))
 
 
 def s4c(d):

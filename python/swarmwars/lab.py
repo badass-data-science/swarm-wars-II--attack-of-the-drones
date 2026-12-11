@@ -161,7 +161,7 @@ class Lab:
             q[k] = v
         if c["sweep"] is not None and d["sweepParam"]:
             q[d["sweepParam"]] = c["sweep"]
-        return urlencode({k: js_str(v) if isinstance(v, (int, float)) else v for k, v in q.items()})
+        return urlencode({k: js_str(v) if isinstance(v, int | float) else v for k, v in q.items()})
 
     def trial_opts(self, cell: dict[str, Any], s: int) -> dict[str, Any]:
         """Return the trial options of a cell at seed index s, with ?set= and the sweep value applied."""

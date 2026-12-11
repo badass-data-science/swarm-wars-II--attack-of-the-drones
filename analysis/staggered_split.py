@@ -110,7 +110,8 @@ def policies(d, test=False):
             if 6 in t:
                 P["timing only"][s] = t[6]
             nw = load(d, f"tnew_{s}_")
-            for L, rows in nw.items():
+            # The test runs sweep a single release setting, so this keeps that one cell (the last, were there more).
+            for _setting, rows in nw.items():
                 P["late release"][s] = rows
         else:
             for H in (15, 25, 40):

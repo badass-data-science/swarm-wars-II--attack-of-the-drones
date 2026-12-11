@@ -301,11 +301,11 @@ class Menus:
         if sc is None:
             cv.end()
             return
-        W, H = self.app.win.get_x_size(), self.app.win.get_y_size()
-        cv.fill_rect(0, 0, W, H, (0, 0, 0, 0.55))
-        pw = min(W - 40, sc.width or (1180 if sc.wide else 640))
-        px = (W - pw) / 2
-        py = max(20.0, H * 0.06)
+        win_w, win_h = self.app.win.get_x_size(), self.app.win.get_y_size()
+        cv.fill_rect(0, 0, win_w, win_h, (0, 0, 0, 0.55))
+        pw = min(win_w - 40, sc.width or (1180 if sc.wide else 640))
+        px = (win_w - pw) / 2
+        py = max(20.0, win_h * 0.06)
         n_tris, n_lines = len(cv.tris), len(cv.lines)
         cv.text(sc.title, px + pw / 2, py + 34, css("#7dffc4"), 26, "center")
         y = py + 62
@@ -344,7 +344,7 @@ class Menus:
                 bottom = max(bottom, y + 6 + sc.body(cv, px + 60 + bw, y + 6, pw - bw - 90))
             else:
                 bottom = by + 14 + sc.body(cv, px + 30, by + 14, pw - 60)
-        ph = min(H - 2 * py, bottom - py + 24)  # the panel fits its content; drawn underneath it
+        ph = min(win_h - 2 * py, bottom - py + 24)  # the panel fits its content; drawn underneath it
         body_tris, body_lines = cv.tris[n_tris:], cv.lines[n_lines:]
         del cv.tris[n_tris:], cv.lines[n_lines:]
         cv.fill_rect(px, py, pw, ph, (6 / 255, 16 / 255, 24 / 255, 0.92))
@@ -621,7 +621,7 @@ class Menus:
                 wrap(
                     cv,
                     "Trial options: "
-                    + " · ".join(f"{k}={v}" for k, v in o.items() if not isinstance(v, (dict, list))),
+                    + " · ".join(f"{k}={v}" for k, v in o.items() if not isinstance(v, dict | list)),
                     x,
                     y,
                     w,
@@ -728,13 +728,13 @@ class Menus:
         if st.protocol.get("choosePolicy"):
             self._policy_brief(st, auto, title, sub, abort)
             return
-        P = st.protocol
+        protocol = st.protocol
 
         def body(cv: Canvas, x: float, y: float, w: float) -> float:
             h = wrap(cv, auto, x, y, w, css("#cfe9ff", 0.9), 14) + 10
             return h + wrap(
                 cv,
-                f"Survive and destroy as many enemies as you can in {P['trialSeconds']} seconds. "
+                f"Survive and destroy as many enemies as you can in {protocol['trialSeconds']} seconds. "
                 'Radio conditions may vary between trials.',
                 x,
                 y + h,
@@ -753,8 +753,8 @@ class Menus:
         """
         a = self.app
         c = st.current
-        P = st.protocol
-        show = bool(P.get("showExpected") and c.get("expected"))
+        protocol = st.protocol
+        show = bool(protocol.get("showExpected") and c.get("expected"))
         pol = {p["id"]: p for p in SCREEN_POLICIES}
 
         def choose(pid: str) -> Callable[[], None]:
@@ -767,7 +767,7 @@ class Menus:
         items: list[tuple[str, Callable[[], None]]] = [
             (pol[i]["label"], choose(i)) for i in st.policy_order
         ] + [abort]
-        key = a.input.label("cyclePolicy", long=True) if P.get("policySwitch") else None
+        key = a.input.label("cyclePolicy", long=True) if protocol.get("policySwitch") else None
         how = (
             f"{key} (or the C key)"
             if key
@@ -811,14 +811,14 @@ class Menus:
                 h += wrap(cv, p["hint"], x + 12, y + h, w * (0.52 if show else 1) - 12, dim, 11) + 6
             h += 6 + wrap(
                 cv,
-                f"The trial ends when the attack is cleared, after at most {P['trialSeconds']} seconds.",
+                f"The trial ends when the attack is cleared, after at most {protocol['trialSeconds']} seconds.",
                 x,
                 y + h + 6,
                 w,
                 css("#cfe9ff", 0.9),
                 13,
             )
-            if P.get("policySwitch"):
+            if protocol.get("policySwitch"):
                 h += 8 + wrap(
                     cv,
                     f"During the trial you can switch to the next screen policy with {how}.",
@@ -868,7 +868,7 @@ class Menus:
                 "failure" if perf else "high",
             )
             items.append((f"{sc['label']}\n{sc['hint']}", next_row))
-        D = DRONE_VALUE_ITEM
+        item = DRONE_VALUE_ITEM
 
         def put_drone(v: float) -> None:
             answer["drone"] = int(v)
@@ -877,14 +877,14 @@ class Menus:
         sliders[len(items)] = Slider(
             lambda: answer["drone"],
             put_drone,
-            D["min"],
-            D["max"],
-            D["step"],
-            str(D["min"]),
-            str(D["max"]),
+            item["min"],
+            item["max"],
+            item["step"],
+            str(item["min"]),
+            str(item["max"]),
             " pts",
         )
-        items.append((f"{D['label']}\n{D['hint']}", next_row))
+        items.append((f"{item['label']}\n{item['hint']}", next_row))
         comment_row = len(items)
 
         def comment() -> None:
@@ -1234,9 +1234,11 @@ def reference_rows(app: Any) -> list[tuple[str, str, str]]:
             return str(DUAL_ACTION_BUTTONS[name] + 1) if name in DUAL_ACTION_BUTTONS else "—"
         return (inp.label(name, long=False) or "—").replace("button ", "")
 
-    k = lambda name: " / ".join(
-        x.replace("arrow_", "").upper() if len(x) > 1 else x.upper() for x in KEYBOARD.get(name, [])
-    )  # noqa: E731
+    def k(name):
+        return " / ".join(
+            x.replace("arrow_", "").upper() if len(x) > 1 else x.upper() for x in KEYBOARD.get(name, [])
+        )  # noqa: E731
+
     return [
         ("Pitch / roll", "left stick", "arrows (↑ = nose down), Q / E roll"),
         ("Rudder (yaw)", f"{b('yawLeft')} / {b('yawRight')}", k("yawLeft") + " / " + k("yawRight")),

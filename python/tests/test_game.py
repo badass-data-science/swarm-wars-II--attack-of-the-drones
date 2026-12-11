@@ -184,7 +184,7 @@ class TestPythonRuns(unittest.TestCase):
             ["Throttle", "Pitch", "Roll", "Rudder (yaw)", "Gates"],
         )
         inp: Any = g.input
-        for i in range(60 * 16):  # full throttle away from the start
+        for _ in range(60 * 16):  # full throttle away from the start
             inp.down["throttleUp"] = True
             g.sim_step(1 / 60)
         far = g.player.position.distance_to(START)

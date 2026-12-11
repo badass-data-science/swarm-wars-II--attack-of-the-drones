@@ -52,7 +52,7 @@ def analyze(tel: Any, player_id: int, stats: dict[str, Any], recording: Any = No
     for col in ("t", "type", "ship", "a", "b", "amount", "command", "how", "latency"):
         if col not in ev:
             ev[col] = np.nan
-    T = float(series["t"].iloc[-1]) if len(series) else 0.0
+    t_end = float(series["t"].iloc[-1]) if len(series) else 0.0
     of = lambda kind: ev[ev["type"] == kind]  # noqa: E731
     cmds, autos = of("squadCommand"), of("squadAuto")
     orders = pd.concat([cmds.assign(by="operator"), autos.assign(by="auto")]).sort_values("t", kind="stable")
@@ -61,12 +61,12 @@ def analyze(tel: Any, player_id: int, stats: dict[str, Any], recording: Any = No
     for t, command in zip(orders["t"], orders["command"]):
         segments.append((cur, t0, float(t)))
         cur, t0 = command, float(t)
-    segments.append((cur, t0, T))
+    segments.append((cur, t0, t_end))
     seg = pd.DataFrame(segments, columns=["order", "t0", "t1"])
     order_time = (seg["t1"] - seg["t0"]).groupby(seg["order"], sort=False).sum().to_dict()
     me = ev["ship"] == player_id
     return {
-        "T": T,
+        "T": t_end,
         "series": series,
         "cmds": cmds,
         "autos": autos,
@@ -167,7 +167,7 @@ def draw(cv: Canvas, a: dict[str, Any], x: float, y: float, w: float, avail: flo
     scale = max(
         0.55, min(1.0, (avail - (y - y0)) / (3 * 118 + (78 if a["hasWing"] else 0)))
     )  # chart scale to fit
-    T = a["T"]
+    t_end = a["T"]
     t = s["t"].to_numpy(dtype=float)
 
     def chart(
@@ -176,22 +176,22 @@ def draw(cv: Canvas, a: dict[str, Any], x: float, y: float, w: float, avail: flo
         """One chart box with a time axis; lines are (values, lo, hi, colour). Returns X(t), top, plot height, y."""
         nonlocal y
         px0, py0 = x + 34, y + 16
-        W, H = w - 42, h - 34
+        plot_w, plot_h = w - 42, h - 34
         cv.fill_rect(x, y, w, h, css("#081018"))
-        cv.rect(px0, py0, W, H, css("#7dffc4", 0.12))
+        cv.rect(px0, py0, plot_w, plot_h, css("#7dffc4", 0.12))
         cv.text(title, px0, y + 8, css("#ffc04d"))
-        step = 120 if T > 600 else 60 if T > 240 else 30 if T > 60 else 10
-        for tk in range(0, int(T) + 1, step) if ticks else ():
-            cv.text(f"{tk}s", px0 + tk / max(1, T) * W - 8, y + h - 8, css("#cfe9ff", 0.5), 10)
+        step = 120 if t_end > 600 else 60 if t_end > 240 else 30 if t_end > 60 else 10
+        for tk in range(0, int(t_end) + 1, step) if ticks else ():
+            cv.text(f"{tk}s", px0 + tk / max(1, t_end) * plot_w - 8, y + h - 8, css("#cfe9ff", 0.5), 10)
 
-        def X(tt: Any) -> Any:
-            return px0 + np.asarray(tt, dtype=float) / max(1e-6, T) * W
+        def to_x(tt: Any) -> Any:
+            return px0 + np.asarray(tt, dtype=float) / max(1e-6, t_end) * plot_w
 
         for vals, lo, hi, col in lines:
             v = np.clip(np.asarray(vals, dtype=float), lo, hi)
-            cv.polyline(X(t), py0 + H - (v - lo) / (hi - lo) * H, col)
+            cv.polyline(to_x(t), py0 + plot_h - (v - lo) / (hi - lo) * plot_h, col)
         y += h + 8
-        return X, py0, H, y
+        return to_x, py0, plot_h, y
 
     chart(
         "HULL ─  SHIELD ─  (points)",
@@ -209,18 +209,20 @@ def draw(cv: Canvas, a: dict[str, Any], x: float, y: float, w: float, avail: flo
     )
     chart(f"HOSTILES ─  {'DRONES ─' if a['hasWing'] else ''}  (count)", 110 * scale, lines)
     if a["hasWing"]:
-        X, top, H, _ = chart("WING ORDER  (▼ operator command  ▽ autonomous decision)", 78, [], ticks=False)
+        to_x, top, plot_h, _ = chart(
+            "WING ORDER  (▼ operator command  ▽ autonomous decision)", 78, [], ticks=False
+        )
         for order, t0, t1 in a["segments"].itertuples(index=False):
             c = COL.get(order, css("#888888"))
-            x0 = float(X(t0))
-            cv.fill_rect(x0, top + 8, max(1.0, float(X(t1)) - x0), H - 16, (*c[:3], 0.55))
+            x0 = float(to_x(t0))
+            cv.fill_rect(x0, top + 8, max(1.0, float(to_x(t1)) - x0), plot_h - 16, (*c[:3], 0.55))
         for frame, filled in ((a["cmds"], True), (a["autos"], False)):
             for tt in frame["t"]:
-                mx = float(X(tt))
+                mx = float(to_x(tt))
                 cv.poly([(mx - 4, top), (mx + 4, top), (mx, top + 7)], css("#ffffff"), fill=filled)
         lx = x + 40
         for k in ORDERS:
-            cv.fill_rect(lx, top + H + 4, 8, 8, COL[k])
-            cv.text(k, lx + 11, top + H + 8, css("#cfe9ff"), 10)
+            cv.fill_rect(lx, top + plot_h + 4, 8, 8, COL[k])
+            cv.text(k, lx + 11, top + plot_h + 8, css("#cfe9ff"), 10)
             lx += 70
     return y - y0

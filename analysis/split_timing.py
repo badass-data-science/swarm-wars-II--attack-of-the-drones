@@ -104,7 +104,10 @@ def decompose(d):
                 for x in cells
             )
         )
-    pooled = lambda m: [r for s, c in data.items() for r in c[m].values()]
+
+    def pooled(m):
+        return [r for s, c in data.items() for r in c[m].values()]
+
     print(
         f"   {'pooled':<26}"
         + "".join(
@@ -120,6 +123,13 @@ def decompose(d):
     print(
         f"\nMain effect of each filter (mean over the other two filters; paired by scenario × seed, n = {len(units)}). Δ = filter on − off"
     )
+
+    def effect(f, on, off):
+        """Per unit (scenario, seed): the mean over the filter-on/off cell pairs (a, b) of f(row a) − f(row b)."""
+        return [
+            mean([f(data[s][a][seed]) - f(data[s][b][seed]) for a, b in zip(on, off)]) for s, seed in units
+        ]
+
     for bit, name in (
         (1, "size (≥ 4 locusts and 20%)"),
         (2, "horizon (due within 15 s)"),
@@ -127,12 +137,9 @@ def decompose(d):
     ):
         on = [m for m in range(8) if m & bit]
         off = [m ^ bit for m in on]
-        eff = lambda f: [
-            mean([f(data[s][a][seed]) - f(data[s][b][seed]) for a, b in zip(on, off)]) for s, seed in units
-        ]
-        dD = ci(eff(lambda r: r["leaderDamage"]))
-        dL = ci(eff(lambda r: r["dronesLost"]))
-        dP = ci(eff(lost))
+        dD = ci(effect(lambda r: r["leaderDamage"], on, off))
+        dL = ci(effect(lambda r: r["dronesLost"], on, off))
+        dP = ci(effect(lost, on, off))
         be = -dD[0] / dL[0] if dL[0] < 0 else float("nan")
         print(
             f"   {name:<32} Δdamage {fmt(dD)}   Δdrones lost {fmt(dL, 2)}   Δpilot lost {dP[0]:+.1%} [{dP[1]:+.1%}, {dP[2]:+.1%}]   break-even λ {be:5.1f}"
@@ -227,7 +234,10 @@ def grid(d, quiet=False):
     if not g:
         print("no complete grid cells yet")
         return {}
-    units = lambda cell: [(s, seed) for s in SCEN for seed in cell[s]]
+
+    def units(cell):
+        return [(s, seed) for s in SCEN for seed in cell[s]]
+
     pm = {
         k: (
             mean([r["leaderDamage"] for s in SCEN for r in v[s].values()]),
@@ -346,9 +356,14 @@ def test(d):
         k = choice[lam]
         if k not in tim or not all(s in tim[k] for s in ok) or lam not in val[ok[0]]:
             continue
+
         # J of each policy per (scenario, seed) at this λ; k and lam are bound now, not looked up later.
-        jt = lambda s, seed, k=k, lam=lam: J(tim[k][s][seed], lam)
-        jv = lambda s, seed, lam=lam: J(val[s][lam][seed], lam)
+        def jt(s, seed, k=k, lam=lam):
+            return J(tim[k][s][seed], lam)
+
+        def jv(s, seed, lam=lam):
+            return J(val[s][lam][seed], lam)
+
         jf = {
             n: (lambda s, seed, kk=kk, lam=lam: J(fix[s][kk][seed], lam))
             for kk, n in ((4, "urgency"), (3, "threat"), (0, "single"))

@@ -120,7 +120,7 @@ def cmd_design(path=None):
             f"  {c['id']:<5} "
             + "  ".join(f"{p} {e[p][0]:>4}/{e[p][1]:<4}" for p in POLICIES)
             + "   best: "
-            + ", ".join(f"{b} from λ={l:g}" for l, b in segs)
+            + ", ".join(f"{b} from λ={lam:g}" for lam, b in segs)
         )
 
 
@@ -188,11 +188,14 @@ def _sim_cell(args):
     for _ in range(reps):
         ch = simulate_choices(d, lam, beta, blocks, rng)
         counts = [[0, 0, 0] for _ in d["conditions"]]
-        for i, (e, k) in enumerate(ch):
+        for i, (_, k) in enumerate(ch):
             counts[i % len(d["conditions"])][POLICIES.index(k)] += 1
         ests.append(fl.estimate(tuple(tuple(c) for c in counts)))
     lh = sorted(e["lam"] for e in ests)
-    q = lambda f: lh[min(reps - 1, int(f * reps))]
+
+    def q(f):
+        return lh[min(reps - 1, int(f * reps))]
+
     return {
         "lam": lam,
         "beta": beta,
@@ -215,8 +218,8 @@ def cmd_simulate(path=None, reps=200, out=None):
     lams = [2, 4.5, 8, 10, 15, 30, 60]
     betas = [math.inf, 0.3, 0.1, 0.03]
     cells = [
-        (path, l, b, k, reps, 1000 * i + 7)
-        for i, (k, b, l) in enumerate((k, b, l) for k in (1, 2, 4) for b in betas for l in lams)
+        (path, lam, b, k, reps, 1000 * i + 7)
+        for i, (k, b, lam) in enumerate((k, b, lam) for k in (1, 2, 4) for b in betas for lam in lams)
     ]
     with Pool() as pool:
         rows = pool.map(_sim_cell, cells)

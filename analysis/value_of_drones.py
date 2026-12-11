@@ -152,9 +152,9 @@ def calibrate(d):
 def frontier(d, lams):
     """Per scenario: J(λ) for the fixed policies and the λ-rule run at each λ."""
     scen = [
-        l.split()
-        for l in read_text(os.path.join(d, "scen.sh")).splitlines()
-        if l.strip() and not l.startswith("#")
+        line.split()
+        for line in read_text(os.path.join(d, "scen.sh")).splitlines()
+        if line.strip() and not line.startswith("#")
     ]
     names = {0: "single", 3: "threat-aware", 4: "urgency split"}
     pooled = defaultdict(list)  # (rule λ, policy) → per-seed ΔJ pooled over scenarios
@@ -202,7 +202,10 @@ def frontier(d, lams):
         "\nΔJ(λ) = J(λ-rule at λ) − J(fixed policy), paired, 95% t-CI; regret vs best fixed policy for that scenario"
     )
     for n, lam, a, b, c, rg in summary:
-        f = lambda x: f"{x[0]:+6.1f} [{x[1]:+6.1f},{x[2]:+6.1f}]"
+
+        def f(x):
+            return f"{x[0]:+6.1f} [{x[1]:+6.1f},{x[2]:+6.1f}]"
+
         print(
             f"   {n:<4} λ={lam:<4g} vs single {f(a)}  vs threat {f(b)}  vs urgency {f(c)}  regret {rg:+6.1f}"
         )
@@ -229,7 +232,7 @@ def frontier(d, lams):
         D, L, Pl, W = P[p]
         print(
             f"   {p:<16} {D:6.1f} / {L:4.2f} / {Pl:5.1%} / {W:4.0%}   "
-            + " ".join(f"J({l:g})={D + l * L:6.1f}" for l in lams)
+            + " ".join(f"J({lam:g})={D + lam * L:6.1f}" for lam in lams)
         )
     segs = envelope(P, np.arange(801) / 4)
     print("   pooled best fixed policy by λ: " + ", ".join(f"{b} from λ={g:g}" for g, b in segs))
