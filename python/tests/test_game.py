@@ -97,7 +97,8 @@ def refly_run(run: dict[str, Any]) -> dict[str, str]:
     overrides = {k: v for k, v in header.items() if k not in ("createdAt", "simVersion")}
     g.start_game({"scenario": header["scenario"], "wing": header["wing"], "overrides": overrides})
     w = g.world
-    _feed(g, log["inputs"], rec["actions"], {tick: rel for tick, rel in log["targets"]})
+    hud: list[Any] | None = [] if "hud" in log else None
+    _feed(g, log["inputs"], rec["actions"], {tick: rel for tick, rel in log["targets"]}, hud)
     r = g.recording
     assert r is not None
     # As devtests.js goldenRecord: a run still going is closed at the current tick.
@@ -111,6 +112,7 @@ def refly_run(run: dict[str, Any]) -> dict[str, str]:
         "actions": js_json(out["actions"]),
         "end": js_json([out["endTick"], out["endHash"]]),
         "live": js_json(g.run_result("golden")),
+        **({"hud": js_json(hud)} if hud is not None else {}),
     }
 
 
@@ -127,13 +129,20 @@ def _no_wall_clock(o: Any) -> Any:
     return o
 
 
-def _feed(g: Game, inputs: list[list[Any]], actions: list[dict[str, Any]], targets: dict[int, int]) -> None:
+def _feed(
+    g: Game,
+    inputs: list[list[Any]],
+    actions: list[dict[str, Any]],
+    targets: dict[int, int],
+    hud: list[Any] | None = None,
+) -> None:
     """Fly the current run live from logged pilot input (devtests.js logInput), one tick per entry, from now.
 
     Each tick: the recorded pilot actions due then go through Game.act, a logged direct target choice (ship id
     relative to the player's) is repeated, then the stick, throttle and held buttons are set and the
     simulation steps. The browser's driver did its actions before setting the stick; none of them reads the
-    input, so the order within a tick does not matter.
+    input, so the order within a tick does not matter. With hud, the Flight School lesson panel is appended
+    every 30 ticks before the step, as devtests.js school logs it.
     """
     w = g.world
     inp = g.input
@@ -152,6 +161,12 @@ def _feed(g: Game, inputs: list[list[Any]], actions: list[dict[str, Any]], targe
         inp.axes.update(pitch=pitch, yaw=yaw, roll=roll, throttle=throttle, throttleRate=rate)
         inp.throttle_moved = bool(moved)
         inp.down = {k: bool(mask >> j & 1) for j, k in enumerate(INPUT_KEYS)}
+        if hud is not None and i % 30 == 0:
+            info = dict(g.scenario.hud_info())
+            wp = info.get("waypoint")
+            if wp is not None:  # JSON.stringify of a Three.js Vector3
+                info["waypoint"] = {"x": wp.x, "y": wp.y, "z": wp.z}
+            hud.append([i, info])
         g.sim_step(1 / 60)
     inp.down = {}
 
@@ -258,6 +273,7 @@ class TestGoldenRuns(unittest.TestCase):
         d = load_runs()
         runs = [r for r in d["runs"] if "input" in r]
         self.assertEqual(len(runs), len(d["runs"]), "every reference run carries its pilot input")
+        self.assertTrue(any("hud" in r["input"] for r in runs), "the student run carries its lesson panel")
         with ProcessPoolExecutor(max_workers=min(len(runs), os.cpu_count() or 1)) as ex:
             results = list(ex.map(refly_run, runs))
         for run, py in zip(runs, results):
@@ -270,6 +286,8 @@ class TestGoldenRuns(unittest.TestCase):
                     "end": js_json([rec["endTick"], rec["endHash"]]),
                     "live": js_json(run["live"]),
                 }
+                if "hud" in run["input"]:  # the Flight School student's lesson panel
+                    js["hud"] = js_json(run["input"]["hud"])
                 for key in js:
                     self.assertEqual(js[key], py[key], f"{key}: {first_json_difference(js[key], py[key])}")
 

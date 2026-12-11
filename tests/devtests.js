@@ -80,7 +80,11 @@ export function school(game, { maxPerLesson = 120, log = null } = {}) {
           if (!data.peak) { dn.throttleUp = true; if (p.controls.throttle > 0.95) ax.pitch = 1; if (p.pilot.strain > 0.5) data.peak = 1; }
           break;
       }
-      if (log) logInput(game, log);
+      if (log) {
+        logInput(game, log);
+        // the lesson panel (title, instructions, progress, waypoint) every 0.5 s, for the Python port's text
+        if (game.world.tick % 30 === 0) (log.hud ??= []).push([game.world.tick, sc.hudInfo()]);
+      }
       game.simStep(1 / 60);
       t += 1 / 60;
       if (sc.doneTimer >= 0 && !done) { done = true; res.push({ lesson: title, ok: true, t: +t.toFixed(1) }); }

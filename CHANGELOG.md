@@ -6,6 +6,7 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 
 ### Added
 - `scripts/reproduce.py`: rerun saved browser Swarm Lab batches in the Python lab and check that their trial rows and the findings reports built on them reproduce. It reads a batch's queue script (in a scratch copy, so the queue's other commands cannot touch the saved data), adds the settings that restore defaults changed since the batch was written, compares rows on the fields the saved rows carry and diffs the reports (python/README.md).
+- Port verification: the autopilot student's Flight School run now records the lesson panel (title, instructions, progress, waypoint) every half second, and the Python port, re-flying the run from the logged input, must give the same text at the same ticks (keyboard wording; the controller wording comes from each front end's own bindings).
 
 ### Changed
 - Swarm Lab: the `splitNewAxis` and `splitNewContact` labels say that, with no split set, any value (0 included) also turns on the threat-aware split screen. Holding `splitNewAxis:0` to restore the pre-§37 default on a design without a split changes the design; restoring old defaults that way had made one S8 batch look as if it no longer reproduced.

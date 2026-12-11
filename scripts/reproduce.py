@@ -45,9 +45,11 @@ ERAS: list[tuple[int, str, dict[str, str]]] = [
     (1796079086, "f4e33cc swarm-trigger hysteresis 300 m", {"swarmExit": "0"}),
 ]
 
-# Keys that turn the split screen on (Experiment.js SWEEPABLE). splitNewAxis is one of them, even at 0, so it
-# restores the old default only on a design that already has a split; without one the detector does nothing.
-_SPLIT_ON = re.compile(r"screenSplit[=:]1|splitRule|split[A-Z]\w*[=:]|droneValue|screenPolicy[=:][1-9]")
+# Keys that turn the split screen on (Experiment.js SWEEPABLE). splitNewAxis and splitNewContact are among
+# them, even at 0, so they restore an old default only on a design that already has a split (set or swept).
+_SPLIT_ON = re.compile(
+    r"screenSplit[=:]1|splitRule|split[A-Z]\w*|droneValue|screenPolicy[=:][1-9]"
+)  # set or swept
 
 # Shell definitions that replace the queue's job runners: print each job instead of running it. python3 (the
 # queues' choice steps, analysis/*.py) goes through scripts/analyze.sh, which has the scientific stack.
@@ -122,12 +124,21 @@ def read_rows(path: Path) -> Any:
     return json.loads(html.unescape(path.read_text()))
 
 
+def same_fields(old: Any, new: Any) -> bool:
+    """Return whether new matches old on every field old has, in nested dicts and lists too."""
+    if isinstance(old, dict):
+        return isinstance(new, dict) and all(k in new and same_fields(v, new[k]) for k, v in old.items())
+    if isinstance(old, list):
+        return isinstance(new, list) and len(old) == len(new) and all(map(same_fields, old, new))
+    return bool(old == new)
+
+
 def compare(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> tuple[str, list[str]]:
-    """Return (verdict, fields added since) comparing rows on the fields each saved row carries."""
+    """Return (verdict, top-level fields added since) comparing rows on the fields the saved rows carry."""
     added = sorted(set().union(*(set(b) - set(a) for a, b in zip(old, new))))
     if len(old) != len(new):
         return f"DIFFERS ({len(old)} vs {len(new)} rows)", added
-    bad = sum(1 for a, b in zip(old, new) if any(a.get(k) != b.get(k) for k in a))
+    bad = sum(1 for a, b in zip(old, new) if not same_fields(a, b))
     if bad:
         return f"DIFFERS ({bad}/{len(old)} rows)", added
     return ("same bytes" if json.dumps(old) == json.dumps(new) else "same"), added
