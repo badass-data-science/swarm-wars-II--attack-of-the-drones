@@ -1265,10 +1265,11 @@ def reference_rows(app: Any) -> list[tuple[str, str, str]]:
             return str(DUAL_ACTION_BUTTONS[name] + 1) if name in DUAL_ACTION_BUTTONS else "—"
         return (inp.label(name, long=False) or "—").replace("button ", "")
 
-    def k(name):
+    def k(name: str) -> str:
+        """Return the keyboard keys bound to an action, upper-case and joined by ' / ' (arrow_up → UP)."""
         return " / ".join(
             x.replace("arrow_", "").upper() if len(x) > 1 else x.upper() for x in KEYBOARD.get(name, [])
-        )  # noqa: E731
+        )
 
     return [
         ("Pitch / roll", "left stick", "arrows (↑ = nose down), Q / E roll"),

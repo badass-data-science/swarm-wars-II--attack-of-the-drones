@@ -17,15 +17,17 @@ select = [
     "N",   # pep8-naming
     "UP",  # pyupgrade: modern syntax for the target version
     "B",   # flake8-bugbear: likely bugs and design problems
+    "D",   # pydocstyle: every module, class and function documented; PEP 257 layout (convention below)
 ]
 ignore = [
-    "E501",  # line length: being brought under 110 columns (docstrings and long report strings)
     # zip() without strict=: many zips pair a sequence with its own tail (zip(x, x[1:])), where unequal
     # lengths are intended; strict=False everywhere would be noise and strict=True would change behaviour.
     "B905",
 ]
 
 [lint.pydocstyle]
+# PEP 257: a one-line summary in the imperative mood ("Return …"), ending in a period; a blank line before any
+# further description.
 convention = "pep257"
 
 [lint.isort]
