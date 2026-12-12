@@ -18,6 +18,8 @@ from typing import Any
 
 from panda3d.core import ButtonHandle, InputDevice, KeyboardButton
 
+from swarmwars.frontend import labels
+
 # Actions turned into Game.act on the frame they are pressed (pause and camera are the app's own).
 ACTIONS = (
     "toggleMap",
@@ -141,7 +143,24 @@ DUAL_ACTION_HAT = {
     "squadFormUp": "hat_left",
     "squadRecall": "hat_right",
 }
-_PAD_NAMES = {4: "left bumper (5)", 5: "right bumper (6)", 6: "left trigger (7)", 7: "right trigger (8)"}
+# Labels: a Dual Action or standard gamepad is named through labels.py (the port of input/labels.js) in the
+# browser's model of it. The Dual Action as the browser sees it without a standard mapping: button i is raw
+# button i, and the hat is axes 4 (←/→) and 5 (↑/↓).
+_DA_HAT = {"hat_up": (5, -1), "hat_down": (5, 1), "hat_left": (4, -1), "hat_right": (4, 1)}
+_DA_GP = {"id": "046d-c216-Logitech Dual Action", "mapping": ""}
+# A standard gamepad: Panda3D's semantic button names → the browser's standard-mapping indices; its analogue
+# triggers are buttons 6 and 7 there.
+_STD_INDEX = {
+    n: i
+    for i, n in enumerate(
+        "face_a face_b face_x face_y lshoulder rshoulder ltrigger rtrigger back start lstick rstick"
+        " dpad_up dpad_down dpad_left dpad_right guide".split()
+    )
+}
+_STD_AXES = {"left_x": 0, "left_y": 1, "right_x": 2, "right_y": 3}
+_STD_TRIGGERS = {"left_trigger": 6, "right_trigger": 7}
+_STD_GP = {"id": "Panda3D gamepad", "mapping": "standard"}
+# A flight stick keeps Panda3D's own names (trigger, hat_up, …): the browser numbers a stick's raw buttons.
 _HAT_NAMES = {
     "hat_up": "D-pad up",
     "hat_down": "D-pad down",
@@ -592,17 +611,21 @@ class DeviceInput:
 
     # ------------------------------------------------------------------ labels
     def binding_label(self, b: Binding | None, long: bool = True) -> str:
-        """Name a binding as printed on the connected controller ('—' when unbound)."""
+        """Name a binding as printed on the connected controller ('—' when unbound).
+
+        A Dual Action or standard gamepad is named as the browser names it (labels.py, input/labels.js).
+        """
         d = self.device
         if not b or d is None:
             return "—"
+        js = self._browser_model(d, b)
+        if js is not None:
+            return labels.binding_label(js[0], js[1], long=long) or "—"
         if "button" in b:
             i = b["button"]
             name = str(d.buttons[i].handle) if i < len(d.buttons) else ""
             if name in _HAT_NAMES:
                 return _HAT_NAMES[name]
-            if is_dual_action(d) and i < 12:
-                return _PAD_NAMES.get(i, f"button {i + 1}") if long else f"button {i + 1}"
             return (
                 name.replace("_", " ")
                 if name and not name.startswith(("joystick", "button"))
@@ -610,8 +633,35 @@ class DeviceInput:
             )
         name = d.axes[b["axis"]].axis.name if b["axis"] < len(d.axes) else ""
         sign = "" if "dir" not in b else " +" if b["dir"] > 0 else " −"
-        base = f"axis {b['axis']}" if is_dual_action(d) or name in ("none", "") else name.replace("_", " ")
+        base = (
+            f"axis {b['axis'] + 1}" if name in ("none", "") else name.replace("_", " ")
+        )  # 1-based, as labels.js
         return base + sign + (" (inverted)" if b.get("invert") and long else "")
+
+    @staticmethod
+    def _browser_model(d: Any, b: Binding) -> tuple[dict[str, Any], dict[str, Any]] | None:
+        """Return (gamepad, binding) in the browser's model for labels.py, or None for a flight stick."""
+        dual = is_dual_action(d)
+        if not dual and d.device_class != InputDevice.DeviceClass.gamepad:
+            return None
+        if "button" in b:
+            i = b["button"]
+            name = str(d.buttons[i].handle) if i < len(d.buttons) else ""
+            if dual:
+                if name in _DA_HAT:
+                    return _DA_GP, {"kind": "axis", "index": _DA_HAT[name][0], "dir": _DA_HAT[name][1]}
+                return _DA_GP, {"kind": "button", "index": i}
+            return (_STD_GP, {"kind": "button", "index": _STD_INDEX[name]}) if name in _STD_INDEX else None
+        i = b["axis"]
+        if dual:
+            return _DA_GP, ({"kind": "axis", "index": i, "dir": b["dir"]} if "dir" in b else {"index": i})
+        name = d.axes[i].axis.name if i < len(d.axes) else ""
+        if "dir" in b and name in _STD_TRIGGERS:
+            return _STD_GP, {"kind": "button", "index": _STD_TRIGGERS[name]}
+        if name in _STD_AXES:
+            ax = _STD_AXES[name]
+            return _STD_GP, ({"kind": "axis", "index": ax, "dir": b["dir"]} if "dir" in b else {"index": ax})
+        return None
 
     def label(self, action: str, long: bool = True) -> str | None:
         """Return the control bound to an action, as printed on the connected controller.

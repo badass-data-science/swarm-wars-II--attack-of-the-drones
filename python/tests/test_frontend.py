@@ -245,7 +245,23 @@ class TestControls(unittest.TestCase):
         )
         inp = DeviceInput(base, store=store, on_change=lambda: saves.append(1))
         self.assertEqual(inp.label("fire", long=False), "button 2")
-        self.assertEqual(inp.label("squadAttack"), "D-pad up")
+        # Named as input/labels.js names them in the browser (frontend/labels.py)
+        self.assertEqual(inp.label("squadAttack"), "D-pad ↑ (the cross-shaped pad, upper left)")
+        self.assertEqual(inp.label("fire"), "button 2 (bottom of the four right-hand buttons)")
+        self.assertEqual(inp.binding_label({"axis": 1}), "left stick ↑/↓")
+        std = DeviceInput(
+            SimpleNamespace(
+                devices=SimpleNamespace(get_devices=lambda: [pad]),
+                accept=lambda *a: None,
+                attach_input_device=lambda d: None,
+                detach_input_device=lambda d: None,
+                mouseWatcherNode=None,
+            ),
+            store={},
+        )
+        self.assertEqual(std.label("throttleUp"), "RT")  # an analogue trigger is a button in the browser
+        self.assertEqual(std.label("boost"), "L3 (click the left stick)")
+        self.assertEqual(std.label("squadRecall"), "D-pad →")
         got: list[Any] = []
         inp.start_capture("buttons", "fire", got.append)
         for _ in range(3):

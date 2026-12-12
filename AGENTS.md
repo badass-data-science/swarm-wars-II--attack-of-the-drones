@@ -106,7 +106,8 @@ ui/Menus             DOM menus and the controls/calibration screen
 - **Control names in text.** Never hard-code "RT", "A", "D-pad" etc. in
   player-facing text. Use `input/labels.js` (`actionLabel`, `bindingLabel`),
   which names the bound control as printed on the connected device (the owner
-  uses a Logitech Dual Action, whose buttons are numbered 1–12).
+  uses a Logitech Dual Action, whose buttons are numbered 1–12). The Python front end names them through
+  its port, `python/swarmwars/frontend/labels.py`; the trace compares the two, so change both together.
 - **Control conventions** follow flight-sim and console fighter norms. See the
   README table. Do not invert defaults.
 - **Physics.** Keep it linear where possible. Document any new nonlinear term

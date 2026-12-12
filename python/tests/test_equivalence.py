@@ -33,6 +33,7 @@ from swarmwars.entities.ship import Ship
 from swarmwars.entities.targeting import Targeting
 from swarmwars.flight.flight_model import Controls, FlightModel, FlightParams, make_flight_params
 from swarmwars.flight.pilot import Pilot
+from swarmwars.frontend.labels import binding_label, pad_style
 from swarmwars.game.factory import create_drone, create_locust, create_raider
 from swarmwars.research.experiment import SWEEPABLE, create_trial
 from swarmwars.swarm.flock import Flock
@@ -188,6 +189,14 @@ class TestEquivalence(unittest.TestCase):
         for row in trace()["units"]:
             x = float(row[0])
             self.assertEqual(row[1:], [f(x) for f in fns], x)
+
+    def test_labels(self) -> None:
+        """Control labels match input/labels.js for every binding kind and controller style."""
+        rows = trace()["labels"]
+        self.assertEqual(len(rows), 800)  # 5 controllers × 40 bindings × long × axis
+        for gp, b, long, axis, style, label in rows:
+            self.assertEqual(pad_style(gp), style, gp)
+            self.assertEqual(binding_label(gp, b, long=long, axis=axis), label, (gp, b, long, axis))
 
     def test_params(self) -> None:
         """make_flight_params gives the JavaScript parameters for every ship type and a custom spec."""

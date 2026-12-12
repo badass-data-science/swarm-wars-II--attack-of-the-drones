@@ -132,7 +132,10 @@ and `Game.act`, so runs are recorded and replay exactly; recordings go to `.smok
   (volume, voice, bloom, stick pitch inversion, live input, controls reference). The stick, D-pad, arrows or
   mouse move the focus; fire, Enter or a click picks; the pause button goes back. **Controller bindings**
   (Settings & controls → Controller bindings…): pick an action, then press its button or move the stick the way
-  asked (which sets the axis direction); Delete clears; stick deadzone; reset to defaults. Saved per controller. Settings are saved in
+  asked (which sets the axis direction); Delete clears; stick deadzone; reset to defaults. Saved per controller.
+  Controls are named as printed on the device, in the browser's words (`frontend/labels.py`, a port of
+  `input/labels.js` that the trace compares label for label); a flight stick keeps Panda3D's button names.
+  Settings are saved in
   `~/.config/swarm-wars-ii/settings.json`; command-line options override them. Exports go to `~/Downloads`
   under the browser's file names.
 - **Debrief** (`frontend/debrief.py`): the browser's summary table and timelines (hull and shield, G and

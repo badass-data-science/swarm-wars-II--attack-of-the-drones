@@ -181,11 +181,24 @@ def compare(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> tuple[str, 
     return ("same bytes" if json.dumps(old) == json.dumps(new) else "same"), added
 
 
+def read_job_file(path: Path) -> list[tuple[str, str, str]]:
+    """Return ("lab", file, query) per line of a job file: data path, a tab, the query (# starts a comment).
+
+    For batches run without a queue script, whose queries were recovered from their run scripts or notes.
+    """
+    rows = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip() and not line.startswith("#"):
+            f, query = line.split("\t")
+            rows.append(("lab", f, query))
+    return rows
+
+
 def _jobs(queues: list[str], era: bool, era_time: float | None) -> list[tuple[str, str, str, str]]:
     """Return (queue, kind, file, query) for every job of the queues, with era settings if era is true."""
     rows = []
     for q in queues:
-        for kind, f, query in list_jobs(Path(q)):
+        for kind, f, query in read_job_file(Path(q)) if q.endswith(".tsv") else list_jobs(Path(q)):
             src = REPO / f
             if era and kind == "lab":
                 written = era_time if era_time is not None else (src.stat().st_mtime if src.exists() else 0)
@@ -288,7 +301,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("jobs", "run"):
         p = sub.add_parser(name)
-        p.add_argument("queues", nargs="+", help="queue scripts (.smoke/<dir>/queue*.sh)")
+        p.add_argument("queues", nargs="+", help="queue scripts (.smoke/<dir>/queue*.sh) or job files (.tsv)")
         p.add_argument("--no-era", action="store_true", help="the bare query, without era settings")
         p.add_argument("--era-time", type=float, help="Unix time the data was written (default: file mtime)")
         if name == "run":

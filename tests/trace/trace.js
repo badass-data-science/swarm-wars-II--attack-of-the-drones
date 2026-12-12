@@ -20,6 +20,7 @@ import { Squad } from '../../src/swarm/Squad.js';
 import { Flock } from '../../src/swarm/Flock.js';
 import { orderParameters } from '../../src/swarm/metrics.js';
 import { createTrial, SWEEPABLE } from '../../src/research/Experiment.js';
+import { bindingLabel, padStyle } from '../../src/input/labels.js';
 
 const v3 = (v) => [v.x, v.y, v.z];
 const q4 = (q) => [q.x, q.y, q.z, q.w];
@@ -99,6 +100,26 @@ function unitsCase() {
   const vals = [0, 0.5, 1.5, 2.5, -0.5, -2.5, 12.345, 999.4, 999.5, 1000, 1234.5, 9999.9, 10000, 10050, 12345.678,
     -1500, 0.125, 1.005, 1e6, 2.5e6, Math.PI / 4, Math.PI, 1.25, 1.35];
   return vals.map((x) => [x, fmtDistance(x), fmtSpeed(x), fmtAccel(x), fmtG(x), fmtMass(x), fmtForce(x), fmtAngle(x)]);
+}
+
+/**
+ * Control labels (input/labels.js) for every kind of binding on every controller style, short and long, as
+ * [gamepad, binding, long, axis, style, label]. The Python front end names controls with the port
+ * (python/swarmwars/frontend/labels.py) and must give the same text.
+ */
+function labelsCase() {
+  const pads = [null, { id: '046d-c216-Logitech Dual Action', mapping: 'standard' },
+    { id: 'Logitech Dual Action (Vendor: 046d Product: c216)', mapping: '' },
+    { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', mapping: 'standard' }, { id: 'Thrustmaster T.16000M', mapping: '' }];
+  const binds = [null];
+  for (let i = 0; i < 18; i++) binds.push({ kind: 'button', index: i });
+  for (let i = 0; i < 7; i++) for (const dir of [-1, 1]) binds.push({ kind: 'axis', index: i, dir });
+  for (let i = 0; i < 7; i++) binds.push({ index: i, invert: i % 2 === 1 });
+  const out = [];
+  for (const gp of pads) for (const b of binds) for (const long of [false, true]) for (const axis of [false, true]) {
+    out.push([gp, b, long, axis, padStyle(gp), bindingLabel(gp, b, { long, axis })]);
+  }
+  return out;
 }
 
 /**
@@ -396,7 +417,7 @@ try {
     out = { kind: 'swarmwars-trace-debug', swarm: [swarmRun(seed, { ...SWARM_CFGS[seed], ticks: +(q.get('ticks') || 60), everyTick: true })] };
   } else {
     out = { kind: 'swarmwars-trace', part: 'core-flight-combat-swarm-lab', simVersion: SIM_VERSION,
-      rng: rngCase(), stream: streamCase(), math: mathCase(), units: unitsCase(), libm: libmCase(), atan2Hard: atan2HardCase(), params: paramsCase(),
+      rng: rngCase(), stream: streamCase(), math: mathCase(), units: unitsCase(), libm: libmCase(), atan2Hard: atan2HardCase(), labels: labelsCase(), params: paramsCase(),
       flight: flightCase(), combat: combatCase(), swarm: swarmCase(), lab: labCase() };
   }
 } catch (e) { out = { error: String(e && e.stack || e) }; }
