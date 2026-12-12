@@ -18,6 +18,8 @@ from typing import Any
 
 from panda3d.core import ButtonHandle, InputDevice, KeyboardButton
 
+from swarmwars.frontend import labels
+
 # Actions turned into Game.act on the frame they are pressed (pause and camera are the app's own).
 ACTIONS = (
     "toggleMap",
@@ -53,6 +55,21 @@ def shape_axis(raw: float, invert: bool = False, deadzone: float = 0.08, expo: f
     v = apply_deadzone(v, deadzone)
     v = v * (1 - expo) + v * v * v * expo
     return max(-1.0, min(1.0, v))
+
+
+def shape_throttle(raw: float, invert: bool = False, deadzone: float = 0.03) -> float:
+    """Return a throttle lever or slider (raw −1..1) as throttle 0..1 (axisMath.shapeThrottle).
+
+    The lever's travel is mapped to 0..1, with a deadzone of `deadzone` (of the travel) at each end, so that
+    idle and full throttle are reached before the lever's mechanical stops.
+    """
+    v = -raw if invert else raw
+    v = (v + 1) / 2
+    if v <= deadzone:
+        return 0.0
+    if v >= 1 - deadzone:
+        return 1.0
+    return (v - deadzone) / (1 - 2 * deadzone)
 
 
 def _key(name: str) -> ButtonHandle:
@@ -126,7 +143,24 @@ DUAL_ACTION_HAT = {
     "squadFormUp": "hat_left",
     "squadRecall": "hat_right",
 }
-_PAD_NAMES = {4: "left bumper (5)", 5: "right bumper (6)", 6: "left trigger (7)", 7: "right trigger (8)"}
+# Labels: a Dual Action or standard gamepad is named through labels.py (the port of input/labels.js) in the
+# browser's model of it. The Dual Action as the browser sees it without a standard mapping: button i is raw
+# button i, and the hat is axes 4 (←/→) and 5 (↑/↓).
+_DA_HAT = {"hat_up": (5, -1), "hat_down": (5, 1), "hat_left": (4, -1), "hat_right": (4, 1)}
+_DA_GP = {"id": "046d-c216-Logitech Dual Action", "mapping": ""}
+# A standard gamepad: Panda3D's semantic button names → the browser's standard-mapping indices; its analogue
+# triggers are buttons 6 and 7 there.
+_STD_INDEX = {
+    n: i
+    for i, n in enumerate(
+        "face_a face_b face_x face_y lshoulder rshoulder ltrigger rtrigger back start lstick rstick"
+        " dpad_up dpad_down dpad_left dpad_right guide".split()
+    )
+}
+_STD_AXES = {"left_x": 0, "left_y": 1, "right_x": 2, "right_y": 3}
+_STD_TRIGGERS = {"left_trigger": 6, "right_trigger": 7}
+_STD_GP = {"id": "Panda3D gamepad", "mapping": "standard"}
+# A flight stick keeps Panda3D's own names (trigger, hat_up, …): the browser numbers a stick's raw buttons.
 _HAT_NAMES = {
     "hat_up": "D-pad up",
     "hat_down": "D-pad down",
@@ -164,6 +198,9 @@ def is_dual_action(dev: Any) -> bool:
 AXIS_ACTIONS: list[tuple[str, str, str]] = [
     ("pitch", "Pitch", "pull the stick BACK (nose up)"),
     ("roll", "Roll", "push the stick RIGHT"),
+    ("yaw", "Yaw (twist / rudder)", "twist the stick RIGHT (nose right)"),
+    ("throttle", "Throttle lever", "push the throttle FORWARD (full)"),
+    ("throttleRate", "Throttle up/down axis", "push the stick UP (throttle up)"),
     ("lookX", "Head look left/right", "push the stick RIGHT"),
     ("lookY", "Head look up/down", "pull the stick BACK"),
 ]
@@ -190,6 +227,29 @@ BUTTON_ACTIONS: list[tuple[str, str]] = [
 ]
 STICK = {"deadzone": 0.08, "expo": 0.25}
 LOOK = {"deadzone": 0.15, "expo": 0.0}
+# Shaping for the throttle axes when captured (InputManager.setBinding): a lever keeps 3% deadzones at its
+# ends; a centred throttle-rate stick gets a wide deadzone and a linear response.
+THROTTLE = {"deadzone": 0.03}
+THROTTLE_RATE = {"deadzone": 0.2, "expo": 0.0}
+# Panda3D reports these axes 0..1 (not centred); the browser's raw axes, which the shaping expects, are −1..1.
+_UNIPOLAR = ("throttle", "left_trigger", "right_trigger", "accelerator", "brake")
+
+# Generic flight stick / HOTAS buttons by raw index (bindings.js joystickDefaults).
+STICK_BUTTONS: dict[str, int] = {
+    "fire": 0,
+    "missile": 1,
+    "targetNearest": 2,
+    "targetNext": 3,
+    "boost": 4,
+    "toggleAssist": 5,
+    "squadAttack": 6,
+    "squadDefend": 7,
+    "squadFormUp": 8,
+    "pause": 9,
+    "squadRecall": 10,
+    "toggleMap": 11,
+    "cyclePolicy": 12,
+}
 
 Binding = dict[str, Any]  # axis: {axis, invert, deadzone, expo}; action: {button} or {axis, dir}
 
@@ -220,6 +280,23 @@ def default_bindings(dev: Any) -> dict[str, dict[str, Binding | None]]:
         """Return an axis binding for the device's axis `name` (None if it has no such axis)."""
         i = _axis_index(dev, name)
         return None if i is None else {"axis": i, "invert": invert, **shape}
+
+    if dev.device_class == InputDevice.DeviceClass.flight_stick:
+        # Flight-sim layout (bindings.js joystickDefaults): stick X/Y roll and pitch (pull back = nose up),
+        # twist (or rudder pedals) yaw, the lever absolute throttle; buttons by raw index.
+        return {
+            "axes": {
+                "pitch": ax("y", True, {**STICK, "deadzone": 0.05}),
+                "roll": ax("x", False, {**STICK, "deadzone": 0.05}),
+                "yaw": ax("yaw", False, {**STICK, "deadzone": 0.1})
+                or ax("rudder", False, {**STICK, "deadzone": 0.1}),
+                "throttle": ax("throttle", False, THROTTLE),
+                "throttleRate": None,
+                "lookX": None,
+                "lookY": None,
+            },
+            "buttons": {a: {"button": i} if i < len(dev.buttons) else None for a, i in STICK_BUTTONS.items()},
+        }
 
     buttons: dict[str, Binding | None] = {}
     for a, n in GAMEPAD_BUTTONS.items():
@@ -284,6 +361,7 @@ class DeviceInput:
             "lookY": 0.0,
         }
         self.throttle_moved = False
+        self._last_throttle_raw: float | None = None  # lever position at its last move (InputManager)
         self.down: dict[str, bool] = {}
         self._prev: dict[str, bool] = {}
         self._armed: set[int] = set()
@@ -309,6 +387,7 @@ class DeviceInput:
         self.base.attach_input_device(dev)
         self._armed.clear()
         self._rest = {i: a.value for i, a in enumerate(dev.axes)}
+        self._last_throttle_raw = None
         saved = self.store.get(profile_key(dev))
         self.bindings = saved if saved else default_bindings(dev)
 
@@ -335,6 +414,8 @@ class DeviceInput:
         if self.device is None:
             return
         self.bindings[group][action] = binding
+        if action == "throttle":
+            self._last_throttle_raw = None
         self.store[profile_key(self.device)] = self.bindings
         self.on_change()
 
@@ -396,10 +477,10 @@ class DeviceInput:
                 if abs(dv) > 0.5:
                     self._armed.add(i)
                     if c["group"] == "axes":
-                        shape = {
-                            k: old.get(k, v)
-                            for k, v in (LOOK if c["action"].startswith("look") else STICK).items()
-                        }
+                        defaults = {"throttle": THROTTLE, "throttleRate": THROTTLE_RATE}.get(
+                            c["action"], LOOK if c["action"].startswith("look") else STICK
+                        )
+                        shape = {k: old.get(k, v) for k, v in defaults.items()}
                         found = {"axis": i, "invert": dv < 0, **shape}
                     else:
                         found = {"axis": i, "dir": 1 if dv > 0 else -1}
@@ -421,6 +502,34 @@ class DeviceInput:
                 return 0.0
             self._armed.add(i)
         return float(v)
+
+    def _centred(self, i: int) -> float:
+        """Return raw axis i on the browser's −1..1 scale (Panda3D gives triggers and throttles as 0..1)."""
+        d = self.device
+        v = self._axis(i)
+        return 2 * v - 1 if d is not None and d.axes[i].axis.name in _UNIPOLAR else v
+
+    def _read_throttle(self) -> None:
+        """Read the bound throttle lever into axes['throttle'] and throttle_moved (InputManager.update).
+
+        The lever sets the throttle only on frames it moved by more than 0.004 (of −1..1) since it last did,
+        so the throttle buttons still work while the lever rests. Until Panda3D has reported the lever's
+        position (its first move), there is no reading.
+        """
+        b = self.bindings["axes"].get("throttle")
+        d = self.device
+        if b and d is not None and b["axis"] < len(d.axes):
+            self._axis(b["axis"])  # arms the axis once it has moved from where it was at attach
+        if not b or d is None or b["axis"] not in self._armed:
+            self.axes["throttle"] = None
+            self.throttle_moved = False
+            return
+        raw = self._centred(b["axis"])
+        last = self._last_throttle_raw
+        self.throttle_moved = last is None or abs(raw - last) > 0.004
+        if self.throttle_moved:
+            self._last_throttle_raw = raw
+        self.axes["throttle"] = shape_throttle(raw, bool(b.get("invert")), b.get("deadzone", 0.03))
 
     def _read_axis(self, b: Binding | None) -> float:
         """Return a bound stick axis, shaped (deadzone, expo, inversion)."""
@@ -461,6 +570,8 @@ class DeviceInput:
         if self._capture is not None:
             self._poll_capture()
             self.down = down  # the controller drives nothing while a control is being captured
+            self.axes.update(throttle=None, throttleRate=0.0)
+            self.throttle_moved = False
             return
         b = self.bindings
         ax = b["axes"]
@@ -475,7 +586,13 @@ class DeviceInput:
         kr = (1.0 if self._key_down("rollRight") else 0.0) - (1.0 if self._key_down("rollLeft") else 0.0)
         self.axes["pitch"] = max(-1.0, min(1.0, pitch + kp))
         self.axes["roll"] = max(-1.0, min(1.0, roll + kr))
-        self.axes["yaw"] = (1.0 if down["yawRight"] else 0.0) - (1.0 if down["yawLeft"] else 0.0)
+        # Stick twist (or rudder pedals) plus the rudder buttons and keys, as the browser sums them.
+        yaw = self._read_axis(ax.get("yaw"))
+        self.axes["yaw"] = max(
+            -1.0, min(1.0, yaw + (1.0 if down["yawRight"] else 0.0) - (1.0 if down["yawLeft"] else 0.0))
+        )
+        self.axes["throttleRate"] = self._read_axis(ax.get("throttleRate"))
+        self._read_throttle()
         self.axes["lookX"] = self._read_axis(ax.get("lookX"))
         self.axes["lookY"] = self._read_axis(ax.get("lookY"))
         self.down = down
@@ -494,17 +611,21 @@ class DeviceInput:
 
     # ------------------------------------------------------------------ labels
     def binding_label(self, b: Binding | None, long: bool = True) -> str:
-        """Name a binding as printed on the connected controller ('—' when unbound)."""
+        """Name a binding as printed on the connected controller ('—' when unbound).
+
+        A Dual Action or standard gamepad is named as the browser names it (labels.py, input/labels.js).
+        """
         d = self.device
         if not b or d is None:
             return "—"
+        js = self._browser_model(d, b)
+        if js is not None:
+            return labels.binding_label(js[0], js[1], long=long) or "—"
         if "button" in b:
             i = b["button"]
             name = str(d.buttons[i].handle) if i < len(d.buttons) else ""
             if name in _HAT_NAMES:
                 return _HAT_NAMES[name]
-            if is_dual_action(d) and i < 12:
-                return _PAD_NAMES.get(i, f"button {i + 1}") if long else f"button {i + 1}"
             return (
                 name.replace("_", " ")
                 if name and not name.startswith(("joystick", "button"))
@@ -512,8 +633,35 @@ class DeviceInput:
             )
         name = d.axes[b["axis"]].axis.name if b["axis"] < len(d.axes) else ""
         sign = "" if "dir" not in b else " +" if b["dir"] > 0 else " −"
-        base = f"axis {b['axis']}" if is_dual_action(d) or name in ("none", "") else name.replace("_", " ")
+        base = (
+            f"axis {b['axis'] + 1}" if name in ("none", "") else name.replace("_", " ")
+        )  # 1-based, as labels.js
         return base + sign + (" (inverted)" if b.get("invert") and long else "")
+
+    @staticmethod
+    def _browser_model(d: Any, b: Binding) -> tuple[dict[str, Any], dict[str, Any]] | None:
+        """Return (gamepad, binding) in the browser's model for labels.py, or None for a flight stick."""
+        dual = is_dual_action(d)
+        if not dual and d.device_class != InputDevice.DeviceClass.gamepad:
+            return None
+        if "button" in b:
+            i = b["button"]
+            name = str(d.buttons[i].handle) if i < len(d.buttons) else ""
+            if dual:
+                if name in _DA_HAT:
+                    return _DA_GP, {"kind": "axis", "index": _DA_HAT[name][0], "dir": _DA_HAT[name][1]}
+                return _DA_GP, {"kind": "button", "index": i}
+            return (_STD_GP, {"kind": "button", "index": _STD_INDEX[name]}) if name in _STD_INDEX else None
+        i = b["axis"]
+        if dual:
+            return _DA_GP, ({"kind": "axis", "index": i, "dir": b["dir"]} if "dir" in b else {"index": i})
+        name = d.axes[i].axis.name if i < len(d.axes) else ""
+        if "dir" in b and name in _STD_TRIGGERS:
+            return _STD_GP, {"kind": "button", "index": _STD_TRIGGERS[name]}
+        if name in _STD_AXES:
+            ax = _STD_AXES[name]
+            return _STD_GP, ({"kind": "axis", "index": ax, "dir": b["dir"]} if "dir" in b else {"index": ax})
+        return None
 
     def label(self, action: str, long: bool = True) -> str | None:
         """Return the control bound to an action, as printed on the connected controller.

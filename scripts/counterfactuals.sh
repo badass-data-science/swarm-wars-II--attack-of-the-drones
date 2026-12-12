@@ -4,12 +4,12 @@
 # Usage: scripts/counterfactuals.sh bundle.json [more.json …] > counterfactuals.json
 set -euo pipefail
 cd "$(dirname "$0")/.."
-PORT=${PORT:-8771}
+PORT=${PORT:-$(python3 scripts/free_port.py 8771)}  # its own port, or a free one if another run holds it
 CHROME=$(command -v chromium || command -v chromium-browser || command -v google-chrome)
 mkdir -p .smoke/cf
 python3 -m http.server "$PORT" --bind 127.0.0.1 >/dev/null 2>&1 &
 SRV=$!
-trap 'kill $SRV' EXIT
+trap 'kill $SRV 2>/dev/null; wait $SRV 2>/dev/null || true' EXIT  # wait, so the next run finds the port free
 sleep 0.7
 echo "["
 first=1

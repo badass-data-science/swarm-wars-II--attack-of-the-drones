@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Find the first commit whose browser Swarm Lab no longer reproduces a saved batch file (bisection).
+#
+#   scripts/bisect_lab.sh DATA QUERY                 bisect the commits that touched src/, from the first one
+#                                                    after DATA was written to HEAD
+#   scripts/bisect_lab.sh DATA QUERY FROM [TO]       bisect FROM..TO instead (TO defaults to HEAD)
+#   scripts/bisect_lab.sh DATA QUERY --at COMMIT     one run at COMMIT: does it reproduce DATA?
+#
+# DATA is a saved per-trial file (LAB_TRIALS=DATA scripts/lab.sh QUERY) and QUERY its original query, as in
+# lab/queries/ (without the default restores scripts/reproduce.py adds: each commit runs its own defaults).
+# Each run checks out the commit in a temporary worktree under .smoke/ and runs that commit's scripts/lab.sh;
+# rows are compared on the fields the saved rows carry, as scripts/reproduce.py does. Runs are cached in
+# .smoke/bisect/ by file, query and commit, so a rerun only does new work. Bisection assumes one change: the
+# first FROM commit should reproduce DATA, the last should not. "--at" on the commit that followed a batch
+# tells whether it ran on code that was committed (scripts/reproduce.py, lab/queries/README.md).
+set -uo pipefail
+cd "$(dirname "$0")/.."
+REPO=$PWD
+[ $# -ge 2 ] || { sed -n '2,15p' "$0"; exit 2; }
+DATA=$1 Q=$2
+[ -s "$DATA" ] || { echo "no saved file $DATA"; exit 2; }
+tag=$(echo "$DATA" | tr '/.' '__')_$(echo "$Q" | md5sum | cut -c1-8)
+mkdir -p .smoke/bisect
+
+test_commit() {  # print "same" or "differs (k/N)" for commit $1
+  local c out W
+  c=$(git rev-parse --short "$1") || return 1
+  out=$REPO/.smoke/bisect/${tag}_$c.json
+  if [ ! -s "$out" ]; then
+    W=$REPO/.smoke/wt_bisect_${tag}_$c
+    git worktree add -q --detach "$W" "$c" 2>/dev/null
+    (cd "$W" && LAB_TRIALS=$out PORT=$(python3 "$REPO/scripts/free_port.py" 8900) scripts/lab.sh "$Q" > "$out.txt" 2>&1)
+    git worktree remove --force "$W"
+  fi
+  python3 - "$DATA" "$out" <<'PY'
+import html, json, sys
+
+def load(p):
+    """Return the rows of a saved trials file (lab.sh writes them HTML-escaped)."""
+    return json.loads(html.unescape(open(p, encoding="utf-8").read()))
+
+def same(a, b):
+    """Return whether b has a's value at every key a has, recursively (later versions add fields)."""
+    if isinstance(a, dict):
+        return isinstance(b, dict) and all(k in b and same(v, b[k]) for k, v in a.items())
+    if isinstance(a, list):
+        return isinstance(b, list) and len(a) == len(b) and all(map(same, a, b))
+    return a == b
+
+try:
+    old, new = load(sys.argv[1]), load(sys.argv[2])
+except (OSError, ValueError) as e:
+    print(f"ERROR (no rows: {type(e).__name__})")
+    sys.exit()
+d = sum(not same(a, b) for a, b in zip(old, new)) + abs(len(old) - len(new))
+print("same" if not d else f"differs ({d}/{len(old)})")
+PY
+}
+
+if [ "${3:-}" = --at ]; then echo "${4:?commit}: $(test_commit "$4")"; exit; fi
+TO=${4:-HEAD}
+if [ -n "${3:-}" ]; then FROM=$3
+else FROM=$(git log --reverse --format=%h --since="@$(stat -c %Y "$DATA")" "$TO" | head -1)
+  [ -n "$FROM" ] || { echo "no commit after $DATA was written"; exit 2; }
+fi
+mapfile -t C < <(echo "$FROM"; git log --reverse --format=%h "$FROM..$TO" -- src/)
+echo "${#C[@]} commits, $FROM to $TO"
+r=$(test_commit "${C[0]}"); echo "first ${C[0]}: $r"
+[ "$r" = same ] || { echo "the first commit does not reproduce $DATA: nothing to bisect"; exit 1; }
+lo=0; hi=$((${#C[@]} - 1))
+r=$(test_commit "${C[$hi]}"); echo "last ${C[$hi]}: $r"
+[ "$r" != same ] || { echo "the last commit still reproduces $DATA"; exit 0; }
+while [ $((hi - lo)) -gt 1 ]; do  # invariant: C[lo] reproduces, C[hi] does not
+  mid=$(( (lo + hi) / 2 )); r=$(test_commit "${C[$mid]}"); echo "${C[$mid]}: $r"
+  if [ "$r" = same ]; then lo=$mid; else hi=$mid; fi
+done
+echo "FIRST DIFFERING: ${C[$hi]} $(git log -1 --format='%ci %s' "${C[$hi]}")"

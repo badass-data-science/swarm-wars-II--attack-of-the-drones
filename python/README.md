@@ -47,20 +47,48 @@ reference until the port is complete and validated.
   models), plus an open-loop replay and counterfactual branches: the full `result()` JSON is
   byte-identical.
 
-- seven runs flown in the real game (`scripts/golden_runs.sh`, the `goldenRuns` devtest): an AI pilot
+- eight runs flown in the real game (`scripts/golden_runs.sh`, the `goldenRuns` devtest): an AI pilot
   or a scripted stick through the input layer, scripted pilot actions, every difficulty preset, 0–12 drones,
   every automation level, degraded and contested comms, staggered multi-axis swarms, end-after-wave, screen
   policies with mid-fight switching, the time limit and the pilot's death; and Flight School twice: the
   autopilot student's whole course (all ten lessons passed) and a run that leaves the training area, so the
   ring course is laid out back toward it, then flies all six gates. Python replays each recording
   (unchanged, without wing orders, every order held 5 s) and matches the end-state hash, every run-result
-  field and every telemetry snapshot and event.
+  field and every telemetry snapshot and event. The browser also logs the pilot's raw input on every tick
+  (stick, throttle lever and throttle-rate axis, held buttons; one run exercises every throttle input, the
+  boost button and the held-throttle afterburner), and Python flies each run again live from that input
+  through its own `PlayerController`, producing the browser's recording control for control.
+
+- five study sessions run in the real game (the same devtest): every protocol (autonomy × comms, the four
+  levels of automation, revealed drone value, with and without mid-fight policy switching), flown by an AI
+  pilot with wing orders, policy choices and NASA-TLX ratings, with trials ended by the time limit, by clearing
+  the engagement and by the pilot's death. Python runs each session live from the logged input and produces the
+  browser's study bundle (condition order, trial settings, results, ratings and every trial's recording),
+  apart from wall-clock timestamps.
 
 The lab runner itself is checked against the browser: `scripts/lab_compare.sh "<query>"` runs a
 query in both and requires identical `labresult`, `labpaired` and `labtrials` JSON and printed
-summary (all four special modes checked; `scripts/check.sh` runs one query). Results carry the
+summary (all four special modes checked; `scripts/check.sh` runs one query). `scripts/lab_fuzz.py` draws
+random experiment designs (drone counts, orders, comms, a sweep and fixed settings over every `SWEEPABLE` key,
+from seeded draws) and runs each through `scripts/lab_compare.sh`; `scripts/check.sh` runs three of them, and
+a longer run (`--count 200`) checks the cases nobody picked by hand. Results carry the
 same simulation fingerprint (`research/version.py` computes it from the JavaScript sources and
 the Python CONFIG, whose `JSON.stringify` text matches the JavaScript's byte for byte).
+
+The findings themselves are checked by rerunning their saved browser batches in Python. The queries of every
+batch are in `lab/queries/` (one job file per batch; lab/queries/README.md maps each to its reports):
+`scripts/reproduce.py run lab/queries/<batch>.tsv --out OUT` reruns each lab job (a queue script works too) and
+compares its trial rows with the saved file, and `scripts/reproduce.py report .smoke/<dir> OUT "<analysis> DIR"`
+runs a report on both and diffs them. Batches written before a default changed get the settings that restore
+it (the `ERAS` table in the script; the data rows carry no simulation version, so the job file's write time,
+or else the data file's modification time, dates it). `splitNewAxis:0` is restored after each trial's sweep value and only where the split is on, because
+its lab setter turns the threat-aware split on and a swept split key (`splitFilter`, `splitGate`) reshapes the
+split after `set=`; the script runs such jobs in-process through a `Lab` subclass. A batch's time can mislead
+near a commit: the new-contact release became the default in e77a199, but the batches of the work that led to
+it already ran it, so `splitNewContact:0` is restored only for batches written before that work began.
+When a batch does not reproduce, `scripts/bisect_lab.sh DATA QUERY` finds the first commit whose browser lab
+stops reproducing it (a default changed: add its restore to `ERAS`), and `--at COMMIT` checks the commit that
+followed the batch (if that fails too, the batch ran on code that was never committed).
 
 Everything the browser offers now has a Python counterpart, so the browser game can retire;
 the long-run aim is Python, built on the scientific stack, in place of every line of JavaScript.
@@ -90,7 +118,10 @@ and `Game.act`, so runs are recorded and replay exactly; recordings go to `.smok
 - **Input:** keyboard as the browser; the Logitech Dual Action by raw index in the browser's layout
   (buttons 1–12 as printed, D-pad = wing orders); other gamepads by Panda3D's names. F2 shows the raw
   controller state. Panda3D only learns an axis's position from its first event, so axes are ignored until
-  they move; `--invert-pitch` flips the stick if pull-back pitches down.
+  they move; `--invert-pitch` flips the stick if pull-back pitches down. Flight sticks and HOTAS get the
+  browser's flight-sim layout: stick twist (or rudder pedals) for yaw, added to the rudder buttons, and the
+  throttle lever as an absolute throttle that takes over only on frames it moves (so the throttle buttons
+  still work while it rests); a centred stick can be bound as a throttle-up/down axis instead.
 - **Sound:** the browser's WebAudio recipes (oscillators, noise, swept biquad filters, exponential
   envelopes) rendered once with NumPy and SciPy (`frontend/sounds.py`, cached in `.smoke/sounds/`) and
   played through OpenAL with per-shot gain, pitch and stereo pan; a looping engine that follows throttle and
@@ -106,7 +137,10 @@ and `Game.act`, so runs are recorded and replay exactly; recordings go to `.smok
   (volume, voice, bloom, stick pitch inversion, live input, controls reference). The stick, D-pad, arrows or
   mouse move the focus; fire, Enter or a click picks; the pause button goes back. **Controller bindings**
   (Settings & controls → Controller bindings…): pick an action, then press its button or move the stick the way
-  asked (which sets the axis direction); Delete clears; stick deadzone; reset to defaults. Saved per controller. Settings are saved in
+  asked (which sets the axis direction); Delete clears; stick deadzone; reset to defaults. Saved per controller.
+  Controls are named as printed on the device, in the browser's words (`frontend/labels.py`, a port of
+  `input/labels.js` that the trace compares label for label); a flight stick keeps Panda3D's button names.
+  Settings are saved in
   `~/.config/swarm-wars-ii/settings.json`; command-line options override them. Exports go to `~/Downloads`
   under the browser's file names.
 - **Debrief** (`frontend/debrief.py`): the browser's summary table and timelines (hull and shield, G and
@@ -130,10 +164,10 @@ and `Game.act`, so runs are recorded and replay exactly; recordings go to `.smok
   stays unanswered until moved; a typed comment), and a summary at the end. The session is saved after every
   trial and rating to `$XDG_DATA_HOME/swarm-wars-ii/studies/` (the browser's localStorage) and exported to
   ~/Downloads as `starfighter-study-<protocol>-P<id>.json`, the browser's bundle, which `analysis/analyze_study.py`
-  reads. During a trial the pause menu offers only settings and *Abort study (keeps data)*. One difference: a
-  trial in which the pilot is destroyed ends on the tick of the death (the browser lets 2.5 s of wall-clock
-  aftermath run first), so its recording ends at the same tick on every machine; the world stands still under
-  the TLX form, as in the browser. `SWARMWARS_OFFSCREEN=1 scripts/test_py.sh` also runs a whole session
+  reads. During a trial the pause menu offers only settings and *Abort study (keeps data)*. A trial in which
+  the pilot is destroyed is recorded on the tick of the death, as in the browser, so its result is the same on
+  every machine (the browser then plays 2.5 s of aftermath before the form; this front end goes straight to
+  it); the world stands still under the TLX form, as in the browser. `SWARMWARS_OFFSCREEN=1 scripts/test_py.sh` also runs a whole session
   offscreen (needs OpenGL).
 
 ## The game in Python (headless)
@@ -159,8 +193,8 @@ Game().replay(Recording.from_json(json.load(open('starfighter-replay-….json'))
 Recordings, telemetry files and study bundles are the browser's formats, so a replay exported from the
 browser plays in Python and the other way round. `start_study(participant, protocol)` and
 `start_study_trial()` run the study protocols, and `start_game({'scenario': 'school'})` runs Flight School
-(lesson text through `hud_info()`; a front end supplies control names by overriding `action_label`); one difference from the browser: a trial in which the pilot
-dies ends on that tick, where the browser lets the aftermath run 2.5 s of wall-clock time first.
+(lesson text through `hud_info()`; a front end supplies control names by overriding `action_label`). A trial
+in which the pilot dies is recorded on that tick, as in the browser.
 
 ## The Swarm Lab in Python
 
@@ -267,6 +301,10 @@ scripts/test_py.sh            # unit tests + equivalence with the committed trac
 scripts/trace.sh              # re-record the JavaScript trace after changing a ported module
 scripts/lab_py.sh "<query>"   # the Swarm Lab in Python
 scripts/lab_compare.sh "<q>"  # browser lab vs Python lab on a query: output must be identical
+scripts/lab_fuzz.py --count 200   # the same on random experiment designs (seeded; --only K reruns one)
+scripts/lab_fuzz.py --targeted    # the same on fixed designs aimed at rarely reached squad branches
+scripts/reproduce.py run lab/queries/s8.tsv --out D  # rerun a saved browser batch in Python; compare rows
+scripts/bisect_lab.sh DATA QUERY  # first commit whose browser lab no longer reproduces a saved batch file
 scripts/lab_notebook.sh       # the Swarm Lab notebook in JupyterLab
 ```
 

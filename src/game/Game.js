@@ -489,6 +489,9 @@ export class Game {
     this.mode = 'dead';
     this._deadTimer = 2.5;
     this.input.releasePointerLock();
+    // A study trial's result is taken on the tick of the pilot's death, so it does not depend on the frame
+    // rate during the aftermath; the NASA-TLX form follows once the aftermath has played (frame()).
+    if (this.study && !this._runEnded) { this._runEnded = true; this.study.recordTrial(this.runResult('destroyed'), this.recording); }
   }
 
   /** Deploy (or top up to) `n` drones in formation around the player. */
@@ -695,7 +698,7 @@ export class Game {
       // World keeps running after death for the dramatic aftermath.
       this.simStep(Math.min(dt, 1 / 30));
       this._deadTimer -= dt;
-      if (this._deadTimer <= 0 && this.study && !this._runEnded) this.endRun('destroyed');
+      if (this._deadTimer <= 0 && this.study) this._studyBreak();
       else if (this._deadTimer <= 0 && !this.study && this.menus.current !== 'over') {
         const acc = this.stats.shots ? Math.round((100 * this.stats.hits) / this.stats.shots) : 0;
         this.menus.showGameOver({ ...this.stats, wave: this.waves.wave, accuracy: acc });
@@ -891,14 +894,19 @@ export class Game {
     this._markEnd();
     if (this.study) {
       this.study.recordTrial(this.runResult(reason), this.recording);
-      this.mode = 'studyBreak';
-      this.input.releasePointerLock();
-      this.voice.cancel();
-      this.menus.showTLX();
+      this._studyBreak();
     } else if (reason === 'time') {
       this.mode = 'dead'; this._deadTimer = 0.5;
       this.hud.message('TIME', '#79c9ff', 2, true);
     }
+  }
+
+  /** Between study trials: stop the world and show the NASA-TLX form for the trial just recorded. */
+  _studyBreak() {
+    this.mode = 'studyBreak';
+    this.input.releasePointerLock();
+    this.voice.cancel();
+    this.menus.showTLX();
   }
 
   /** Begin a study session for a participant (see research/Study.js), then show the first briefing. */

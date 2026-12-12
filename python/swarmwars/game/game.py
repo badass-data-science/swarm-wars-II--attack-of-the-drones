@@ -87,8 +87,8 @@ class Game:
         """Create a game with no run started.
 
         seed: the first fresh mission's seed (None: from the clock). inp: the pilot's input (None: a
-        ScriptedInput). difficulty: 'easy', 'normal' or 'hard'. settings: wing size, autonomy, comms and other
-        run options over the defaults.
+        ScriptedInput). difficulty: 'trainee', 'normal' or 'ace'. settings: wing size, autonomy, comms and
+        other run options over the defaults.
         """
         self.settings: dict[str, Any] = {
             "wing": 0,
@@ -583,8 +583,8 @@ class Game:
         if self.replay_rec is not None:
             return
         self.mode = "dead"
-        # The browser ends a study trial 2.5 s of wall-clock time later (the world keeps running for the
-        # aftermath, at frame-rate steps); headless, the trial ends on the tick of the pilot's death.
+        # A study trial's result is taken on the tick of the pilot's death, as in the browser (which then lets
+        # the aftermath play for 2.5 s before the NASA-TLX form; the result does not depend on it).
         if self.study is not None and not self._run_ended:
             self.end_run("destroyed")
 

@@ -628,16 +628,63 @@ upward (the mean of n random unit vectors has length ≈ 1/√n).
   the same state hash under the same scripted inputs.
 - **Browser math.** A run also depends on how the JavaScript engine rounds
   `Math.sin`, `cos`, `atan2`, `acos`, `exp` and `log`, which the fingerprint
-  does not capture. Chromium 158 rounds them correctly (exact value to the
-  nearest double; checked on 20,000 arguments per function). glibc, by
-  comparison, differs from that in about 1 call in 1,000, and Firefox and
-  older Chromium versions use fdlibm, which is not correctly rounded either.
+  does not capture. Chromium 158's V8 takes them from LLVM libc, which rounds
+  `sin`, `cos`, `acos`, `exp` and `log` correctly (exact value to the nearest
+  double) but not `atan2`: about one argument pair in a million comes out one
+  unit in the last place off, and one Swarm Lab trial in 5,600 (S10b, seed
+  47069) depended on such a pair. glibc differs from correct rounding in
+  about 1 call in 1,000, and Firefox and older Chromium versions use fdlibm,
+  which is not correctly rounded either.
   In a dogfight a single last-bit difference changes the trial within
   seconds. The same seed and fingerprint can therefore give a different
   trial in another browser. Results over many seeds should agree
   statistically, but trial-for-trial comparisons need the same browser. The Python port
-  (`python/`, see python/README.md) uses correctly rounded math (MPFR) and reproduces
-  Chromium 158 bit for bit.
+  (`python/`, see python/README.md) uses correctly rounded math (MPFR) and
+  LLVM's `atan2` algorithm, and reproduces Chromium 158 bit for bit.
+- **Reproduction in Python** (2026-12-11). The Python port reruns saved browser lab batches and the
+  reports built on them (`scripts/reproduce.py`). Every trial row reproduces on the fields the saved row
+  carries (later versions add fields, inside nested entries too); the reports are compared line for line.
+  Fully rerun: S10b (70 jobs; `followups_s10`), the staggered-attack diagnostic (60; `staggered_diag`), the
+  map-rule study (62; `map_rule`, `policy_switch`, `revealed_design_point` candidates, choose and replicate)
+  S8 (60 lab jobs; `followups_s8`), value of drones (`vodo`, 7; `value_of_drones envelope`; `vodc`, 10;
+  `value_of_drones frontier`), adaptive hold (`aoh` and `aoh2`, 19; `adaptive_hold`), seed heterogeneity
+  (`het`, 34; `seed_heterogeneity`), order switching (`osc`, 43; `order_switching`), the split-timing batch
+  (`split3`, 28; `split_timing breaks`), the Boyd-cycle study (`ooda`, 25; `ooda all`), S4 (44;
+  `followups_s4`, `revealed_design_point` candidates), S7 (38; `followups_s7`) and the trust batch (`trust`,
+  48; `trust_calibration`): every report identical. All 43 `osc` jobs but `osc/pilot` (the uncommitted edit below) reproduce, and so do the 11
+  `vod` fix and calibration jobs. The restore of the new-contact release's absence was checked on all 32
+  staggered-attack designs written before it existed (`split`, `split3`, `stag`): each reproduces in full.
+  The first job of each of the other older batches reproduces too (S5, S6, S9, the human-trust and trust-pooled batches, the
+  new-contact study and its diagnostic, the split, split-scaling, staggered and game-range-study batches).
+  The queries of every batch are in `lab/queries/` (2,678 jobs in 27 batches, with when each was written).
+  The six 2026-11-28 batches run without a queue script (order switching `osc`, adaptive hold `aoh` and
+  `aoh2`, value of drones `vod`, `vodc` and `vodo`) were recovered from their run scripts and that day's
+  session log; seed heterogeneity (`het`) had run scripts. Each reproduces in the browser at the commit that
+  followed it (71dd641, 69b6a92, 8fbfbfc, aab5550) and its first job in Python at today's code, with two
+  exceptions, both cases of code that was never committed: `vod/lam_*` ran the value rule with constants refit
+  minutes later (λ = 0 and 40 match, every λ between differs, as the old threshold n* = 1.59·λ predicts), and
+  one of 64 rows of the `osc` pilot ran a minute before an edit to the anticipatory operator's release rule.
+  `vodc/lam_*` ran the per-group threshold rule before it was renamed (`droneValueThreshold`). Not rerun: the
+  study bundles, which the game-layer comparisons cover instead.
+  *Analysis port:* rerun on the saved browser data, every report prints as published except two numbers of
+  `value_of_drones frontier` that sit on a rounding boundary (pooled win share 57% for 58%, +1.03 for +1.02
+  drones): the NumPy port's exactly rounded mean (`statkit.mean`) differs there from the naive sum the report
+  was written with. Neither number is quoted in FINDINGS or here.
+  Batches written before a default changed need the settings that restore it (ce3536f: `openingHold:0,
+  openingHoldMode:0`; 3c98aa2: `splitNewAxis:0,maxAxes:3,retaskLead:0`; f4e33cc: `swarmExit:0`; the
+  new-contact release, `splitNewContact:0`). The data rows carry no simulation version, so the write time
+  dates a batch, which can mislead near a commit: the new-contact release became the default in e77a199
+  (2026-11-29 02:30), but the batches of the work that led to it (from 00:36) already ran it, so its restore
+  applies only to batches written before that work began, when the option did not exist. It acts only where a
+  group arrives late: the staggered scenario of `vodo` (38 of its 120 rows, all threat-aware) needs it. *Lesson learned:* the lab's
+  `splitNewAxis` setter turns the threat-aware split on, even at 0, and a query's `set=` applies before its
+  sweep, so a swept split key (`splitFilter`, `splitGate`) reshapes the split after it. Added to a design
+  without a split, `splitNewAxis:0` changed the experiment (the S8c batch looked as if it no longer
+  reproduced); the script therefore applies it after the sweep and only where the split is on.
+  *Lesson learned:* V8's `Math.atan2` is not correctly rounded (see Browser math); with correctly rounded
+  `atan2` one S10b trial in 5,600 diverged. *Lesson learned:* without gmpy2 the port falls back to the
+  platform's libm and drifts from the browser within seconds (a game-range batch differed in 50 of 120
+  rows); `scripts/reproduce.py` therefore refuses to run without it.
 - **Common random numbers.** Every agent and subsystem has its own keyed RNG
   stream, so a seed is a true paired replicate across conditions. *Lesson
   learned:* a single shared stream made comms conditions appear to differ
@@ -1998,7 +2045,8 @@ on neglect benevolence in human–swarm control.
   decision). `swarmExit` H: in screen, swarmNow also while ≥ 1 locust within R_trig + H (H = 0 default).
   Defaults changed: `splitThreat.newAxis` 45°; `Squad.maxAxes` null → `axesCap` = 4 for the threat and
   value rules, 3 otherwise; `CONFIG.retask.leadSpeed` 230 m/s (acts only with τ > 0). Reproduce earlier
-  results with `set=splitNewAxis:0,maxAxes:3` (and `retaskLead:0` where τ > 0). `gameOpening`: `comms`,
+  results with `set=splitNewAxis:0,maxAxes:3` (and `retaskLead:0` where τ > 0); add `splitNewAxis:0` only where a split
+  is set, because on its own it turns the threat-aware split on. `gameOpening`: `comms`,
   `retask` (τ), arms h:mode:lead.
 - *S9a:* raiders only, hold 6 − 0: (3, 0.37) −22.1, (3, 0.6) −25.7, (6, 0.37) −35.9, (6, 0.6) −40.7;
   raiders main effect −14.4 [−22.3, −6.6], skill −4.2 [−12.1, +3.6], interaction −1.2. Mode 3: game ≡ no

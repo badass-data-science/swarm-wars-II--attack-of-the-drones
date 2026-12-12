@@ -20,6 +20,7 @@ import { Squad } from '../../src/swarm/Squad.js';
 import { Flock } from '../../src/swarm/Flock.js';
 import { orderParameters } from '../../src/swarm/metrics.js';
 import { createTrial, SWEEPABLE } from '../../src/research/Experiment.js';
+import { bindingLabel, padStyle } from '../../src/input/labels.js';
 
 const v3 = (v) => [v.x, v.y, v.z];
 const q4 = (q) => [q.x, q.y, q.z, q.w];
@@ -68,7 +69,7 @@ function mathCase() {
 
 /**
  * Math functions the simulation uses, on random arguments over several scales. Pins down how this browser
- * rounds them (Chromium 158: correctly rounded; Math.hypot by V8's own algorithm).
+ * rounds them (Chromium 158: LLVM libc, correctly rounded except atan2; Math.hypot by V8's own algorithm).
  */
 function libmCase() {
   const r = new Rng(2024), n = 1500, scales = [1e-3, 0.5, 1, 4, 40, 1e3];
@@ -81,11 +82,44 @@ function libmCase() {
   return rows;
 }
 
+/**
+ * Math.atan2 where V8's LLVM libc atan2 is not correctly rounded (the exact value lies within 1e-6 ulp of a
+ * halfway point; the first diverged Swarm Lab seed 47069), and at zeros, infinities, NaN and subnormals of
+ * both signs. Results as IEEE bit patterns (hex), since JSON loses −0, NaN and infinities.
+ */
+function atan2HardCase() {
+  const hex = (v) => { const d = new DataView(new ArrayBuffer(8)); d.setFloat64(0, v); return d.getBigUint64(0).toString(16).padStart(16, '0'); };
+  const sp = [0, -0, 1, -1, Infinity, -Infinity, NaN, 5e-324, -5e-324, 2.2250738585072014e-308, 1e300, -1e300, 1.7976931348623157e308, 2 ** -30, 0.5, 3];
+  const pairs = [[-0.036115745136706144, 0.999246694313824], [0.11272905079713208, 12.92407846712139]];
+  for (const y of sp) for (const x of sp) pairs.push([y, x]);
+  return pairs.map(([y, x]) => [hex(y), hex(x), hex(Math.atan2(y, x))]);
+}
+
 /** Display formatting of fixed values. */
 function unitsCase() {
   const vals = [0, 0.5, 1.5, 2.5, -0.5, -2.5, 12.345, 999.4, 999.5, 1000, 1234.5, 9999.9, 10000, 10050, 12345.678,
     -1500, 0.125, 1.005, 1e6, 2.5e6, Math.PI / 4, Math.PI, 1.25, 1.35];
   return vals.map((x) => [x, fmtDistance(x), fmtSpeed(x), fmtAccel(x), fmtG(x), fmtMass(x), fmtForce(x), fmtAngle(x)]);
+}
+
+/**
+ * Control labels (input/labels.js) for every kind of binding on every controller style, short and long, as
+ * [gamepad, binding, long, axis, style, label]. The Python front end names controls with the port
+ * (python/swarmwars/frontend/labels.py) and must give the same text.
+ */
+function labelsCase() {
+  const pads = [null, { id: '046d-c216-Logitech Dual Action', mapping: 'standard' },
+    { id: 'Logitech Dual Action (Vendor: 046d Product: c216)', mapping: '' },
+    { id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', mapping: 'standard' }, { id: 'Thrustmaster T.16000M', mapping: '' }];
+  const binds = [null];
+  for (let i = 0; i < 18; i++) binds.push({ kind: 'button', index: i });
+  for (let i = 0; i < 7; i++) for (const dir of [-1, 1]) binds.push({ kind: 'axis', index: i, dir });
+  for (let i = 0; i < 7; i++) binds.push({ index: i, invert: i % 2 === 1 });
+  const out = [];
+  for (const gp of pads) for (const b of binds) for (const long of [false, true]) for (const axis of [false, true]) {
+    out.push([gp, b, long, axis, padStyle(gp), bindingLabel(gp, b, { long, axis })]);
+  }
+  return out;
 }
 
 /**
@@ -383,7 +417,7 @@ try {
     out = { kind: 'swarmwars-trace-debug', swarm: [swarmRun(seed, { ...SWARM_CFGS[seed], ticks: +(q.get('ticks') || 60), everyTick: true })] };
   } else {
     out = { kind: 'swarmwars-trace', part: 'core-flight-combat-swarm-lab', simVersion: SIM_VERSION,
-      rng: rngCase(), stream: streamCase(), math: mathCase(), units: unitsCase(), libm: libmCase(), params: paramsCase(),
+      rng: rngCase(), stream: streamCase(), math: mathCase(), units: unitsCase(), libm: libmCase(), atan2Hard: atan2HardCase(), labels: labelsCase(), params: paramsCase(),
       flight: flightCase(), combat: combatCase(), swarm: swarmCase(), lab: labCase() };
   }
 } catch (e) { out = { error: String(e && e.stack || e) }; }

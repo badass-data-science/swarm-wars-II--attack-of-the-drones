@@ -1,0 +1,11 @@
+# Swarm Lab batch .smoke/vodo/: 7 jobs, data written 2026-11-28 10:55 to 2026-11-28 10:56 (local time).
+# From: the 2026-11-28 session log.
+# kind, data file, when it was written (Unix s), query (the original, without default restores).
+# Recovered 2026-12-11 from the run commands in that day's Claude Code session log; the batch ran before 71dd641.
+lab	.smoke/vodo/fix_A8.json	1795892146	drones=8&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=2000&sweepParam=splitRule&sweepValues=0,3,4&set=swarmAxes:3
+lab	.smoke/vodo/fix_A12.json	1795892135	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=2000&sweepParam=splitRule&sweepValues=0,3,4&set=swarmAxes:3
+lab	.smoke/vodo/fix_A18.json	1795892177	drones=18&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=2000&sweepParam=splitRule&sweepValues=0,3,4&set=swarmAxes:3
+lab	.smoke/vodo/fix_E.json	1795892178	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=2000&sweepParam=splitRule&sweepValues=0,3,4&set=swarmAxes:3,swarmMainShare:0.5
+lab	.smoke/vodo/fix_B.json	1795892167	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=2000&sweepParam=splitRule&sweepValues=0,3,4&set=swarmAxes:3,swarmStagger:10
+lab	.smoke/vodo/fix_C.json	1795892168	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=2000&sweepParam=splitRule&sweepValues=0,3,4&set=swarmAxes:3,swarmMainShare:0.7
+lab	.smoke/vodo/fix_D.json	1795892166	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=2000&sweepParam=splitRule&sweepValues=0,3,4&set=swarmAxes:2

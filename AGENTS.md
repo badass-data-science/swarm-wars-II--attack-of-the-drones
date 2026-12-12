@@ -106,7 +106,8 @@ ui/Menus             DOM menus and the controls/calibration screen
 - **Control names in text.** Never hard-code "RT", "A", "D-pad" etc. in
   player-facing text. Use `input/labels.js` (`actionLabel`, `bindingLabel`),
   which names the bound control as printed on the connected device (the owner
-  uses a Logitech Dual Action, whose buttons are numbered 1–12).
+  uses a Logitech Dual Action, whose buttons are numbered 1–12). The Python front end names them through
+  its port, `python/swarmwars/frontend/labels.py`; the trace compares the two, so change both together.
 - **Control conventions** follow flight-sim and console fighter norms. See the
   README table. Do not invert defaults.
 - **Physics.** Keep it linear where possible. Document any new nonlinear term
@@ -143,12 +144,16 @@ ui/Menus             DOM menus and the controls/calibration screen
   JavaScript trace (`scripts/trace.sh`, `tests/trace/trace.js`) and fails if the Python no longer
   matches. Then re-run `scripts/trace.sh` to update `python/tests/golden/`. The game layer (the simulation side of
   `Game.js`, `Waves.js`, `FlightSchool.js`, `Telemetry.js`, `Replay.js`, `Study.js`) is checked the same way with browser runs
-  (`scripts/golden_runs.sh`, devtest `goldenRuns`, `python/tests/test_game.py`).
+  (`scripts/golden_runs.sh`, devtest `goldenRuns`, `python/tests/test_game.py`): Python replays the browser's
+  recordings, flies the same runs again live from the logged pilot input (`logInput`), runs the same study
+  sessions and repeats fly-again and a branch from a replay, and must match each byte for byte. A new live code
+  path (an input, a pilot action, a study step) belongs in that devtest so the comparison covers it.
 - Port operation for operation: same order of arithmetic, Three.js formulas from `core/vec.py`,
   `core/jsnum.py` for integer bit operations, `Math.round` and `toFixed`. Extend
   `tests/trace/trace.js` with each newly ported module.
 - Never use `math.sin`, `cos`, `atan2`, `acos`, `exp`, `log` or `hypot` in simulation code: use
-  `swarmwars.core.jsmath` (correctly rounded via gmpy2/MPFR, as Chromium's V8; glibc is not).
+  `swarmwars.core.jsmath` (as Chromium's V8, which uses LLVM libc: correctly rounded via gmpy2/MPFR,
+  except `atan2`, which repeats LLVM's algorithm; glibc matches neither).
 - Python names are snake_case; CONFIG keys stay camelCase. Type-hinted. Dependencies: `python/requirements.txt`.
 - **Use the scientific stack (NumPy, SciPy, pandas) wherever it can be exact.** In simulation code NumPy is
   allowed for elementwise `+ − × ÷`, `sqrt` and comparisons written in the JavaScript's operation order (see
@@ -163,7 +168,10 @@ ui/Menus             DOM menus and the controls/calibration screen
   `scripts/play_py.sh --offscreen --presim 30 --screenshot .smoke/py.png`.
 - The Swarm Lab is ported too (`research/experiment.py`, `lab.py`; `scripts/lab_py.sh`). A change to
   `src/research/Experiment.js` or `lab/lab.js` (options, SWEEPABLE, result fields, row formats) needs the same
-  change there; `scripts/check.sh` runs `scripts/lab_compare.sh`, which requires byte-identical lab output.
+  change there; `scripts/check.sh` runs `scripts/lab_compare.sh`, which requires byte-identical lab output,
+  on one query and on three random designs from `scripts/lab_fuzz.py`. A new SWEEPABLE key needs values in
+  `lab_fuzz.py`'s `VALUES` (the script fails until it has them); run `scripts/lab_fuzz.py --count 200` after a
+  change to the simulation or the lab.
   The page itself is the notebook `python/notebooks/swarm_lab.ipynb` (`lab_ui.py`, `scripts/lab_notebook.sh`);
   commit it without outputs.
 - **Figures** come from `swarmwars/plots.py` (matplotlib), made for journal print: column widths
@@ -173,6 +181,8 @@ ui/Menus             DOM menus and the controls/calibration screen
 ## Research docs
 `docs/RESEARCH_NOTES.md` is the white-paper source of truth for models and results.
 When you change a model or parameter, update its equations and table there.
+Each lab batch a finding rests on gets a job file in `lab/queries/` (lab/queries/README.md: format, reports),
+so it can be rerun from a fresh clone (`scripts/reproduce.py`).
 `analysis/analyze_study.py` consumes study bundles (pandas, SciPy).
 
 ## Automation levels

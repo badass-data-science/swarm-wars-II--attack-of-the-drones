@@ -3,11 +3,11 @@
 # Usage: scripts/lab.sh "drones=0,4,8&orders=defend&seeds=4&raiders=6"
 set -euo pipefail
 cd "$(dirname "$0")/.."
-PORT=${PORT:-8767}
+PORT=${PORT:-$(python3 scripts/free_port.py 8767)}  # its own port, or a free one if another run holds it
 CHROME=$(command -v chromium || command -v chromium-browser || command -v google-chrome)
 python3 -m http.server "$PORT" --bind 127.0.0.1 >/dev/null 2>&1 &
 SRV=$!
-trap 'kill $SRV' EXIT
+trap 'kill $SRV 2>/dev/null; wait $SRV 2>/dev/null || true' EXIT  # wait, so the next run finds the port free
 sleep 0.7
 DOM=$($CHROME --headless=new --no-sandbox --virtual-time-budget=600000 --dump-dom "http://127.0.0.1:$PORT/lab/index.html?auto&${1:-}" 2>/dev/null)
 # LAB_TRIALS=path: also save per-trial rows (seed, outcome, damage, drones lost, …) as JSON.
@@ -25,7 +25,8 @@ import json,sys
 raw=sys.stdin.read()
 if raw.strip():
   print('-- paired vs baseline (McNemar exact; Δ = cond − base, 95% t-CI)')
-  for r in json.loads(raw):
+  # An interval with too few pairs is null in the JSON; print it as nan, as the Python lab does.
+  for r in json.loads(raw, object_hook=lambda d: {k: float('nan') if v is None else v for k, v in d.items()}):
     dt=r['dTime']; dd=r['dLeaderDamage']
     print(f\"  {r['cell']:<34} pairs={r['n']} wins b/c={r['aOnlyWins']}/{r['bOnlyWins']} p={r['pMcNemar']:.3f} survival b/c={r['aOnlySurv']}/{r['bOnlySurv']} p={r['pSurvival']:.3f}  dTime={dt['mean']:+.1f}s [{dt['lo']:+.1f},{dt['hi']:+.1f}]  dDmg={dd['mean']:+.1f} [{dd['lo']:+.1f},{dd['hi']:+.1f}]\" + (f\"  dContacts={r['dContacts']['mean']:+.2f} [{r['dContacts']['lo']:+.2f},{r['dContacts']['hi']:+.2f}] dNear={r['dNearMisses']['mean']:+.1f} [{r['dNearMisses']['lo']:+.1f},{r['dNearMisses']['hi']:+.1f}]\" if 'dContacts' in r else '') + (f\"  dDronesLost={r['dDronesLost']['mean']:+.2f} [{r['dDronesLost']['lo']:+.2f},{r['dDronesLost']['hi']:+.2f}]\" if 'dDronesLost' in r else ''))
 " || true

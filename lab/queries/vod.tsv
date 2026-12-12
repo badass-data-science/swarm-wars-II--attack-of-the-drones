@@ -1,0 +1,24 @@
+# Swarm Lab batch .smoke/vod/: 18 jobs, data written 2026-11-28 10:38 to 2026-11-28 10:46 (local time).
+# From: the 2026-11-28 session log.
+# kind, data file, when it was written (Unix s), query (the original, without default restores).
+# Recovered 2026-12-11 from the run commands in that day's Claude Code session log; the batch ran before 71dd641.
+# lam_* ran 'value' as a per-group threshold rule with constants refit minutes later and never committed
+# (a 0.388, c0 0.617, no a0, no commitment): not reproducible at any commit (λ 0 and 40 match, the rest differ).
+lab	.smoke/vod/cal_m4.json	1795891190	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=2000&sweepParam=splitMinN&sweepValues=1,5,9,13&set=swarmAxes:3,swarmSideShare:0.0833
+lab	.smoke/vod/cal_m8.json	1795891364	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=2000&sweepParam=splitMinN&sweepValues=1,5,9,13&set=swarmAxes:3,swarmSideShare:0.1667
+lab	.smoke/vod/cal_m12.json	1795891198	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=2000&sweepParam=splitMinN&sweepValues=1,5,9,13&set=swarmAxes:3,swarmSideShare:0.25
+lab	.smoke/vod/cal_single.json	1795891177	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=2000&sweepParam=swarmSideShare&sweepValues=0.0833,0.1667,0.25&set=swarmAxes:3,splitRule:0
+lab	.smoke/vod/fix_A8.json	1795891165	drones=8&orders=autoScreen&raiders=2&locusts=48&seeds=40&sweepParam=splitRule&sweepValues=0,3,4&set=swarmAxes:3
+lab	.smoke/vod/fix_A12.json	1795891155	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&sweepParam=splitRule&sweepValues=0,3,4&set=swarmAxes:3
+lab	.smoke/vod/fix_A18.json	1795891137	drones=18&orders=autoScreen&raiders=2&locusts=48&seeds=40&sweepParam=splitRule&sweepValues=0,3,4&set=swarmAxes:3
+lab	.smoke/vod/fix_E.json	1795891141	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&sweepParam=splitRule&sweepValues=0,3,4&set=swarmAxes:3,swarmMainShare:0.5
+lab	.smoke/vod/fix_B.json	1795891143	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&sweepParam=splitRule&sweepValues=0,3,4&set=swarmAxes:3,swarmStagger:10
+lab	.smoke/vod/fix_C.json	1795891120	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&sweepParam=splitRule&sweepValues=0,3,4&set=swarmAxes:3,swarmMainShare:0.7
+lab	.smoke/vod/fix_D.json	1795891159	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&sweepParam=splitRule&sweepValues=0,3,4&set=swarmAxes:2
+lab	.smoke/vod/lam_A8.json	1795891597	drones=8&orders=autoScreen&raiders=2&locusts=48&seeds=40&sweepParam=droneValue&sweepValues=0,2.5,5,10,20,40&set=swarmAxes:3
+lab	.smoke/vod/lam_A12.json	1795891589	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&sweepParam=droneValue&sweepValues=0,2.5,5,10,20,40&set=swarmAxes:3
+lab	.smoke/vod/lam_A18.json	1795891592	drones=18&orders=autoScreen&raiders=2&locusts=48&seeds=40&sweepParam=droneValue&sweepValues=0,2.5,5,10,20,40&set=swarmAxes:3
+lab	.smoke/vod/lam_E.json	1795891606	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&sweepParam=droneValue&sweepValues=0,2.5,5,10,20,40&set=swarmAxes:3,swarmMainShare:0.5
+lab	.smoke/vod/lam_B.json	1795891588	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&sweepParam=droneValue&sweepValues=0,2.5,5,10,20,40&set=swarmAxes:3,swarmStagger:10
+lab	.smoke/vod/lam_C.json	1795891585	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&sweepParam=droneValue&sweepValues=0,2.5,5,10,20,40&set=swarmAxes:3,swarmMainShare:0.7
+lab	.smoke/vod/lam_D.json	1795891610	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&sweepParam=droneValue&sweepValues=0,2.5,5,10,20,40&set=swarmAxes:2

@@ -225,11 +225,17 @@ SWEEPABLE: dict[str, dict[str, Any]] = {
         ),
     },
     "splitNewContact": {
-        "label": "new contact: a group appearing > G s after the first contact gets a disk (0 = off)",
+        "label": (
+            "new contact: a group appearing > G s after the first contact gets a disk"
+            " (0 = off; with no split set, any value also turns on the threat-aware split)"
+        ),
         "apply": _split_field("newContact"),
     },
     "splitNewAxis": {
-        "label": "new axis: a cluster > θ° from every cluster at the first split is a new contact (0 = off)",
+        "label": (
+            "new axis: a cluster > θ° from every cluster at the first split is a new contact"
+            " (0 = off; with no split set, any value also turns on the threat-aware split)"
+        ),
         "apply": _split_field("newAxis"),
     },
     "contactRange": {

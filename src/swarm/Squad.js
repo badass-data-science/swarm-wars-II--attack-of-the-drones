@@ -128,7 +128,8 @@ export class Squad {
     // distances; neutral when they launch beyond it; 0 = off).
     // newAxis: a bearing cluster more than this many degrees from every cluster present when the wing first split
     // counts as a new contact (a group that changed direction mid-fight; FINDINGS §36). 45° by default since
-    // FINDINGS §37 (replicated); Swarm Lab set=splitNewAxis:0,maxAxes:3 reproduces earlier results. 0 = off.
+    // FINDINGS §37 (replicated); Swarm Lab set=splitNewAxis:0,maxAxes:3 reproduces earlier results (splitNewAxis only
+    // where a split is set: on its own it turns the threat-aware split on). 0 = off.
     this.splitThreat = { horizon: 15, overlap: 6, minShare: 0.2, minN: 4, minPerDisk: 3, newContact: 4, newAxis: 45 };
     // Value-of-drones rules. λ = pilot damage points one drone is worth (CONFIG.droneValue).
     // 'value': choose the split policy that minimizes E[pilot damage] + λ·E[drones lost] (breakpoints measured

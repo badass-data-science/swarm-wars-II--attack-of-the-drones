@@ -5,12 +5,12 @@
 # ported module of the game layer (Game.js simulation side, Waves.js, Telemetry.js, Replay.js).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-PORT=${PORT:-8770}
+PORT=${PORT:-$(python3 scripts/free_port.py 8770)}  # its own port, or a free one if another run holds it
 OUT=${1:-python/tests/golden/runs.json.gz}
 CHROME=$(command -v chromium || command -v chromium-browser || command -v google-chrome)
 python3 -m http.server "$PORT" --bind 127.0.0.1 >/dev/null 2>&1 &
 SRV=$!
-trap 'kill $SRV' EXIT
+trap 'kill $SRV 2>/dev/null; wait $SRV 2>/dev/null || true' EXIT  # wait, so the next run finds the port free
 sleep 0.7
 $CHROME --headless=new --no-sandbox --use-angle=swiftshader --enable-unsafe-swiftshader --window-size=400,225 --virtual-time-budget=900000 --dump-dom "http://127.0.0.1:$PORT/index.html?nobloom&seed=7&devtest=goldenRuns" 2>/dev/null \
   | grep -o '<pre id="devtest">[^<]*' | sed 's/<pre id="devtest">//' | python3 -c "
