@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Rerun saved browser Swarm Lab batches in the Python lab and check that their data and reports reproduce.
 
-The findings in docs/FINDINGS.md come from batches of browser lab runs, each listed in a queue script
-(.smoke/<dir>/queue*.sh, git-ignored) whose ``job FILE QUERY`` lines save per-trial rows to FILE. This script:
+The findings in docs/FINDINGS.md come from batches of browser lab runs, each listed in a job file in
+lab/queries/ (kind, data file, write time, query; see read_job_file) or a queue script
+(.smoke/<dir>/queue*.sh, git-ignored) whose ``job FILE QUERY`` lines save per-trial rows to FILE. QUEUE below
+is either. This script:
 
   jobs QUEUE.sh...            list the queue's jobs (kind, file, query) as TSV, with the settings that
                               restore the defaults in force when each file was written (--no-era: bare query)
@@ -11,8 +13,9 @@ The findings in docs/FINDINGS.md come from batches of browser lab runs, each lis
   report DATA OUT CMD...      run analysis reports (CMD, DIR standing for the data directory) on the saved
                               data and on a copy with the Python rows swapped in, and diff the two
 
-Game jobs (``gjob``) are listed but not rerun. Era settings: the data rows carry no simulation version, so the
-file's modification time picks the era (see ERAS); ``--era-time`` overrides it for files copied since.
+Game jobs (``gjob``) are listed but not rerun. Era settings: the data rows carry no simulation version, so a
+job file's write time, or else the data file's modification time, picks the era (see ERAS); ``--era-time``
+overrides both.
 """
 
 from __future__ import annotations
@@ -181,16 +184,20 @@ def compare(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> tuple[str, 
     return ("same bytes" if json.dumps(old) == json.dumps(new) else "same"), added
 
 
-def read_job_file(path: Path) -> list[tuple[str, str, str]]:
-    """Return ("lab", file, query) per line of a job file: data path, a tab, the query (# starts a comment).
+def read_job_file(path: Path) -> list[tuple[str, str, str, float | None]]:
+    """Return (kind, file, query, written) per line of a job file (lab/queries/*.tsv; # starts a comment).
 
-    For batches run without a queue script, whose queries were recovered from their run scripts or notes.
+    A line is tab-separated: kind ("lab" or "game"), the data file, when it was written (Unix seconds) and
+    the query, as in lab/queries/; or just the data file and the query (a lab job, dated by the file's time).
     """
-    rows = []
+    rows: list[tuple[str, str, str, float | None]] = []
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.strip() and not line.startswith("#"):
-            f, query = line.split("\t")
-            rows.append(("lab", f, query))
+            cols = line.split("\t")
+            if len(cols) == 2:
+                rows.append(("lab", cols[0], cols[1], None))
+            else:
+                rows.append((cols[0], cols[1], cols[3], float(cols[2])))
     return rows
 
 
@@ -198,10 +205,12 @@ def _jobs(queues: list[str], era: bool, era_time: float | None) -> list[tuple[st
     """Return (queue, kind, file, query) for every job of the queues, with era settings if era is true."""
     rows = []
     for q in queues:
-        for kind, f, query in read_job_file(Path(q)) if q.endswith(".tsv") else list_jobs(Path(q)):
+        jobs = read_job_file(Path(q)) if q.endswith(".tsv") else [(*j, None) for j in list_jobs(Path(q))]
+        for kind, f, query, stamp in jobs:
             src = REPO / f
             if era and kind == "lab":
-                written = era_time if era_time is not None else (src.stat().st_mtime if src.exists() else 0)
+                mtime = src.stat().st_mtime if src.exists() else 0
+                written = era_time if era_time is not None else stamp if stamp is not None else mtime
                 if written:
                     query = era_query(query, written)
             rows.append((q, kind, f, query))

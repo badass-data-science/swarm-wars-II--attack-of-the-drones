@@ -353,6 +353,7 @@ Open <http://127.0.0.1:8000/lab/> or run `scripts/lab.sh "drones=0,4,8&orders=de
 The same query also runs in Python (`scripts/lab_py.sh "…"`, or `python -m swarmwars.lab` with `python/` on the path),
 trials in parallel, with byte-identical results; see python/README.md. It is currently slower than the browser;
 `swarmwars.analysis` gives the results as pandas DataFrames with SciPy statistics paired by seed.
+The queries behind every published finding are in `lab/queries/`, one file per batch, with the reports built on them.
 
 **▶ Watch any condition in 3D.** Every results row has a ▶ link that opens
 the game spectating that exact trial with the chase, orbit, tactical or

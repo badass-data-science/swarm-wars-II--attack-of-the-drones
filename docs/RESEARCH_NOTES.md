@@ -649,8 +649,20 @@ upward (the mean of n random unit vectors has length ≈ 1/√n).
   and S8 (60 lab jobs; `followups_s8`): every report identical. The first job of each of the other older
   batches reproduces too (S4–S7, S9, the human-trust, Boyd-cycle, trust-pooled and trust batches, the
   new-contact study and its diagnostic, the split, split-scaling, staggered and game-range-study batches).
-  Not rerun: seven early batches whose queries were never saved (`osc`, `aoh`, `aoh2`, `het`, `vod`,
-  `vodc`, `vodo`), and the study bundles, which the game-layer comparisons cover instead.
+  The queries of every batch are in `lab/queries/` (2,678 jobs in 27 batches, with when each was written).
+  The six 2026-11-28 batches run without a queue script (order switching `osc`, adaptive hold `aoh` and
+  `aoh2`, value of drones `vod`, `vodc` and `vodo`) were recovered from their run scripts and that day's
+  session log; seed heterogeneity (`het`) had run scripts. Each reproduces in the browser at the commit that
+  followed it (71dd641, 69b6a92, 8fbfbfc, aab5550) and its first job in Python at today's code, with two
+  exceptions, both cases of code that was never committed: `vod/lam_*` ran the value rule with constants refit
+  minutes later (λ = 0 and 40 match, every λ between differs, as the old threshold n* = 1.59·λ predicts), and
+  one of 64 rows of the `osc` pilot ran a minute before an edit to the anticipatory operator's release rule.
+  `vodc/lam_*` ran the per-group threshold rule before it was renamed (`droneValueThreshold`). Not rerun: the
+  study bundles, which the game-layer comparisons cover instead.
+  *Analysis port:* rerun on the saved browser data, every report prints as published except two numbers of
+  `value_of_drones frontier` that sit on a rounding boundary (pooled win share 57% for 58%, +1.03 for +1.02
+  drones): the NumPy port's exactly rounded mean (`statkit.mean`) differs there from the naive sum the report
+  was written with. Neither number is quoted in FINDINGS or here.
   Batches written before a default changed need the settings that restore it (ce3536f: `openingHold:0,
   openingHoldMode:0`; 3c98aa2: `splitNewAxis:0,maxAxes:3,retaskLead:0`; f4e33cc: `swarmExit:0`). The data
   rows carry no simulation version, so a file's modification time dates it, which can mislead near a commit:

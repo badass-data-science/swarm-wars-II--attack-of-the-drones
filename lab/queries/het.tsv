@@ -1,0 +1,37 @@
+# Swarm Lab batch .smoke/het/: 34 jobs, data written 2026-11-28 13:44 to 2026-11-28 13:57 (local time).
+# From: het/run.sh, het/run2.sh, het/run3.sh.
+# kind, data file, when it was written (Unix s), query (the original, without default restores).
+lab	.smoke/het/low_0.json	1795902770	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=0
+lab	.smoke/het/low_400.json	1795902780	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=400
+lab	.smoke/het/low_1200.json	1795902786	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=1200
+lab	.smoke/het/low_1600.json	1795902783	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=1600
+lab	.smoke/het/low_2400.json	1795902798	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=2400
+lab	.smoke/het/low_3600.json	1795902797	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=3600
+lab	.smoke/het/low_4400.json	1795902792	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=4400
+lab	.smoke/het/rerun_1000.json	1795902805	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=1000
+lab	.smoke/het/rerun_2040.json	1795902808	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=2040
+lab	.smoke/het/conf_low_200.json	1795902980	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=200
+lab	.smoke/het/conf_low_800.json	1795903038	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=800
+lab	.smoke/het/conf_low_2800.json	1795902977	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=2800
+lab	.smoke/het/conf_low_3200.json	1795902984	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=3200
+lab	.smoke/het/conf_low_4000.json	1795903048	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=4000
+lab	.smoke/het/conf_low_4600.json	1795903014	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=4600
+lab	.smoke/het/conf_high_20000.json	1795902992	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=20000
+lab	.smoke/het/conf_high_50000.json	1795903014	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=50000
+lab	.smoke/het/conf_high_100000.json	1795903038	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=100000
+lab	.smoke/het/conf_high_200000.json	1795903018	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=200000
+lab	.smoke/het/conf_high_500000.json	1795903018	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=500000
+lab	.smoke/het/conf_high_900000.json	1795903038	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=900000
+lab	.smoke/het/contig_5000.json	1795902275	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=5000
+lab	.smoke/het/contig_6000.json	1795902331	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=6000
+lab	.smoke/het/contig_7000.json	1795902275	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=7000
+lab	.smoke/het/contig_8000.json	1795902322	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=8000
+lab	.smoke/het/contig_9000.json	1795902275	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=9000
+lab	.smoke/het/contig_10000.json	1795902286	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=10000
+lab	.smoke/het/stride_11000.json	1795902285	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=11000&seedStride=7919
+lab	.smoke/het/stride_12000.json	1795902320	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=12000&seedStride=7919
+lab	.smoke/het/stride_13000.json	1795902342	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=13000&seedStride=7919
+lab	.smoke/het/stride_14000.json	1795902313	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=14000&seedStride=7919
+lab	.smoke/het/stride_15000.json	1795902277	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=15000&seedStride=7919
+lab	.smoke/het/stride_16000.json	1795902292	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=16000&seedStride=7919
+lab	.smoke/het/history_reverse.json	1795902352	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=2000&seedOrder=reverse

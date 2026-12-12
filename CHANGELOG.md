@@ -5,6 +5,8 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 ## 2026-12-11
 
 ### Added
+- `scripts/bisect_lab.sh DATA QUERY`: find the first commit whose browser Swarm Lab no longer reproduces a saved batch file (each commit runs in a temporary worktree; results cached), or with `--at COMMIT` check one commit, such as the one that followed the batch.
+- `lab/queries/`: the exact queries of every Swarm Lab batch behind docs/FINDINGS.md and docs/RESEARCH_NOTES.md (2,678 jobs in 27 batches, with when each was written), one job file per batch, and a README mapping each batch to its reports. Before, they lived only in git-ignored queue scripts; the six 2026-11-28 batches that had none were recovered from their run scripts and that day's session log. `scripts/reproduce.py` reads these files and dates its default restores by their write times, so a batch can be rerun from a fresh clone.
 - MIT license (`LICENSE`; README badge and "License" section).
 - `scripts/reproduce.py`: rerun saved browser Swarm Lab batches in the Python lab and check that their trial rows and the findings reports built on them reproduce. It reads a batch's queue script (in a scratch copy, so the queue's other commands cannot touch the saved data), adds the settings that restore defaults changed since the batch was written, compares rows on the fields the saved rows carry and diffs the reports (python/README.md).
 - Port verification: the autopilot student's Flight School run now records the lesson panel (title, instructions, progress, waypoint) every half second, and the Python port, re-flying the run from the logged input, must give the same text at the same ticks (keyboard wording; the controller wording comes from each front end's own bindings).

@@ -181,6 +181,8 @@ ui/Menus             DOM menus and the controls/calibration screen
 ## Research docs
 `docs/RESEARCH_NOTES.md` is the white-paper source of truth for models and results.
 When you change a model or parameter, update its equations and table there.
+Each lab batch a finding rests on gets a job file in `lab/queries/` (lab/queries/README.md: format, reports),
+so it can be rerun from a fresh clone (`scripts/reproduce.py`).
 `analysis/analyze_study.py` consumes study bundles (pandas, SciPy).
 
 ## Automation levels

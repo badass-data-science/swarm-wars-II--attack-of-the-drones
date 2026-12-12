@@ -1,0 +1,28 @@
+# Swarm Lab batch .smoke/ooda/: 25 jobs, data written 2026-11-29 13:31 to 2026-11-29 13:41 (local time).
+# From: ooda/queue.sh.
+# kind, data file, when it was written (Unix s), query (the original, without default restores).
+lab	.smoke/ooda/t1_tau0_b20000.json	1795987941	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=20&seedBase=20000&tempoShift=-4,-3,-2,-1,0,1,2,3,4&set=swarmDelay:25,retaskDelay:0
+lab	.smoke/ooda/t1_tau0_b20020.json	1795988008	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=20&seedBase=20020&tempoShift=-4,-3,-2,-1,0,1,2,3,4&set=swarmDelay:25,retaskDelay:0
+lab	.smoke/ooda/t1_tau0_b20040.json	1795987986	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=20&seedBase=20040&tempoShift=-4,-3,-2,-1,0,1,2,3,4&set=swarmDelay:25,retaskDelay:0
+lab	.smoke/ooda/t1_tau0_b20060.json	1795987945	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=20&seedBase=20060&tempoShift=-4,-3,-2,-1,0,1,2,3,4&set=swarmDelay:25,retaskDelay:0
+lab	.smoke/ooda/t1_tau0_b20080.json	1795987925	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=20&seedBase=20080&tempoShift=-4,-3,-2,-1,0,1,2,3,4&set=swarmDelay:25,retaskDelay:0
+lab	.smoke/ooda/t1_tau0_b20100.json	1795988338	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=20&seedBase=20100&tempoShift=-4,-3,-2,-1,0,1,2,3,4&set=swarmDelay:25,retaskDelay:0
+lab	.smoke/ooda/t1_tau0_b20120.json	1795987983	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=20&seedBase=20120&tempoShift=-4,-3,-2,-1,0,1,2,3,4&set=swarmDelay:25,retaskDelay:0
+lab	.smoke/ooda/t1_tau0_b20140.json	1795987898	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=20&seedBase=20140&tempoShift=-4,-3,-2,-1,0,1,2,3,4&set=swarmDelay:25,retaskDelay:0
+lab	.smoke/ooda/t1_tau0_b20160.json	1795987977	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=20&seedBase=20160&tempoShift=-4,-3,-2,-1,0,1,2,3,4&set=swarmDelay:25,retaskDelay:0
+lab	.smoke/ooda/t1_tau0_b20180.json	1795987930	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=20&seedBase=20180&tempoShift=-4,-3,-2,-1,0,1,2,3,4&set=swarmDelay:25,retaskDelay:0
+lab	.smoke/ooda/t1_tau2_b20000.json	1795988185	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=20&seedBase=20000&tempoShift=-4,-3,-2,-1,0,1,2,3,4&set=swarmDelay:25,retaskDelay:2
+lab	.smoke/ooda/t1_tau2_b20020.json	1795988198	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=20&seedBase=20020&tempoShift=-4,-3,-2,-1,0,1,2,3,4&set=swarmDelay:25,retaskDelay:2
+lab	.smoke/ooda/t1_tau2_b20040.json	1795988196	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=20&seedBase=20040&tempoShift=-4,-3,-2,-1,0,1,2,3,4&set=swarmDelay:25,retaskDelay:2
+lab	.smoke/ooda/t1_tau2_b20060.json	1795988396	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=20&seedBase=20060&tempoShift=-4,-3,-2,-1,0,1,2,3,4&set=swarmDelay:25,retaskDelay:2
+lab	.smoke/ooda/t1_tau2_b20080.json	1795988410	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=20&seedBase=20080&tempoShift=-4,-3,-2,-1,0,1,2,3,4&set=swarmDelay:25,retaskDelay:2
+lab	.smoke/ooda/t1_tau2_b20100.json	1795988368	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=20&seedBase=20100&tempoShift=-4,-3,-2,-1,0,1,2,3,4&set=swarmDelay:25,retaskDelay:2
+lab	.smoke/ooda/t1_tau2_b20120.json	1795988414	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=20&seedBase=20120&tempoShift=-4,-3,-2,-1,0,1,2,3,4&set=swarmDelay:25,retaskDelay:2
+lab	.smoke/ooda/t1_tau2_b20140.json	1795988422	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=20&seedBase=20140&tempoShift=-4,-3,-2,-1,0,1,2,3,4&set=swarmDelay:25,retaskDelay:2
+lab	.smoke/ooda/t1_tau2_b20160.json	1795988468	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=20&seedBase=20160&tempoShift=-4,-3,-2,-1,0,1,2,3,4&set=swarmDelay:25,retaskDelay:2
+lab	.smoke/ooda/t1_tau2_b20180.json	1795988450	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=20&seedBase=20180&tempoShift=-4,-3,-2,-1,0,1,2,3,4&set=swarmDelay:25,retaskDelay:2
+lab	.smoke/ooda/t2_b20000.json	1795988131	drones=8&orders=autoScreen&comms=ideal,degraded&raiders=4&locusts=32&seeds=40&seedBase=20000&ooda=1&set=swarmDelay:25
+lab	.smoke/ooda/t2_b20040.json	1795988344	drones=8&orders=autoScreen&comms=ideal,degraded&raiders=4&locusts=32&seeds=40&seedBase=20040&ooda=1&set=swarmDelay:25
+lab	.smoke/ooda/t2_b20080.json	1795988357	drones=8&orders=autoScreen&comms=ideal,degraded&raiders=4&locusts=32&seeds=40&seedBase=20080&ooda=1&set=swarmDelay:25
+lab	.smoke/ooda/t2_b20120.json	1795988341	drones=8&orders=autoScreen&comms=ideal,degraded&raiders=4&locusts=32&seeds=40&seedBase=20120&ooda=1&set=swarmDelay:25
+lab	.smoke/ooda/t2_b20160.json	1795988345	drones=8&orders=autoScreen&comms=ideal,degraded&raiders=4&locusts=32&seeds=40&seedBase=20160&ooda=1&set=swarmDelay:25

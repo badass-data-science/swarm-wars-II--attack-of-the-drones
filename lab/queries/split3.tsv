@@ -1,0 +1,31 @@
+# Swarm Lab batch .smoke/split3/: 28 jobs, data written 2026-11-28 23:22 to 2026-11-28 23:24 (local time).
+# From: split3/queue.sh.
+# kind, data file, when it was written (Unix s), query (the original, without default restores).
+lab	.smoke/split3/fix_A8_b7000.json	1795936981	drones=8&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7000&sweepParam=splitRule&sweepValues=0,3&set=swarmAxes:3
+lab	.smoke/split3/nar_A8_b7000.json	1795936926	drones=8&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7000&sweepParam=splitOverlap&sweepValues=2&set=swarmAxes:3
+lab	.smoke/split3/fix_A8_b7040.json	1795937007	drones=8&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7040&sweepParam=splitRule&sweepValues=0,3&set=swarmAxes:3
+lab	.smoke/split3/nar_A8_b7040.json	1795936967	drones=8&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7040&sweepParam=splitOverlap&sweepValues=2&set=swarmAxes:3
+lab	.smoke/split3/fix_A12_b7000.json	1795936985	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7000&sweepParam=splitRule&sweepValues=0,3&set=swarmAxes:3
+lab	.smoke/split3/nar_A12_b7000.json	1795936936	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7000&sweepParam=splitOverlap&sweepValues=2&set=swarmAxes:3
+lab	.smoke/split3/fix_A12_b7040.json	1795937005	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7040&sweepParam=splitRule&sweepValues=0,3&set=swarmAxes:3
+lab	.smoke/split3/nar_A12_b7040.json	1795936968	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7040&sweepParam=splitOverlap&sweepValues=2&set=swarmAxes:3
+lab	.smoke/split3/fix_A18_b7000.json	1795937014	drones=18&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7000&sweepParam=splitRule&sweepValues=0,3&set=swarmAxes:3
+lab	.smoke/split3/nar_A18_b7000.json	1795936936	drones=18&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7000&sweepParam=splitOverlap&sweepValues=2&set=swarmAxes:3
+lab	.smoke/split3/fix_A18_b7040.json	1795937000	drones=18&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7040&sweepParam=splitRule&sweepValues=0,3&set=swarmAxes:3
+lab	.smoke/split3/nar_A18_b7040.json	1795936938	drones=18&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7040&sweepParam=splitOverlap&sweepValues=2&set=swarmAxes:3
+lab	.smoke/split3/fix_E_b7000.json	1795936987	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7000&sweepParam=splitRule&sweepValues=0,3&set=swarmAxes:3,swarmMainShare:0.5
+lab	.smoke/split3/nar_E_b7000.json	1795937006	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7000&sweepParam=splitOverlap&sweepValues=2&set=swarmAxes:3,swarmMainShare:0.5
+lab	.smoke/split3/fix_E_b7040.json	1795937063	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7040&sweepParam=splitRule&sweepValues=0,3&set=swarmAxes:3,swarmMainShare:0.5
+lab	.smoke/split3/nar_E_b7040.json	1795937003	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7040&sweepParam=splitOverlap&sweepValues=2&set=swarmAxes:3,swarmMainShare:0.5
+lab	.smoke/split3/fix_B_b7000.json	1795937061	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7000&sweepParam=splitRule&sweepValues=0,3&set=swarmAxes:3,swarmStagger:10
+lab	.smoke/split3/nar_B_b7000.json	1795937028	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7000&sweepParam=splitOverlap&sweepValues=2&set=swarmAxes:3,swarmStagger:10
+lab	.smoke/split3/fix_B_b7040.json	1795937077	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7040&sweepParam=splitRule&sweepValues=0,3&set=swarmAxes:3,swarmStagger:10
+lab	.smoke/split3/nar_B_b7040.json	1795937045	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7040&sweepParam=splitOverlap&sweepValues=2&set=swarmAxes:3,swarmStagger:10
+lab	.smoke/split3/fix_C_b7000.json	1795937080	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7000&sweepParam=splitRule&sweepValues=0,3&set=swarmAxes:3,swarmMainShare:0.7
+lab	.smoke/split3/nar_C_b7000.json	1795937060	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7000&sweepParam=splitOverlap&sweepValues=2&set=swarmAxes:3,swarmMainShare:0.7
+lab	.smoke/split3/fix_C_b7040.json	1795937076	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7040&sweepParam=splitRule&sweepValues=0,3&set=swarmAxes:3,swarmMainShare:0.7
+lab	.smoke/split3/nar_C_b7040.json	1795937059	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7040&sweepParam=splitOverlap&sweepValues=2&set=swarmAxes:3,swarmMainShare:0.7
+lab	.smoke/split3/fix_D_b7000.json	1795937085	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7000&sweepParam=splitRule&sweepValues=0,3&set=swarmAxes:2
+lab	.smoke/split3/nar_D_b7000.json	1795937068	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7000&sweepParam=splitOverlap&sweepValues=2&set=swarmAxes:2
+lab	.smoke/split3/fix_D_b7040.json	1795937090	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7040&sweepParam=splitRule&sweepValues=0,3&set=swarmAxes:2
+lab	.smoke/split3/nar_D_b7040.json	1795937075	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=40&seedBase=7040&sweepParam=splitOverlap&sweepValues=2&set=swarmAxes:2

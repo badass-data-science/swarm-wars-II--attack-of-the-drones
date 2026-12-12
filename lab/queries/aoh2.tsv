@@ -1,0 +1,13 @@
+# Swarm Lab batch .smoke/aoh2/: 9 jobs, data written 2026-11-28 12:16 to 2026-11-28 12:19 (local time).
+# From: the 2026-11-28 session log.
+# kind, data file, when it was written (Unix s), query (the original, without default restores).
+# Recovered 2026-12-11 from the run commands in that day's Claude Code session log; the batch ran before 8fbfbfc.
+lab	.smoke/aoh2/ad_b1000_op1.json	1795897018	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1000&sweepParam=retaskDelay&sweepValues=0,2,5&set=swarmDelay:25,overrideOperator:1,overrideHold:2.5,adaptiveHold:1
+lab	.smoke/aoh2/ad_b1000_op2.json	1795897020	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1000&sweepParam=retaskDelay&sweepValues=0,2,5&set=swarmDelay:25,overrideOperator:2,overrideHold:2.5,adaptiveHold:1
+lab	.smoke/aoh2/ad_b1000_op3.json	1795897191	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1000&sweepParam=retaskDelay&sweepValues=0,2,5&set=swarmDelay:25,overrideOperator:3,overrideHold:2.5,adaptiveHold:1
+lab	.smoke/aoh2/ad_b1040_op1.json	1795897029	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1040&sweepParam=retaskDelay&sweepValues=0,2,5&set=swarmDelay:25,overrideOperator:1,overrideHold:2.5,adaptiveHold:1
+lab	.smoke/aoh2/ad_b1040_op2.json	1795897030	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1040&sweepParam=retaskDelay&sweepValues=0,2,5&set=swarmDelay:25,overrideOperator:2,overrideHold:2.5,adaptiveHold:1
+lab	.smoke/aoh2/ad_b1040_op3.json	1795897032	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1040&sweepParam=retaskDelay&sweepValues=0,2,5&set=swarmDelay:25,overrideOperator:3,overrideHold:2.5,adaptiveHold:1
+lab	.smoke/aoh2/ad_b1080_op1.json	1795897015	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1080&sweepParam=retaskDelay&sweepValues=0,2,5&set=swarmDelay:25,overrideOperator:1,overrideHold:2.5,adaptiveHold:1
+lab	.smoke/aoh2/ad_b1080_op2.json	1795897017	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1080&sweepParam=retaskDelay&sweepValues=0,2,5&set=swarmDelay:25,overrideOperator:2,overrideHold:2.5,adaptiveHold:1
+lab	.smoke/aoh2/ad_b1080_op3.json	1795897015	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1080&sweepParam=retaskDelay&sweepValues=0,2,5&set=swarmDelay:25,overrideOperator:3,overrideHold:2.5,adaptiveHold:1

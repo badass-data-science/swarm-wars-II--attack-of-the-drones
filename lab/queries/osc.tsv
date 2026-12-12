@@ -1,0 +1,49 @@
+# Swarm Lab batch .smoke/osc/: 43 jobs, data written 2026-11-28 11:24 to 2026-11-28 12:01 (local time).
+# From: .smoke/osc/run_missing.sh and the 2026-11-28 session log.
+# kind, data file, when it was written (Unix s), query (the original, without default restores).
+# Recovered 2026-12-11: b*_op*_tau* from .smoke/osc/run_missing.sh, the rest from the run commands in that day's
+# Claude Code session log; the batch ran before 69b6a92. pilot.json ran a minute before an uncommitted edit to
+# the anticipatory operator's release rule: 63 of 64 rows reproduce.
+lab	.smoke/osc/pilot.json	1795893870	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=16&sweepParam=overrideOperator&sweepValues=0,1,2,3&set=swarmDelay:25
+lab	.smoke/osc/g_op0_tau0.json	1795894451	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:0,retaskDelay:0
+lab	.smoke/osc/g_op0_tau2.json	1795894338	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:0,retaskDelay:2
+lab	.smoke/osc/g_op0_tau5.json	1795894451	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:0,retaskDelay:5
+lab	.smoke/osc/g_op1_tau0.json	1795894399	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:1,retaskDelay:0
+lab	.smoke/osc/g_op1_tau2.json	1795894470	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:1,retaskDelay:2
+lab	.smoke/osc/g_op1_tau5.json	1795894444	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:1,retaskDelay:5
+lab	.smoke/osc/g_op2_tau0.json	1795894418	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:2,retaskDelay:0
+lab	.smoke/osc/g_op2_tau2.json	1795894372	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:2,retaskDelay:2
+lab	.smoke/osc/g_op2_tau5.json	1795894444	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:2,retaskDelay:5
+lab	.smoke/osc/g_op3_tau0.json	1795894332	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:3,retaskDelay:0
+lab	.smoke/osc/g_op3_tau2.json	1795894368	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:3,retaskDelay:2
+lab	.smoke/osc/g_op3_tau5.json	1795894510	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:3,retaskDelay:5
+lab	.smoke/osc/b1040_op0_tau0.json	1795895944	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1040&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:0,retaskDelay:0
+lab	.smoke/osc/b1040_op0_tau2.json	1795895970	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1040&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:0,retaskDelay:2
+lab	.smoke/osc/b1040_op0_tau5.json	1795896058	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1040&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:0,retaskDelay:5
+lab	.smoke/osc/b1040_op1_tau0.json	1795895907	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1040&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:1,retaskDelay:0
+lab	.smoke/osc/b1040_op1_tau2.json	1795895933	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1040&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:1,retaskDelay:2
+lab	.smoke/osc/b1040_op1_tau5.json	1795896040	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1040&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:1,retaskDelay:5
+lab	.smoke/osc/b1040_op2_tau0.json	1795895907	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1040&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:2,retaskDelay:0
+lab	.smoke/osc/b1040_op2_tau2.json	1795895890	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1040&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:2,retaskDelay:2
+lab	.smoke/osc/b1040_op2_tau5.json	1795895979	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1040&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:2,retaskDelay:5
+lab	.smoke/osc/b1040_op3_tau0.json	1795895888	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1040&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:3,retaskDelay:0
+lab	.smoke/osc/b1040_op3_tau2.json	1795895948	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1040&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:3,retaskDelay:2
+lab	.smoke/osc/b1040_op3_tau5.json	1795896018	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1040&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:3,retaskDelay:5
+lab	.smoke/osc/b1080_op0_tau0.json	1795895187	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1080&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:0,retaskDelay:0
+lab	.smoke/osc/b1080_op0_tau2.json	1795895522	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1080&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:0,retaskDelay:2
+lab	.smoke/osc/b1080_op0_tau5.json	1795895650	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1080&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:0,retaskDelay:5
+lab	.smoke/osc/b1080_op1_tau0.json	1795895136	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1080&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:1,retaskDelay:0
+lab	.smoke/osc/b1080_op1_tau2.json	1795895388	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1080&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:1,retaskDelay:2
+lab	.smoke/osc/b1080_op1_tau5.json	1795895618	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1080&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:1,retaskDelay:5
+lab	.smoke/osc/b1080_op2_tau0.json	1795895114	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1080&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:2,retaskDelay:0
+lab	.smoke/osc/b1080_op2_tau2.json	1795895511	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1080&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:2,retaskDelay:2
+lab	.smoke/osc/b1080_op2_tau5.json	1795895421	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1080&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:2,retaskDelay:5
+lab	.smoke/osc/b1080_op3_tau0.json	1795895130	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1080&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:3,retaskDelay:0
+lab	.smoke/osc/b1080_op3_tau2.json	1795895397	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1080&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:3,retaskDelay:2
+lab	.smoke/osc/b1080_op3_tau5.json	1795895692	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1080&sweepParam=overrideHold&sweepValues=2.5,5,10,20,40&set=swarmDelay:25,overrideOperator:3,retaskDelay:5
+lab	.smoke/osc/lead_b1000_tau2.json	1795896080	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1000&sweepParam=retaskLead&sweepValues=115,230,345&set=swarmDelay:25,retaskDelay:2
+lab	.smoke/osc/lead_b1000_tau5.json	1795896105	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1000&sweepParam=retaskLead&sweepValues=115,230,345&set=swarmDelay:25,retaskDelay:5
+lab	.smoke/osc/lead_b1040_tau2.json	1795896099	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1040&sweepParam=retaskLead&sweepValues=115,230,345&set=swarmDelay:25,retaskDelay:2
+lab	.smoke/osc/lead_b1040_tau5.json	1795896103	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1040&sweepParam=retaskLead&sweepValues=115,230,345&set=swarmDelay:25,retaskDelay:5
+lab	.smoke/osc/lead_b1080_tau2.json	1795896071	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1080&sweepParam=retaskLead&sweepValues=115,230,345&set=swarmDelay:25,retaskDelay:2
+lab	.smoke/osc/lead_b1080_tau5.json	1795896114	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&seedBase=1080&sweepParam=retaskLead&sweepValues=115,230,345&set=swarmDelay:25,retaskDelay:5

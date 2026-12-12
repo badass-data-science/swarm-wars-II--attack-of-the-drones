@@ -75,15 +75,19 @@ a longer run (`--count 200`) checks the cases nobody picked by hand. Results car
 same simulation fingerprint (`research/version.py` computes it from the JavaScript sources and
 the Python CONFIG, whose `JSON.stringify` text matches the JavaScript's byte for byte).
 
-The findings themselves are checked by rerunning their saved browser batches in Python:
-`scripts/reproduce.py run .smoke/<dir>/queue.sh --out OUT` reruns each lab job of a batch's queue script and
+The findings themselves are checked by rerunning their saved browser batches in Python. The queries of every
+batch are in `lab/queries/` (one job file per batch; lab/queries/README.md maps each to its reports):
+`scripts/reproduce.py run lab/queries/<batch>.tsv --out OUT` reruns each lab job (a queue script works too) and
 compares its trial rows with the saved file, and `scripts/reproduce.py report .smoke/<dir> OUT "<analysis> DIR"`
 runs a report on both and diffs them. Batches written before a default changed get the settings that restore
-it (the `ERAS` table in the script; the data rows carry no simulation version, so a file's modification time
-dates it). `splitNewAxis:0` is restored after each trial's sweep value and only where the split is on, because
+it (the `ERAS` table in the script; the data rows carry no simulation version, so the job file's write time,
+or else the data file's modification time, dates it). `splitNewAxis:0` is restored after each trial's sweep value and only where the split is on, because
 its lab setter turns the threat-aware split on and a swept split key (`splitFilter`, `splitGate`) reshapes the
 split after `set=`; the script runs such jobs in-process through a `Lab` subclass. A file's time can mislead
 near a commit: batches written shortly before e77a199 already ran its new-contact default.
+When a batch does not reproduce, `scripts/bisect_lab.sh DATA QUERY` finds the first commit whose browser lab
+stops reproducing it (a default changed: add its restore to `ERAS`), and `--at COMMIT` checks the commit that
+followed the batch (if that fails too, the batch ran on code that was never committed).
 
 Everything the browser offers now has a Python counterpart, so the browser game can retire;
 the long-run aim is Python, built on the scientific stack, in place of every line of JavaScript.
@@ -298,7 +302,8 @@ scripts/lab_py.sh "<query>"   # the Swarm Lab in Python
 scripts/lab_compare.sh "<q>"  # browser lab vs Python lab on a query: output must be identical
 scripts/lab_fuzz.py --count 200   # the same on random experiment designs (seeded; --only K reruns one)
 scripts/lab_fuzz.py --targeted    # the same on fixed designs aimed at rarely reached squad branches
-scripts/reproduce.py run Q --out D  # rerun a saved browser batch (queue script Q) in Python; compare rows
+scripts/reproduce.py run lab/queries/s8.tsv --out D  # rerun a saved browser batch in Python; compare rows
+scripts/bisect_lab.sh DATA QUERY  # first commit whose browser lab no longer reproduces a saved batch file
 scripts/lab_notebook.sh       # the Swarm Lab notebook in JupyterLab
 ```
 
