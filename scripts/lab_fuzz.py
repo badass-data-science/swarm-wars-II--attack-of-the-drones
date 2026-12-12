@@ -11,7 +11,11 @@ The draws come from `random.Random(seed)`, so a run is reproducible: `--seed S -
 same N designs, and `--only K` reruns design K alone. The script fails if VALUES stops covering SWEEPABLE
 exactly (a key added to Experiment.js needs values here).
 
-Usage: scripts/lab_fuzz.py [--seed S] [--count N] [--only K] [--out DIR]
+`--targeted` runs TARGETED instead: fixed designs that reach squad branches random draws rarely hit (the
+map gate of split rules 5 and 6, the split gate's quota rebalancing, the drone-value narrow band), found by
+measuring the Python port's coverage.
+
+Usage: scripts/lab_fuzz.py [--seed S] [--count N] [--only K] [--targeted] [--out DIR]
 """
 
 from __future__ import annotations
@@ -146,12 +150,29 @@ def design(rng: random.Random) -> str:
     return "&".join(f"{k}={v}" for k, v in q.items())
 
 
+TARGETED = [
+    # map gate (splitRule 5/6): too few groups (2 axes) and too few drones (4) to split
+    "drones=4,8&orders=autoScreen&raiders=2&locusts=32&seeds=2&maxTime=60&sweepParam=splitRule&sweepValues=5,6"
+    "&set=swarmAxes:2",
+    # map gate passing, latched and not
+    "drones=8,12&orders=autoScreen&raiders=2&locusts=48&seeds=2&maxTime=60&sweepParam=splitRule&sweepValues=5,6"
+    "&set=swarmAxes:3,swarmMainShare:0.5",
+    # split gate 4 per disk with 6 and 10 drones: quotas rebalanced, or too thin to split
+    "drones=6,10&orders=autoScreen&raiders=1&locusts=36&seeds=2&maxTime=60&sweepParam=splitRule&sweepValues=2"
+    "&set=swarmAxes:3,swarmMainShare:0.6",
+    # drone-value rule with the 2 s window band: λ in each band, the narrow one included
+    "drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=2&maxTime=60&sweepParam=droneValue"
+    "&sweepValues=10,25,30,45&set=swarmAxes:3,valueBands:4",
+]
+
+
 def main() -> int:
     """Draw the designs, compare each in both labs, print one line per design; return 1 on any difference."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--seed", type=int, default=1, help="seed of the design draws (default 1)")
     ap.add_argument("--count", type=int, default=20, help="number of designs (default 20)")
     ap.add_argument("--only", type=int, default=None, help="run only design K (0-based) of the draw")
+    ap.add_argument("--targeted", action="store_true", help="run the fixed TARGETED designs instead")
     ap.add_argument("--out", default=".smoke/labfuzz", help="output directory (default .smoke/labfuzz)")
     a = ap.parse_args()
     keys = sweepable_keys()
@@ -160,13 +181,13 @@ def main() -> int:
         print(f"VALUES does not match SWEEPABLE: missing {missing}, extra {extra}")
         return 2
     rng = random.Random(a.seed)
-    queries = [design(rng) for _ in range(a.count)]
+    queries = TARGETED if a.targeted else [design(rng) for _ in range(a.count)]
     failed = []
     t0 = time.time()
     for k, q in enumerate(queries):
         if a.only is not None and k != a.only:
             continue
-        out = Path(a.out) / f"{a.seed}-{k}"
+        out = Path(a.out) / (f"targeted-{k}" if a.targeted else f"{a.seed}-{k}")
         r = subprocess.run(
             [str(ROOT / "scripts" / "lab_compare.sh"), q, str(out)], cwd=ROOT, capture_output=True, text=True
         )

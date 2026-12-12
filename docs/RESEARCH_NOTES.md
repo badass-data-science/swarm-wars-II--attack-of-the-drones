@@ -641,6 +641,28 @@ upward (the mean of n random unit vectors has length ≈ 1/√n).
   statistically, but trial-for-trial comparisons need the same browser. The Python port
   (`python/`, see python/README.md) uses correctly rounded math (MPFR) and
   LLVM's `atan2` algorithm, and reproduces Chromium 158 bit for bit.
+- **Reproduction in Python** (2026-12-11). The Python port reruns saved browser lab batches and the
+  reports built on them (`scripts/reproduce.py`). Every trial row reproduces on the fields the saved row
+  carries (later versions add fields, inside nested entries too); the reports are compared line for line.
+  Fully rerun: S10b (70 jobs; `followups_s10`), the staggered-attack diagnostic (60; `staggered_diag`), the
+  map-rule study (62; `map_rule`, `policy_switch`, `revealed_design_point` candidates, choose and replicate)
+  and S8 (60 lab jobs; `followups_s8`): every report identical. The first job of each of the other older
+  batches reproduces too (S4–S7, S9, the human-trust, Boyd-cycle, trust-pooled and trust batches, the
+  new-contact study and its diagnostic, the split, split-scaling, staggered and game-range-study batches).
+  Not rerun: seven early batches whose queries were never saved (`osc`, `aoh`, `aoh2`, `het`, `vod`,
+  `vodc`, `vodo`), and the study bundles, which the game-layer comparisons cover instead.
+  Batches written before a default changed need the settings that restore it (ce3536f: `openingHold:0,
+  openingHoldMode:0`; 3c98aa2: `splitNewAxis:0,maxAxes:3,retaskLead:0`; f4e33cc: `swarmExit:0`). The data
+  rows carry no simulation version, so a file's modification time dates it, which can mislead near a commit:
+  batches written shortly before e77a199 already ran its new-contact default. *Lesson learned:* the lab's
+  `splitNewAxis` setter turns the threat-aware split on, even at 0, and a query's `set=` applies before its
+  sweep, so a swept split key (`splitFilter`, `splitGate`) reshapes the split after it. Added to a design
+  without a split, `splitNewAxis:0` changed the experiment (the S8c batch looked as if it no longer
+  reproduced); the script therefore applies it after the sweep and only where the split is on.
+  *Lesson learned:* V8's `Math.atan2` is not correctly rounded (see Browser math); with correctly rounded
+  `atan2` one S10b trial in 5,600 diverged. *Lesson learned:* without gmpy2 the port falls back to the
+  platform's libm and drifts from the browser within seconds (a game-range batch differed in 50 of 120
+  rows); `scripts/reproduce.py` therefore refuses to run without it.
 - **Common random numbers.** Every agent and subsystem has its own keyed RNG
   stream, so a seed is a true paired replicate across conditions. *Lesson
   learned:* a single shared stream made comms conditions appear to differ

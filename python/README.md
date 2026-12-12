@@ -80,7 +80,10 @@ The findings themselves are checked by rerunning their saved browser batches in 
 compares its trial rows with the saved file, and `scripts/reproduce.py report .smoke/<dir> OUT "<analysis> DIR"`
 runs a report on both and diffs them. Batches written before a default changed get the settings that restore
 it (the `ERAS` table in the script; the data rows carry no simulation version, so a file's modification time
-dates it). Restore `splitNewAxis:0` only where a split is set: on its own it turns the threat-aware split on.
+dates it). `splitNewAxis:0` is restored after each trial's sweep value and only where the split is on, because
+its lab setter turns the threat-aware split on and a swept split key (`splitFilter`, `splitGate`) reshapes the
+split after `set=`; the script runs such jobs in-process through a `Lab` subclass. A file's time can mislead
+near a commit: batches written shortly before e77a199 already ran its new-contact default.
 
 Everything the browser offers now has a Python counterpart, so the browser game can retire;
 the long-run aim is Python, built on the scientific stack, in place of every line of JavaScript.
@@ -291,6 +294,7 @@ scripts/trace.sh              # re-record the JavaScript trace after changing a 
 scripts/lab_py.sh "<query>"   # the Swarm Lab in Python
 scripts/lab_compare.sh "<q>"  # browser lab vs Python lab on a query: output must be identical
 scripts/lab_fuzz.py --count 200   # the same on random experiment designs (seeded; --only K reruns one)
+scripts/lab_fuzz.py --targeted    # the same on fixed designs aimed at rarely reached squad branches
 scripts/reproduce.py run Q --out D  # rerun a saved browser batch (queue script Q) in Python; compare rows
 scripts/lab_notebook.sh       # the Swarm Lab notebook in JupyterLab
 ```
