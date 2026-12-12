@@ -5,6 +5,7 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 ## 2026-12-11
 
 ### Added
+- MIT license (`LICENSE`; README badge and "License" section).
 - `scripts/reproduce.py`: rerun saved browser Swarm Lab batches in the Python lab and check that their trial rows and the findings reports built on them reproduce. It reads a batch's queue script (in a scratch copy, so the queue's other commands cannot touch the saved data), adds the settings that restore defaults changed since the batch was written, compares rows on the fields the saved rows carry and diffs the reports (python/README.md).
 - Port verification: the autopilot student's Flight School run now records the lesson panel (title, instructions, progress, waypoint) every half second, and the Python port, re-flying the run from the logged input, must give the same text at the same ticks (keyboard wording; the controller wording comes from each front end's own bindings).
 - Port verification: `scripts/lab_fuzz.py --targeted` compares the browser's and Python's Swarm Lab on fixed designs that reach squad branches random designs rarely hit (the map gate of split rules 5 and 6, the split gate's quota rebalancing, the drone-value narrow band); `scripts/check.sh` runs them.
