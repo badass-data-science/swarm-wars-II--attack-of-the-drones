@@ -729,7 +729,7 @@ function goldenStudies(game) {
     st.download = () => {};
     const inputs = [], choices = [];
     for (let k = 0; k < S.trials && !st.done; k++) {
-      if (protocol.choosePolicy) {
+      if (/** @type {{choosePolicy?: boolean}} */ (protocol).choosePolicy) {
         const pick = SCREEN_POLICIES[k % SCREEN_POLICIES.length].id;
         st.choosePolicy(pick);
         choices.push(pick);
