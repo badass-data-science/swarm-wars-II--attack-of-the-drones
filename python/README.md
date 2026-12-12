@@ -83,8 +83,9 @@ runs a report on both and diffs them. Batches written before a default changed g
 it (the `ERAS` table in the script; the data rows carry no simulation version, so the job file's write time,
 or else the data file's modification time, dates it). `splitNewAxis:0` is restored after each trial's sweep value and only where the split is on, because
 its lab setter turns the threat-aware split on and a swept split key (`splitFilter`, `splitGate`) reshapes the
-split after `set=`; the script runs such jobs in-process through a `Lab` subclass. A file's time can mislead
-near a commit: batches written shortly before e77a199 already ran its new-contact default.
+split after `set=`; the script runs such jobs in-process through a `Lab` subclass. A batch's time can mislead
+near a commit: the new-contact release became the default in e77a199, but the batches of the work that led to
+it already ran it, so `splitNewContact:0` is restored only for batches written before that work began.
 When a batch does not reproduce, `scripts/bisect_lab.sh DATA QUERY` finds the first commit whose browser lab
 stops reproducing it (a default changed: add its restore to `ERAS`), and `--at COMMIT` checks the commit that
 followed the batch (if that fails too, the batch ran on code that was never committed).

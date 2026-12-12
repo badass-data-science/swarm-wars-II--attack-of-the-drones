@@ -36,11 +36,14 @@ from urllib.parse import parse_qsl
 
 REPO = Path(__file__).resolve().parent.parent
 
-# Defaults changed since the first batches: (commit time, what changed, the lab settings that restore it).
-# Not listed: e77a199 (new-contact release 4 s, 2026-11-29), because the batches written shortly before it
-# already ran the working tree that became it; restoring 0 there broke batches that reproduce without it.
-# A batch written before the time gets the settings, unless its query already sets or sweeps the key.
+# Defaults changed since the first batches: (time, what changed, the lab settings that restore it). A batch
+# written before the time gets the settings, unless its query already sets or sweeps the key. The time is the
+# commit's, except for the new-contact release: it is on by default since e77a199 (2026-11-29 02:30), but the
+# batches of the work that led to it (.smoke/nc from 00:36, .smoke/ncd) already ran it, so the restore applies
+# only to batches written before that work began, when the option did not exist (ebc9e04 added it). It acts
+# only where a group arrives late (a staggered attack): vodo/fix_B's threat-aware cell needs it.
 ERAS: list[tuple[int, str, dict[str, str]]] = [
+    (1795941385, "ebc9e04/e77a199 new-contact release, 4 s by default", {"splitNewContact": "0"}),
     (1796028745, "ce3536f opening hold 6 s, mode 1", {"openingHold": "0", "openingHoldMode": "0"}),
     (
         1796075706,

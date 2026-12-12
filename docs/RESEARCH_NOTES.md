@@ -646,7 +646,9 @@ upward (the mean of n random unit vectors has length ≈ 1/√n).
   carries (later versions add fields, inside nested entries too); the reports are compared line for line.
   Fully rerun: S10b (70 jobs; `followups_s10`), the staggered-attack diagnostic (60; `staggered_diag`), the
   map-rule study (62; `map_rule`, `policy_switch`, `revealed_design_point` candidates, choose and replicate)
-  and S8 (60 lab jobs; `followups_s8`): every report identical. The first job of each of the other older
+  S8 (60 lab jobs; `followups_s8`), value of drones (`vodo`, 7; `value_of_drones envelope`; `vodc`, 10;
+  `value_of_drones frontier`) and adaptive hold (`aoh` and `aoh2`, 19; `adaptive_hold`): every report
+  identical. The first job of each of the other older
   batches reproduces too (S4–S7, S9, the human-trust, Boyd-cycle, trust-pooled and trust batches, the
   new-contact study and its diagnostic, the split, split-scaling, staggered and game-range-study batches).
   The queries of every batch are in `lab/queries/` (2,678 jobs in 27 batches, with when each was written).
@@ -664,9 +666,12 @@ upward (the mean of n random unit vectors has length ≈ 1/√n).
   drones): the NumPy port's exactly rounded mean (`statkit.mean`) differs there from the naive sum the report
   was written with. Neither number is quoted in FINDINGS or here.
   Batches written before a default changed need the settings that restore it (ce3536f: `openingHold:0,
-  openingHoldMode:0`; 3c98aa2: `splitNewAxis:0,maxAxes:3,retaskLead:0`; f4e33cc: `swarmExit:0`). The data
-  rows carry no simulation version, so a file's modification time dates it, which can mislead near a commit:
-  batches written shortly before e77a199 already ran its new-contact default. *Lesson learned:* the lab's
+  openingHoldMode:0`; 3c98aa2: `splitNewAxis:0,maxAxes:3,retaskLead:0`; f4e33cc: `swarmExit:0`; the
+  new-contact release, `splitNewContact:0`). The data rows carry no simulation version, so the write time
+  dates a batch, which can mislead near a commit: the new-contact release became the default in e77a199
+  (2026-11-29 02:30), but the batches of the work that led to it (from 00:36) already ran it, so its restore
+  applies only to batches written before that work began, when the option did not exist. It acts only where a
+  group arrives late: the staggered scenario of `vodo` (38 of its 120 rows, all threat-aware) needs it. *Lesson learned:* the lab's
   `splitNewAxis` setter turns the threat-aware split on, even at 0, and a query's `set=` applies before its
   sweep, so a swept split key (`splitFilter`, `splitGate`) reshapes the split after it. Added to a design
   without a split, `splitNewAxis:0` changed the experiment (the S8c batch looked as if it no longer
