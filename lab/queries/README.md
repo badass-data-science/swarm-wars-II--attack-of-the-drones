@@ -28,7 +28,7 @@ The first job of every batch reproduces in the Python port, row for row on the f
 except the cases its file's notes describe (`vod/lam_*` ran on constants that were never committed; one
 `osc/pilot.json` row ran a minute before an uncommitted edit). Rerun in full, with every report identical:
 `s8`, `s10` (S10b), `diag`, `mrs`, `vodo`, `vodc`, `aoh`, `aoh2`, `het`, `osc`
-(all but `osc/pilot`), `split3` and `ooda`; `vod`'s fix and calibration jobs reproduce too. The 2026-11-28 batches also reproduce in the browser at the commit that
+(all but `osc/pilot`), `split3`, `ooda`, `s4` and `trust`; `vod`'s fix and calibration jobs reproduce too. The 2026-11-28 batches also reproduce in the browser at the commit that
 followed them. docs/RESEARCH_NOTES.md (Reproduction in Python) has the details.
 
 ## Batches and their reports

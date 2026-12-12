@@ -649,11 +649,12 @@ upward (the mean of n random unit vectors has length ≈ 1/√n).
   S8 (60 lab jobs; `followups_s8`), value of drones (`vodo`, 7; `value_of_drones envelope`; `vodc`, 10;
   `value_of_drones frontier`), adaptive hold (`aoh` and `aoh2`, 19; `adaptive_hold`), seed heterogeneity
   (`het`, 34; `seed_heterogeneity`), order switching (`osc`, 43; `order_switching`), the split-timing batch
-  (`split3`, 28; `split_timing breaks`) and the Boyd-cycle study (`ooda`, 25; `ooda all`): every report
-  identical. All 43 `osc` jobs but `osc/pilot` (the uncommitted edit below) reproduce, and so do the 11
+  (`split3`, 28; `split_timing breaks`), the Boyd-cycle study (`ooda`, 25; `ooda all`), S4 (44;
+  `followups_s4`, `revealed_design_point` candidates) and the trust batch (`trust`, 48; `trust_calibration`):
+  every report identical. All 43 `osc` jobs but `osc/pilot` (the uncommitted edit below) reproduce, and so do the 11
   `vod` fix and calibration jobs. The restore of the new-contact release's absence was checked on all 32
   staggered-attack designs written before it existed (`split`, `split3`, `stag`): each reproduces in full.
-  The first job of each of the other older batches reproduces too (S4–S7, S9, the human-trust, trust-pooled and trust batches, the
+  The first job of each of the other older batches reproduces too (S5–S7, S9, the human-trust and trust-pooled batches, the
   new-contact study and its diagnostic, the split, split-scaling, staggered and game-range-study batches).
   The queries of every batch are in `lab/queries/` (2,678 jobs in 27 batches, with when each was written).
   The six 2026-11-28 batches run without a queue script (order switching `osc`, adaptive hold `aoh` and
