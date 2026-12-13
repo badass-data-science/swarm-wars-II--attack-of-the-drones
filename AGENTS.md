@@ -18,8 +18,8 @@ kept in the JavaScript's order; keep both, they explain why the code looks as it
   the front end's controls), the command-line tools and, with a display, an offscreen render. Gate commits on its
   exit code, as in `if scripts/check.sh > .smoke/check.log 2>&1; then git commit …; fi`. Never pipe it through
   `tail` (that masks failures).
-- `scripts/test_py.sh [-k NAME]`: the Python tests alone (`python/tests`). Needs `python/requirements.txt` and
-  `python/requirements-frontend.txt`; without them in `python3`, runs through uv.
+- `scripts/test_py.sh [-k NAME]`: the Python tests alone (`tests/`). Needs the package's `analysis` and
+  `frontend` extras (`pip install -e ".[all]"`); without them in `python3`, runs through uv.
 - **CI** (`.github/workflows/ci.yml`) runs the Python tests, then `scripts/check.sh`, on every push to `main` and
   every pull request. Keep it green.
 - **Lint** (`.github/workflows/lint.yml`): `uvx ruff@0.8.4 format --check .`, `uvx ruff@0.8.4 check .` and
@@ -32,13 +32,13 @@ kept in the JavaScript's order; keep both, they explain why the code looks as it
 - `scripts/lab_py.sh "<query>"`: headless Swarm Lab experiment with paired statistics. `sweepParam` /
   `sweepValues` sweep any `SWEEPABLE` key, and `set=key:value,…` holds others fixed in every cell. `--out DIR`
   writes labresult, labpaired and labtrials JSON; `--watch` prints a command per condition that spectates its
-  first seed in 3D. The page is the notebook `python/notebooks/swarm_lab.ipynb` (`scripts/lab_notebook.sh`;
+  first seed in 3D. The page is the notebook `notebooks/swarm_lab.ipynb` (`scripts/lab_notebook.sh`;
   commit it without outputs).
 - `scripts/analyze.sh NAME …`: an analysis script under `analysis/` with the scientific stack.
 - `scripts/counterfactuals.py bundle.json …`: open-loop re-simulations of study trials (`analysis/human_trust.py`).
 - Headless outputs go in `.smoke/` (git-ignored).
 
-## Golden outputs (python/tests/golden/)
+## Golden outputs (tests/golden/)
 The browser recorded what its simulation produced, and the Python port must reproduce it exactly:
 `trace.json.gz` (every simulation module on recorded inputs; `tests/test_equivalence.py`), `runs.json.gz`
 (game runs, study sessions, fly-again and a branch, with the pilot's input per tick; `tests/test_game.py`) and
@@ -52,7 +52,17 @@ came from (`JS_FINAL` in `research/version.py`), so a change that alters any res
   change has been validated statistically with the lab (see "Validating behaviour changes"). Say so in the
   commit, the CHANGELOG and docs/RESEARCH_NOTES.md, and expect results from before to need the old commit.
 
-## Architecture (python/swarmwars/)
+## Packaging
+The repository is the `swarmwars` distribution (pip and PyPI): `pyproject.toml` at the root (version from
+`swarmwars.__version__`, extras `analysis`, `frontend`, `notebook`, `all`; console scripts `swarmwars-play` and
+`swarmwars-lab`), the package in `src/swarmwars/`, tests in `tests/`. Scripts in `scripts/` run the checkout's
+`src/` (through uv when `python3` lacks the dependencies). A new runtime dependency goes in `pyproject.toml`, in
+the extra that needs it; keep the core (`dependencies`) to what the simulation and lab need. Code that writes
+files takes its directory from `swarmwars/paths.py` (a checkout's `.smoke/`, otherwise the XDG directories),
+never from `__file__`, since an installed package sits in site-packages. Bump `__version__` for a release;
+CI's package job builds the sdist and wheel and runs `swarmwars-lab` from the wheel in a clean environment.
+
+## Architecture (src/swarmwars/)
 ```
 config.py            all tunables (SI). make_flight_params() turns intuitive specs into forces/torques
 core/                vec (Three.js vector/quaternion formulas), jsmath (V8's math), jsnum, seeded Rng, Events,
@@ -80,6 +90,7 @@ research/study       human-subjects protocols (2x2 autonomy×comms, 4-level LOA,
 research/experiment  headless trials + SimOperator (consent/veto) + SWEEPABLE params + stats (Wilson CI)
 research/version     simulation version fingerprint
 lab.py, lab_ui.py    the Swarm Lab (command line and notebook)
+paths.py             where files are written: a checkout's .smoke/, or the XDG directories when installed
 analysis.py, plots.py results as pandas DataFrames with SciPy statistics; journal figures (matplotlib)
 frontend/            the Panda3D window: app (scene, cockpit, HUD), controls (devices, bindings), labels,
                      menus, debrief, systems (map and scopes), sounds, audio, voice, cues, story, coords
@@ -118,8 +129,8 @@ frontend/            the Panda3D window: app (scene, cockpit, HUD), controls (de
 - **Control conventions** follow flight-sim and console fighter norms. See the README table. Do not invert
   defaults.
 - **Physics.** Keep it linear where possible. Document any new nonlinear term and make it optional.
-- Python names are snake_case; CONFIG keys stay camelCase. Type-hinted. Dependencies: `python/requirements.txt`
-  (simulation, lab, analysis) and `python/requirements-frontend.txt` (Panda3D).
+- Python names are snake_case; CONFIG keys stay camelCase. Type-hinted. Dependencies: `pyproject.toml`
+  (core: gmpy2, NumPy; extras: `analysis`, `frontend`, `notebook`).
 
 ## Readability conventions
 - **Python** (everywhere): a PEP 257 docstring on every module, class and function: a one-line summary in
@@ -132,7 +143,7 @@ frontend/            the Panda3D window: app (scene, cockpit, HUD), controls (de
   (`read_json`, `load_by_sweep`, `J`, `fmt_ci`, `compare`, …); use them rather than local copies.
   Long reports are split into one function per section.
 - **Analysis numerics** use the scientific stack (NumPy, SciPy, pandas; run with `scripts/analyze.sh NAME …`
-  or a `python3` that has `python/requirements.txt`). Means, SDs, intervals, sign tests and fits come from
+  or a `python3` that has the `analysis` extra). Means, SDs, intervals, sign tests and fits come from
   `analysis/statkit.py`, not the `statistics` module or hand-written sums; vectorize grids, permutations and
   bootstraps with arrays. Keep each script's published method (its critical values, its seeded
   `random.Random` draws, in the same order): the reports in docs/FINDINGS.md and docs/RESEARCH_NOTES.md must

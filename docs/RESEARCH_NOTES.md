@@ -639,7 +639,7 @@ upward (the mean of n random unit vectors has length ≈ 1/√n).
   seconds. The same seed and fingerprint can therefore give a different
   trial in another browser. Results over many seeds should agree
   statistically, but trial-for-trial comparisons need the same browser. The Python port
-  (`python/`, see python/README.md) uses correctly rounded math (MPFR) and
+  (the `swarmwars` package in `src/`, see docs/PYTHON.md) uses correctly rounded math (MPFR) and
   LLVM's `atan2` algorithm, and reproduces Chromium 158 bit for bit.
 - **Reproduction in Python** (2026-12-11). The Python port reruns saved browser lab batches and the
   reports built on them (`scripts/reproduce.py`). Every trial row reproduces on the fields the saved row

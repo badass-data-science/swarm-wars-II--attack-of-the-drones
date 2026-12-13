@@ -2,6 +2,28 @@
 
 All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfighter"), the cockpit combat game and human–swarm research testbed. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project has no numbered releases yet, so entries are grouped by date, newest first. Research results behind each change are in [docs/FINDINGS.md](docs/FINDINGS.md) and [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md).
 
+## 2026-12-13
+
+### Added
+- **pip / PyPI packaging.** The repository is now the `swarmwars` distribution, version 0.0.1:
+  `pip install swarmwars` (simulation and Swarm Lab), `pip install "swarmwars[frontend]"` (the game),
+  `[analysis]`, `[notebook]` or `[all]`. Console scripts `swarmwars-play` (the game) and `swarmwars-lab` (the
+  Swarm Lab); the package ships `py.typed`. CI builds the sdist and wheel, checks them with twine and runs
+  `swarmwars-lab` from the wheel in a clean environment.
+
+### Changed
+- Repository layout: `python/swarmwars/` → `src/swarmwars/`, `python/tests/` → `tests/`, `python/notebooks/` →
+  `notebooks/`, `python/README.md` → `docs/PYTHON.md`, `python/pyproject.toml` → `pyproject.toml`. The scripts
+  in `scripts/` work as before (they run the checkout's `src/`, through uv if needed).
+- An installed copy writes recordings to `~/.local/share/swarm-wars-ii/replays/` and its sound cache to
+  `~/.cache/swarm-wars-ii/` (`$XDG_DATA_HOME`, `$XDG_CACHE_HOME`); run from a clone, they stay in `.smoke/`.
+- README, docs/PYTHON.md and AGENTS.md describe installing with pip; the README's links are absolute so they
+  also work on PyPI's project page.
+
+### Removed
+- `python/requirements.txt`, `requirements-frontend.txt` and `requirements-notebook.txt`: the dependencies are in
+  `pyproject.toml` (`pip install -e ".[all]"` from a clone).
+
 ## 2026-12-12
 
 ### Added
