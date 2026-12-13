@@ -1,5 +1,5 @@
 # Ruff (https://docs.astral.sh/ruff/): formatter and linter for all Python in the repository (the analysis
-# scripts, the Python port in python/, scripts/*.py). CI runs `ruff format --check` and `ruff check` with the
+# scripts, the package in src/, its tests in tests/, scripts/*.py). CI runs `ruff format --check` and `ruff check` with the
 # version pinned in .github/workflows/lint.yml.
 #
 # Layout is the Ruff (Black-compatible) standard, at 110 columns: the scientific code carries long equations

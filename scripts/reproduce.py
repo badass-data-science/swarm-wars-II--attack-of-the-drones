@@ -134,14 +134,16 @@ def run_lab(query: str, dest: Path) -> None:
 
     eraAfter=key:value,… in the query is applied after each trial's sweep value, where the split is on.
     """
-    sys.path.insert(0, str(REPO / "python"))
+    sys.path.insert(0, str(REPO / "src"))
     from swarmwars.core import jsmath
     from swarmwars.core.jsnum import js_json
     from swarmwars.lab import Lab
     from swarmwars.research.experiment import SWEEPABLE
 
     if not jsmath.EXACT:  # without gmpy2 jsmath falls back to libm, which does not match V8
-        raise RuntimeError("gmpy2 is missing: run under python/requirements.txt (main re-runs under uv)")
+        raise RuntimeError(
+            "gmpy2 is missing: install the package (pip install -e '.[analysis]'; main re-runs under uv)"
+        )
     params = parse_qsl(query, keep_blank_values=True)
     after = [kv.split(":") for k, v in params if k == "eraAfter" for kv in v.split(",") if kv]
     lab_query = "&".join(f"{k}={v}" for k, v in params if k != "eraAfter")
@@ -359,8 +361,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("cmds", nargs="+", help='analysis commands, e.g. "followups_s8 all DIR"')
     args = ap.parse_args(argv)
     if args.cmd == "run" and _needs_env() and shutil.which("uv") and not os.environ.get("REPRODUCE_UV"):
-        req = str(REPO / "python/requirements.txt")
-        cmd = ["uv", "run", "--quiet", "--no-project", "--with-requirements", req, "python", *sys.argv]
+        pkg = f"{REPO}[analysis]"
+        cmd = ["uv", "run", "--quiet", "--no-project", "--with-editable", pkg, "python", *sys.argv]
         return subprocess.run(cmd, env={**os.environ, "REPRODUCE_UV": "1"}).returncode
     return {"jobs": cmd_jobs, "run": cmd_run, "report": cmd_report}[args.cmd](args)
 

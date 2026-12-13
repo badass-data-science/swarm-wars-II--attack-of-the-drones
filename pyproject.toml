@@ -1,0 +1,61 @@
+# The swarmwars distribution: the Swarm Wars II simulation, Swarm Lab, analysis layer and Panda3D front end.
+#   pip install swarmwars                 the simulation and the Swarm Lab (swarmwars-lab)
+#   pip install "swarmwars[frontend]"     plus the game in a window (swarmwars-play)
+#   pip install "swarmwars[all]"          everything, including the notebook
+#   pip install -e ".[all]"               from a clone, for development (scripts/ and tests/ use the checkout)
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "swarmwars"
+dynamic = ["version"]
+description = "Swarm Wars II: Attack of the Drones, a cockpit starfighter game and human-swarm interaction research testbed"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Badass Data Science" }]
+keywords = ["human-swarm interaction", "drone swarm", "simulation", "flight simulator", "research testbed"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Games/Entertainment :: Simulation",
+    "Topic :: Scientific/Engineering",
+    "Typing :: Typed",
+]
+# gmpy2 (MPFR) gives correctly rounded sin, cos, exp, ... so results match the browser version bit for bit
+# (swarmwars/core/jsmath.py); NumPy does the asteroid tests as exact elementwise arithmetic.
+dependencies = ["gmpy2>=2.1", "numpy>=1.26"]
+
+[project.optional-dependencies]
+# Swarm Lab results as data frames with statistics (swarmwars.analysis) and journal figures (swarmwars.plots).
+analysis = ["pandas>=2.1", "scipy>=1.11", "matplotlib>=3.8"]
+# The game in a Panda3D window (swarmwars.frontend): sounds are rendered with SciPy, the debrief uses pandas.
+frontend = ["panda3d>=1.10.14", "pandas>=2.1", "scipy>=1.11"]
+# The Swarm Lab notebook (notebooks/swarm_lab.ipynb, swarmwars.lab_ui).
+notebook = ["swarmwars[analysis]", "jupyterlab>=4", "ipywidgets>=8"]
+all = ["swarmwars[analysis,frontend,notebook]"]
+
+[project.scripts]
+swarmwars-play = "swarmwars.frontend.app:main"
+swarmwars-lab = "swarmwars.lab:main"
+
+[project.urls]
+Homepage = "https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones"
+Source = "https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones"
+Changelog = "https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/blob/main/CHANGELOG.md"
+Issues = "https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/issues"
+
+[tool.setuptools.dynamic]
+version = { attr = "swarmwars.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["swarmwars*"]
+
+[tool.setuptools.package-data]
+swarmwars = ["py.typed"]

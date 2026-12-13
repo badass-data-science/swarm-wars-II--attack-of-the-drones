@@ -1,7 +1,7 @@
 """Name controls the way they are printed on the connected controller (port of src/input/labels.js).
 
 The functions take the browser's model of a controller and a binding, so their output can be compared with
-the JavaScript's (tests/trace/trace.js ``labels``, python/tests/test_equivalence.py):
+the JavaScript's (tests/trace/trace.js ``labels``, tests/test_equivalence.py):
 
 - a gamepad is ``{"id": str, "mapping": "standard" | ""}`` (the Gamepad API's id and mapping), or None
   for the keyboard;

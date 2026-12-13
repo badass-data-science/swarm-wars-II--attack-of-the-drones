@@ -38,7 +38,7 @@ from swarmwars.game.game import Game
 from swarmwars.research.replay import Recording, state_hash
 from swarmwars.research.study import PROTOCOLS
 
-REPO = Path(__file__).resolve().parents[2]
+REPO = Path(__file__).resolve().parents[1]
 TLX: dict[str, float] = {
     "mental": 60,
     "physical": 20,

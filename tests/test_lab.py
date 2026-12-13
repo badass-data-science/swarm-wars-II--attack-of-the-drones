@@ -144,7 +144,7 @@ class TestSpectateEquivalence(unittest.TestCase):
         import importlib.util
 
         if not importlib.util.find_spec("panda3d"):
-            self.skipTest("Panda3D not installed (python/requirements-frontend.txt)")
+            self.skipTest("Panda3D not installed (pip install -e '.[frontend]')")
         from swarmwars.frontend.app import spectate_options
         from swarmwars.research.experiment import Trial
 

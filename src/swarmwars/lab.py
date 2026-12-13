@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl
 
+from . import paths
 from .core.jsnum import js_json, js_str, to_fixed, u32
 from .research.experiment import DEFAULTS, SWEEPABLE, paired_compare, run_trial, summarize
 
@@ -157,7 +158,7 @@ class Lab:
     def watch_query(self, c: dict[str, Any]) -> str:
         """Return the spectate query for a cell's first seed.
 
-        As lab.js watchURL; open it with scripts/play_py.sh --spectate.
+        As lab.js watchURL; open it with scripts/play_py.sh --spectate (installed: swarmwars-play --spectate).
         """
         from urllib.parse import urlencode
 
@@ -551,7 +552,7 @@ def _nan(d: dict[str, Any]) -> dict[str, float]:
 
 def main(argv: list[str] | None = None) -> int:
     """Command-line entry point."""
-    ap = argparse.ArgumentParser(prog="python -m swarmwars.lab", description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(prog="swarmwars-lab", description=__doc__.split("\n\n")[0])
     ap.add_argument(
         "query", nargs="?", default="", help='Swarm Lab query, e.g. "drones=0,4&orders=defend&seeds=4"'
     )
@@ -587,8 +588,9 @@ def main(argv: list[str] | None = None) -> int:
         print(line)
     if a.watch:
         print("-- watch in 3D (first seed of each condition)")
+        play = paths.play_command()
         for c in lab.cells():
-            print(f"  scripts/play_py.sh --spectate '{lab.watch_query(c)}'")
+            print(f"  {' '.join(play)} --spectate '{lab.watch_query(c)}'")
     return 0
 
 

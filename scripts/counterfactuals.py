@@ -82,12 +82,12 @@ def main(argv: list[str]) -> int:
             "run",
             "--quiet",
             "--no-project",
-            "--with-requirements",
-            str(ROOT / "python" / "requirements.txt"),
+            "--with-editable",
+            f"{ROOT}[analysis]",
         ]
         env = {**os.environ, "COUNTERFACTUALS_UV": "1"}
         return subprocess.call([*cmd, "python", __file__, *argv], env=env)
-    sys.path.insert(0, str(ROOT / "python"))
+    sys.path.insert(0, str(ROOT / "src"))
     from swarmwars.core.jsnum import js_json
 
     out = [bundle_rows(json.loads(Path(p).read_text(encoding="utf-8"))) for p in argv]
