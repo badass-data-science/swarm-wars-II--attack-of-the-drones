@@ -1,11 +1,15 @@
-"""Simulation version fingerprint (port of src/research/version.js).
+"""Simulation version fingerprint, stamped into replays, telemetry, study bundles and Swarm Lab results.
 
-The JavaScript stamps every replay, study bundle and Swarm Lab result with ``sim-<code hash>-cfg-<config
-hash>``: FNV-1a (32-bit, over UTF-16 code units) of each file in SIM_FILES (path, then source text) and of
-``JSON.stringify(CONFIG)``. While the JavaScript is the reference, the Python port is held bit-identical to
-it, so Python results carry the same fingerprint, computed here from the same JavaScript sources: a Python
-result and a JavaScript result with equal fingerprints come from the same simulation. The config hash is
-computed from the Python CONFIG, so a port whose CONFIG drifted shows a different fingerprint.
+A seed reproduces a fight only with the same simulation code and settings, so results carry
+``py-<code hash>-cfg-<config hash>``: FNV-1a (32-bit, over UTF-16 code units, as the browser's version.js
+computed it) of each file in SIM_FILES (path, then source text) and of the JSON of CONFIG. UI, HUD, audio,
+menus and input code are left out, so cosmetic changes do not change it; tests/test_version.py fails if a
+module of a simulation package is missing from SIM_FILES. Module docstrings and comments are hashed too, so a
+comment-only edit changes the fingerprint.
+
+Until 2026-12-12 the JavaScript was the reference and results carried the browser's ``sim-…`` fingerprint of
+the JavaScript sources. The last one, JS_FINAL, is the simulation the Python port was verified bit-identical
+to (the golden outputs in python/tests/golden/ carry it); the Python port took over from it unchanged.
 """
 
 from __future__ import annotations
@@ -17,38 +21,46 @@ from typing import Any
 from ..config import CONFIG
 from ..core.jsnum import imul, js_json
 
-ROOT = Path(__file__).resolve().parents[3]  # repository root (python/swarmwars/research → ../../..)
+PKG = Path(__file__).resolve().parents[1]  # python/swarmwars
 
+# The browser's last fingerprint (commit 3dd4889): the simulation the golden outputs were recorded with.
+JS_FINAL = "sim-49488c51-cfg-0d38f2c8"
+
+# Modules that affect a simulation's outcome (paths relative to python/swarmwars).
+SIM_PACKAGES = ("ai", "combat", "core", "entities", "flight", "swarm")
 SIM_FILES = [
-    "src/ai/FighterAI.js",
-    "src/ai/steering.js",
-    "src/combat/Projectiles.js",
-    "src/combat/Weapons.js",
-    "src/combat/ballistics.js",
-    "src/combat/guidance.js",
-    "src/core/Events.js",
-    "src/core/World.js",
-    "src/core/math.js",
-    "src/core/rng.js",
-    "src/core/units.js",
-    "src/entities/PlayerController.js",
-    "src/entities/Ship.js",
-    "src/entities/Targeting.js",
-    "src/flight/FlightModel.js",
-    "src/flight/Pilot.js",
-    "src/swarm/Comms.js",
-    "src/swarm/DroneController.js",
-    "src/swarm/Flock.js",
-    "src/swarm/Squad.js",
-    "src/swarm/metrics.js",
-    "src/config.js",
-    "src/game/Game.js",
-    "src/game/Waves.js",
-    "src/game/factory.js",
-    "src/game/FlightSchool.js",
-    "src/research/Experiment.js",
-    "src/research/Replay.js",
-    "vendor/three.module.min.js",
+    "ai/fighter_ai.py",
+    "ai/steering.py",
+    "combat/ballistics.py",
+    "combat/guidance.py",
+    "combat/projectiles.py",
+    "combat/weapons.py",
+    "core/events.py",
+    "core/jsmath.py",
+    "core/jsnum.py",
+    "core/mathutil.py",
+    "core/obstacles.py",
+    "core/rng.py",
+    "core/units.py",
+    "core/vec.py",
+    "core/world.py",
+    "entities/player_controller.py",
+    "entities/ship.py",
+    "entities/targeting.py",
+    "flight/flight_model.py",
+    "flight/pilot.py",
+    "swarm/comms.py",
+    "swarm/drone_controller.py",
+    "swarm/flock.py",
+    "swarm/metrics.py",
+    "swarm/squad.py",
+    "config.py",
+    "game/game.py",
+    "game/waves.py",
+    "game/factory.py",
+    "game/flight_school.py",
+    "research/experiment.py",
+    "research/replay.py",
 ]
 
 
@@ -69,14 +81,23 @@ def _hex(h: int) -> str:
 def sim_version() -> dict[str, Any]:
     """Return {id, files, configHash}.
 
-    id is "sim-<code hash>-cfg-<config hash>" ("sim-unknown-…" without sources).
+    id is "py-<code hash>-cfg-<config hash>" ("py-unknown-…" without sources).
     """
     config_hash = _hex(fnv1a(js_json(CONFIG)))
     try:
         h = 0x811C9DC5
         for f in SIM_FILES:
             h = fnv1a(f, h)
-            h = fnv1a((ROOT / f).read_text(encoding="utf-8"), h)
-        return {"id": f"sim-{_hex(h)}-cfg-{config_hash}", "files": len(SIM_FILES), "configHash": config_hash}
+            h = fnv1a((PKG / f).read_text(encoding="utf-8"), h)
+        return {"id": f"py-{_hex(h)}-cfg-{config_hash}", "files": len(SIM_FILES), "configHash": config_hash}
     except OSError:
-        return {"id": f"sim-unknown-cfg-{config_hash}", "files": 0, "configHash": config_hash}
+        return {"id": f"py-unknown-cfg-{config_hash}", "files": 0, "configHash": config_hash}
+
+
+def from_golden(text: str) -> str:
+    """Return golden output text with the browser's fingerprint (JS_FINAL) replaced by the current one.
+
+    The golden outputs were recorded by the JavaScript; the Python port reproduces them with its own
+    fingerprint in place of the browser's. Any change to the simulation's results still shows as a difference.
+    """
+    return text.replace(JS_FINAL, sim_version()["id"])

@@ -18,6 +18,26 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 ### Changed
 - `scripts/test_py.sh` and CI install the front end's requirements (Panda3D), so the front-end control tests
   run instead of being skipped.
+- **The game is now Python only.** `scripts/play_py.sh` (Panda3D) is the game, `scripts/lab_py.sh` and the
+  notebook are the Swarm Lab, and `scripts/check.sh` runs the Python tests, the command-line tools and an
+  offscreen render instead of headless Chromium. CI no longer installs Chromium; the Lint workflow keeps Ruff and
+  mypy; CodeQL scans Python and the workflows. README, AGENTS.md and python/README.md describe the Python game.
+- The simulation version fingerprint is now `py-<hash of the Python simulation sources>-cfg-<hash of CONFIG>`.
+  Files from the browser carry `sim-…-cfg-…`; its last fingerprint, `sim-49488c51-cfg-0d38f2c8`, is the one
+  the golden outputs were recorded with, and the golden tests map it to the current one.
+- `scripts/counterfactuals.py` replaces `scripts/counterfactuals.sh`: the same open-loop re-simulations of
+  study bundles, the same JSON (checked identical on a revealed-drone-value and a 2×2 bundle), without a
+  browser.
+- `analysis/em_diagram.py` reads the flight parameters from `python/swarmwars/config.py` (same output).
+
+### Removed
+- The JavaScript browser game and its tooling: `src/`, `tests/` (unit tests, devtests, trace), `vendor/`
+  (Three.js), `index.html`, `styles.css`, `lab/index.html`, `lab/lab.js`, Biome and TypeScript configuration,
+  and the scripts that drove the browser (`serve.sh`, `serve.py`, `smoke.sh`, `test.sh`, `devtest.sh`,
+  `trace.sh`, `golden_runs.sh`, `lab.sh`, `lab_compare.sh`, `lab_fuzz.py`, `typecheck.sh`,
+  `counterfactuals.sh`, `golden_lab.py`). Every check they ran has a Python counterpart, and what they recorded
+  is frozen in `python/tests/golden/`. The last commit with the JavaScript is 3dd4889;
+  `scripts/bisect_lab.sh` still checks out older commits to run their browser lab.
 
 ### Fixed
 - `scripts/reproduce.py`: the new-contact restore (`splitNewContact:0`) now covers batches written before

@@ -1,9 +1,10 @@
-"""The Python Swarm Lab against the browser lab's recorded output (golden/lab.json.gz, scripts/golden_lab.py).
+"""The Python Swarm Lab against the browser lab's recorded output (golden/lab.json.gz).
 
-The browser lab was the reference; scripts/golden_lab.py recorded what it printed and wrote on fixed designs
-(the former check.sh query, the four targeted designs of scripts/lab_fuzz.py and the first 60 random designs
-of seed 1). The Python lab must reproduce each design's labresult, labpaired and labtrials JSON and its
-printed summary byte for byte, as scripts/lab_compare.sh required while both labs existed.
+The browser lab was the reference; scripts/golden_lab.py (removed with the JavaScript) recorded what it
+printed and wrote on fixed designs (the former check.sh query, the four targeted designs of
+scripts/lab_fuzz.py and the first 60 random designs of seed 1). The Python lab must reproduce each design's
+labresult, labpaired and labtrials JSON and its printed summary byte for byte, as scripts/lab_compare.sh
+required while both labs existed.
 """
 
 from __future__ import annotations

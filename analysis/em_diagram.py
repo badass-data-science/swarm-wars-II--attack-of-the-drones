@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Energy-maneuverability (EM) envelopes of the four ship classes, from src/config.js (stdlib only).
+"""Energy-maneuverability (EM) envelopes of the four ship classes, from the simulation config (stdlib only).
 
 Usage: python3 analysis/em_diagram.py
 
@@ -26,7 +26,7 @@ G = 9.81
 """Standard gravity (m/s²), the unit of the G limit and the pilot's tolerance."""
 HERE = os.path.dirname(os.path.abspath(__file__))
 CLASSES = ("player", "enemy", "drone", "locust")
-"""The ship classes in the order of their makeFlightParams blocks in src/config.js."""
+"""The ship classes in the order of their make_flight_params calls in python/swarmwars/config.py."""
 NAMES = {"player": "crewed fighter", "enemy": "raider", "drone": "wing drone", "locust": "locust"}
 
 
@@ -36,20 +36,26 @@ def read_text(path: str) -> str:
         return fh.read()
 
 
-def flight_params() -> dict[str, dict[str, float]]:
-    """Return {class: {spec: number}} parsed from the makeFlightParams({...}) blocks of src/config.js.
+def _camel(name: str) -> str:
+    """Return a snake_case keyword as the camelCase spec name (max_speed → maxSpeed)."""
+    head, *rest = name.split("_")
+    return head + "".join(w.title() for w in rest)
 
-    The blocks are matched to CLASSES in file order. The vector specs inertia and angAccel are dropped (only
-    scalar specs are kept). The crewed fighter also gets pilotTolerance (g), from CONFIG.pilot.tolerance,
-    if config.js has it.
+
+def flight_params() -> dict[str, dict[str, float]]:
+    """Return {class: {spec: number}} parsed from the make_flight_params(...) calls of the config.
+
+    The calls in python/swarmwars/config.py are matched to CLASSES in file order; keywords are named as the
+    specs (maxSpeed, gLimit, …). The vector specs inertia and ang_accel are dropped (only scalar specs are
+    kept). The crewed fighter also gets pilotTolerance (g), from CONFIG["pilot"]["tolerance"], if present.
     """
-    src = read_text(os.path.join(HERE, "..", "src", "config.js"))
-    blocks = re.findall(r"makeFlightParams\(\{(.*?)\}\)", src, re.S)
+    src = read_text(os.path.join(HERE, "..", "python", "swarmwars", "config.py"))
+    blocks = re.findall(r"make_flight_params\((.*?)\)", src, re.S)
     out: dict[str, dict[str, float]] = {}
     for name, body in zip(CLASSES, blocks):
-        body = re.sub(r"inertia: \[[^\]]*\]|angAccel: \[[^\]]*\]", "", body)
-        out[name] = {k: float(v) for k, v in re.findall(r"(\w+):\s*([\d.]+)", body)}
-    tol = re.search(r"pilot: \{ tolerance: ([\d.]+)", src)
+        body = re.sub(r"inertia=\[[^\]]*\]|ang_accel=\[[^\]]*\]", "", body)
+        out[name] = {_camel(k): float(v) for k, v in re.findall(r"(\w+)=\s*([\d.]+)", body)}
+    tol = re.search(r'"pilot": \{"tolerance": ([\d.]+)', src)
     if tol:
         out["player"]["pilotTolerance"] = float(tol.group(1))
     return out

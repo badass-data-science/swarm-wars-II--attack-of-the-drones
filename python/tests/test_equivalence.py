@@ -1,8 +1,9 @@
 """Equivalence of the Python port with the JavaScript simulation.
 
 Replays the inputs of tests/trace/trace.js and compares with the JavaScript results recorded in
-golden/trace.json.gz (scripts/trace.sh). Numbers must be identical doubles, not merely close:
-a port that matches bit for bit inherits every JavaScript finding until the models change.
+golden/trace.json.gz (recorded by scripts/trace.sh, removed with the JavaScript). Numbers must be identical
+doubles, not merely close: a port that matches bit for bit inherits every JavaScript finding until the models
+change.
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ from swarmwars.flight.pilot import Pilot
 from swarmwars.frontend.labels import binding_label, pad_style
 from swarmwars.game.factory import create_drone, create_locust, create_raider
 from swarmwars.research.experiment import SWEEPABLE, create_trial
+from swarmwars.research.version import from_golden
 from swarmwars.swarm.flock import Flock
 from swarmwars.swarm.metrics import order_parameters
 from swarmwars.swarm.squad import Squad
@@ -72,7 +74,7 @@ def trace() -> dict[str, Any]:
         # JSON.stringify writes integral doubles without a decimal point (4.297e16 → "42970892671257130");
         # as a Python int that is not the double's exact value, so long integers are read as floats.
         _trace = json.loads(
-            gzip.decompress(GOLDEN.read_bytes()).decode(),
+            from_golden(gzip.decompress(GOLDEN.read_bytes()).decode()),
             parse_int=lambda s: int(s) if len(s.lstrip("-")) < 16 else float(s),
         )
     return _trace

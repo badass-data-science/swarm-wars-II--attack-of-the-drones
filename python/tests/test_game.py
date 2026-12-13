@@ -1,12 +1,13 @@
 """The game layer (game/game.py, game/waves.py, research/telemetry.py, research/study.py) against the browser.
 
-golden/runs.json.gz (scripts/golden_runs.sh) holds combat runs flown in the real game: their recordings, the
-results of re-simulating them (unchanged, without wing orders, with every order held 5 s) and the telemetry of
-the unchanged replay, and the pilot's raw input on every tick. Python replays each recording and must
-reproduce the end-state hash, every result field and every telemetry number; it also flies each run again live
-from the logged input (stick, throttle lever and rate, held buttons) and must record the browser's recording.
-Ship ids are compared relative to the player's (the browser page made other ships before these runs). The file
-also holds study sessions with their pilot input; Python runs them live and must produce the same bundles.
+golden/runs.json.gz (recorded by scripts/golden_runs.sh, removed with the JavaScript) holds combat runs flown
+in the real game: their recordings, the results of re-simulating them (unchanged, without wing orders, with
+every order held 5 s) and the telemetry of the unchanged replay, and the pilot's raw input on every tick.
+Python replays each recording and must reproduce the end-state hash, every result field and every telemetry
+number; it also flies each run again live from the logged input (stick, throttle lever and rate, held buttons)
+and must record the browser's recording. Ship ids are compared relative to the player's (the browser page made
+other ships before these runs). The file also holds study sessions with their pilot input; Python runs them
+live and must produce the same bundles.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from swarmwars.entities.player_controller import ScriptedInput
 from swarmwars.game.game import Game
 from swarmwars.research.replay import Recording, control_activity, state_hash
 from swarmwars.research.study import LOA_PROTOCOL, REVEALED_SWITCH_PROTOCOL, Study, williams_row
-from swarmwars.research.version import sim_version
+from swarmwars.research.version import from_golden, sim_version
 
 from .test_equivalence import first_json_difference
 
@@ -34,7 +35,7 @@ _ID_KEYS = ("id", "ship", "source", "target", "a", "b")
 
 def load_runs() -> dict[str, Any]:
     """Return the browser's reference runs."""
-    return json.loads(gzip.decompress(GOLDEN.read_bytes()).decode())
+    return json.loads(from_golden(gzip.decompress(GOLDEN.read_bytes()).decode()))
 
 
 def relative_ids(tel: dict[str, Any], pid: int) -> dict[str, Any]:
@@ -244,9 +245,7 @@ class TestGoldenRuns(unittest.TestCase):
         Hash verified; results and telemetry identical.
         """
         d = load_runs()
-        self.assertEqual(
-            d["simVersion"], sim_version()["id"], "golden runs recorded by another simulation version"
-        )
+        self.assertEqual(d["simVersion"], sim_version()["id"], "golden runs not recorded by JS_FINAL")
         with ProcessPoolExecutor(max_workers=min(len(d["runs"]), os.cpu_count() or 1)) as ex:
             results = list(ex.map(replay_run, d["runs"]))
         for run, py in zip(d["runs"], results):

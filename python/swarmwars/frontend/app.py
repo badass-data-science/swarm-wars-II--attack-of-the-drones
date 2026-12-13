@@ -1,4 +1,4 @@
-"""Swarm Wars II in a Panda3D window, driven by the Python simulation (trial build).
+"""Swarm Wars II in a Panda3D window, driven by the Python simulation.
 
     scripts/play_py.sh [--wing 8 --autonomy adaptive --comms ideal --difficulty normal --seed N | --school]
     scripts/play_py.sh --replay .smoke/replays/<file>.json      # watch a recording (verified at its end)

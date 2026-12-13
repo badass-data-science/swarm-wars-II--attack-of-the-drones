@@ -2,10 +2,10 @@
 
     python -m swarmwars.lab "drones=0,4,8&orders=defend&seeds=4&raiders=6" [--jobs N] [--out DIR]
 
-The query is the browser lab's (see README "Swarm Lab" and scripts/lab.sh): drones, orders, comms, seeds,
+The query language is the browser lab's (see README "Swarm Lab"): drones, orders, comms, seeds,
 raiders, locusts, rskill, lskill, maxTime, sweepParam, sweepValues, set=key:value,…, seedBase, seedStride,
 seedOrder, ooda, mech, and the modes branchOverrides (branchArms), openLoop (olArms), tempoShift and
-criticality. It prints the summary scripts/lab.sh prints. With --out DIR it also writes labresult.json,
+criticality. It prints the summary the browser lab printed. With --out DIR it also writes labresult.json,
 labpaired.json and labtrials.json: the same text the browser lab leaves in its hidden elements, byte for byte.
 
 From Python, ``run_lab(query)`` returns those three as Python objects (``Lab.trials`` holds full results).
@@ -506,7 +506,7 @@ def _pct(x: float) -> str:
 
 
 def summary_lines(out: dict[str, Any]) -> Iterable[str]:
-    """Yield the lines scripts/lab.sh prints for a lab result."""
+    """Yield the summary lines for a lab result (as the browser lab's scripts/lab.sh printed them)."""
     if out.get("labpaired"):
         yield "-- paired vs baseline (McNemar exact; Δ = cond − base, 95% t-CI)"
         for r in out["labpaired"]:

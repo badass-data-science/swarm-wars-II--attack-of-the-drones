@@ -10,7 +10,7 @@ Usage: python3 analysis/value_of_drones.py {calibrate|frontier|envelope} DIR [LA
 Objective: J_lambda = E[pilot damage] + lambda * E[drones lost], with lambda in pilot damage points (shield +
 hull, 200 in all) per drone. Also the pilot-loss form J_mu = P(pilot lost) + mu * E[drones lost].
 
-Inputs are per-trial JSON files written by `LAB_TRIALS=file scripts/lab.sh …` (rows: sweep, seed, outcome,
+Inputs are per-trial JSON files from the Swarm Lab (its labtrials; rows: sweep, seed, outcome,
 leaderDamage, dronesLost, …). DIR holds scen.sh (name drones set), fix_<name>.json (splitRule 0,3,4),
 lam_<name>.json (droneValue sweep) and cal_m{4,8,12}.json (splitMinN 1,m+1). Results in FINDINGS §13.
 """
