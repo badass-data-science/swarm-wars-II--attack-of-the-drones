@@ -2,8 +2,8 @@
 # Find the first commit whose browser Swarm Lab no longer reproduces a saved batch file (bisection).
 #
 #   scripts/bisect_lab.sh DATA QUERY                 bisect the commits that touched src/, from the first one
-#                                                    after DATA was written to HEAD
-#   scripts/bisect_lab.sh DATA QUERY FROM [TO]       bisect FROM..TO instead (TO defaults to HEAD)
+#                                                    after DATA was written to the last browser commit
+#   scripts/bisect_lab.sh DATA QUERY FROM [TO]       bisect FROM..TO instead (TO defaults to that commit)
 #   scripts/bisect_lab.sh DATA QUERY --at COMMIT     one run at COMMIT: does it reproduce DATA?
 #
 # DATA is a saved per-trial file (LAB_TRIALS=DATA scripts/lab.sh QUERY) and QUERY its original query, as in
@@ -13,11 +13,14 @@
 # .smoke/bisect/ by file, query and commit, so a rerun only does new work. Bisection assumes one change: the
 # first FROM commit should reproduce DATA, the last should not. "--at" on the commit that followed a batch
 # tells whether it ran on code that was committed (scripts/reproduce.py, lab/queries/README.md).
+# Only commits up to JS_LAST have a browser lab (later ones are Python only, and src/ then holds the Python
+# package), so a range is cut off there.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 REPO=$PWD
-[ $# -ge 2 ] || { sed -n '2,15p' "$0"; exit 2; }
+[ $# -ge 2 ] || { sed -n '2,17p' "$0"; exit 2; }
 DATA=$1 Q=$2
+JS_LAST=3dd4889  # the last commit with the JavaScript (AGENTS.md)
 [ -s "$DATA" ] || { echo "no saved file $DATA"; exit 2; }
 tag=$(echo "$DATA" | tr '/.' '__')_$(echo "$Q" | md5sum | cut -c1-8)
 mkdir -p .smoke/bisect
@@ -57,8 +60,19 @@ print("same" if not d else f"differs ({d}/{len(old)})")
 PY
 }
 
-if [ "${3:-}" = --at ]; then echo "${4:?commit}: $(test_commit "$4")"; exit; fi
-TO=${4:-HEAD}
+after_js() {  # true if commit $1 comes after JS_LAST (and so has no browser lab)
+  [ "$(git rev-parse "$1")" != "$(git rev-parse "$JS_LAST")" ] && git merge-base --is-ancestor "$JS_LAST" "$1"
+}
+
+if [ "${3:-}" = --at ]; then
+  after_js "${4:?commit}" && { echo "$4 comes after $JS_LAST and has no browser lab"; exit 2; }
+  echo "$4: $(test_commit "$4")"; exit
+fi
+TO=${4:-$JS_LAST}
+if after_js "$TO"; then
+  echo "commits after $JS_LAST have no browser lab: bisecting up to $JS_LAST instead of $TO"
+  TO=$JS_LAST
+fi
 if [ -n "${3:-}" ]; then FROM=$3
 else FROM=$(git log --reverse --format=%h --since="@$(stat -c %Y "$DATA")" "$TO" | head -1)
   [ -n "$FROM" ] || { echo "no commit after $DATA was written"; exit 2; }
