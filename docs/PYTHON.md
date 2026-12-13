@@ -112,8 +112,8 @@ but the batches between them already ran it, so `splitNewContact:0` is restored 
 ebc9e04. Rows saved before a change to a diagnostic's layout are compared without that field, and the verdict
 says so (`LAYOUT_CHANGES`: S6's early-split feint, whose `diag` groups 18d2a01 split).
 When a batch does not reproduce, `scripts/bisect_lab.sh DATA QUERY` (still a browser tool: it checks out old
-commits in worktrees and needs Chromium) finds the first commit whose browser lab
-stops reproducing it (a default changed: add its restore to `ERAS`), and `--at COMMIT` checks the commit that
+commits, up to 3dd4889, the last with the browser lab, in worktrees and needs Chromium) finds the first commit
+whose browser lab stops reproducing it (a default changed: add its restore to `ERAS`), and `--at COMMIT` checks the commit that
 followed the batch (if that fails too, the batch ran on code that was never committed).
 
 Everything the browser offered has a Python counterpart, so the browser game retired on 2026-12-12.

@@ -20,6 +20,11 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 - README, docs/PYTHON.md and AGENTS.md describe installing with pip; the README's links are absolute so they
   also work on PyPI's project page.
 
+### Fixed
+- `scripts/bisect_lab.sh` stops at 3dd4889, the last commit with the browser lab, instead of HEAD. Later commits
+  have no `scripts/lab.sh` and their `src/` is the Python package, so a bisection reaching them named the wrong
+  commit; a later TO is cut off there, and `--at` refuses a later commit.
+
 ### Removed
 - `python/requirements.txt`, `requirements-frontend.txt` and `requirements-notebook.txt`: the dependencies are in
   `pyproject.toml` (`pip install -e ".[all]"` from a clone).
