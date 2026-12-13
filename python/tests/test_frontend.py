@@ -286,6 +286,95 @@ class TestControls(unittest.TestCase):
         self.assertEqual(inp.bindings["buttons"]["fire"], {"button": 1})
         self.assertEqual(len(saves), 4)
 
+    def test_squad_dpad(self) -> None:
+        """D-pad wing orders through the real input layer, in combat and in Flight School with a wing.
+
+        The Python counterpart of the browser's devtest squadDpad: a fake controller in each layout Panda3D
+        reports (the Dual Action as a flight stick with hat buttons; a standard gamepad with dpad_* buttons);
+        each of the four D-pad directions, pressed and released, gives one wing order through just_pressed and
+        Game.act, and none moves the head-look axes.
+        """
+        from types import SimpleNamespace
+
+        from panda3d.core import InputDevice
+
+        from swarmwars.frontend.controls import DeviceInput
+        from swarmwars.game.game import Game
+
+        layouts = {
+            "dual action": (
+                0x046D,
+                0xC216,
+                InputDevice.DeviceClass.flight_stick,
+                ["trigger"]
+                + [f"joystick{i}" for i in range(2, 13)]
+                + ["hat_left", "hat_right", "hat_up", "hat_down"],
+                ["roll", "pitch", "throttle", "yaw", "none", "none"],
+                ["hat_up", "hat_down", "hat_left", "hat_right"],
+            ),
+            "standard": (
+                0x045E,
+                0x028E,
+                InputDevice.DeviceClass.gamepad,
+                "face_a face_b face_x face_y lshoulder rshoulder back start lstick rstick".split()
+                + ["dpad_up", "dpad_down", "dpad_left", "dpad_right"],
+                ["left_x", "left_y", "right_x", "right_y", "left_trigger", "right_trigger"],
+                ["dpad_up", "dpad_down", "dpad_left", "dpad_right"],
+            ),
+        }
+        for name, (vendor, product, cls, buttons, axes, dpad) in layouts.items():
+            for scenario in ("combat", "school"):
+                with self.subTest(layout=name, scenario=scenario):
+                    dev = SimpleNamespace(
+                        name="pad",
+                        vendor_id=vendor,
+                        product_id=product,
+                        device_class=cls,
+                        buttons=[SimpleNamespace(handle=n, pressed=False) for n in buttons],
+                        axes=[SimpleNamespace(value=0.0, axis=SimpleNamespace(name=n)) for n in axes],
+                    )
+                    base = SimpleNamespace(
+                        devices=SimpleNamespace(get_devices=lambda dev=dev: [dev]),
+                        accept=lambda *a: None,
+                        attach_input_device=lambda d: None,
+                        detach_input_device=lambda d: None,
+                        mouseWatcherNode=None,
+                    )
+                    inp = DeviceInput(base, store={})
+                    g = Game(seed=1, inp=inp)
+                    g.start_game({"scenario": scenario, "wing": 4})
+                    sq = g.squad
+                    assert sq is not None
+                    self.assertEqual(len(sq.drones), 4)
+                    c0 = sq.command_count
+                    orders: list[str] = []
+                    look = [False]
+
+                    def frames(
+                        n: int, inp: Any = inp, g: Any = g, orders: Any = orders, look: Any = look
+                    ) -> None:
+                        """Run n frames: poll the pad, issue the actions just pressed, step the game."""
+                        for _ in range(n):
+                            inp.poll()
+                            for a in inp.just_pressed():
+                                orders.append(a)
+                                g.act(a)
+                            look[0] = (
+                                look[0] or abs(inp.axes["lookX"]) > 0.05 or abs(inp.axes["lookY"]) > 0.05
+                            )
+                            g.sim_step(1 / 60)
+
+                    frames(10)
+                    for handle in dpad:
+                        b = next(x for x in dev.buttons if x.handle == handle)
+                        b.pressed = True
+                        frames(12)
+                        b.pressed = False
+                        frames(12)
+                    self.assertEqual(orders, ["squadAttack", "squadDefend", "squadFormUp", "squadRecall"])
+                    self.assertEqual(sq.command_count - c0, 4)
+                    self.assertFalse(look[0])
+
     def test_flight_stick_axes(self) -> None:
         """A generic flight stick: twist yaw, an absolute throttle lever and a throttle-rate axis.
 

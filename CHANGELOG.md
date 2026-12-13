@@ -4,6 +4,21 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 
 ## 2026-12-12
 
+### Added
+- Python counterparts of every check `scripts/check.sh` ran in headless Chromium, so the test suite no longer
+  needs the browser: the autopilot student flies every Flight School lesson, the ring course stays inside the
+  training area from awkward poses, full study sessions of every protocol (2×2, LOA, revealed drone value with
+  a scripted operator, policy switching) record and replay, counterfactual study replays reproduce their
+  trials, a spectated trial equals the lab trial, the game boots and replays an adaptive wing deterministically
+  (`python/tests/test_devtests.py`); the lab harnesses' zero-change identities (`test_lab_identities.py`); D-pad
+  wing orders through the Python front end's input layer for the Dual Action and a standard gamepad.
+- `python/tests/golden/lab.json.gz` (`scripts/golden_lab.py`): the browser Swarm Lab's output on 65 designs;
+  the Python lab must reproduce each byte for byte (`test_lab_golden.py`).
+
+### Changed
+- `scripts/test_py.sh` and CI install the front end's requirements (Panda3D), so the front-end control tests
+  run instead of being skipped.
+
 ### Fixed
 - `scripts/reproduce.py`: the new-contact restore (`splitNewContact:0`) now covers batches written before
   ebc9e04 (2026-11-29 01:11), which added the option off by default, rather than before 00:36, so the new-contact
