@@ -38,12 +38,13 @@ REPO = Path(__file__).resolve().parent.parent
 
 # Defaults changed since the first batches: (time, what changed, the lab settings that restore it). A batch
 # written before the time gets the settings, unless its query already sets or sweeps the key. The time is the
-# commit's, except for the new-contact release: it is on by default since e77a199 (2026-11-29 02:30), but the
-# batches of the work that led to it (.smoke/nc from 00:36, .smoke/ncd) already ran it, so the restore applies
-# only to batches written before that work began, when the option did not exist (ebc9e04 added it). It acts
-# only where a group arrives late (a staggered attack): vodo/fix_B's threat-aware cell needs it.
+# commit's. The new-contact release came in off by default (ebc9e04, 2026-11-29 01:11) and was turned on in
+# e77a199 (02:30), but the batches between them ran it on before that commit, so the restore uses ebc9e04's
+# time; every job that relies on the default before it (nc/fix_*, vodo, the split and staggered batches)
+# reproduces with the release off, and none between the two commits relies on it. It acts only where a
+# group arrives late (a staggered attack).
 ERAS: list[tuple[int, str, dict[str, str]]] = [
-    (1795941385, "ebc9e04/e77a199 new-contact release, 4 s by default", {"splitNewContact": "0"}),
+    (1795943487, "ebc9e04/e77a199 new-contact release, 4 s by default", {"splitNewContact": "0"}),
     (1796028745, "ce3536f opening hold 6 s, mode 1", {"openingHold": "0", "openingHoldMode": "0"}),
     (
         1796075706,
@@ -162,6 +163,24 @@ def run_lab(query: str, dest: Path) -> None:
         (dest / f"{k}.json").write_text(js_json(v), encoding="utf-8")
 
 
+# Diagnostic layout changes, where the simulation did not change: (time, query pattern, fields, why). A row
+# saved before the time by a query matching the pattern is compared without the fields, and its verdict
+# names them. 18d2a01 lists the half of an early-split feint (feintMode 3) that re-routes as a group of its
+# own in diag.groups; the old record merged it into its parent group, and its cover and times do not merge
+# back exactly. Every other field of those rows must still match.
+LAYOUT_CHANGES: list[tuple[int, str, tuple[str, ...], str]] = [
+    (1796030417, r"feintMode:3", ("diag",), "18d2a01 split the early-split half into its own diag group"),
+]
+
+
+def layout_skips(query: str, written: float | None) -> tuple[tuple[str, ...], str]:
+    """Return the fields not to compare for a job written then, and why ("" if none), from LAYOUT_CHANGES."""
+    for when, pattern, fields, why in LAYOUT_CHANGES:
+        if written is not None and written < when and re.search(pattern, query):
+            return fields, why
+    return (), ""
+
+
 def read_rows(path: Path) -> Any:
     """Return the trial rows saved in path (the browser lab writes them HTML-escaped)."""
     return json.loads(html.unescape(path.read_text()))
@@ -176,15 +195,23 @@ def same_fields(old: Any, new: Any) -> bool:
     return bool(old == new)
 
 
-def compare(old: list[dict[str, Any]], new: list[dict[str, Any]]) -> tuple[str, list[str]]:
-    """Return (verdict, top-level fields added since) comparing rows on the fields the saved rows carry."""
+def compare(
+    old: list[dict[str, Any]], new: list[dict[str, Any]], skip: tuple[str, ...] = ()
+) -> tuple[str, list[str]]:
+    """Return (verdict, top-level fields added since) comparing rows on the fields the saved rows carry.
+
+    Top-level fields in skip are left out of the comparison (LAYOUT_CHANGES).
+    """
+    if skip:
+        old = [{k: v for k, v in r.items() if k not in skip} for r in old]
+        new = [{k: v for k, v in r.items() if k not in skip} for r in new]
     added = sorted(set().union(*(set(b) - set(a) for a, b in zip(old, new))))
     if len(old) != len(new):
         return f"DIFFERS ({len(old)} vs {len(new)} rows)", added
     bad = sum(1 for a, b in zip(old, new) if not same_fields(a, b))
     if bad:
         return f"DIFFERS ({bad}/{len(old)} rows)", added
-    return ("same bytes" if json.dumps(old) == json.dumps(new) else "same"), added
+    return ("same bytes" if not skip and json.dumps(old) == json.dumps(new) else "same"), added
 
 
 def read_job_file(path: Path) -> list[tuple[str, str, str, float | None]]:
@@ -204,26 +231,30 @@ def read_job_file(path: Path) -> list[tuple[str, str, str, float | None]]:
     return rows
 
 
-def _jobs(queues: list[str], era: bool, era_time: float | None) -> list[tuple[str, str, str, str]]:
-    """Return (queue, kind, file, query) for every job of the queues, with era settings if era is true."""
+def _jobs(
+    queues: list[str], era: bool, era_time: float | None
+) -> list[tuple[str, str, str, str, float | None]]:
+    """Return (queue, kind, file, query, written) per job of the queues, with era settings if era is true.
+
+    written is when the data was written (Unix s: era_time, the job file's stamp or the file's time), or None.
+    """
     rows = []
     for q in queues:
         jobs = read_job_file(Path(q)) if q.endswith(".tsv") else [(*j, None) for j in list_jobs(Path(q))]
         for kind, f, query, stamp in jobs:
             src = REPO / f
-            if era and kind == "lab":
-                mtime = src.stat().st_mtime if src.exists() else 0
-                written = era_time if era_time is not None else stamp if stamp is not None else mtime
-                if written:
-                    query = era_query(query, written)
-            rows.append((q, kind, f, query))
+            mtime = src.stat().st_mtime if src.exists() else 0
+            written = era_time if era_time is not None else stamp if stamp is not None else mtime
+            if era and kind == "lab" and written:
+                query = era_query(query, written)
+            rows.append((q, kind, f, query, written or None))
     return rows
 
 
 def cmd_jobs(args: argparse.Namespace) -> int:
     """Print the queues' jobs as TSV (queue, kind, file, query)."""
     for row in _jobs(args.queues, not args.no_era, args.era_time):
-        print("\t".join(row))
+        print("\t".join(row[:4]))
     return 0
 
 
@@ -238,7 +269,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         seen: set[str] = set()
         jobs = [j for j in jobs if not (j[0] in seen or seen.add(j[0]))]  # type: ignore[func-returns-value]
     failed = 0
-    for k, (_, _, f, query) in enumerate(jobs):
+    for k, (_, _, f, query, written) in enumerate(jobs):
         dest = out / f.replace("/", "_")
         res = dest / "labtrials.json"
         t0 = time.time()
@@ -250,12 +281,14 @@ def cmd_run(args: argparse.Namespace) -> int:
                 failed += 1
                 continue
         src = REPO / f
+        skip, why = layout_skips(query, written)
         if not src.exists() or not src.stat().st_size:
             verdict, added = "MISSING (no saved file)", list[str]()
         else:
-            verdict, added = compare(read_rows(src), json.loads(res.read_text()))
+            verdict, added = compare(read_rows(src), json.loads(res.read_text()), skip)
         failed += verdict.startswith("DIFFERS")
         note = f"  (added since: {', '.join(added)})" if added else ""
+        note += f"  (not compared: {', '.join(skip)}; {why})" if skip else ""
         print(f"[{k}] {verdict:<26} {time.time() - t0:5.0f} s  {f}{note}", flush=True)
     print(f"{len(jobs) - failed} of {len(jobs)} jobs reproduce")
     return 1 if failed else 0

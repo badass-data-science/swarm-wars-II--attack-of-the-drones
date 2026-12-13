@@ -2,6 +2,15 @@
 
 All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfighter"), the cockpit combat game and human–swarm research testbed. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project has no numbered releases yet, so entries are grouped by date, newest first. Research results behind each change are in [docs/FINDINGS.md](docs/FINDINGS.md) and [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md).
 
+## 2026-12-12
+
+### Fixed
+- `scripts/reproduce.py`: the new-contact restore (`splitNewContact:0`) now covers batches written before
+  ebc9e04 (2026-11-29 01:11), which added the option off by default, rather than before 00:36, so the new-contact
+  study's own baselines (`nc/fix_*`) reproduce.
+- `scripts/reproduce.py`: rows saved before a change to a diagnostic's layout are compared without that field,
+  and the verdict names it (`LAYOUT_CHANGES`; S6's early-split feint, whose `diag` groups changed in 18d2a01).
+
 ## 2026-12-11
 
 ### Added

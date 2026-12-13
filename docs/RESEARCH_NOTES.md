@@ -654,6 +654,14 @@ upward (the mean of n random unit vectors has length ≈ 1/√n).
   48; `trust_calibration`): every report identical. All 43 `osc` jobs but `osc/pilot` (the uncommitted edit below) reproduce, and so do the 11
   `vod` fix and calibration jobs. The restore of the new-contact release's absence was checked on all 32
   staggered-attack designs written before it existed (`split`, `split3`, `stag`): each reproduces in full.
+  *Targeted reruns* of the batches not rerun in full (S5, S6, S9, `grs`, `nc`, `ncd`, `split`, `stag`): one
+  job for every design structure (the keys a query sets or sweeps, in its era) that no full rerun or first job
+  had covered, 45 jobs, plus every `nc/fix_*` design: all reproduce. Two needed explaining. `nc/fix_B` showed
+  the new-contact restore's first cutoff (the start of the new-contact work) was 35 minutes too early. In
+  S6's early-split feint (`feintMode:3`, 20 jobs) the per-group diagnostic changed layout after the batch
+  (18d2a01 lists the half that re-routes as a group of its own; the old record's group is the two merged, as
+  their counts confirm), so those rows are compared without `diag`; every other field matches, and so does
+  the `followups_s6` report, which reads only the diagnostic's unchanged totals.
   The first job of each of the other older batches reproduces too (S5, S6, S9, the human-trust and trust-pooled batches, the
   new-contact study and its diagnostic, the split, split-scaling, staggered and game-range-study batches).
   The queries of every batch are in `lab/queries/` (2,678 jobs in 27 batches, with when each was written).
@@ -673,10 +681,11 @@ upward (the mean of n random unit vectors has length ≈ 1/√n).
   Batches written before a default changed need the settings that restore it (ce3536f: `openingHold:0,
   openingHoldMode:0`; 3c98aa2: `splitNewAxis:0,maxAxes:3,retaskLead:0`; f4e33cc: `swarmExit:0`; the
   new-contact release, `splitNewContact:0`). The data rows carry no simulation version, so the write time
-  dates a batch, which can mislead near a commit: the new-contact release became the default in e77a199
-  (2026-11-29 02:30), but the batches of the work that led to it (from 00:36) already ran it, so its restore
-  applies only to batches written before that work began, when the option did not exist. It acts only where a
-  group arrives late: the staggered scenario of `vodo` (38 of its 120 rows, all threat-aware) needs it. *Lesson learned:* the lab's
+  dates a batch, which can mislead near a commit: the new-contact release came in off by default (ebc9e04,
+  2026-11-29 01:11) and became the default in e77a199 (02:30), but the batches between them already ran it,
+  so its restore uses ebc9e04's time. It acts only where a group arrives late: the staggered scenario of
+  `vodo` (38 of its 120 rows, all threat-aware) and the new-contact study's own baselines (`nc/fix_*`, run
+  00:40–01:01, before the option was committed) need it. *Lesson learned:* the lab's
   `splitNewAxis` setter turns the threat-aware split on, even at 0, and a query's `set=` applies before its
   sweep, so a swept split key (`splitFilter`, `splitGate`) reshapes the split after it. Added to a design
   without a split, `splitNewAxis:0` changed the experiment (the S8c batch looked as if it no longer
