@@ -295,11 +295,26 @@ NumPy's per-call overhead exceeds the work on single 3-vectors.
   paths mean the same in both labs and in JSON files.
 - Each module starts with "port of src/…" and keeps the JavaScript's physics comments.
 
+## Checks without a browser
+
+Every check that `scripts/check.sh` ran in headless Chromium has a Python counterpart, so the suite no longer
+needs the JavaScript: `tests/test_devtests.py` (the autopilot student flying every Flight School lesson, the
+ring course from awkward poses, full study sessions of every protocol, the revealed drone-value protocol with a
+scripted operator, mid-fight policy switching, counterfactual study replays, spectate == lab, the boots and
+replay determinism), `tests/test_lab_identities.py` (the lab harnesses' zero-change identities),
+`tests/test_frontend.py` (D-pad wing orders through the front end's input layer for the Dual Action and a
+standard gamepad; the front-end tests need Panda3D, which `scripts/test_py.sh` now installs) and
+`tests/test_lab_golden.py` (the Python lab reproduces, byte for byte, what the browser lab printed and wrote on
+65 designs: the former check.sh query, the targeted designs and the first 60 random designs of
+`scripts/lab_fuzz.py`, recorded by `scripts/golden_lab.py`).
+
 ## Running
 
 ```bash
-scripts/test_py.sh            # unit tests + equivalence with the committed trace (no browser needed;
-                              # uses uv to supply gmpy2 if python3 lacks it)
+scripts/test_py.sh            # unit tests, gameplay checks, lab identities, front-end controls and
+                              # equivalence with the committed golden outputs (no browser needed; uses uv
+                              # to supply gmpy2 and Panda3D if python3 lacks them)
+scripts/golden_lab.py         # re-record the browser lab's output on the golden designs
 scripts/trace.sh              # re-record the JavaScript trace after changing a ported module
 scripts/lab_py.sh "<query>"   # the Swarm Lab in Python
 scripts/lab_compare.sh "<q>"  # browser lab vs Python lab on a query: output must be identical

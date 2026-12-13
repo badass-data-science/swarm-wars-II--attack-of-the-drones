@@ -351,6 +351,17 @@ class TestPythonRuns(unittest.TestCase):
     Recordings replay deterministically and fly-again repeats the fight.
     """
 
+    def test_control_activity(self) -> None:
+        """A 1 Hz square wave on pitch for 60 s: RMS 0.8, about 120 reversals a minute, no roll activity."""
+        import math
+
+        c = [[0.8 if math.sin(2 * math.pi * i / 60) > 0 else -0.8, 0, 0, 0.5, 0, 0, 0] for i in range(3600)]
+        a = control_activity(c)
+        assert a is not None
+        self.assertAlmostEqual(a["pitchRms"], 0.8, delta=1e-9)
+        self.assertLessEqual(abs(a["pitchRevPerMin"] - 120), 2)
+        self.assertEqual((a["rollRevPerMin"], a["activity"]), (0, 1))
+
     def test_record_and_replay(self) -> None:
         """A live Python run with a wing and pilot orders replays to the same end hash."""
         g = Game(seed=11, settings={"wing": 4, "autonomy": "adaptive"})
