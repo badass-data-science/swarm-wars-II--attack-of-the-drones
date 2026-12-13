@@ -12,10 +12,10 @@ DIR is .smoke/s8. Pre-registered in docs/PREREGISTRATION.md (eighth batch, 2026-
 §36. J(10) = pilot damage + 10 · drones lost; negative differences favour the first-named arm. NumPy and
 SciPy (statkit.py).
 
-Game rows in s8a carry `samples`, one per second of the run (written by `gameOpening` with trace=1 in
-tests/devtests.js): [cumulative pilot damage, nearest raider (m), drones' mean distance from the pilot (m;
-None with no drone alive), raiders alive, wave, cumulative drone hold-fire ticks]. This script reads columns
-0, 2 and 5.
+Game rows in s8a carry `samples`, one per second of the run (written by `gameOpening` with trace=1 in the
+browser's tests/devtests.js): [cumulative pilot damage, nearest raider (m), drones' mean distance from the
+pilot (m; None with no drone alive), raiders alive, wave, cumulative drone hold-fire ticks]. This script reads
+columns 0, 2 and 5.
 """
 
 import math

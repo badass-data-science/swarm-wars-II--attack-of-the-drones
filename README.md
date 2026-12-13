@@ -1,8 +1,8 @@
 # Swarm Wars II: Attack of the Drones
 
-[![CI](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/actions/workflows/ci.yml) [![Lint](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/actions/workflows/lint.yml/badge.svg?branch=main)](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/actions/workflows/lint.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff) [![Checked with mypy](https://www.mypy-lang.org/static/mypy_badge.svg)](https://mypy-lang.org/) [![CodeQL](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/actions/workflows/codeql.yml) [![Linted with Biome](https://img.shields.io/badge/linted_with-Biome-60a5fa?logo=biome&logoColor=white)](https://biomejs.dev/) [![Type-checked with TypeScript](https://img.shields.io/badge/types-tsc%20--checkJs-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/docs/handbook/intro-to-js-ts.html) [![Last commit](https://img.shields.io/github/last-commit/badass-data-science/swarm-wars-II--attack-of-the-drones/main)](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/commits/main) ![No build step](https://img.shields.io/badge/build-none%20(static%20ES%20modules)-informational) ![Three.js r170](https://img.shields.io/badge/Three.js-r170%20(vendored)-black?logo=threedotjs) ![Analysis: Python stdlib](https://img.shields.io/badge/analysis-Python%20stdlib-3776AB?logo=python&logoColor=white)
+[![CI](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/actions/workflows/ci.yml) [![Lint](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/actions/workflows/lint.yml/badge.svg?branch=main)](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/actions/workflows/lint.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff) [![Checked with mypy](https://www.mypy-lang.org/static/mypy_badge.svg)](https://mypy-lang.org/) [![CodeQL](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/actions/workflows/codeql.yml) [![Last commit](https://img.shields.io/github/last-commit/badass-data-science/swarm-wars-II--attack-of-the-drones/main)](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/commits/main) ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white) ![Panda3D](https://img.shields.io/badge/front%20end-Panda3D-informational) ![NumPy, SciPy, pandas](https://img.shields.io/badge/analysis-NumPy%20%C2%B7%20SciPy%20%C2%B7%20pandas-013243?logo=numpy&logoColor=white)
 
-A **testbed for research on human–swarm interaction**, built as a cockpit-view starfighter combat game that runs in the browser. You fly a crewed fighter *and* an accompanying drone swarm from inside the cockpit. The simulation is physically grounded (rigid-body Newtonian dynamics, closed-loop flight control, human G-tolerance), deterministic per seed, and records telemetry for analysis.
+A **testbed for research on human–swarm interaction**, built as a cockpit-view starfighter combat game, written in Python on the scientific stack (NumPy, SciPy, pandas) with a Panda3D window. You fly a crewed fighter *and* an accompanying drone swarm from inside the cockpit. The simulation is physically grounded (rigid-body Newtonian dynamics, closed-loop flight control, human G-tolerance), deterministic per seed, and records telemetry for analysis.
 
 *There was no Swarm Wars I. Our Heroine's Secret Lab™ skipped straight to the sequel, on the theory that sequels get bigger budgets.*
 
@@ -24,99 +24,53 @@ The same briefing is in the game under **Mission briefing** on the main menu.
 
 ## Start here (a suggested first session)
 
-1. Run `scripts/serve.sh` and open <http://127.0.0.1:8000> in Chrome. Click
-   once (this unlocks sound), then **press a button on your Logitech Dual
-   Action** so the browser exposes it. The menu shows the controller it
-   detected.
-2. **Controls & calibration.** Move the sticks and watch the live readouts. If
-   anything feels backwards, click **Bind** or **Invert** there.
+1. Run `scripts/play_py.sh` (it installs what it needs through uv the first time; see **Quick start**). Plug
+   in your **Logitech Dual Action** first: the menu shows the controller it detected.
+2. **Settings & controls.** Watch the live input readouts; F2 shows the raw controller state. If anything
+   feels backwards, rebind it under **Controller bindings…** or turn on stick pitch inversion.
 3. **Flight School (start here).** Ten short lessons, about 10–15 minutes,
    with no one shooting at you.
 4. **Combat on Trainee.** Then set **Drone wing: 4** and try ordering the wing
    with the D-pad, the cross-shaped pad on the upper left of the controller
    (↑ attack, ↓ defend, ↓ again screen, ← form up, → recall).
-   Press **Back** for the tactical map.
+   Press **button 9** (Back) for the tactical map.
 5. Press **F3** for the control-loop scope, and F3 again for the swarm
    order-parameter charts.
 6. After a mission, open the **Mission debrief**, then **Watch replay**. In
    the replay, pause and try **Take control from here**.
-7. For research, open <http://127.0.0.1:8000/lab/> (Swarm Lab), read
+7. For research, open the Swarm Lab notebook (`scripts/lab_notebook.sh`), read
    [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md), and look at **Research
    study mode** in the main menu.
 
 ## Quick start
 
 ```bash
-scripts/serve.sh          # serves on http://127.0.0.1:8000
+scripts/play_py.sh            # the main menu
+scripts/play_py.sh --school   # straight into Flight School
+scripts/play_py.sh --help     # every option (seed, wing, autonomy, comms, difficulty, replays, studies, …)
 ```
 
-Open <http://127.0.0.1:8000> in Chrome or Firefox. **Press any button on your
-controller** once the page has focus: browsers hide gamepads until then.
-
-### Server options
-
-`scripts/serve.sh` runs `scripts/serve.py` with the same arguments; either can be used.
-
-| Option | Meaning |
-|---|---|
-| `-p PORT`, `--port PORT` | Listen on PORT instead of the default 8000, e.g. `scripts/serve.sh --port 8080`, then open <http://127.0.0.1:8080>. |
-| `PORT` | Same as `--port` (the older form, still accepted): `scripts/serve.sh 8080`. |
-| `-h`, `--help` | Show the options and exit. |
-
-The server listens on 127.0.0.1 only, so it can't be reached from other machines. If the port is already taken (for example, by another copy of the server), it says so and exits; stop the other copy or choose another port. Press Ctrl+C to stop it.
-
-Settings and key bindings are saved by the browser per address, port included, so those saved on port 8000 don't appear on another port.
-
-`scripts/serve.sh` tells the browser not to cache, so a reload always shows the latest version. If a tab still looks out of date (for example, no "Swarm Wars II" title), stop any old server, start `scripts/serve.sh` again and press Ctrl+Shift+R. The main menu shows the simulation version at the bottom, so you can tell which version a tab is running.
+The game needs Python 3.12 with `python/requirements.txt` (gmpy2, NumPy, pandas, SciPy) and
+`python/requirements-frontend.txt` (Panda3D). If `python3` lacks them, the scripts run through
+[uv](https://docs.astral.sh/uv/), which fetches them once; or install them yourself with
+`pip install -r python/requirements.txt -r python/requirements-frontend.txt`. Settings and controller
+bindings are saved in `~/.config/swarm-wars-ii/settings.json`; recordings go to `.smoke/replays/`, exports
+to `~/Downloads`. The main menu shows the simulation version at the bottom.
 
 New to flight games? Choose **Flight School (start here)**. It is a guided,
 no-threat tutorial: throttle → pitch → roll → rudder → gates → flight assist →
 guns → missiles → commanding the drone wing → G-force. Then try **Combat** on **Trainee** difficulty.
 
-No build step and no installs: Three.js r170 is vendored in `vendor/`.
-
-## Deploying with Apache (or any web server)
-
-The game is plain static files with no server-side code, so any web server can host it. All paths are relative, so it works at the site root or in a subfolder such as `/swarm-wars/`.
-
-**Copy only what the browser needs.** Do not point Apache at the repository itself: that would make `.git/`, `.smoke/` and any private folders downloadable.
-
-```bash
-sudo rsync -a --delete index.html styles.css src vendor lab /var/www/html/swarm-wars/
-```
-
-`lab/` is the Swarm Lab and is optional. Add `tests/` only if you want the `?devtest=` scripted tests to run on the server.
-
-**Use HTTPS unless you only play on the same machine.** Browsers give pages access to gamepads only in a secure context (`https://` or `localhost`). Over plain `http://` from another computer the game loads, but the controller is never detected. A free certificate from Let's Encrypt (`certbot --apache`) is enough.
-
-**Optional settings** (in the site config or a `.htaccess` file):
-
-```apache
-# Modules need a JavaScript MIME type; Apache's standard mime.types already has one.
-# Add this only if the browser console reports a MIME-type error for .js files.
-AddType text/javascript .js
-
-# While you update the deployed copy often: turn browser caching off, as scripts/serve.sh does.
-# Needs mod_headers (sudo a2enmod headers). Leave it out for a stable public site.
-<Directory /var/www/html/swarm-wars>
-    Header set Cache-Control "no-store, must-revalidate"
-</Directory>
-```
-
-(`<Directory>` belongs in the site config; in a `.htaccess` file use the `Header` line on its own.)
-
-**Things that behave differently on a new address:**
-- Key bindings, controller calibration and settings are stored by the browser per site address. Those saved on `http://127.0.0.1:8000` do not carry over, so set them up again once.
-- Study mode and the Swarm Lab run entirely in the browser. Study bundles are still downloaded by the participant's browser as JSON files; nothing is uploaded to the server.
-- After updating the files, players may need a hard reload (Ctrl+Shift+R) unless caching is off. The simulation version at the bottom of the main menu shows which version a tab is running.
-
-The headless tools (`scripts/check.sh`, `scripts/lab.sh`, `scripts/smoke.sh`) keep using their own local Python server and don't need Apache.
+**History.** Until 2026-12-12 the game ran in the browser (JavaScript and Three.js, no build step). The Python
+port was held bit-identical to it, verified against it trial for trial and batch for batch, and then replaced
+it; the JavaScript is in the git history (last commit with it: 3dd4889). Every finding in docs/ was produced
+by the browser version and reproduces in Python (`lab/queries/`, `scripts/reproduce.py`).
 
 ## Controls
 
 The layouts follow the conventions of flight sims and console fighter games
 (Ace Combat-style on gamepads, HOTAS-style on flight sticks). Everything is
-rebindable under **Controls & calibration**, which also shows live axis and
+rebindable under **Settings & controls → Controller bindings…**; F2 shows the live axis and
 button readouts.
 
 **Finding the controls on a Logitech Dual Action.** Every button has a number printed on it:
@@ -129,39 +83,40 @@ button readouts.
 
 | Action | Logitech Dual Action | Xbox-style gamepad | Flight stick / HOTAS | Keyboard + mouse |
 |---|---|---|---|---|
-| Pitch / roll | Left stick (pull back = nose up) | Left stick | Stick | Mouse, or arrows (↑ = nose down) |
-| Rudder (yaw) | Buttons 5 / 6 (upper shoulders) | LB / RB | Twist | A / D, mouse X |
+| Pitch / roll | Left stick (pull back = nose up) | Left stick | Stick | Arrows (↑ = nose down), Q / E roll |
+| Rudder (yaw) | Buttons 5 / 6 (upper shoulders) | LB / RB | Twist | A / D |
 | Throttle | Hold button 8 to raise, button 7 to lower (right / left lower shoulder) | RT / LT | Slider (absolute) | W / S, X = cut |
-| Guns | Button 2 (bottom) | A | Trigger | Space / left mouse |
-| Missile (needs lock) | Button 3 (right) | B | Thumb button | F / right mouse |
+| Guns | Button 2 (bottom) | A | Trigger | Space |
+| Missile (needs lock) | Button 3 (right) | B | Thumb button | F |
 | Target nearest / cycle | Button 1 (left) / button 4 (top) | X / Y | Buttons 3 / 4 | R / T |
 | Afterburner | Hold button 8 at full throttle, or press button 11 (click left stick) | Hold RT at full, or L3 | Button 5 | Hold W at full, or Shift |
-| Head look | Right stick (springs back) | Right stick | Hat | — |
+| Head look | Right stick (springs back) | Right stick | — | — |
 | Flight assist on/off | Button 12 (click right stick) | R3 | Button 6 | V |
 | Tactical map | Button 9 (middle, left) | Back | Button 12 | M |
 | Control-loop scope | — | — | — | F3 |
-| Next screen policy (policy-switching study only) | — (assign in Controls & calibration) | — (assign) | Button 13 | C |
+| Next screen policy (policy-switching study only) | — (assign in Controller bindings) | — (assign) | Button 13 | C |
 | Squad commands (drones) | D-pad (cross pad, upper left) | D-pad | Buttons 7–10 | 1–4 |
 | Pause | Button 10 (middle, right) | Start | Button 10 | Esc / P |
 
-**Firefox and the Logitech Dual Action:** Firefox reports this controller with an incomplete mapping. D-pad up/down arrive on the axis that belongs to the right stick's up/down, and D-pad left/right and the right stick's up/down are not passed on at all. The game detects this, warns you, and uses a fallback: D-pad up/down give the wing's attack and defend orders, head look up/down is off, and form up and recall stay on keys 3 and 4 (or a button you assign). **Use Chrome or Chromium for full Dual Action support.**
+The game names controls the way the connected controller labels them: Flight School, the HUD hints, the
+controls reference and the bindings screen say "button 8", not "RT", with the Dual Action plugged in, and
+follow any remapping you make.
 
-In the game itself, Flight School, the HUD hints, the controls reference and the calibration screen all name controls the way the connected controller labels them, so with the Dual Action plugged in you'll see "button 8", not "RT". This also follows any remapping you make. The game handles both Chrome's mapping and Firefox's raw layout.
-
-Other keys: **N** skips a Flight School lesson, **C** recenters the mouse stick,
-and **F9** exports telemetry. Click the view to capture the mouse for mouse flight.
+Other keys: **N** skips a Flight School lesson, **F1** switches between the cockpit and a chase camera,
+**F2** shows the controller diagnostics, and **Enter** flies again after a run ends. Replays and telemetry
+are exported from the pause and game-over menus.
 
 Throttle is *persistent*: it sets the speed the flight computer holds, as in
 sim-style space games. It does not spring back the way Ace Combat's does.
 
 ## Cockpit voice
 
-The browser's speech synthesis provides warning calls ("Over G", "Shields
+Speech synthesis provides warning calls ("Over G", "Shields
 down", "Hull critical", "Missile, missile", "Swarm inbound") and wing radio
 acknowledgements when you give orders. Calls are prioritized, de-duplicated
 and dropped when stale, so they never pile up. Toggle them under **Controls &
-calibration → Settings**. On Linux, speech needs `speech-dispatcher` with a
-voice installed; without it the game simply stays quiet.
+Settings**, or start with `--no-voice` (`--mute` silences everything). On Linux, speech needs
+`speech-dispatcher` (`spd-say`) with a voice installed; without it the game simply stays quiet.
 
 ## The flight model (short version)
 
@@ -188,18 +143,16 @@ voice installed; without it the game simply stays quiet.
 ## Research features
 
 - **Deterministic simulation.** A fixed 60 Hz step and a seeded PRNG. The same seed and settings always set up the same scenario.
-- **Seeds and flying a scenario again.** The mission debrief shows the run's seed, settings and simulation version. **Fly this scenario again (same seed)** in the pause and game-over menus restarts the same scenario fresh; **Restart (new scenario)** moves on to the next seed. **Next mission seed** in the main menu picks the seed for the next mission (later missions continue from it), and `?seed=123` in the URL does the same at page load.
-- **Every file records how to reproduce it.** Replays, telemetry exports, study bundles and Swarm Lab results all carry the seed, the settings and a *simulation version fingerprint* (`sim-…-cfg-…`): a hash of the simulation code and its tunables. A seed reproduces a fight only with the same version, so loading a replay recorded with a different version shows a warning. `analysis/analyze_study.py` also warns when bundles come from different versions.
+- **Seeds and flying a scenario again.** The mission debrief shows the run's seed, settings and simulation version. **Fly this scenario again (same seed)** in the pause and game-over menus restarts the same scenario fresh; **Restart (new scenario)** moves on to the next seed. **Next mission seed** in the main menu picks the seed for the next mission (later missions continue from it), and `scripts/play_py.sh --seed 123` starts with it.
+- **Every file records how to reproduce it.** Replays, telemetry exports, study bundles and Swarm Lab results all carry the seed, the settings and a *simulation version fingerprint* (`py-…-cfg-…`; files from the browser version carry `sim-…-cfg-…`): a hash of the simulation code and its tunables. A seed reproduces a fight only with the same version, so loading a replay recorded with a different version shows a warning. `analysis/analyze_study.py` also warns when bundles come from different versions.
 - **Telemetry.** 10 Hz snapshots of every ship (position, velocity, attitude,
-  health, controls, AI state) plus all events, exported as JSON (F9, or from the
-  pause and game-over menus).
+  health, controls, AI state) plus all events, exported as JSON from the
+  pause and game-over menus.
 - **Deterministic replays.** Every mission is recorded as seed + settings +
-  per-tick pilot controls + discrete actions. Watch it from the pause or
-  game-over menu, or export and load `.json` replays. Cameras: chase, orbit,
-  overhead tactical and cockpit, at 0.25×–8× speed. When the replay reaches the
-  recorded end, it compares a state hash with the original run and shows
-  **✓ deterministic**. `scripts/smoke.sh "&wing=8&comms=degraded&presim=40&replaycheck"`
-  verifies this automatically: 8 drones, lossy comms and a scripted pilot
+  per-tick pilot controls + discrete actions. Watch it from the game-over
+  menu or the main menu's recent replays, or `scripts/play_py.sh --replay FILE.json` (recordings from the
+  browser version play too). When the replay reaches the recorded end, it compares a state hash with the
+  original run. The test suite checks this automatically: 8 adaptive drones, lossy comms and an AI pilot
   replay bit-identically.
 - **Counterfactual branches.** Pause a replay at any moment and choose
   **Take control from here**. You resume flying from the exact recorded state,
@@ -209,7 +162,7 @@ voice installed; without it the game simply stays quiet.
 - **Mission debrief.** Charts of hull/shield, g-load vs strain, force
   counts, and a wing-order timeline with operator commands and autonomous
   decisions marked. It also reports operator workload (commands/min).
-- **One body + controller design.** The player, enemy AI and future drones are
+- **One body + controller design.** The player, enemy AI and drones are
   all the same `Ship` with a different controller, so swarm agents share the
   validated dynamics.
 
@@ -295,8 +248,8 @@ Your missiles also use proportional navigation (a = N·V_c·Ω×r̂, N = 4).
 
 ## Research study mode (human participants)
 
-**Main menu → Research study mode…** runs a ready-made within-subjects
-protocol for human–swarm interaction experiments:
+**Main menu → Research study mode…** (or `scripts/play_py.sh --study 7 --protocol loa-4level`) runs a
+ready-made within-subjects protocol for human–swarm interaction experiments:
 
 - **Protocols** (chosen on the study screen):
   - `autonomy-x-comms-2x2`: wing autonomy (manual, adaptive) × C2 comms
@@ -328,13 +281,13 @@ protocol for human–swarm interaction experiments:
   with per-trial metrics (survival, kills, drone kills, damage, accuracy,
   G-LOCs, operator commands/min, autonomous decisions, time per order), TLX
   scores and **the full deterministic replay of each trial**. Any trial can be
-  re-simulated later to compute new metrics. Data is also auto-saved to
-  localStorage.
+  re-simulated later to compute new metrics. The session is saved after every trial and rating to
+  `$XDG_DATA_HOME/swarm-wars-ii/studies/` and exported to `~/Downloads`.
 
-**What were a participant's wing orders worth?** `scripts/counterfactuals.sh bundles/*.json > cf.json` re-simulates every trial with that person's wing orders removed, or with every order held 5 s, keeping their recorded flying. `python3 analysis/human_trust.py bundles cf.json` then reports each participant's trust record and suggested hold policy. Recorded flying can't react to the change, so these replays favour what actually happened; see docs/FINDINGS.md section 20 before using them for decisions.
+**What were a participant's wing orders worth?** `scripts/counterfactuals.py bundles/*.json > cf.json` re-simulates every trial with that person's wing orders removed, or with every order held 5 s, keeping their recorded flying. `python3 analysis/human_trust.py bundles cf.json` then reports each participant's trust record and suggested hold policy. Recorded flying can't react to the change, so these replays favour what actually happened; see docs/FINDINGS.md section 20 before using them for decisions.
 
-Participants should complete Flight School first. `scripts/devtest.sh study`
-runs a whole simulated session as a check.
+Participants should complete Flight School first. The test suite runs whole simulated sessions of every
+protocol as a check (`python/tests/test_devtests.py`).
 
 Analyze bundles with `scripts/analyze.sh analyze_study bundles/*.json -o out/`
 (pandas and SciPy, from `python/requirements.txt`). It writes tidy CSVs, per-condition means with 95% CIs,
@@ -349,26 +302,26 @@ What changed and when is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Swarm Lab: headless experiments
 
-Open <http://127.0.0.1:8000/lab/> or run `scripts/lab.sh "drones=0,4,8&orders=defend,attack&seeds=8&raiders=6&locusts=0"`.
-The same query also runs in Python (`scripts/lab_py.sh "…"`, or `python -m swarmwars.lab` with `python/` on the path),
-trials in parallel, with byte-identical results; see python/README.md. It is currently slower than the browser;
-`swarmwars.analysis` gives the results as pandas DataFrames with SciPy statistics paired by seed.
-The queries behind every published finding are in `lab/queries/`, one file per batch, with the reports built on them.
+Run `scripts/lab_py.sh "drones=0,4,8&orders=defend,attack&seeds=8&raiders=6&locusts=0"` (or
+`python -m swarmwars.lab` with `python/` on the path), or open the notebook (`scripts/lab_notebook.sh`), the
+Swarm Lab's page. Trials run in parallel. `swarmwars.analysis` gives the results as pandas DataFrames with
+SciPy statistics paired by seed, and `swarmwars.plots` draws journal-ready figures; see python/README.md.
+The queries behind every published finding are in `lab/queries/`, one file per batch, with the reports built
+on them; `scripts/reproduce.py` reruns a batch and checks its rows and reports against the saved data.
 
-**▶ Watch any condition in 3D.** Every results row has a ▶ link that opens
-the game spectating that exact trial with the chase, orbit, tactical or
-cockpit camera, plus the tactical map (M) and swarm charts (F3). A check
-verifies that the spectated trial reproduces the headless one exactly. You can
-also open it directly:
-`index.html?spectate&drones=12&order=screen&raiders=2&locusts=32&seed=1001`.
+**▶ Watch any condition in 3D.** `scripts/lab_py.sh --watch "<query>"` prints, per condition, the command
+that opens the game spectating that exact trial with the chase, orbit, tactical or cockpit camera, plus the
+tactical map (M) and swarm charts (F3), e.g.
+`scripts/play_py.sh --spectate 'seed=1001&drones=12&order=screen&raiders=2&locusts=32'`. The test suite
+checks that the spectated trial reproduces the headless one exactly.
 
 Each trial is a full simulation of the game: an AI proxy flies the crewed
 leader, the drone wing holds a fixed order, and raiders and/or locusts attack.
 Seeds are paired across conditions. The lab reports win and loss rates with
 Wilson 95% CIs, time-to-win, drones lost, leader damage, drone kill share and
-G-LOCs, and exports CSV/JSON. About 1 s per simulated engagement.
+G-LOCs, and writes JSON (`--out DIR`: labresult, labpaired and labtrials, the per-trial rows).
 
-**Special modes** (query options for `lab/` or `scripts/lab.sh`; per-trial rows with `LAB_TRIALS=file`): `branchOverrides=1` re-runs each fight once per operator override with that override changed (trust calibration); `openLoop=1` replays the leader's recorded inputs with the orders removed or held (study-replay counterfactuals); `tempoShift=-4,-2,0,2,4` re-runs each fight with only the automation's screen decision moved by each shift in seconds (the value of tempo, FINDINGS §31); `ooda=1` adds each trial's OODA phase timestamps (detection, trigger, order, delivery, drones on station, swarm arrival). Optional models for the OODA studies: `trackPeriod` / `trackNoise` (the automation sees radar-like tracks instead of the truth) and `feint` (one locust group re-routes through the weakest disk after the split screen forms).
+**Special modes** (query options): `branchOverrides=1` re-runs each fight once per operator override with that override changed (trust calibration); `openLoop=1` replays the leader's recorded inputs with the orders removed or held (study-replay counterfactuals); `tempoShift=-4,-2,0,2,4` re-runs each fight with only the automation's screen decision moved by each shift in seconds (the value of tempo, FINDINGS §31); `ooda=1` adds each trial's OODA phase timestamps (detection, trigger, order, delivery, drones on station, swarm arrival). Optional models for the OODA studies: `trackPeriod` / `trackNoise` (the automation sees radar-like tracks instead of the truth) and `feint` (one locust group re-routes through the weakest disk after the split screen forms).
 
 **Methodology note: common random numbers.** Every subsystem and agent
 draws from its own keyed RNG stream (`world.stream('comms')`,
@@ -378,7 +331,7 @@ is a true paired replicate across conditions. An earlier version used one shared
 stream, which made comms conditions look strongly different when they weren't.
 
 Results with CRN (n = 16 paired seeds per cell, 8 drones, Wilson 95% CIs;
-lasers-only drones):
+lasers-only drones; measured in the browser version):
 
 | Scenario | Defend | Attack | Auto (adaptive) |
 |---|---|---|---|
@@ -427,50 +380,48 @@ destroys the swarm. Survival and kills trade off, which is a key
 crewed–uncrewed teaming question. Against raiders only, the new adaptive policy
 is identical to the old one (Δ = 0 exactly, thanks to CRN).
 
-## URL options
+## Command-line options
 
-| Param | Effect |
+`scripts/play_py.sh --help` lists them all. The main ones:
+
+| Option | Effect |
 |---|---|
-| `?seed=N` | Fix the random seed |
-| `?autostart` | Skip the menu and launch combat |
-| `?school` | With `autostart`, launch Flight School instead |
-| `?difficulty=trainee\|normal\|ace` | Set the difficulty |
-| `?nobloom` | Disable bloom (faster on weak GPUs) |
-| `?presim=N` | Fast-forward N simulated seconds (debugging) |
-| `?wing=N` | With `autostart`, deploy N drones |
-| `?views=scope,map` | Open the systems views at start |
-| `?autonomy=adaptive` / `?comms=degraded` | Wing autonomy and C2 mode |
-| `?replaycheck` | After `presim`, replay the run and verify determinism (`&wiggle` scripted input is implied) |
+| `--seed N` | Start combat with this seed |
+| `--school` | Start Flight School |
+| `--difficulty trainee\|normal\|ace` | Set the difficulty |
+| `--wing N`, `--autonomy adaptive`, `--comms degraded` | Wing size, autonomy and C2 mode |
+| `--autopilot` | An AI pilot flies your ship through the same input path |
+| `--replay FILE.json` | Watch a recording, verified at its end |
+| `--spectate 'QUERY'` | Watch a Swarm Lab trial |
+| `--study ID [--protocol NAME]` | A research study session |
+| `--invert-pitch`, `--no-voice`, `--mute` | Stick pitch inversion, no callouts, no sound |
+| `--offscreen --presim N --screenshot FILE` | Render headless after N simulated seconds (checks, figures) |
 
 ## Tests
 
 ```bash
-scripts/check.sh   # everything below, plus the replay-determinism and Flight School checks
-scripts/test.sh    # unit tests (physics, control, pilot model, input), headless Chromium
-scripts/smoke.sh   # boots the game headless, prints an error/status report, saves .smoke/smoke.png
-scripts/devtest.sh school   # "autopilot student" completes every Flight School lesson via the input layer
-scripts/test_py.sh # Python port (python/): unit tests and bit-for-bit equivalence with the JavaScript
-scripts/lab_compare.sh "<query>"   # the Swarm Lab query in the browser and in Python: outputs must be identical
+scripts/check.sh     # everything: the Python tests, the command-line tools and an offscreen render
+scripts/test_py.sh   # the Python tests (python/tests): unit tests, golden equivalence, gameplay, studies, lab
 ```
 
-**Continuous integration.** GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `main` and every pull request: first the unit tests and a compile check of the analysis scripts, then the full `scripts/check.sh` suite in headless Chrome. The suite's logs and screenshots (`.smoke/`) are uploaded as a build artifact, so a failure can be inspected without rerunning it. The CI badge at the top shows the state of `main`.
+The tests hold the simulation to golden outputs the browser version recorded (`python/tests/golden/`: a trace
+of every simulation module, recorded game runs and study sessions, the Swarm Lab on 65 designs), so a change
+that alters any result shows up; fly the "autopilot student" through every Flight School lesson; run study
+sessions of every protocol and replay them; and check the lab's harnesses against their zero-change
+identities. New models come in off by default, so the golden outputs still hold; adopting one as the default
+changes results by design and needs the golden files re-baselined (see AGENTS.md).
 
-**Lint.** A second workflow (`.github/workflows/lint.yml`, the Lint badge) runs two jobs. The first runs [Ruff](https://docs.astral.sh/ruff/) over the Python code with bug-finding rules only (undefined or unused names, f-string mistakes, syntax errors; see `ruff.toml`). Style rules are off on purpose, so the analysis scripts keep their compact style. The same workflow runs [mypy](https://mypy-lang.org/) (`mypy.ini`) at default strictness: annotated code is type-checked fully, so new Python modules should carry type hints, while the existing unannotated scripts are checked only for what can be inferred. To run both locally: `uvx ruff@0.8.4 check .` and `uvx mypy@1.13.0` (or `pip install ruff==0.8.4 mypy==1.13.0`).
+**Continuous integration.** GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `main` and every pull request: first the Python tests and a compile check of the analysis scripts, then the full `scripts/check.sh` suite. The suite's logs (`.smoke/`) are uploaded as a build artifact, so a failure can be inspected without rerunning it. The CI badge at the top shows the state of `main`.
 
-The JavaScript gets the same two kinds of check, also in the Lint workflow:
+**Lint.** A second workflow (`.github/workflows/lint.yml`, the Lint badge) runs [Ruff](https://docs.astral.sh/ruff/) (`ruff.toml`: Black-compatible layout at 110 columns, PEP 8, import order, pyupgrade, bugbear and PEP 257 docstrings) and [mypy](https://mypy-lang.org/) (`mypy.ini`: every function fully annotated). To run both locally: `uvx ruff@0.8.4 format --check .`, `uvx ruff@0.8.4 check .` and `uvx mypy@1.13.0`.
 
-- **[Biome](https://biomejs.dev/)** (`biome.jsonc`), the JavaScript counterpart of Ruff, with bug-finding rule groups only (correctness and suspicious: unreachable code, duplicate keys, `x == NaN`, constant conditions and the like). Formatting and style rules are off. Locally: `npx @biomejs/biome@1.9.4 lint .`
-- **TypeScript's type checker on the plain JavaScript** (`tsc --checkJs`, `jsconfig.json`), the counterpart of mypy. Nothing is compiled or emitted; the game still runs as plain ES modules. Types come from inference, the existing JSDoc comments and `@types/three`. The code type-checks with no errors (the 141 recorded at first were fixed with JSDoc types on 2026-11-30), so `tests/tsc-baseline.txt` is empty and `scripts/typecheck.sh` fails on any type error. The baseline mechanism stays in case an error has to be accepted deliberately (`scripts/typecheck.sh --update` records it). Locally: `npm install --no-save typescript@5.6.3 @types/three@0.170.0`, then `scripts/typecheck.sh`.
+**Code scanning.** A third workflow (`.github/workflows/codeql.yml`, the CodeQL badge) runs GitHub's [CodeQL](https://codeql.github.com/) security and quality queries over the Python and the workflow files, on every push to `main`, every pull request and weekly. Findings appear under the repository's Security tab and as pull request annotations.
 
-**Code scanning.** A third workflow (`.github/workflows/codeql.yml`, the CodeQL badge) runs GitHub's [CodeQL](https://codeql.github.com/) security and quality queries over the JavaScript, the Python and the workflow files, on every push to `main`, every pull request and weekly. The vendored Three.js is excluded. Findings appear under the repository's Security tab and as pull request annotations.
+## Performance
 
-## Is the browser fast enough?
-
-Yes, for this scale. WebGL comfortably handles the cockpit, dozens of ships,
-hundreds of asteroids, particles and bloom at 60+ fps. Large swarms (thousands
-of agents) would need instancing, Web Workers or WASM. The simulation code is
-plain JavaScript, so porting it elsewhere is also feasible. A Python port of the simulation, for
-research with the Python data stack, is under way in [python/](python/README.md).
+With 8 drones, raiders and a locust wave, a frame takes about 1.2 ms of simulation and 0.9 ms of drawing on
+an RTX 2080 SUPER (60 fps needs 16.7 ms). Swarm Lab trials run in parallel processes; see python/README.md
+(Performance) for timings.
 
 ## Layout
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The Swarm Lab in Python (python -m swarmwars.lab): same query and printed summary as scripts/lab.sh, trials run
+# The Swarm Lab (python -m swarmwars.lab): the browser lab's query language and printed summary, trials run
 # in parallel. Usage: scripts/lab_py.sh "drones=0,4,8&orders=defend&seeds=4" [--jobs N] [--out DIR]
-# --out DIR writes labresult.json, labpaired.json and labtrials.json (byte-identical to the browser lab's).
+# --out DIR writes labresult.json, labpaired.json and labtrials.json (in the browser lab's formats).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 export PYTHONPATH="$ROOT/python${PYTHONPATH:+:$PYTHONPATH}"

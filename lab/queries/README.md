@@ -14,7 +14,7 @@ written (Unix seconds) and the query, exactly as it was run. Lines starting with
 ```
 scripts/reproduce.py run lab/queries/s8.tsv --out .smoke/repro_s8          # every lab job, in Python
 scripts/reproduce.py run lab/queries/s8.tsv --out .smoke/repro_s8 --first  # just the first
-scripts/reproduce.py report .smoke/s8 .smoke/repro_s8 "followups_s8 all DIR"  # the report, browser vs Python
+scripts/reproduce.py report .smoke/s8 .smoke/repro_s8 "followups_s8 all DIR"  # the report: saved browser data vs the rerun
 ```
 
 Defaults have changed since the earliest batches. `reproduce.py` adds the lab settings that restore the

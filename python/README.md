@@ -1,12 +1,14 @@
-# swarmwars: the Python port of the simulation
+# swarmwars: the Swarm Wars II simulation in Python
 
-A Python port of the *Swarm Wars II* simulation (the research testbed), so experiments can run and
-be analyzed with the Python data stack. Work in progress. The JavaScript in `src/` stays the
-reference until the port is complete and validated.
+The *Swarm Wars II* simulation (the research testbed), its Swarm Lab, analysis layer and Panda3D front end,
+in Python on the scientific stack. It began as a port of the browser game, held bit-identical to the
+JavaScript and checked against it trial for trial; on 2026-12-12 it replaced the JavaScript, which is in the
+git history (last commit with it: 3dd4889). The golden outputs the browser recorded (`tests/golden/`) keep
+the simulation exactly the one the findings came from.
 
-## Status
+## Provenance: what each module was ported from
 
-| JavaScript (`src/`) | Python (`python/swarmwars/`) | Equivalence |
+| JavaScript (`src/`, removed) | Python (`python/swarmwars/`) | Equivalence |
 |---|---|---|
 | `core/math.js`, `rng.js`, `units.js`, `Events.js` | `core/mathutil.py`, `rng.py`, `units.py`, `events.py` | bit-identical |
 | `core/World.js` (incl. keyed streams, collisions) | `core/world.py` | bit-identical |
@@ -29,7 +31,8 @@ reference until the port is complete and validated.
 | `game/FlightSchool.js` (all ten lessons, the ring course and its course frame) | `game/flight_school.py` | identical replays of browser runs |
 | presentation: renderer, cockpit, HUD, input devices, sound, voice, head look, tactical map, scopes, menus, settings, debrief, study mode (briefings, NASA-TLX) | `frontend/` (Panda3D) | replays browser recordings verified |
 
-"Bit-identical" means checked against the JavaScript trace, which covers:
+"Bit-identical" means checked against the trace the JavaScript recorded (`tests/golden/trace.json.gz`,
+`tests/test_equivalence.py`), which covers:
 
 - three 40-second fights (five raiders against three fighters and a drone, with lasers, missiles,
   flak, asteroids and collisions), matching in every ship's state and every event;
@@ -47,7 +50,8 @@ reference until the port is complete and validated.
   models), plus an open-loop replay and counterfactual branches: the full `result()` JSON is
   byte-identical.
 
-- eight runs flown in the real game (`scripts/golden_runs.sh`, the `goldenRuns` devtest): an AI pilot
+- eight runs flown in the browser game (recorded by its `goldenRuns` devtest; `tests/golden/runs.json.gz`,
+  `tests/test_game.py`): an AI pilot
   or a scripted stick through the input layer, scripted pilot actions, every difficulty preset, 0–12 drones,
   every automation level, degraded and contested comms, staggered multi-axis swarms, end-after-wave, screen
   policies with mid-fight switching, the time limit and the pilot's death; and Flight School twice: the
@@ -59,21 +63,20 @@ reference until the port is complete and validated.
   boost button and the held-throttle afterburner), and Python flies each run again live from that input
   through its own `PlayerController`, producing the browser's recording control for control.
 
-- five study sessions run in the real game (the same devtest): every protocol (autonomy × comms, the four
+- five study sessions run in the browser game (the same devtest): every protocol (autonomy × comms, the four
   levels of automation, revealed drone value, with and without mid-fight policy switching), flown by an AI
   pilot with wing orders, policy choices and NASA-TLX ratings, with trials ended by the time limit, by clearing
   the engagement and by the pilot's death. Python runs each session live from the logged input and produces the
   browser's study bundle (condition order, trial settings, results, ratings and every trial's recording),
   apart from wall-clock timestamps.
 
-The lab runner itself is checked against the browser: `scripts/lab_compare.sh "<query>"` runs a
-query in both and requires identical `labresult`, `labpaired` and `labtrials` JSON and printed
-summary (all four special modes checked; `scripts/check.sh` runs one query). `scripts/lab_fuzz.py` draws
-random experiment designs (drone counts, orders, comms, a sweep and fixed settings over every `SWEEPABLE` key,
-from seeded draws) and runs each through `scripts/lab_compare.sh`; `scripts/check.sh` runs three of them, and
-a longer run (`--count 200`) checks the cases nobody picked by hand. Results carry the
-same simulation fingerprint (`research/version.py` computes it from the JavaScript sources and
-the Python CONFIG, whose `JSON.stringify` text matches the JavaScript's byte for byte).
+The lab runner was checked against the browser lab on every change, on hand-picked queries and on random
+experiment designs drawn over every `SWEEPABLE` key; the browser's printed summary and `labresult`,
+`labpaired` and `labtrials` JSON on 65 of those designs are frozen in `tests/golden/lab.json.gz`, which
+`tests/test_lab_golden.py` reproduces byte for byte. Golden files carry the browser's final simulation
+fingerprint (`JS_FINAL` in `research/version.py`, `sim-49488c51-cfg-0d38f2c8`); the tests read them with
+`from_golden`, which puts the Python fingerprint (`py-<hash of the Python simulation sources>-cfg-<hash of
+CONFIG>`) in its place.
 
 The findings themselves are checked by rerunning their saved browser batches in Python. The queries of every
 batch are in `lab/queries/` (one job file per batch; lab/queries/README.md maps each to its reports):
@@ -88,14 +91,14 @@ near a commit: the new-contact release came in off by default in ebc9e04 and bec
 but the batches between them already ran it, so `splitNewContact:0` is restored for batches written before
 ebc9e04. Rows saved before a change to a diagnostic's layout are compared without that field, and the verdict
 says so (`LAYOUT_CHANGES`: S6's early-split feint, whose `diag` groups 18d2a01 split).
-When a batch does not reproduce, `scripts/bisect_lab.sh DATA QUERY` finds the first commit whose browser lab
+When a batch does not reproduce, `scripts/bisect_lab.sh DATA QUERY` (still a browser tool: it checks out old
+commits in worktrees and needs Chromium) finds the first commit whose browser lab
 stops reproducing it (a default changed: add its restore to `ERAS`), and `--at COMMIT` checks the commit that
 followed the batch (if that fails too, the batch ran on code that was never committed).
 
-Everything the browser offers now has a Python counterpart, so the browser game can retire;
-the long-run aim is Python, built on the scientific stack, in place of every line of JavaScript.
+Everything the browser offered has a Python counterpart, so the browser game retired on 2026-12-12.
 
-## Playing in a window (Panda3D, trial build)
+## Playing in a window (Panda3D)
 
 ```bash
 scripts/play_py.sh                      # the main menu
@@ -204,9 +207,9 @@ in which the pilot dies is recorded on that tick, as in the browser.
 scripts/lab_py.sh "drones=0,4,8&orders=defend,autoScreen&seeds=16&locusts=24" --out results/
 ```
 
-The query is the browser lab's (README "Swarm Lab", `scripts/lab.sh`): `set=`, sweeps, `seedBase`,
+The query language is the browser lab's (README "Swarm Lab"): `set=`, sweeps, `seedBase`,
 `seedStride`, `seedOrder`, `ooda`, `mech`, and the modes `branchOverrides`, `openLoop`, `tempoShift`
-and `criticality`. It prints the same summary as `scripts/lab.sh`; `--out DIR` writes the three
+and `criticality`. It prints the summary the browser lab printed; `--out DIR` writes the three
 JSON files; `--jobs N` sets the worker processes (default: all CPUs). From Python:
 
 ```python
@@ -272,7 +275,7 @@ plots.save(plots.lab_figure(df), 'figures/fig3')  # 2×2 overview → fig3.pdf, 
 
 ## Performance
 
-Exact, but slower than V8. CPython runs this object-heavy code about 10–15 times slower than V8's JIT per
+Exact, but slower than the browser version was. CPython runs this object-heavy code about 10–15 times slower than V8's JIT per
 trial: a 120 s fight (8 drones, 6 raiders, 24 locusts) takes about 9.5 s on one core of an i9-10940X, where
 Chromium runs a full 180 s trial in about 1 s. NumPy does the asteroid tests (every ship and bolt against 166
 asteroids each tick) as exact array arithmetic: with that, 28 full trials take 61 s on 14 worker processes
@@ -295,31 +298,25 @@ NumPy's per-call overhead exceeds the work on single 3-vectors.
   paths mean the same in both labs and in JSON files.
 - Each module starts with "port of src/…" and keeps the JavaScript's physics comments.
 
-## Checks without a browser
+## Checks
 
-Every check that `scripts/check.sh` ran in headless Chromium has a Python counterpart, so the suite no longer
-needs the JavaScript: `tests/test_devtests.py` (the autopilot student flying every Flight School lesson, the
-ring course from awkward poses, full study sessions of every protocol, the revealed drone-value protocol with a
-scripted operator, mid-fight policy switching, counterfactual study replays, spectate == lab, the boots and
-replay determinism), `tests/test_lab_identities.py` (the lab harnesses' zero-change identities),
-`tests/test_frontend.py` (D-pad wing orders through the front end's input layer for the Dual Action and a
-standard gamepad; the front-end tests need Panda3D, which `scripts/test_py.sh` now installs) and
-`tests/test_lab_golden.py` (the Python lab reproduces, byte for byte, what the browser lab printed and wrote on
-65 designs: the former check.sh query, the targeted designs and the first 60 random designs of
-`scripts/lab_fuzz.py`, recorded by `scripts/golden_lab.py`).
+`tests/test_devtests.py` (the autopilot student flying every Flight School lesson, the ring course from awkward
+poses, full study sessions of every protocol, the revealed drone-value protocol with a scripted operator,
+mid-fight policy switching, counterfactual study replays, spectate == lab, the boots and replay determinism),
+`tests/test_lab_identities.py` (the lab harnesses' zero-change identities), `tests/test_frontend.py` (the front
+end's input layer, including D-pad wing orders for the Dual Action and a standard gamepad; needs Panda3D),
+`tests/test_version.py` (the fingerprint covers every simulation module) and the golden tests
+(`test_equivalence.py`, `test_game.py`, `test_lab_golden.py`). They replaced the browser checks `scripts/check.sh`
+used to run in headless Chromium.
 
 ## Running
 
 ```bash
 scripts/test_py.sh            # unit tests, gameplay checks, lab identities, front-end controls and
-                              # equivalence with the committed golden outputs (no browser needed; uses uv
-                              # to supply gmpy2 and Panda3D if python3 lacks them)
-scripts/golden_lab.py         # re-record the browser lab's output on the golden designs
-scripts/trace.sh              # re-record the JavaScript trace after changing a ported module
-scripts/lab_py.sh "<query>"   # the Swarm Lab in Python
-scripts/lab_compare.sh "<q>"  # browser lab vs Python lab on a query: output must be identical
-scripts/lab_fuzz.py --count 200   # the same on random experiment designs (seeded; --only K reruns one)
-scripts/lab_fuzz.py --targeted    # the same on fixed designs aimed at rarely reached squad branches
+                              # equivalence with the committed golden outputs (uses uv to supply gmpy2
+                              # and Panda3D if python3 lacks them)
+scripts/lab_py.sh "<query>"   # the Swarm Lab
+scripts/counterfactuals.py B.json   # open-loop re-simulations of a study bundle's trials
 scripts/reproduce.py run lab/queries/s8.tsv --out D  # rerun a saved browser batch in Python; compare rows
 scripts/bisect_lab.sh DATA QUERY  # first commit whose browser lab no longer reproduces a saved batch file
 scripts/lab_notebook.sh       # the Swarm Lab notebook in JupyterLab

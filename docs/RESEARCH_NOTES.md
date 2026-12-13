@@ -1083,7 +1083,7 @@ damage A8 +6.2 [−10.9, +23.2]; A12 −10.4 [−27.4, +6.7]; A18 −13.2
 n = 40 paired, collisions and safety layer on; scenarios A8, A12, A18, E, B,
 C and D as in the threat-aware experiment).** Objective
 J(λ) = E[D] + λ·E[L]. Analysis: `analysis/value_of_drones.py` on per-trial
-rows from `LAB_TRIALS=file scripts/lab.sh …`.
+rows from `LAB_TRIALS=file scripts/lab.sh …` (now `scripts/lab_py.sh … --out DIR`, labtrials.json).
 
 *Fixed policies, means over the 7 scenarios (D / L / pilot lost):*
 

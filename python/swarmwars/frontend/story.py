@@ -1,6 +1,6 @@
-"""Game title and fictional backstory (a copy of src/ui/story.js).
+"""Game title and fictional backstory (formerly src/ui/story.js).
 
-README.md carries the same text: keep all three in step.
+README.md carries the same text: keep the two in step.
 """
 
 TITLE = "Swarm Wars II"

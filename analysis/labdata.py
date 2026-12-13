@@ -1,7 +1,8 @@
 """Reading Swarm Lab trial rows, and the outcome measures every analysis script shares.
 
-The Swarm Lab (`scripts/lab.sh`, or `scripts/lab_py.sh` for the Python port) writes one JSON file per batch of
-trials: a list of rows, one per trial. A row is a flat dict of the trial's settings and results, for example
+The Swarm Lab (`scripts/lab_py.sh --out`, its labtrials.json; the browser lab before 2026-12-12) writes one
+JSON file per batch of trials: a list of rows, one per trial. A row is a flat dict of the trial's settings
+and results, for example
 
     {"seed": 9001, "sweep": 4, "drones": 12, "locusts": 24, "outcome": "win",
      "leaderDamage": 31.5, "dronesLost": 2, "time": 118.2, ...}

@@ -3,7 +3,7 @@
 
 Usage: python3 analysis/order_switching.py DIR [LAMBDA]
 
-Reads per-trial rows from `LAB_TRIALS=DIR/g_op<o>_tau<τ>.json scripts/lab.sh …` (sweep = overrideHold) and
+Reads per-trial rows DIR/g_op<o>_tau<τ>.json (the Swarm Lab's labtrials; sweep = overrideHold) and
 prints, per simulated operator and re-tasking delay τ: pilot damage, drones lost, pilot lost, wins, order
 changes and re-tasking events by hold time, plus paired differences (same seeds) against the no-operator wing
 with the same τ, and the effect of τ at each hold. If DIR also holds lead_*_tau<τ>.json files (sweep = lead

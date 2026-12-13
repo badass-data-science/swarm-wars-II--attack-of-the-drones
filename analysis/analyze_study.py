@@ -9,8 +9,8 @@ within-subject main effects of the 2x2 factors (autonomy, comms) computed on
 participant-level differences (paired t).
 
 Usage:  python3 analysis/analyze_study.py path/to/bundles/*.json [-o outdir]
-Replays inside the bundles can be re-simulated in the browser (Load replay file)
-to derive new metrics; this script uses the stored per-trial results.
+Replays inside the bundles can be re-simulated in the game (scripts/play_py.sh --replay, or
+scripts/counterfactuals.py open-loop) to derive new metrics; this script uses the stored per-trial results.
 """
 
 import argparse
