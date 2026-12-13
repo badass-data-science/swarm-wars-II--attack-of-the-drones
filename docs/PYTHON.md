@@ -6,9 +6,29 @@ JavaScript and checked against it trial for trial; on 2026-12-12 it replaced the
 git history (last commit with it: 3dd4889). The golden outputs the browser recorded (`tests/golden/`) keep
 the simulation exactly the one the findings came from.
 
+## Installing
+
+The package is `swarmwars` (version 0.0.1, `pyproject.toml` at the repository root; source in `src/swarmwars/`):
+
+```bash
+pip install swarmwars                 # simulation and Swarm Lab: gmpy2, NumPy; command swarmwars-lab
+pip install "swarmwars[frontend]"     # plus the game in a window: Panda3D, SciPy, pandas; command swarmwars-play
+pip install "swarmwars[analysis]"     # plus swarmwars.analysis and swarmwars.plots: pandas, SciPy, matplotlib
+pip install "swarmwars[notebook]"     # plus the Swarm Lab notebook: JupyterLab, ipywidgets (and analysis)
+pip install "swarmwars[all]"          # everything
+pip install -e ".[all]"               # from a clone, editable, for development
+```
+
+In a clone, `scripts/*.sh` put `src/` on the path and use `python3` if it has the dependencies, otherwise
+`uv run --with-editable ".[extra]"`, so nothing needs installing first. Build the distributions with
+`python -m build` (or `uv build`): the wheel holds the package; the sdist adds README, LICENSE and
+`pyproject.toml` (`MANIFEST.in` leaves out the tests, which need the repository). Where an installed copy
+writes files (recordings, the sound cache) is decided in `swarmwars/paths.py`: a clone's `.smoke/`, otherwise
+`$XDG_DATA_HOME/swarm-wars-ii` and `$XDG_CACHE_HOME/swarm-wars-ii`.
+
 ## Provenance: what each module was ported from
 
-| JavaScript (`src/`, removed) | Python (`python/swarmwars/`) | Equivalence |
+| JavaScript (`src/*.js`, removed) | Python (`src/swarmwars/`) | Equivalence |
 |---|---|---|
 | `core/math.js`, `rng.js`, `units.js`, `Events.js` | `core/mathutil.py`, `rng.py`, `units.py`, `events.py` | bit-identical |
 | `core/World.js` (incl. keyed streams, collisions) | `core/world.py` | bit-identical |
@@ -101,16 +121,16 @@ Everything the browser offered has a Python counterpart, so the browser game ret
 ## Playing in a window (Panda3D)
 
 ```bash
-scripts/play_py.sh                      # the main menu
-scripts/play_py.sh --seed 42            # straight into combat; --wing, --autonomy, --comms, --difficulty override settings
-scripts/play_py.sh --school             # straight into Flight School
-scripts/play_py.sh --autopilot          # an AI pilot flies your ship through the same input path
-scripts/play_py.sh --replay FILE.json   # watch a recording (browser or Python), state hash checked at its end
-scripts/play_py.sh --spectate 'seed=1001&drones=12&order=screen&locusts=32'   # watch a Swarm Lab trial in 3D
-scripts/lab_py.sh --watch "<query>"     # the lab, plus a --spectate command per condition (the lab page's ▶)
+swarmwars-play                      # the main menu (in a clone: scripts/play_py.sh, with the same options)
+swarmwars-play --seed 42            # straight into combat; --wing, --autonomy, --comms, --difficulty override settings
+swarmwars-play --school             # straight into Flight School
+swarmwars-play --autopilot          # an AI pilot flies your ship through the same input path
+swarmwars-play --replay FILE.json   # watch a recording (browser or Python), state hash checked at its end
+swarmwars-play --spectate 'seed=1001&drones=12&order=screen&locusts=32'   # watch a Swarm Lab trial in 3D
+swarmwars-lab --watch "<query>"     # the lab, plus a --spectate command per condition (the lab page's ▶)
 ```
 
-`python/requirements-frontend.txt` adds Panda3D (a C++ engine with a Python API; all of our code is Python).
+The `frontend` extra adds Panda3D (a C++ engine with a Python API; all of our code is Python).
 The front end (`swarmwars/frontend/`) only reads the simulation's state and feeds input through `Game.input`
 and `Game.act`, so runs are recorded and replay exactly; recordings go to `.smoke/replays/`.
 
@@ -204,7 +224,8 @@ in which the pilot dies is recorded on that tick, as in the browser.
 ## The Swarm Lab in Python
 
 ```bash
-scripts/lab_py.sh "drones=0,4,8&orders=defend,autoScreen&seeds=16&locusts=24" --out results/
+swarmwars-lab "drones=0,4,8&orders=defend,autoScreen&seeds=16&locusts=24" --out results/
+# in a clone: scripts/lab_py.sh, with the same arguments
 ```
 
 The query language is the browser lab's (README "Swarm Lab"): `set=`, sweeps, `seedBase`,
@@ -249,7 +270,7 @@ survival goes from 2/14 to 14/14 (12 discordant pairs, McNemar p ≈ 0.0005). Th
 
 ## The Swarm Lab notebook and publication figures
 
-`scripts/lab_notebook.sh` opens `notebooks/swarm_lab.ipynb` in JupyterLab (`requirements-notebook.txt`): the lab
+`scripts/lab_notebook.sh` opens `notebooks/swarm_lab.ipynb` in JupyterLab (the `notebook` extra): the lab
 page's form (any query option, sweeps from `SWEEPABLE`), a progress bar, the results and paired-comparison
 tables, an overview figure, a ▶ per condition that opens the 3D front end watching its first seed, and exports
 (the page's CSV and JSON, the figure as PDF + PNG). After a run, `ui.df`, `ui.out` and `ui.lab` feed the
@@ -285,9 +306,10 @@ NumPy's per-call overhead exceeds the work on single 3-vectors.
 
 ## Conventions
 
-- Dependencies: `pip install -r python/requirements.txt` (the scripts fall back to uv). The simulation uses
-  gmpy2 (correctly rounded math) and NumPy; the analysis layer adds pandas and SciPy. Type hints on everything;
-  `uvx mypy@1.13.0` and `uvx ruff@0.8.4 check .` cover `python/`.
+- Dependencies are in `pyproject.toml` (see Installing; the scripts fall back to uv). The simulation uses
+  gmpy2 (correctly rounded math) and NumPy; the analysis layer adds pandas and SciPy. Type hints on everything
+  (the package ships `py.typed`); `uvx mypy@1.13.0` and `uvx ruff@0.8.4 check .` cover `src/`, `tests/`,
+  `analysis/` and `scripts/`.
 - NumPy in simulation code, exactly: elementwise `+ − × ÷`, `sqrt` and comparisons are IEEE 754 operations like
   JavaScript's and NumPy never fuses multiply-adds, so array code written in the JavaScript's operation order
   gives the scalar results bit for bit (`core/obstacles.py` tests every ship and bolt against the asteroid field
@@ -322,7 +344,7 @@ scripts/bisect_lab.sh DATA QUERY  # first commit whose browser lab no longer rep
 scripts/lab_notebook.sh       # the Swarm Lab notebook in JupyterLab
 ```
 
-From Python, with `python/` on the path:
+From Python (installed, or with `src/` on the path):
 
 ```python
 from swarmwars.config import CONFIG

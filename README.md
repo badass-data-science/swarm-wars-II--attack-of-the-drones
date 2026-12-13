@@ -1,6 +1,6 @@
 # Swarm Wars II: Attack of the Drones
 
-[![CI](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/actions/workflows/ci.yml) [![Lint](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/actions/workflows/lint.yml/badge.svg?branch=main)](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/actions/workflows/lint.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff) [![Checked with mypy](https://www.mypy-lang.org/static/mypy_badge.svg)](https://mypy-lang.org/) [![CodeQL](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/actions/workflows/codeql.yml) [![Last commit](https://img.shields.io/github/last-commit/badass-data-science/swarm-wars-II--attack-of-the-drones/main)](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/commits/main) ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white) ![Panda3D](https://img.shields.io/badge/front%20end-Panda3D-informational) ![NumPy, SciPy, pandas](https://img.shields.io/badge/analysis-NumPy%20%C2%B7%20SciPy%20%C2%B7%20pandas-013243?logo=numpy&logoColor=white)
+[![CI](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/actions/workflows/ci.yml) [![Lint](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/actions/workflows/lint.yml/badge.svg?branch=main)](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/actions/workflows/lint.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/blob/main/LICENSE) [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff) [![Checked with mypy](https://www.mypy-lang.org/static/mypy_badge.svg)](https://mypy-lang.org/) [![CodeQL](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/actions/workflows/codeql.yml) [![Last commit](https://img.shields.io/github/last-commit/badass-data-science/swarm-wars-II--attack-of-the-drones/main)](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/commits/main) ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white) ![Panda3D](https://img.shields.io/badge/front%20end-Panda3D-informational) ![NumPy, SciPy, pandas](https://img.shields.io/badge/analysis-NumPy%20%C2%B7%20SciPy%20%C2%B7%20pandas-013243?logo=numpy&logoColor=white)
 
 A **testbed for research on human–swarm interaction**, built as a cockpit-view starfighter combat game, written in Python on the scientific stack (NumPy, SciPy, pandas) with a Panda3D window. You fly a crewed fighter *and* an accompanying drone swarm from inside the cockpit. The simulation is physically grounded (rigid-body Newtonian dynamics, closed-loop flight control, human G-tolerance), deterministic per seed, and records telemetry for analysis.
 
@@ -24,7 +24,7 @@ The same briefing is in the game under **Mission briefing** on the main menu.
 
 ## Start here (a suggested first session)
 
-1. Run `scripts/play_py.sh` (it installs what it needs through uv the first time; see **Quick start**). Plug
+1. Run `swarmwars-play` (or `scripts/play_py.sh` in a clone; see **Quick start**). Plug
    in your **Logitech Dual Action** first: the menu shows the controller it detected.
 2. **Settings & controls.** Watch the live input readouts; F2 shows the raw controller state. If anything
    feels backwards, rebind it under **Controller bindings…** or turn on stick pitch inversion.
@@ -39,23 +39,42 @@ The same briefing is in the game under **Mission briefing** on the main menu.
 6. After a mission, open the **Mission debrief**, then **Watch replay**. In
    the replay, pause and try **Take control from here**.
 7. For research, open the Swarm Lab notebook (`scripts/lab_notebook.sh`), read
-   [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md), and look at **Research
+   [docs/RESEARCH_NOTES.md](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/blob/main/docs/RESEARCH_NOTES.md), and look at **Research
    study mode** in the main menu.
 
 ## Quick start
 
+Everything is one Python package, `swarmwars` (Python 3.12 or later), installed with pip:
+
 ```bash
-scripts/play_py.sh            # the main menu
-scripts/play_py.sh --school   # straight into Flight School
-scripts/play_py.sh --help     # every option (seed, wing, autonomy, comms, difficulty, replays, studies, …)
+pip install "swarmwars[frontend]"   # the game; plain "swarmwars" is the simulation and Swarm Lab only
+swarmwars-play                      # the main menu
+swarmwars-play --school             # straight into Flight School
+swarmwars-play --help               # every option (seed, wing, autonomy, comms, difficulty, replays, studies, …)
 ```
 
-The game needs Python 3.12 with `python/requirements.txt` (gmpy2, NumPy, pandas, SciPy) and
-`python/requirements-frontend.txt` (Panda3D). If `python3` lacks them, the scripts run through
-[uv](https://docs.astral.sh/uv/), which fetches them once; or install them yourself with
-`pip install -r python/requirements.txt -r python/requirements-frontend.txt`. Settings and controller
-bindings are saved in `~/.config/swarm-wars-ii/settings.json`; recordings go to `.smoke/replays/`, exports
-to `~/Downloads`. The main menu shows the simulation version at the bottom.
+| Install | Adds |
+|---|---|
+| `pip install swarmwars` | the simulation and the Swarm Lab (`swarmwars-lab`): gmpy2 and NumPy |
+| `pip install "swarmwars[frontend]"` | the game in a window (`swarmwars-play`): Panda3D, SciPy, pandas |
+| `pip install "swarmwars[analysis]"` | results as pandas DataFrames with SciPy statistics, journal figures (matplotlib) |
+| `pip install "swarmwars[notebook]"` | the Swarm Lab notebook: JupyterLab and ipywidgets, plus the analysis extra |
+| `pip install "swarmwars[all]"` | all of the above |
+
+**From a clone** (for research and development: the tests, the analysis scripts, the lab's job files and the
+notebook live in the repository), install it editable, or let the scripts fetch what they need through
+[uv](https://docs.astral.sh/uv/):
+
+```bash
+git clone https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones.git
+cd swarm-wars-II--attack-of-the-drones
+pip install -e ".[all]"       # optional: without it, scripts/*.sh run through uv
+scripts/play_py.sh            # the same as swarmwars-play, run from the checkout
+```
+
+Settings and controller bindings are saved in `~/.config/swarm-wars-ii/settings.json`. Recordings go to
+`~/.local/share/swarm-wars-ii/replays/` (in a clone, to its git-ignored `.smoke/replays/`), exports to
+`~/Downloads`. The main menu shows the simulation version at the bottom.
 
 New to flight games? Choose **Flight School (start here)**. It is a guided,
 no-threat tutorial: throttle → pitch → roll → rudder → gates → flight assist →
@@ -143,14 +162,14 @@ Settings**, or start with `--no-voice` (`--mute` silences everything). On Linux,
 ## Research features
 
 - **Deterministic simulation.** A fixed 60 Hz step and a seeded PRNG. The same seed and settings always set up the same scenario.
-- **Seeds and flying a scenario again.** The mission debrief shows the run's seed, settings and simulation version. **Fly this scenario again (same seed)** in the pause and game-over menus restarts the same scenario fresh; **Restart (new scenario)** moves on to the next seed. **Next mission seed** in the main menu picks the seed for the next mission (later missions continue from it), and `scripts/play_py.sh --seed 123` starts with it.
+- **Seeds and flying a scenario again.** The mission debrief shows the run's seed, settings and simulation version. **Fly this scenario again (same seed)** in the pause and game-over menus restarts the same scenario fresh; **Restart (new scenario)** moves on to the next seed. **Next mission seed** in the main menu picks the seed for the next mission (later missions continue from it), and `swarmwars-play --seed 123` starts with it.
 - **Every file records how to reproduce it.** Replays, telemetry exports, study bundles and Swarm Lab results all carry the seed, the settings and a *simulation version fingerprint* (`py-…-cfg-…`; files from the browser version carry `sim-…-cfg-…`): a hash of the simulation code and its tunables. A seed reproduces a fight only with the same version, so loading a replay recorded with a different version shows a warning. `analysis/analyze_study.py` also warns when bundles come from different versions.
 - **Telemetry.** 10 Hz snapshots of every ship (position, velocity, attitude,
   health, controls, AI state) plus all events, exported as JSON from the
   pause and game-over menus.
 - **Deterministic replays.** Every mission is recorded as seed + settings +
   per-tick pilot controls + discrete actions. Watch it from the game-over
-  menu or the main menu's recent replays, or `scripts/play_py.sh --replay FILE.json` (recordings from the
+  menu or the main menu's recent replays, or `swarmwars-play --replay FILE.json` (recordings from the
   browser version play too). When the replay reaches the recorded end, it compares a state hash with the
   original run. The test suite checks this automatically: 8 adaptive drones, lossy comms and an AI pilot
   replay bit-identically.
@@ -180,7 +199,7 @@ and roughly 6 g sustained. You command them; they fly themselves.
 | ← / 3 **Form up** | Formation flight (press again: wedge → line → column → ring) |
 | → / 4 **Recall** | Tight escort, weapons hold |
 
-**Drones won't fly into you.** Ships can now collide (damage grows with closing speed), so every drone runs a safety layer on top of its orders: it keeps a 40 m bubble around you, looks 2 s ahead and dodges sideways if its path would cross that bubble, and holds fire when you're near its line of fire. Without it, drones hit the pilot in up to a third of fights; with it, never (see [docs/FINDINGS.md](docs/FINDINGS.md), section 10). The debrief shows near misses and safety dodges.
+**Drones won't fly into you.** Ships can now collide (damage grows with closing speed), so every drone runs a safety layer on top of its orders: it keeps a 40 m bubble around you, looks 2 s ahead and dodges sideways if its path would cross that bubble, and holds fire when you're near its line of fire. Without it, drones hit the pilot in up to a third of fights; with it, never (see [docs/FINDINGS.md](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/blob/main/docs/FINDINGS.md), section 10). The debrief shows near misses and safety dodges.
 
 **Wing autonomy** (main menu, when the wing is enabled). These levels span
 Sheridan's levels-of-automation scale:
@@ -248,7 +267,7 @@ Your missiles also use proportional navigation (a = N·V_c·Ω×r̂, N = 4).
 
 ## Research study mode (human participants)
 
-**Main menu → Research study mode…** (or `scripts/play_py.sh --study 7 --protocol loa-4level`) runs a
+**Main menu → Research study mode…** (or `swarmwars-play --study 7 --protocol loa-4level`) runs a
 ready-made within-subjects protocol for human–swarm interaction experiments:
 
 - **Protocols** (chosen on the study screen):
@@ -287,32 +306,33 @@ ready-made within-subjects protocol for human–swarm interaction experiments:
 **What were a participant's wing orders worth?** `scripts/counterfactuals.py bundles/*.json > cf.json` re-simulates every trial with that person's wing orders removed, or with every order held 5 s, keeping their recorded flying. `python3 analysis/human_trust.py bundles cf.json` then reports each participant's trust record and suggested hold policy. Recorded flying can't react to the change, so these replays favour what actually happened; see docs/FINDINGS.md section 20 before using them for decisions.
 
 Participants should complete Flight School first. The test suite runs whole simulated sessions of every
-protocol as a check (`python/tests/test_devtests.py`).
+protocol as a check (`tests/test_devtests.py`).
 
 Analyze bundles with `scripts/analyze.sh analyze_study bundles/*.json -o out/`
-(pandas and SciPy, from `python/requirements.txt`). It writes tidy CSVs, per-condition means with 95% CIs,
+(pandas and SciPy, the `analysis` extra). It writes tidy CSVs, per-condition means with 95% CIs,
 within-subject main effects for the 2×2, and paired differences against a baseline
 condition for any protocol.
 
-**Writing it up?** [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md) collects
+**Writing it up?** [docs/RESEARCH_NOTES.md](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/blob/main/docs/RESEARCH_NOTES.md) collects
 the model equations, parameters, methodology, validation evidence, results to
 date, limitations and suggested next experiments.
-For a readable summary of the results, see [docs/FINDINGS.md](docs/FINDINGS.md).
-What changed and when is in [CHANGELOG.md](CHANGELOG.md).
+For a readable summary of the results, see [docs/FINDINGS.md](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/blob/main/docs/FINDINGS.md).
+What changed and when is in [CHANGELOG.md](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/blob/main/CHANGELOG.md).
 
 ## Swarm Lab: headless experiments
 
-Run `scripts/lab_py.sh "drones=0,4,8&orders=defend,attack&seeds=8&raiders=6&locusts=0"` (or
-`python -m swarmwars.lab` with `python/` on the path), or open the notebook (`scripts/lab_notebook.sh`), the
+Run `swarmwars-lab "drones=0,4,8&orders=defend,attack&seeds=8&raiders=6&locusts=0"` (in a clone,
+`scripts/lab_py.sh "…"`), or open the notebook (`scripts/lab_notebook.sh`, `notebooks/swarm_lab.ipynb`), the
 Swarm Lab's page. Trials run in parallel. `swarmwars.analysis` gives the results as pandas DataFrames with
-SciPy statistics paired by seed, and `swarmwars.plots` draws journal-ready figures; see python/README.md.
+SciPy statistics paired by seed, and `swarmwars.plots` draws journal-ready figures; see
+[docs/PYTHON.md](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/blob/main/docs/PYTHON.md).
 The queries behind every published finding are in `lab/queries/`, one file per batch, with the reports built
 on them; `scripts/reproduce.py` reruns a batch and checks its rows and reports against the saved data.
 
-**▶ Watch any condition in 3D.** `scripts/lab_py.sh --watch "<query>"` prints, per condition, the command
+**▶ Watch any condition in 3D.** `swarmwars-lab --watch "<query>"` prints, per condition, the command
 that opens the game spectating that exact trial with the chase, orbit, tactical or cockpit camera, plus the
 tactical map (M) and swarm charts (F3), e.g.
-`scripts/play_py.sh --spectate 'seed=1001&drones=12&order=screen&raiders=2&locusts=32'`. The test suite
+`swarmwars-play --spectate 'seed=1001&drones=12&order=screen&raiders=2&locusts=32'`. The test suite
 checks that the spectated trial reproduces the headless one exactly.
 
 Each trial is a full simulation of the game: an AI proxy flies the crewed
@@ -382,7 +402,7 @@ is identical to the old one (Δ = 0 exactly, thanks to CRN).
 
 ## Command-line options
 
-`scripts/play_py.sh --help` lists them all. The main ones:
+`swarmwars-play --help` (in a clone, `scripts/play_py.sh --help`) lists them all. The main ones:
 
 | Option | Effect |
 |---|---|
@@ -401,17 +421,17 @@ is identical to the old one (Δ = 0 exactly, thanks to CRN).
 
 ```bash
 scripts/check.sh     # everything: the Python tests, the command-line tools and an offscreen render
-scripts/test_py.sh   # the Python tests (python/tests): unit tests, golden equivalence, gameplay, studies, lab
+scripts/test_py.sh   # the Python tests (tests/): unit tests, golden equivalence, gameplay, studies, lab
 ```
 
-The tests hold the simulation to golden outputs the browser version recorded (`python/tests/golden/`: a trace
+The tests hold the simulation to golden outputs the browser version recorded (`tests/golden/`: a trace
 of every simulation module, recorded game runs and study sessions, the Swarm Lab on 65 designs), so a change
 that alters any result shows up; fly the "autopilot student" through every Flight School lesson; run study
 sessions of every protocol and replay them; and check the lab's harnesses against their zero-change
 identities. New models come in off by default, so the golden outputs still hold; adopting one as the default
 changes results by design and needs the golden files re-baselined (see AGENTS.md).
 
-**Continuous integration.** GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `main` and every pull request: first the Python tests and a compile check of the analysis scripts, then the full `scripts/check.sh` suite. The suite's logs (`.smoke/`) are uploaded as a build artifact, so a failure can be inspected without rerunning it. The CI badge at the top shows the state of `main`.
+**Continuous integration.** GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `main` and every pull request: first the Python tests and a compile check of the analysis scripts, then the full `scripts/check.sh` suite; a third job builds the sdist and wheel, checks them with twine and runs `swarmwars-lab` from the wheel in a clean environment. The suite's logs (`.smoke/`) are uploaded as a build artifact, so a failure can be inspected without rerunning it. The CI badge at the top shows the state of `main`.
 
 **Lint.** A second workflow (`.github/workflows/lint.yml`, the Lint badge) runs [Ruff](https://docs.astral.sh/ruff/) (`ruff.toml`: Black-compatible layout at 110 columns, PEP 8, import order, pyupgrade, bugbear and PEP 257 docstrings) and [mypy](https://mypy-lang.org/) (`mypy.ini`: every function fully annotated). To run both locally: `uvx ruff@0.8.4 format --check .`, `uvx ruff@0.8.4 check .` and `uvx mypy@1.13.0`.
 
@@ -420,13 +440,24 @@ changes results by design and needs the golden files re-baselined (see AGENTS.md
 ## Performance
 
 With 8 drones, raiders and a locust wave, a frame takes about 1.2 ms of simulation and 0.9 ms of drawing on
-an RTX 2080 SUPER (60 fps needs 16.7 ms). Swarm Lab trials run in parallel processes; see python/README.md
-(Performance) for timings.
+an RTX 2080 SUPER (60 fps needs 16.7 ms). Swarm Lab trials run in parallel processes; see
+[docs/PYTHON.md](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/blob/main/docs/PYTHON.md) (Performance) for timings.
 
 ## Layout
 
-See [AGENTS.md](AGENTS.md) for the architecture and conventions.
+```
+src/swarmwars/    the package: simulation, game, Swarm Lab, analysis, figures, Panda3D front end
+tests/            the tests and the golden outputs (tests/golden/)
+notebooks/        the Swarm Lab notebook
+analysis/         the analysis scripts behind docs/FINDINGS.md and docs/RESEARCH_NOTES.md
+lab/queries/      the Swarm Lab jobs behind every published finding
+scripts/          launchers (play_py.sh, lab_py.sh, …), check.sh, reproduce.py
+docs/             research notes, findings, the package guide (PYTHON.md)
+pyproject.toml    the package's metadata, dependencies and extras (version 0.0.1)
+```
+
+See [AGENTS.md](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/blob/main/AGENTS.md) for the architecture and conventions.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/blob/main/LICENSE).

@@ -9,7 +9,7 @@ comment-only edit changes the fingerprint.
 
 Until 2026-12-12 the JavaScript was the reference and results carried the browser's ``sim-…`` fingerprint of
 the JavaScript sources. The last one, JS_FINAL, is the simulation the Python port was verified bit-identical
-to (the golden outputs in python/tests/golden/ carry it); the Python port took over from it unchanged.
+to (the golden outputs in tests/golden/ carry it); the Python port took over from it unchanged.
 """
 
 from __future__ import annotations
@@ -21,12 +21,12 @@ from typing import Any
 from ..config import CONFIG
 from ..core.jsnum import imul, js_json
 
-PKG = Path(__file__).resolve().parents[1]  # python/swarmwars
+PKG = Path(__file__).resolve().parents[1]  # src/swarmwars
 
 # The browser's last fingerprint (commit 3dd4889): the simulation the golden outputs were recorded with.
 JS_FINAL = "sim-49488c51-cfg-0d38f2c8"
 
-# Modules that affect a simulation's outcome (paths relative to python/swarmwars).
+# Modules that affect a simulation's outcome (paths relative to src/swarmwars).
 SIM_PACKAGES = ("ai", "combat", "core", "entities", "flight", "swarm")
 SIM_FILES = [
     "ai/fighter_ai.py",

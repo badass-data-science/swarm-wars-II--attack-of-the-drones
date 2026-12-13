@@ -1,6 +1,7 @@
 # Continuous integration: the same checks a contributor runs before committing (AGENTS.md).
-# The game, the Swarm Lab and the analysis scripts are Python: python/requirements.txt (gmpy2 for correctly
-# rounded math, NumPy, pandas, SciPy) and python/requirements-frontend.txt (Panda3D, for the front end's tests).
+# The game, the Swarm Lab and the analysis scripts are the swarmwars package (pyproject.toml): gmpy2 for correctly
+# rounded math and NumPy, plus the analysis extra (pandas, SciPy, matplotlib) and the frontend extra (Panda3D,
+# for the front end's tests). The package job builds the sdist and wheel and installs the wheel on its own.
 name: CI
 
 on:
@@ -26,12 +27,35 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Dependencies (python/requirements*.txt)
-        run: python -m pip install -r python/requirements.txt -r python/requirements-frontend.txt
-      - name: Python tests (python/tests)
+      - name: Install the package with its analysis and frontend extras
+        run: python -m pip install -e ".[analysis,frontend]"
+      - name: Python tests (tests/)
         run: scripts/test_py.sh
       - name: Analysis scripts compile
         run: python -m py_compile analysis/*.py
+
+  package:
+    name: Build and install the package (sdist, wheel)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build the sdist and wheel
+        run: |
+          python -m pip install build twine
+          python -m build
+          python -m twine check --strict dist/*
+      - name: Install the wheel in a clean environment and run the Swarm Lab
+        run: |
+          python -m venv /tmp/venv
+          /tmp/venv/bin/pip install dist/*.whl
+          cd /tmp
+          /tmp/venv/bin/python -c "import swarmwars; print(swarmwars.__version__, swarmwars.__file__)"
+          /tmp/venv/bin/swarmwars-lab --quiet "drones=4&orders=defend&seeds=1&raiders=1&locusts=0&maxTime=10" \
+            | grep "drones= 4 defend"
 
   check:
     name: Full suite (scripts/check.sh)
@@ -43,8 +67,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Dependencies (python/requirements*.txt)
-        run: python -m pip install -r python/requirements.txt -r python/requirements-frontend.txt
+      - name: Install the package with its analysis and frontend extras
+        run: python -m pip install -e ".[analysis,frontend]"
       - name: Run scripts/check.sh
         run: |
           mkdir -p .smoke

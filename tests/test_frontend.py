@@ -102,7 +102,7 @@ class TestSounds(unittest.TestCase):
 
 
 @unittest.skipUnless(
-    importlib.util.find_spec("panda3d"), "Panda3D not installed (python/requirements-frontend.txt)"
+    importlib.util.find_spec("panda3d"), "Panda3D not installed (pip install -e '.[frontend]')"
 )
 class TestControls(unittest.TestCase):
     """Axis shaping as the browser's axisMath.js."""
@@ -473,7 +473,7 @@ if __name__ == "__main__":
 
 
 @unittest.skipUnless(
-    importlib.util.find_spec("panda3d"), "Panda3D not installed (python/requirements-frontend.txt)"
+    importlib.util.find_spec("panda3d"), "Panda3D not installed (pip install -e '.[frontend]')"
 )
 class TestStudyScreens(unittest.TestCase):
     """Study mode in the front end: the NASA-TLX sliders and a whole autopilot session.

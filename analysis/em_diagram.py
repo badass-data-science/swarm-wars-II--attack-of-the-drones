@@ -26,7 +26,7 @@ G = 9.81
 """Standard gravity (m/s²), the unit of the G limit and the pilot's tolerance."""
 HERE = os.path.dirname(os.path.abspath(__file__))
 CLASSES = ("player", "enemy", "drone", "locust")
-"""The ship classes in the order of their make_flight_params calls in python/swarmwars/config.py."""
+"""The ship classes in the order of their make_flight_params calls in src/swarmwars/config.py."""
 NAMES = {"player": "crewed fighter", "enemy": "raider", "drone": "wing drone", "locust": "locust"}
 
 
@@ -45,11 +45,11 @@ def _camel(name: str) -> str:
 def flight_params() -> dict[str, dict[str, float]]:
     """Return {class: {spec: number}} parsed from the make_flight_params(...) calls of the config.
 
-    The calls in python/swarmwars/config.py are matched to CLASSES in file order; keywords are named as the
+    The calls in src/swarmwars/config.py are matched to CLASSES in file order; keywords are named as the
     specs (maxSpeed, gLimit, …). The vector specs inertia and ang_accel are dropped (only scalar specs are
     kept). The crewed fighter also gets pilotTolerance (g), from CONFIG["pilot"]["tolerance"], if present.
     """
-    src = read_text(os.path.join(HERE, "..", "python", "swarmwars", "config.py"))
+    src = read_text(os.path.join(HERE, "..", "src", "swarmwars", "config.py"))
     blocks = re.findall(r"make_flight_params\((.*?)\)", src, re.S)
     out: dict[str, dict[str, float]] = {}
     for name, body in zip(CLASSES, blocks):

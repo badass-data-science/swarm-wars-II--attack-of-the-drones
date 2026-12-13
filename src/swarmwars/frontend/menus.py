@@ -1049,7 +1049,7 @@ class Menus:
                 "Newest first, from "
                 + " and ".join(str(d) for d in a.replay_dirs())
                 + ". Browser exports (starfighter-replay-*.json) play too;"
-                " play_py.sh --replay FILE opens any other.",
+                " --replay FILE opens any other.",
                 x,
                 y,
                 w,

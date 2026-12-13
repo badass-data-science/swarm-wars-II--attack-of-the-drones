@@ -19,7 +19,7 @@ scripts/reproduce.py report .smoke/s8 .smoke/repro_s8 "followups_s8 all DIR"  # 
 
 Defaults have changed since the earliest batches. `reproduce.py` adds the lab settings that restore the
 defaults in force when the data was written (its `ERAS` table, dated by the time column), so a rerun with the
-current code repeats the original experiment; python/README.md explains the rule. Comparing needs the saved
+current code repeats the original experiment; docs/PYTHON.md explains the rule. Comparing needs the saved
 data in `.smoke/`; without it a rerun still gives the batch's results.
 
 ## Status (2026-12-12)

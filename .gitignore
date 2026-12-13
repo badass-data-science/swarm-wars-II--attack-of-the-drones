@@ -1,7 +1,13 @@
 .smoke/
 __pycache__/
 *.log
-node_modules
 
 # Rendered white paper and report (build with blog-posts/build_pdf.sh); not tracked
 blog-posts/*.pdf
+
+# Python packaging (pip install -e ., python -m build / uv build)
+build/
+dist/
+*.egg-info/
+.venv/
+.mypy_cache/

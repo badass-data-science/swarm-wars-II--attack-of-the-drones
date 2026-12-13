@@ -12,7 +12,7 @@ from typing import Any
 HAVE_MPL = importlib.util.find_spec("matplotlib") is not None
 
 
-@unittest.skipUnless(HAVE_MPL, "matplotlib not installed (python/requirements.txt)")
+@unittest.skipUnless(HAVE_MPL, "matplotlib not installed (pip install -e '.[analysis]')")
 class TestPlots(unittest.TestCase):
     """Figures are print-ready: embedded TrueType fonts in vector files, 600 dpi rasters, journal widths."""
 

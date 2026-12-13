@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -25,11 +26,10 @@ from urllib.parse import parse_qsl, urlencode
 
 import pandas as pd
 
+from . import paths
 from .core.jsnum import js_json, js_str
 from .lab import FORM_DEFAULTS, Lab
 from .research.experiment import SWEEPABLE
-
-ROOT = Path(__file__).resolve().parents[2]
 
 CSV_COLUMNS = [
     "seed",
@@ -172,14 +172,15 @@ def trials_json(lab: Lab) -> str:
 
 
 def downloads() -> Path:
-    """Where exports go: ~/Downloads if it exists, else the repository's .smoke/."""
-    d = Path.home() / "Downloads"
-    return d if d.is_dir() else ROOT / ".smoke"
+    """Where exports go: ~/Downloads if it exists, else paths.data_dir() (the checkout's .smoke/)."""
+    return paths.downloads()
 
 
 def watch(query: str) -> subprocess.Popen[bytes]:
     """Open the 3D front end spectating a trial (the lab page's ▶); returns the process."""
-    return subprocess.Popen([str(ROOT / "scripts" / "play_py.sh"), "--spectate", query], cwd=ROOT)
+    # In a checkout, play_py.sh supplies Panda3D through uv if needed; installed, the kernel's Python runs it.
+    cmd = paths.play_command() if paths.checkout() else [sys.executable, "-m", "swarmwars.frontend.app"]
+    return subprocess.Popen([*cmd, "--spectate", query])
 
 
 def _watch_handler(query: str) -> Callable[[Any], None]:

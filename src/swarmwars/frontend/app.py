@@ -6,7 +6,8 @@
 
 The simulation advances only in Game.sim_step at a fixed 1/60 s (at most 6 steps per frame, as the browser);
 pilot input reaches it through Game.input (held controls) and Game.act (discrete actions), so every run is
-recorded. Recordings are written to .smoke/replays/ when a run ends or the window closes.
+recorded. Recordings are written to .smoke/replays/ in a source checkout (paths.data_dir(); installed with
+pip, ~/.local/share/swarm-wars-ii/replays) when a run ends or the window closes.
 
 Keys: W/S throttle, arrows or Q/E stick, A/D rudder, Space guns, F missile, R/T targets, V flight assist,
 Shift afterburner, 1–4 wing orders, N skip lesson, F1 cockpit/chase camera, F2 controller diagnostics,
@@ -57,6 +58,7 @@ from panda3d.core import (
     loadPrcFileData,
 )
 
+from .. import paths
 from ..ai.fighter_ai import FighterAI
 from ..config import CONFIG
 from ..core.jsnum import js_json
@@ -78,7 +80,6 @@ FOV_V = 75.0  # vertical field of view (degrees), as the browser
 SUN_DIR = np.array([0.55, 0.35, -0.75]) / np.linalg.norm(
     [0.55, 0.35, -0.75]
 )  # world/Environment.js (simulation axes)
-ROOT = Path(__file__).resolve().parents[3]
 
 
 # ---------------------------------------------------------------------- NumPy → Panda3D geometry
@@ -222,7 +223,7 @@ class SwarmWarsApp(ShowBase):
         self.game.on_message = self._message
         self.world = self.game.world
         self.world.events.on("shipDestroyed", self._on_destroyed)
-        self.audio = Audio(self, ROOT / ".smoke" / "sounds")
+        self.audio = Audio(self, paths.cache_dir() / "sounds")
         self.voice = Voice(enabled=not (args.offscreen or args.mute))
         self.voice.enabled = self.voice.enabled and self.settings["voice"]
         self.audio.set_volume(self.settings["volume"])
@@ -485,13 +486,12 @@ class SwarmWarsApp(ShowBase):
 
     # ------------------------------------------------------------------ files
     def downloads(self) -> Path:
-        """Where exports go: ~/Downloads if it exists (as the browser), else the repository's .smoke/."""
-        d = Path.home() / "Downloads"
-        return d if d.is_dir() else ROOT / ".smoke"
+        """Where exports go: ~/Downloads if it exists (as the browser), else paths.data_dir()."""
+        return paths.downloads()
 
     def replay_dirs(self) -> list[Path]:
         """Folders searched for recordings."""
-        return [ROOT / ".smoke" / "replays", self.downloads()]
+        return [paths.data_dir() / "replays", self.downloads()]
 
     def replay_files(self) -> list[Path]:
         """Return the recordings in replay_dirs: this front end's and exported ones."""
@@ -553,7 +553,7 @@ class SwarmWarsApp(ShowBase):
         )
 
     def save_recording(self) -> Path | None:
-        """Write the current live run's recording to .smoke/replays/ (once per run)."""
+        """Write the current live run's recording to paths.data_dir()/replays (once per run)."""
         g = self.game
         rec = g.recording
         if rec is None or rec is self._saved or not rec.controls:
@@ -562,7 +562,7 @@ class SwarmWarsApp(ShowBase):
             from ..research.replay import state_hash
 
             rec.end_tick, rec.end_hash = g.world.tick, state_hash(g.world)
-        out = ROOT / ".smoke" / "replays"
+        out = paths.data_dir() / "replays"
         out.mkdir(parents=True, exist_ok=True)
         path = out / f"py-replay-{rec.header['seed']}-{int(time.time())}.json"
         path.write_text(js_json(rec.to_json()))
@@ -1362,7 +1362,7 @@ def spectate_options(query: str) -> dict[str, Any]:
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Return the command-line options."""
-    ap = argparse.ArgumentParser(description="Swarm Wars II, Python + Panda3D (trial build)")
+    ap = argparse.ArgumentParser(prog="swarmwars-play", description="Swarm Wars II, Python + Panda3D")
     ap.add_argument("--seed", type=int, default=None, help="mission seed (default: from the clock)")
     ap.add_argument(
         "--wing", type=int, default=None, help="drones in the wing (0 = none; default: saved setting, 8)"
