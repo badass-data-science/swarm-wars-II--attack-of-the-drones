@@ -10,7 +10,7 @@ trust-calibration experiment. Part A compares open-loop with closed-loop trust e
 Part B simulates study participants (k early trials each, scored open-loop) choosing a
 per-person hold policy, scored by the expected test J of the arm they choose.
 
-bundles: output of scripts/counterfactuals.sh for real study bundles; prints each
+bundles: output of scripts/counterfactuals.py for real study bundles; prints each
 participant's open-loop trust record and the hold policy it would choose.
 J = pilot damage + λ·drones lost (λ = 10).
 

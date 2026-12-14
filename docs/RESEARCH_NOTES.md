@@ -596,9 +596,9 @@ upward (the mean of n random unit vectors has length ≈ 1/√n).
   `hold` sets the squad's override hold for the run. It runs headless to
   the recorded end tick or the pilot's destruction and returns
   `runResult` over that window. With no options the end-state hash must
-  equal the recording's (`verified`). `?counterfactuals=bundle` and
-  `scripts/counterfactuals.sh` apply it to study bundles (unchanged / no
-  orders / 5 s).
+  equal the recording's (`verified`). `scripts/counterfactuals.py` (in the
+  browser version, `?counterfactuals=bundle`) applies it to study bundles
+  (unchanged / no orders / 5 s).
 - **Lab validation harness** (`?openLoop=1`). `recordLeader` wraps the AI
   leader's controller and records its controls. `leaderControls` replaces
   it with a `ReplayController`. `scriptedCommands` plus `scriptedHold`
