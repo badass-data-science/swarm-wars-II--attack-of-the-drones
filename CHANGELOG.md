@@ -17,6 +17,8 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
   in `scripts/` work as before (they run the checkout's `src/`, through uv if needed).
 - An installed copy writes recordings to `~/.local/share/swarm-wars-ii/replays/` and its sound cache to
   `~/.cache/swarm-wars-ii/` (`$XDG_DATA_HOME`, `$XDG_CACHE_HOME`); run from a clone, they stay in `.smoke/`.
+- README says up front that the game is a desktop program with no JavaScript and no web-browser version (nothing
+  to deploy to a web server), and that the browser version and its web-server setup are retired.
 - README, docs/PYTHON.md and AGENTS.md describe installing with pip; the README's links are absolute so they
   also work on PyPI's project page.
 
