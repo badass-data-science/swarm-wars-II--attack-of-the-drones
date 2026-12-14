@@ -8,6 +8,10 @@ A **testbed for research on human–swarm interaction**, built as a cockpit-view
 
 The graphics aren't fancy—this is for science!
 
+**A desktop program, not a web page.** The game runs in its own window on your computer, installed with
+pip; it contains no JavaScript and does not run in a web browser, so there is nothing to deploy to a web
+server. It is developed and tested on Linux.
+
 ## The story so far
 
 Out past the last refuelling depot of the Clausewitz System's Asteroid Belt, the Secret Lab™ studies an uncomfortable question: how does one human being command a swarm of machines without losing the plot, the swarm, or consciousness at 9 g?
@@ -80,10 +84,12 @@ New to flight games? Choose **Flight School (start here)**. It is a guided,
 no-threat tutorial: throttle → pitch → roll → rudder → gates → flight assist →
 guns → missiles → commanding the drone wing → G-force. Then try **Combat** on **Trainee** difficulty.
 
-**History.** Until 2026-12-12 the game ran in the browser (JavaScript and Three.js, no build step). The Python
-port was held bit-identical to it, verified against it trial for trial and batch for batch, and then replaced
-it; the JavaScript is in the git history (last commit with it: 3dd4889). Every finding in docs/ was produced
-by the browser version and reproduces in Python (`lab/queries/`, `scripts/reproduce.py`).
+**History: the browser version is retired.** Until 2026-12-12 the game ran in a web browser (JavaScript and
+Three.js) served from a web server such as Apache. The Python port was held bit-identical to it, verified
+against it trial for trial and batch for batch, and then replaced it. The repository no longer contains any
+JavaScript or web pages, and the old web-server setup no longer applies; the browser version survives only in
+the git history (last commit with it: 3dd4889). Every finding in docs/ was produced by the browser version and
+reproduces in Python (`lab/queries/`, `scripts/reproduce.py`).
 
 ## Controls
 
@@ -322,8 +328,8 @@ What changed and when is in [CHANGELOG.md](https://github.com/badass-data-scienc
 ## Swarm Lab: headless experiments
 
 Run `swarmwars-lab "drones=0,4,8&orders=defend,attack&seeds=8&raiders=6&locusts=0"` (in a clone,
-`scripts/lab_py.sh "…"`), or open the notebook (`scripts/lab_notebook.sh`, `notebooks/swarm_lab.ipynb`), the
-Swarm Lab's page. Trials run in parallel. `swarmwars.analysis` gives the results as pandas DataFrames with
+`scripts/lab_py.sh "…"`), or open the Swarm Lab notebook in JupyterLab (`scripts/lab_notebook.sh`,
+`notebooks/swarm_lab.ipynb`), which replaces the browser version's lab page. Trials run in parallel. `swarmwars.analysis` gives the results as pandas DataFrames with
 SciPy statistics paired by seed, and `swarmwars.plots` draws journal-ready figures; see
 [docs/PYTHON.md](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/blob/main/docs/PYTHON.md).
 The queries behind every published finding are in `lab/queries/`, one file per batch, with the reports built
