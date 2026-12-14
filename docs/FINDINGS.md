@@ -746,7 +746,7 @@ Section 19 showed that a trust record works when it scores what an operator's ov
 
 ### The tool
 
-`Game.counterfactualReplay(recording, {dropSquad, hold})` re-simulates a recorded trial. The participant's flight inputs play back exactly as recorded (*open loop*), and their wing orders are either removed or given a different hold time. Damage and drones lost are measured over the same time window as the original trial. Unchanged, it reproduces the trial exactly (replay hash verified, in the new `studyCounterfactual` test in `scripts/check.sh`). `scripts/counterfactuals.sh bundle.json …` runs it over study bundles, and `analysis/human_trust.py bundles` prints each participant's trust record and the hold policy it suggests.
+`Game.counterfactualReplay(recording, {dropSquad, hold})` re-simulates a recorded trial. The participant's flight inputs play back exactly as recorded (*open loop*), and their wing orders are either removed or given a different hold time. Damage and drones lost are measured over the same time window as the original trial. Unchanged, it reproduces the trial exactly (replay hash verified, in the new `studyCounterfactual` test in `scripts/check.sh`). `scripts/counterfactuals.py bundle.json …` runs it over study bundles, and `analysis/human_trust.py bundles` prints each participant's trust record and the hold policy it suggests.
 
 The approximation is that the recorded flying cannot react to the changed situation. With the orders removed, the drones behave differently, but the recorded pilot keeps flying as if they had not.
 
@@ -801,7 +801,7 @@ At τ = 0 and τ = 5 the pattern is the same (per person 3–6 J better than the
 ### What it means
 
 - **Study replays can measure what a person's wing orders were worth,** with one important correction. Open-loop replays favour the status quo by roughly 12–16 J in this scenario, because recorded flying cannot react. Compare the counterfactual arms with each other, or apply a lab-derived correction before comparing them with what actually happened.
-- **The tool is ready for the human study.** Run any protocol with adaptive autonomy, then `scripts/counterfactuals.sh` on the bundles and `analysis/human_trust.py bundles`. The open-loop bias for human pilots is probably different from the AI's, since people may adapt differently, so the first human study should check it, for example by having a subset of trials flown twice with the orders disabled.
+- **The tool is ready for the human study.** Run any protocol with adaptive autonomy, then `scripts/counterfactuals.py` on the bundles and `analysis/human_trust.py bundles`. The open-loop bias for human pilots is probably different from the AI's, since people may adapt differently, so the first human study should check it, for example by having a subset of trials flown twice with the orders disabled.
 
 ## 21. Timing-aware split: when the screen should not split
 
@@ -1861,7 +1861,7 @@ As section 37's S9f (`swarmExit` H = 300 m against 0) on fresh seeds. The three-
 
 ## Next experiments
 
-1. **Human trust study:** run a protocol with adaptive autonomy with 8–12 participants. Score their wing orders from the replays (`scripts/counterfactuals.sh`, `analysis/human_trust.py`), estimate the human open-loop bias by having some trials flown again with the orders disabled, and test whether a per-person hold chosen from early trials improves later ones.
+1. **Human trust study:** run a protocol with adaptive autonomy with 8–12 participants. Score their wing orders from the replays (`scripts/counterfactuals.py`, `analysis/human_trust.py`), estimate the human open-loop bias by having some trials flown again with the orders disabled, and test whether a per-person hold chosen from early trials improves later ones.
 2. **Run the revealed drone-value study** with 8–12 participants: compare stated and revealed λ (does what people say match what they choose?), check whether choices drift toward their own experience, and add mid-fight policy switching.
 3. **The opening hold (sections 34–38):** it repairs an expensive opening (raiders inbound when the wing first acts), provided the wing escorts during the hold, and the game's waves never open that way. Trace why that opening is expensive. A revealed drone-value design point in the λ 12.75–20.75 gap would need several hundred seeds per policy, or a different instrument (section 32).
 4. **Boyd Cycle follow-ups (sections 31–38):** the new-axis detector, dead-time compensation and swarm-trigger hysteresis are now defaults. The human-side hypotheses (H7–H9) are an avenue for future investigation with participants.

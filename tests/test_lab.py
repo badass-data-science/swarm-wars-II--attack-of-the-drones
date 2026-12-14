@@ -1,6 +1,6 @@
 """Swarm Lab runner: JavaScript-compatible parsing and output formatting, design, and a small end-to-end run.
 
-(Byte-for-byte agreement with the browser lab: scripts/lab_compare.sh, run by scripts/check.sh.)
+(Byte-for-byte agreement with the browser lab's recorded output: tests/test_lab_golden.py.)
 """
 
 from __future__ import annotations

@@ -27,6 +27,10 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
   have no `scripts/lab.sh` and their `src/` is the Python package, so a bisection reaching them named the wrong
   commit; a later TO is cut off there, and `--at` refuses a later commit.
 
+- docs/FINDINGS.md, docs/RESEARCH_NOTES.md and `analysis/human_trust.py` pointed to `scripts/counterfactuals.sh`,
+  which no longer exists: they now name `scripts/counterfactuals.py`. A test docstring no longer says
+  `scripts/lab_compare.sh` (removed with the JavaScript) runs in `scripts/check.sh`.
+
 ### Removed
 - `python/requirements.txt`, `requirements-frontend.txt` and `requirements-notebook.txt`: the dependencies are in
   `pyproject.toml` (`pip install -e ".[all]"` from a clone).
