@@ -286,6 +286,85 @@ class TestControls(unittest.TestCase):
         self.assertEqual(inp.bindings["buttons"]["fire"], {"button": 1})
         self.assertEqual(len(saves), 4)
 
+    def test_dual_action_right_stick_x(self) -> None:
+        """The Dual Action's axis 2 (right stick X) reads as a centred stick, both ways.
+
+        Panda3D names it "throttle" and reports it 0..1, resting at about 0.52 (read from a real pad); head
+        look, a captured axis and a button bound to it must all see −1..1, as the browser did.
+        """
+        from types import SimpleNamespace
+
+        from panda3d.core import InputDevice
+
+        from swarmwars.frontend.controls import DeviceInput
+
+        rest = 0.5215686274509804
+        values = [0.0, 0.0, rest, 0.0, 0.0, 0.0]
+        names = ["roll", "pitch", "throttle", "yaw", "none", "none"]
+        dual = SimpleNamespace(
+            name="Logitech Dual Action",
+            vendor_id=0x046D,
+            product_id=0xC216,
+            device_class=InputDevice.DeviceClass.flight_stick,
+            buttons=[SimpleNamespace(handle=f"joystick{i}", pressed=False) for i in range(1, 13)],
+            axes=[SimpleNamespace(value=v, axis=SimpleNamespace(name=n)) for v, n in zip(values, names)],
+        )
+        base = SimpleNamespace(
+            devices=SimpleNamespace(get_devices=lambda: [dual]),
+            accept=lambda *a: None,
+            attach_input_device=lambda d: None,
+            detach_input_device=lambda d: None,
+            mouseWatcherNode=None,
+        )
+        inp = DeviceInput(base, store={})
+        inp.poll()
+        self.assertEqual(inp.axes["lookX"], 0.0, "untouched")
+        stick = dual.axes[2]
+        for v, want in ((1.0, 1.0), (0.0, -1.0), (0.51, 0.0), (0.55, 0.0)):
+            stick.value = v
+            inp.poll()
+            self.assertAlmostEqual(inp.axes["lookX"], want, msg=f"raw {v}")
+        stick.value = rest
+        got: list[Any] = []
+        inp.start_capture("axes", "lookX", got.append)
+        for _ in range(3):
+            inp.poll()
+        stick.value = 0.1  # pushed left: the action's +1 direction is right, so inverted
+        inp.poll()
+        self.assertEqual((got[-1]["axis"], got[-1]["invert"]), (2, True))
+        stick.value = rest
+        inp.poll()
+        inp.start_capture("buttons", "yawLeft", got.append)
+        for _ in range(3):
+            inp.poll()
+        stick.value = 0.1
+        inp.poll()
+        self.assertEqual(got[-1], {"axis": 2, "dir": -1})
+        inp.poll()
+        self.assertTrue(inp.is_down("yawLeft"))
+        stick.value = rest
+        inp.poll()
+        self.assertFalse(inp.is_down("yawLeft"))
+        # Elsewhere a 0..1 axis read as a stick stays 0..1: a standard pad's trigger bound to yaw rests at 0.
+        pad = SimpleNamespace(
+            name="pad",
+            vendor_id=0x045E,
+            product_id=0x028E,
+            device_class=InputDevice.DeviceClass.gamepad,
+            buttons=[],
+            axes=[SimpleNamespace(value=0.0, axis=SimpleNamespace(name="left_trigger"))],
+        )
+        std = DeviceInput(
+            SimpleNamespace(**{**vars(base), "devices": SimpleNamespace(get_devices=lambda: [pad])})
+        )
+        std.set_binding("axes", "yaw", {"axis": 0, "invert": False, "deadzone": 0.08, "expo": 0.0})
+        pad.axes[0].value = 1e-3  # touched, so armed
+        std.poll()
+        self.assertEqual(std.axes["yaw"], 0.0)
+        pad.axes[0].value = 1.0
+        std.poll()
+        self.assertEqual(std.axes["yaw"], 1.0)
+
     def test_squad_dpad(self) -> None:
         """D-pad wing orders through the real input layer, in combat and in Flight School with a wing.
 
