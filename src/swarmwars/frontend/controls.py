@@ -9,7 +9,8 @@ afterburner, R3 flight assist, back = tactical map, start = pause, D-pad = wing 
 
 Panda3D reports the Logitech Dual Action (046d:c216) as a flight stick with misleading axis names; its axes
 and buttons are read by index here, buttons 1–12 as printed on the pad. Panda3D only learns an axis's position
-from its first event, so each axis is ignored until it has moved.
+from its first event, so each axis is ignored until it has moved. It also names the Dual Action's right-stick
+X axis (index 2) "throttle" and reports it 0..1, resting at 0.5; it is read here centred, as the stick it is.
 """
 
 from __future__ import annotations
@@ -441,7 +442,7 @@ class DeviceInput:
             "group": group,
             "action": action,
             "done": done,
-            "axes0": [a.value for a in d.axes],
+            "axes0": self._capture_values(d),
             "buttons0": [b.pressed for b in d.buttons],
             "t": 0,
         }
@@ -462,7 +463,7 @@ class DeviceInput:
             return
         c["t"] += 1
         if c["t"] < 3:  # let the press that opened the capture go by
-            c["axes0"] = [a.value for a in d.axes]
+            c["axes0"] = self._capture_values(d)
             c["buttons0"] = [b.pressed for b in d.buttons]
             return
         found: Binding | None = None
@@ -472,8 +473,8 @@ class DeviceInput:
                 found = {"button": i}
                 break
         if found is None:
-            for i, a in enumerate(d.axes):
-                dv = a.value - c["axes0"][i]
+            for i, v in enumerate(self._capture_values(d)):
+                dv = v - c["axes0"][i]
                 if abs(dv) > 0.5:
                     self._armed.add(i)
                     if c["group"] == "axes":
@@ -503,11 +504,32 @@ class DeviceInput:
             self._armed.add(i)
         return float(v)
 
-    def _centred(self, i: int) -> float:
-        """Return raw axis i on the browser's −1..1 scale (Panda3D gives triggers and throttles as 0..1)."""
+    @staticmethod
+    def _unipolar(d: Any, i: int, lever: bool) -> bool:
+        """Return whether Panda3D reports axis i of d as 0..1 where the browser saw −1..1.
+
+        Panda3D gives triggers and throttles as 0..1. Read as a throttle lever (lever), such an axis is
+        centred on any device. Every axis of the Dual Action is a centred stick, so there it is centred
+        however it is read; it names its right stick X "throttle". Elsewhere a stick or button read stays
+        0..1, so an analogue trigger rests at 0 (the browser's trigger buttons were 0..1).
+        """
+        if i >= len(d.axes) or d.axes[i].axis.name not in _UNIPOLAR:
+            return False
+        return lever or is_dual_action(d)
+
+    def _centred(self, i: int, lever: bool = False) -> float:
+        """Return axis i on the browser's −1..1 scale (0 until it has first moved; see _unipolar)."""
         d = self.device
         v = self._axis(i)
-        return 2 * v - 1 if d is not None and d.axes[i].axis.name in _UNIPOLAR else v
+        if d is None or i not in self._armed:  # unmoved: 0, not the −1 that 0..1 → −1..1 would give
+            return 0.0
+        return 2 * v - 1 if self._unipolar(d, i, lever) else v
+
+    def _capture_values(self, d: Any) -> list[float]:
+        """Return every axis of d as a stick or button read sees it, to spot the one moved during capture."""
+        return [
+            2 * a.value - 1 if self._unipolar(d, i, lever=False) else a.value for i, a in enumerate(d.axes)
+        ]
 
     def _read_throttle(self) -> None:
         """Read the bound throttle lever into axes['throttle'] and throttle_moved (InputManager.update).
@@ -524,7 +546,7 @@ class DeviceInput:
             self.axes["throttle"] = None
             self.throttle_moved = False
             return
-        raw = self._centred(b["axis"])
+        raw = self._centred(b["axis"], lever=True)
         last = self._last_throttle_raw
         self.throttle_moved = last is None or abs(raw - last) > 0.004
         if self.throttle_moved:
@@ -536,7 +558,7 @@ class DeviceInput:
         if not b:
             return 0.0
         return shape_axis(
-            self._axis(b["axis"]),
+            self._centred(b["axis"]),
             invert=bool(b.get("invert")),
             deadzone=b.get("deadzone", 0.08),
             expo=b.get("expo", 0.25),
@@ -549,7 +571,7 @@ class DeviceInput:
             return False
         if "button" in b:
             return b["button"] < len(d.buttons) and bool(d.buttons[b["button"]].pressed)
-        return self._axis(b["axis"]) * b.get("dir", 1) > 0.5
+        return self._centred(b["axis"]) * b.get("dir", 1) > 0.5
 
     def _key_down(self, action: str) -> bool:
         """Return whether any key bound to the action is held."""

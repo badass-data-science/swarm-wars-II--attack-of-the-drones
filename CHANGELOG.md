@@ -2,6 +2,14 @@
 
 All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfighter"), the cockpit combat game and human–swarm research testbed. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project has no numbered releases yet, so entries are grouped by date, newest first. Research results behind each change are in [docs/FINDINGS.md](docs/FINDINGS.md) and [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md).
 
+## 2026-12-15
+
+### Fixed
+- **Logitech Dual Action right stick, left/right (axis 2).** Panda3D names this axis "throttle" and reports it
+  on a 0..1 scale (resting at 0.5), but it was read as a centred −1..1 stick. Head look turned right only, never
+  left, and a button or captured axis bound to it could not trigger in one direction. It now reads as a centred
+  stick everywhere: head look, bound buttons and capture.
+
 ## 2026-12-13
 
 ### Added
