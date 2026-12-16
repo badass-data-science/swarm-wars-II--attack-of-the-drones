@@ -34,7 +34,8 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
     for trial; exact reproduction needs commit a3de28c. Recordings made before it still play, but end with a
     hash mismatch.
   - The golden outputs in `tests/golden/` were regenerated from Python by the new `scripts/rebaseline.py`.
-    The tests compare them to a tolerance, because NumPy's functions may differ in the last bit between CPUs.
+    The tests compare them to a tolerance and run NumPy without its AVX-512 code, whose last bits differ from
+    other CPUs' and would make long fights drift apart between machines.
     Trials run about 18 % faster.
 
 ### Fixed

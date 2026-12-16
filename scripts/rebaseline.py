@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import gzip
+import importlib
 import json
 import re
 import sys
@@ -38,6 +39,7 @@ from typing import Any
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(REPO / "src"), str(REPO)]
+importlib.import_module("tests")  # first: puts NumPy on its portable code paths (tests/__init__.py)
 
 from swarmwars.core import npmath  # noqa: E402
 from swarmwars.core.jsnum import js_json  # noqa: E402

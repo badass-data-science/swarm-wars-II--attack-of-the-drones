@@ -1,10 +1,10 @@
 """Tolerant comparison of results with the golden outputs (tests/golden/, scripts/rebaseline.py).
 
-The simulation's math is NumPy's, whose transcendental functions may differ in the last bit between CPUs
-(NumPy picks AVX-512, AVX2 or libm code at run time), so numbers are compared to a relative tolerance, not for
-identity. Everything else (strings, booleans, structure) must be equal. State-hash fields are skipped: a hash
-of positions rounded to 6 decimals changes with any last-digit difference, and replays verify their own hash
-on the machine that runs them.
+The simulation's math is NumPy's. The tests run it without its AVX-512 code (tests/__init__.py), so every x86
+machine computes alike; NumPy or libm versions may still differ in the last bit, so numbers are compared to a
+relative tolerance, not for identity. Everything else (strings, booleans, structure) must be equal. State-hash
+fields are skipped: a hash of positions rounded to 6 decimals changes with any last-digit difference, and
+replays verify their own hash on the machine that runs them.
 """
 
 from __future__ import annotations

@@ -47,9 +47,12 @@ The golden files pin what the simulation produces on fixed inputs: `trace.json.g
 study sessions, fly-again and a branch; `tests/test_game.py`) and `lab.json.gz` (the Swarm Lab on 65 designs;
 `tests/test_lab_golden.py`). The inputs were recorded by the browser; since 2026-12-16 the outputs are the
 Python simulation's own, made by `scripts/rebaseline.py` (they carry `CANON` in `research/version.py`). Numbers
-are compared to a relative tolerance (`tests/canon.py`: 1e-12 for single functions, 1e-6 for runs), because
-NumPy's transcendental functions may differ in the last bit between CPUs; strings, events and outcomes must be
-equal. A change that alters any result fails them.
+are compared to a relative tolerance (`tests/canon.py`: 1e-12 for single functions, 1e-6 for runs); strings,
+events and outcomes must be equal. NumPy's AVX-512 code for `exp`, `log`, `atan2`, `acos` … differs from its
+AVX2/SSE code in the last bit, and a long fight amplifies that past 1e-6, so the tests and `rebaseline.py`
+switch the AVX-512 code off (`tests/__init__.py` sets `NPY_DISABLE_CPU_FEATURES` before NumPy loads): every
+x86 machine then computes the golden outputs alike. Import the `tests` package before NumPy in any script
+that checks them. A change that alters any result fails them.
 - New models come in **off by default** (an option or SWEEPABLE key), so the golden outputs still hold; test the
   new model with its own unit tests and with the lab.
 - Adopting a model as the default, or any other change meant to alter default results, needs the golden files
@@ -117,8 +120,9 @@ frontend/            the Panda3D window: app (scene, loop), hud (2D head-up disp
   (spawns/waves) or a keyed stream `world.stream(key)` per agent/subsystem (common random numbers — keep new
   stochastic components on their own stream so experiments stay paired). Both are `core/rng.py` (NumPy's PCG64;
   keyed streams seeded by `SeedSequence` from the world seed and the key). Cosmetic effects may use an unseeded
-  `np.random.default_rng()`. A seed reproduces a run exactly on the same machine; on another CPU NumPy's
-  functions can differ in the last bit, which a long fight may amplify.
+  `np.random.default_rng()`. A seed reproduces a run exactly on the same machine; on a CPU with AVX-512 and one without,
+  NumPy's functions differ in the last bit, which a long fight amplifies (`NPY_DISABLE_CPU_FEATURES`, as in
+  `tests/__init__.py`, makes them agree).
 - **Math.** Use NumPy and SciPy, not Python's `math`, `random`, `statistics`, `decimal` or `fractions`. In
   simulation code, scalar math goes through `swarmwars.core.npmath` (NumPy's ufuncs returning Python floats, with
   JavaScript's out-of-domain results: `log(0)` = −inf, `acos(2)` = NaN; `floor`/`ceil`/`trunc` return ints). Its
