@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Python tests (tests/): unit tests, the gameplay checks, the lab's harness identities, the front end's
-# controls, and bit-for-bit equivalence with the reference outputs in tests/golden/. Needs the package's
+# controls, and agreement (to a tolerance) with the golden outputs in tests/golden/. Needs the package's
 # analysis and frontend extras (NumPy, pandas, SciPy, matplotlib, Panda3D: pip install -e ".[all]");
 # without them in python3, runs through uv. Extra args go to unittest.
 set -euo pipefail

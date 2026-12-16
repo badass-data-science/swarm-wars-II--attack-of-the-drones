@@ -267,11 +267,11 @@ class TestGoldenRuns(unittest.TestCase):
                 self.assertIs(json.loads(py["same"])["verified"], True, "state hash at the recorded end")
                 for key in ("same", "drop", "hold5"):
                     if key in run:
-                        msg = first_difference(run[key], py[key])
+                        msg = first_difference(run[key], json.loads(py[key]))
                         if msg:
                             self.fail(f"{key}: {msg}")
                 js_tel = relative_ids(run["telemetry"], run["replayPlayerId"])
-                msg = first_difference(js_tel, py["telemetry"])
+                msg = first_difference(js_tel, json.loads(py["telemetry"]))
                 if msg:
                     self.fail(f"telemetry: {msg}")
                 rec = run["recording"]
@@ -322,7 +322,7 @@ class TestGoldenRuns(unittest.TestCase):
         reasons = set()
         for session, py in zip(sessions, results):
             with self.subTest(protocol=session["protocol"]["name"], participant=session["participant"]):
-                msg = first_difference(_no_wall_clock(session["bundle"]), py)
+                msg = first_difference(_no_wall_clock(session["bundle"]), json.loads(py))
                 if msg:
                     self.fail(msg)
                 reasons |= {t["result"]["reason"] for t in session["bundle"]["trials"]}
@@ -338,7 +338,7 @@ class TestGoldenRuns(unittest.TestCase):
         py = run_replays(ref)
         for key in ("firstRec", "againRec", "branchRec"):
             with self.subTest(recording=key):
-                msg = first_difference(_no_wall_clock(ref[key]), py[key])
+                msg = first_difference(_no_wall_clock(ref[key]), json.loads(py[key]))
                 if msg:
                     self.fail(msg)
         again = (json.loads(py["firstRec"])["endHash"], json.loads(py["againRec"])["endHash"])

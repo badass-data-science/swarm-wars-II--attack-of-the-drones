@@ -3,7 +3,8 @@
 The JavaScript simulation does its vector math through Three.js. Floating-point results depend
 on the order of operations, so each method here repeats the Three.js formula term for term
 (for example ``divide_scalar`` multiplies by ``1/s`` rather than dividing, as Three.js does).
-That keeps Python trajectories bit-identical to JavaScript ones. Methods mutate in place and
+That kept Python trajectories bit-identical to JavaScript ones while the port was checked against them
+(until 2026-12-16; the math is NumPy's now, docs/RESEARCH_NOTES.md, Numerics). Methods mutate in place and
 return ``self`` so chains read like the JavaScript (``v.copy(a).sub(b).normalize()``).
 
 Only the methods the simulation uses are ported; add more by copying the Three.js formula.
@@ -118,8 +119,6 @@ class Vec3:
 
     def length(self) -> float:
         """Return |self|."""
-        # math.sqrt is correctly rounded on both sides (IEEE 754 requires it), so it may be used here; the
-        # transcendental functions go through jsmath instead.
         return npmath.sqrt(self.x * self.x + self.y * self.y + self.z * self.z)
 
     def normalize(self) -> Vec3:
