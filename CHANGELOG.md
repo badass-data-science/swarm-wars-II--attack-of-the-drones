@@ -2,6 +2,13 @@
 
 All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfighter"), the cockpit combat game and human–swarm research testbed. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project has no numbered releases yet, so entries are grouped by date, newest first. Research results behind each change are in [docs/FINDINGS.md](docs/FINDINGS.md) and [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md).
 
+## 2026-12-16
+
+### Added
+- **Live link in the mission briefing.** The book-series address at the end of the briefing is now a link: a
+  click opens it in your web browser (it is underlined while the pointer is over it). The panel also has an
+  "Open the book series in your web browser" button, so it works from a gamepad or the keyboard too.
+
 ## 2026-12-15
 
 ### Fixed

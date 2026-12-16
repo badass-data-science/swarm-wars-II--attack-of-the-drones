@@ -651,3 +651,46 @@ class TestStudyScreens(unittest.TestCase):
                 [Game(seed=1).replay(Recording.from_json(t["replay"])) for t in b["trials"]], [True, True]
             )
             app.destroy()
+
+
+@unittest.skipUnless(
+    importlib.util.find_spec("panda3d"), "Panda3D not installed (pip install -e '.[frontend]')"
+)
+class TestBriefingLink(unittest.TestCase):
+    """The mission briefing's book link opens in the web browser, by mouse click or by its button."""
+
+    def test_link_opens(self) -> None:
+        """A click on the drawn URL and the panel's button both pass the URL to webbrowser.open."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from panda3d.core import NodePath
+
+        from swarmwars.frontend.menus import Menus
+        from swarmwars.frontend.story import BOOKS
+        from swarmwars.frontend.systems import Canvas
+
+        app = SimpleNamespace(
+            accept=lambda *a: None,
+            mouseWatcherNode=None,
+            win=SimpleNamespace(get_x_size=lambda: 1280, get_y_size=lambda: 720),
+            input=SimpleNamespace(axes={"pitch": 0.0}, capturing=False),
+        )
+        m = Menus(app, Canvas(NodePath("overlay"), font=None))
+        m.story()
+        with mock.patch.object(m.cv, "text"):  # no font in the test
+            m.draw()
+        assert m.screen is not None
+        self.assertEqual([u for _, u in m.screen.links], [BOOKS["url"]])
+        (x, y, w, h), _ = m.screen.links[0]
+        with (
+            mock.patch("webbrowser.open", return_value=True) as browser,
+            mock.patch.object(m, "_mouse", return_value=(x + w / 2, y + h / 2)),
+        ):
+            m._click()
+            browser.assert_called_once_with(BOOKS["url"])
+            self.assertEqual(m.link_status, "Opened in your web browser.")
+        with mock.patch("webbrowser.open", return_value=False) as browser:
+            m._pick(1)  # the "Open … in your web browser" button, for gamepad players
+            browser.assert_called_once_with(BOOKS["url"])
+            self.assertIn("Could not open", m.link_status)
