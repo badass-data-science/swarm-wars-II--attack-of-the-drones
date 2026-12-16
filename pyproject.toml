@@ -27,9 +27,8 @@ classifiers = [
     "Topic :: Scientific/Engineering",
     "Typing :: Typed",
 ]
-# gmpy2 (MPFR) gives correctly rounded sin, cos, exp, ... so results match the browser version bit for bit
-# (swarmwars/core/jsmath.py); NumPy does the asteroid tests as exact elementwise arithmetic.
-dependencies = ["gmpy2>=2.1", "numpy>=1.26"]
+# NumPy does the simulation's math, random numbers and array work; SciPy the Swarm Lab's statistics.
+dependencies = ["numpy>=1.26", "scipy>=1.11"]
 
 [project.optional-dependencies]
 # Swarm Lab results as data frames with statistics (swarmwars.analysis) and journal figures (swarmwars.plots).

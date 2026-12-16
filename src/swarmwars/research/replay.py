@@ -6,9 +6,9 @@ recording those reproduces an engagement exactly. A state hash taken at the end 
 
 from __future__ import annotations
 
-import math
 from typing import Any
 
+from ..core import npmath
 from ..core.jsnum import to_fixed
 from ..flight.flight_model import Controls
 from .version import fnv1a
@@ -187,6 +187,6 @@ def control_activity(
                 elif v - ext > thresh:
                     rev, d, ext = rev + 1, 1, v
         # Rates per minute of recorded time (n ticks at hz).
-        out[f"{name}Rms"] = float(to_fixed(math.sqrt(sq / n), 3))
+        out[f"{name}Rms"] = float(to_fixed(npmath.sqrt(sq / n), 3))
         out[f"{name}RevPerMin"] = float(to_fixed(rev / (n / hz / 60), 2))
     return out

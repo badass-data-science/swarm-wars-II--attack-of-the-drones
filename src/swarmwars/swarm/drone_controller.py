@@ -7,12 +7,11 @@ layer around the leader.
 
 from __future__ import annotations
 
-import math
 from typing import TYPE_CHECKING
 
 from ..ai.fighter_ai import FighterAI
 from ..ai.steering import avoid_obstacles, steer_toward
-from ..core import jsmath
+from ..core import npmath
 from ..core.mathutil import clamp
 from ..core.vec import Quat, Vec3
 from ..flight.flight_model import Controls
@@ -119,7 +118,7 @@ class DroneController(FighterAI):
             # Count rising edges only: one override per threat episode.
             if not self.safety_active:
                 self.safety_overrides += 1
-                self.world.events.emit("wingSafety", {"ship": ship, "distance": math.sqrt(rr)})
+                self.world.events.emit("wingSafety", {"ship": ship, "distance": npmath.sqrt(rr)})
         self.safety_active = threat
         if s_["holdFire"]:
 
@@ -225,7 +224,7 @@ class DroneController(FighterAI):
                 _up.set(0, 1, 0).apply_quaternion(leader.quaternion).apply_quaternion(
                     _qi.copy(ship.quaternion).invert()
                 )
-                c.roll = clamp(jsmath.atan2(_up.x, _up.y) * 1.5, -1, 1)
+                c.roll = clamp(npmath.atan2(_up.x, _up.y) * 1.5, -1, 1)
 
         look = ship.flight.speed * 1.5 + 40
         if avoid_obstacles(ship, self.world.obstacles, look, _avoid) is not None:

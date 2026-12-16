@@ -14,7 +14,6 @@ crosses 50% and how steeply; whether outcomes depend only on the drone:locust ra
 (diagonal cells); and the wing size that minimises J(λ) = damage + λ·drones lost.
 """
 
-import math
 import sys
 from collections import defaultdict
 from collections.abc import Callable
@@ -177,7 +176,7 @@ def diminishing_returns(c: Grid, D: list[int], L: list[int]) -> None:
         N0, Dinf, A = float(grid[i]), float(B_[i]), float(A_[i])
         print(
             f"   {nl:>2} locusts: D0 = {Dinf + A:5.1f}, D∞ = {Dinf:5.1f}, N0 = {N0:5.2f} drones"
-            f" (half the avoidable damage gone by {N0 * math.log(2):.1f} drones)"
+            f" (half the avoidable damage gone by {N0 * np.log(2):.1f} drones)"
         )
 
 
@@ -256,17 +255,17 @@ def loss_law(c: Grid) -> None:
     for (dr, nl), rs in c.items():
         L_ = mean([r["dronesLost"] for r in rs.values()])
         if dr >= 12 and nl >= 16 and L_ > 0:
-            X.append((1.0, math.log(nl), math.log(dr)))
-            Y.append(math.log(L_))
+            X.append((1.0, np.log(nl), np.log(dr)))
+            Y.append(np.log(L_))
     if len(X) > 4:
         Xa, Ya = np.array(X), np.array(Y)
         inv = np.linalg.inv(Xa.T @ Xa)  # (XᵀX)⁻¹: coefficients and their covariance (× s²)
         b = inv @ (Xa.T @ Ya)
         s2 = float(((Ya - Xa @ b) ** 2).sum()) / (len(Xa) - 3)
         print(
-            f"\nLoss law (wings ≥ 12, swarms ≥ 16, {len(Xa)} cells): drones lost ≈ {math.exp(b[0]):.3f}"
-            f" · locusts^{b[1]:.2f} (±{1.96 * math.sqrt(s2 * inv[1][1]):.2f})"
-            f" · drones^{b[2]:.2f} (±{1.96 * math.sqrt(s2 * inv[2][2]):.2f})"
+            f"\nLoss law (wings ≥ 12, swarms ≥ 16, {len(Xa)} cells): drones lost ≈ {np.exp(b[0]):.3f}"
+            f" · locusts^{b[1]:.2f} (±{1.96 * np.sqrt(s2 * inv[1][1]):.2f})"
+            f" · drones^{b[2]:.2f} (±{1.96 * np.sqrt(s2 * inv[2][2]):.2f})"
             "   [Lanchester square law, small losses: locusts² · drones⁻¹;"
             " linear law: independent of the wing size]"
         )

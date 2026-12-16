@@ -26,7 +26,7 @@ from panda3d.core import (
     TransparencyAttrib,
 )
 
-from ..core.jsmath import atan2
+from ..core.npmath import atan2
 from ..core.vec import Vec3
 from ..swarm.metrics import order_parameters
 

@@ -51,10 +51,13 @@ class TestJsNum(unittest.TestCase):
         self.assertEqual(imul(0xFFFFFFFF, 5), u32(-5))
 
     def test_rounding(self) -> None:
-        """Math.round rounds halves up; toFixed rounds the exact double, halves away from zero."""
+        """js_round rounds halves up; to_fixed rounds the exact double, exact halves to even (NumPy)."""
         self.assertEqual([js_round(x) for x in (0.5, 1.5, 2.5, -0.5, -2.5, -2.6)], [1, 2, 3, -0.0, -2, -3])
         self.assertEqual(to_fixed(1.005, 2), "1.00")  # 1.005 is 1.00499999999999989… as a double
-        self.assertEqual(to_fixed(0.125, 2), "0.13")
+        self.assertEqual(to_fixed(0.125, 2), "0.12")  # an exact half: to even
+        self.assertEqual(to_fixed(0.375, 2), "0.38")
+        self.assertEqual(to_fixed(2.5, 0), "2")
+        self.assertEqual(to_fixed(12.0, 3), "12.000")
         self.assertEqual(to_fixed(-0.0, 1), "0.0")
 
 

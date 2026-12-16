@@ -7,13 +7,12 @@ draws them.
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from ..ai.steering import steer_toward
 from ..config import CONFIG
-from ..core import jsmath
+from ..core import npmath
 from ..core.vec import Quat, Vec3
 from ..entities.ship import Ship, empty_controls
 from ..flight.flight_model import Controls
@@ -46,8 +45,8 @@ class OrbitController:
     def update(self, ship: Ship, dt: float) -> Controls:
         """Steer toward a point 0.35 rad ahead on the circle."""
         rel = _v.copy(ship.position).sub(self.center)
-        self.angle = jsmath.atan2(rel.z, rel.x) + 0.35
-        aim = _v2.set(jsmath.cos(self.angle) * self.radius, 0, jsmath.sin(self.angle) * self.radius).add(
+        self.angle = npmath.atan2(rel.z, rel.x) + 0.35
+        aim = _v2.set(npmath.cos(self.angle) * self.radius, 0, npmath.sin(self.angle) * self.radius).add(
             self.center
         )
         steer_toward(ship, aim, self.c, 2)
@@ -315,13 +314,15 @@ class FlightSchool:
             w = rate(p).x
             d.data["up"] = (d.data.get("up") or 0) + max(0, w) * dt
             d.data["down"] = (d.data.get("down") or 0) + max(0, -w) * dt
-            return min(1, d.data["up"] / (math.pi / 2)) * 0.6 + min(1, d.data["down"] / (math.pi / 4)) * 0.4
+            return (
+                min(1, d.data["up"] / (npmath.PI / 2)) * 0.6 + min(1, d.data["down"] / (npmath.PI / 4)) * 0.4
+            )
 
         # Roll
         def roll_check(p: Any, dt: float) -> float:
             """Return roll-lesson progress: one full roll (2π rad, either direction, net)."""
             d.data["roll"] = (d.data.get("roll") or 0) + rate(p).z * dt
-            return abs(d.data["roll"]) / (math.pi * 2)
+            return abs(d.data["roll"]) / (npmath.PI * 2)
 
         # Rudder
         def yaw_check(p: Any, dt: float) -> float:

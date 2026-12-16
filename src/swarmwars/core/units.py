@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import math
-
+from . import npmath
 from .jsnum import js_round, js_str, to_fixed
 
 
@@ -45,4 +44,4 @@ def fmt_force(n: float) -> str:
 
 def fmt_angle(rad: float) -> str:
     """Format radians as whole degrees."""
-    return f"{js_str(js_round((rad * 180) / math.pi))}°"
+    return f"{js_str(js_round((rad * 180) / npmath.PI))}°"

@@ -13,14 +13,16 @@ the statistics helpers (Wilson interval, McNemar exact test, paired t-intervals)
 from __future__ import annotations
 
 import dataclasses
-import math
 from collections.abc import Callable
 from typing import Any
+
+import numpy as np
+from scipy import stats
 
 from ..ai.fighter_ai import FighterAI
 from ..combat.weapons import LaserCannons
 from ..config import CONFIG
-from ..core import jsmath
+from ..core import npmath
 from ..core.jsnum import js_round, to_fixed
 from ..core.vec import Vec3
 from ..core.world import World
@@ -35,7 +37,7 @@ from .replay import ReplayController, controls_row
 from .version import sim_version
 
 _v = Vec3()
-INF = math.inf
+INF = npmath.INF
 
 
 def _fx(x: float, digits: int) -> float:
@@ -404,13 +406,15 @@ class OverrideOperator:
 
     def _exp(self) -> float:
         """Return an exponential interval at the random-override rate."""
-        return -jsmath.log(max(1e-12, self.rng.next())) / self.rate
+        return -npmath.log(max(1e-12, self.rng.next())) / self.rate
 
     def _lat(self) -> float:
         """Return a lognormal reaction latency."""
         u1 = max(1e-12, self.rng.next())
         u2 = self.rng.next()
-        return self.latency * jsmath.exp(0.5 * math.sqrt(-2 * jsmath.log(u1)) * jsmath.cos(2 * math.pi * u2))
+        return self.latency * npmath.exp(
+            0.5 * npmath.sqrt(-2 * npmath.log(u1)) * npmath.cos(2 * npmath.PI * u2)
+        )
 
     def _press(self, cmds: list[str]) -> None:
         """Issue an override (unless its counterfactual arm suppresses it) and log it."""
@@ -477,7 +481,7 @@ class OverrideOperator:
         elif self.type == "random":
             if t >= self.next_random:
                 c = ["squadAttack", "squadDefend", "squadFormUp", "squadRecall"][
-                    math.floor(self.rng.next() * 4)
+                    npmath.floor(self.rng.next() * 4)
                 ]
                 self._press([c])
                 self.next_random = t + self._exp()
@@ -552,7 +556,7 @@ class PolicySwitcher:
 
     def _interval(self) -> float:
         """Return an exponential interval, mean 15 s."""
-        return -15 * jsmath.log(1 - self.rng.next())
+        return -15 * npmath.log(1 - self.rng.next())
 
     def step(self) -> None:
         """Switch policy if this tick calls for it."""
@@ -571,7 +575,7 @@ class PolicySwitcher:
                 sq.set_screen_policy("urgency")
         elif self.kind == 3 and t >= self.next:
             others = [p for p in ("urgency", "threat", "single") if p != sq.screen_policy]
-            sq.set_screen_policy(others[math.floor(self.rng.next() * len(others))])
+            sq.set_screen_policy(others[npmath.floor(self.rng.next() * len(others))])
             self.next = t + self._interval()
 
 
@@ -651,7 +655,7 @@ class FeintPlanner:
                     if b.length_sq() < 0.01:
                         continue
                     b.normalize()
-                    min_angle = min(jsmath.acos(max(-1, min(1, u.dot(b)))) for u in axes)
+                    min_angle = min(npmath.acos(max(-1, min(1, u.dot(b)))) for u in axes)
                     if min_angle > best_min:
                         best_min = min_angle
                         best = b
@@ -778,10 +782,10 @@ class SimOperator:
         if self.pending is None or self.pending["pr"] is not pr:
             u1 = max(1e-12, self.rng.next())
             u2 = self.rng.next()
-            z = math.sqrt(-2 * jsmath.log(u1)) * jsmath.cos(2 * math.pi * u2)
+            z = npmath.sqrt(-2 * npmath.log(u1)) * npmath.cos(2 * npmath.PI * u2)
             self.pending = {
                 "pr": pr,
-                "at": t + self.latency * jsmath.exp(0.5 * z),
+                "at": t + self.latency * npmath.exp(0.5 * z),
                 "ok": self.rng.next() < self.accept,
             }
         if t < self.pending["at"]:
@@ -1055,7 +1059,7 @@ class Trial:
         # g_lim·9.81).
         g_lim = o["droneGLimit"]
         for i in range(
-            math.ceil(o["drones"])
+            npmath.ceil(o["drones"])
         ):  # (counts may come from a sweep as floats: i < n, as in JavaScript)
             d = create_drone(world, name=f"D{i + 1}", flak=o["flak"])
             if g_lim:
@@ -1073,7 +1077,7 @@ class Trial:
         center = Vec3(rng.range(-600, 600), rng.range(-300, 300), -1800)
         pending_raiders: list[_Pending] = []
         raider_delay, raider_skill = o["raiderDelay"], o["raiderSkill"]
-        for i in range(math.ceil(o["raiders"])):
+        for i in range(npmath.ceil(o["raiders"])):
             pos = rng.unit_vector(_v).multiply_scalar(rng.range(60, 350)).add(center).clone()
             # A delayed raider spawns at the same offset from wherever the leader is when it is due.
             if raider_delay > 0:
@@ -1113,13 +1117,13 @@ class Trial:
             d_az = (
                 0
                 if n_axes == 1
-                else (2 * math.pi / n_axes if spread >= 360 else (spread * math.pi / 180) / (n_axes - 1))
+                else (2 * npmath.PI / n_axes if spread >= 360 else (spread * npmath.PI / 180) / (n_axes - 1))
             )
             az0 = 0 if spread >= 360 else -d_az * (n_axes - 1) / 2
             rel0 = lc.clone().sub(leader.position)
             y_axis = Vec3(0, 1, 0)
             main_share, side_share, swarm_delay = o["swarmMainShare"], o["swarmSideShare"], o["swarmDelay"]
-            for i in range(math.ceil(locusts)):
+            for i in range(npmath.ceil(locusts)):
                 # Group sizes: a main group of main_share of the locusts (the rest shared by the others), or a
                 # side group of side_share, or an even split i mod K.
                 n_main = int(js_round(main_share * locusts)) if main_share > 0 and n_axes > 1 else 0
@@ -1430,7 +1434,7 @@ class Trial:
                 g["travel"] = _fx(lp.distance_to(self.start), 0)
                 self.first_axis[k] = _c.clone()
                 if 0 in self.first_axis:
-                    ang = jsmath.acos(max(-1, min(1, _c.dot(self.first_axis[0])))) * 180 / math.pi
+                    ang = npmath.acos(max(-1, min(1, _c.dot(self.first_axis[0])))) * 180 / npmath.PI
                     g["offAxis"] = _fx(ang, 1)
 
     # ---- running
@@ -1577,45 +1581,36 @@ def run_trial(opts: dict[str, Any]) -> dict[str, Any]:
     return Trial(opts).run()
 
 
-# The lab's own statistics, kept operation for operation as in the JavaScript so the lab's printed output is
-# byte-identical to the browser's. Research analysis should use swarmwars.analysis (SciPy) instead.
+# The lab's own statistics, computed with NumPy and SciPy (until 2026-12-16 they repeated the browser lab's
+# arithmetic operation for operation; docs/RESEARCH_NOTES.md, Numerics).
 # ---------- statistics helpers
 
 
 def mean(xs: list[float]) -> float:
-    """Return the mean (NaN for no values), summed left to right as the JavaScript reduce."""
-    if not xs:
-        return math.nan
-    # A plain left-to-right sum (not math.fsum or NumPy): the JavaScript's reduce rounds after every addition.
-    s = 0.0
-    for x in xs:
-        s = s + x
-    return s / len(xs)
+    """Return the mean (NaN for no values)."""
+    return float(np.mean(xs)) if len(xs) else npmath.NAN
 
 
 def sd(xs: list[float]) -> float:
-    """Return the sample standard deviation (0 for fewer than two values)."""
-    # The browser lab reports SD 0 (not NaN) for fewer than two values; kept for identical output.
-    if len(xs) < 2:
-        return 0
-    m = mean(xs)
-    s = 0.0
-    for x in xs:
-        s = s + (x - m) ** 2
-    return math.sqrt(s / (len(xs) - 1))
+    """Return the sample standard deviation (n − 1 denominator; 0 for fewer than two values)."""
+    # The lab reports SD 0 (not NaN) for fewer than two values, as the browser lab did.
+    return float(np.std(xs, ddof=1)) if len(xs) >= 2 else 0.0
 
 
-def wilson(k: int, n: int, z: float = 1.96) -> list[float]:
-    """Return the Wilson score interval [lo, hi] for k successes in n (95% by default)."""
+Z95 = float(stats.norm.ppf(0.975))  # two-sided 95% normal critical value, 1.959964…
+
+
+def wilson(k: int, n: int, z: float = Z95) -> list[float]:
+    """Return the Wilson score interval [lo, hi] for k successes in n (95% by default; [0, 0] for n = 0).
+
+    SciPy's ``BinomTestResult.proportion_ci(method="wilson")`` at the confidence level that z stands for.
+    """
     if not n:
-        return [0, 0]
-    # Wilson score interval: centre (p + z²/2n)/(1 + z²/n), half-width z·√(p(1 − p)/n + z²/4n²)/(1 + z²/n),
-    # clipped to [0, 1].
-    p = k / n
-    d = 1 + (z * z) / n
-    c = (p + (z * z) / (2 * n)) / d
-    e = (z * math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / d
-    return [max(0, c - e), min(1, c + e)]
+        return [0.0, 0.0]
+    ci = stats.binomtest(k, n).proportion_ci(
+        confidence_level=float(2 * stats.norm.cdf(z) - 1), method="wilson"
+    )
+    return [max(0.0, float(ci.low)), min(1.0, float(ci.high))]
 
 
 def summarize(trials: list[dict[str, Any]]) -> dict[str, Any]:
@@ -1660,78 +1655,31 @@ def summarize(trials: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def _log_choose(n: int, k: int) -> float:
-    """Return log C(n, k) as the JavaScript sums it."""
-    s = 0.0
-    # log C(n, k) = Σ_{i=1..k} log((n − k + i)/i), summed in the JavaScript's order with V8's log.
-    for i in range(1, k + 1):
-        s += jsmath.log((n - k + i) / i)
-    return s
-
-
-LN2 = 0.6931471805599453  # Math.LN2
-
-
 def mcnemar_exact(b: int, c: int) -> float:
-    """Return the two-sided exact McNemar p-value for discordant counts b and c."""
+    """Return the two-sided exact McNemar p-value for discordant counts b and c.
+
+    The exact binomial test of b against b + c trials at p = 1/2: 2·P(X ≤ min(b, c)), capped at 1 (SciPy's
+    binomial CDF); 1 when there are no discordant pairs.
+    """
     n = b + c
     if not n:
-        return 1
-    # Two-sided exact binomial test: 2·P(X ≤ min(b, c)) for X ~ Bin(b + c, 1/2), each term exp(log C(n, k) −
-    # n·ln 2), capped at 1.
-    p = 0.0
-    for k in range(min(b, c) + 1):
-        p += jsmath.exp(_log_choose(n, k) - n * LN2)
-    return min(1, 2 * p)
-
-
-# Two-sided 95% Student t critical values for 1–30 degrees of freedom, the browser lab's table (index = df).
-T975 = [
-    math.nan,
-    12.71,
-    4.303,
-    3.182,
-    2.776,
-    2.571,
-    2.447,
-    2.365,
-    2.306,
-    2.262,
-    2.228,
-    2.201,
-    2.179,
-    2.160,
-    2.145,
-    2.131,
-    2.120,
-    2.110,
-    2.101,
-    2.093,
-    2.086,
-    2.080,
-    2.074,
-    2.069,
-    2.064,
-    2.060,
-    2.056,
-    2.052,
-    2.048,
-    2.045,
-    2.042,
-]
+        return 1.0
+    return min(1.0, 2 * float(stats.binom.cdf(min(b, c), n, 0.5)))
 
 
 def t_crit(df: int) -> float:
-    """Return the two-sided 95% t critical value (table to 30 df, 1.96 beyond)."""
-    return math.nan if df <= 0 else T975[df] if df < len(T975) else 1.96
+    """Return the two-sided 95% Student t critical value for df degrees of freedom (NaN for df ≤ 0)."""
+    return float(stats.t.ppf(0.975, df)) if df > 0 else npmath.NAN
 
 
 def paired_diff(a: list[float], b: list[float]) -> dict[str, float]:
     """Return {n, mean, lo, hi}: the mean paired difference b − a with a 95% t-interval."""
     # Pairs whose difference is not finite (a missing value read as NaN, or ±∞) are dropped.
-    d = [y - x for x, y in zip(a, b) if math.isfinite(y - x)]
-    m, s, n = mean(d), sd(d), len(d)
-    h = t_crit(n - 1) * s / math.sqrt(n) if n else math.nan
+    d = np.asarray(b, dtype=float) - np.asarray(a, dtype=float)
+    d = d[np.isfinite(d)]
+    n = int(d.size)
+    m, s = mean(d.tolist()), sd(d.tolist())
+    h = t_crit(n - 1) * s / float(np.sqrt(n)) if n else npmath.NAN
     return {"n": n, "mean": m, "lo": m - h, "hi": m + h}
 
 

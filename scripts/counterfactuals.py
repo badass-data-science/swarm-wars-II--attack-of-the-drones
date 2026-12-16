@@ -23,9 +23,10 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def _needs_env() -> bool:
-    """Return whether this interpreter lacks the Python port's exact math (gmpy2)."""
+    """Return whether this interpreter lacks the simulation's dependencies (NumPy, SciPy)."""
     try:
-        import gmpy2  # noqa: F401
+        import numpy  # noqa: F401
+        import scipy  # noqa: F401
     except ImportError:
         return True
     return False

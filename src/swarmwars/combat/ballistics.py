@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import math
-
+from ..core import npmath
 from ..core.vec import Vec3
 
 
@@ -20,7 +19,7 @@ def intercept_time(rel_pos: Vec3, rel_vel: Vec3, speed: float) -> float | None:
     disc = b * b - 4 * a * c
     if disc < 0:
         return None
-    s = math.sqrt(disc)
+    s = npmath.sqrt(disc)
     t1 = (-b - s) / (2 * a)
     t2 = (-b + s) / (2 * a)
     t = min(t1, t2)

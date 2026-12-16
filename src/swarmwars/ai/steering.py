@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-from ..core import jsmath
+from ..core import npmath
 from ..core.mathutil import clamp, smoothstep
 from ..core.obstacles import field_of, nearest_ahead
 from ..core.vec import Vec3
@@ -33,13 +33,13 @@ def steer_toward(ship: Ship, point: Vec3, controls: Controls, gain: float = 2.2)
         return 0
     _local.divide_scalar(length)
     fwd = -_local.z
-    angle = jsmath.acos(clamp(fwd, -1, 1))
-    pitch_err = jsmath.atan2(_local.y, fwd)
-    yaw_err = jsmath.atan2(_local.x, fwd)
+    angle = npmath.acos(clamp(fwd, -1, 1))
+    pitch_err = npmath.atan2(_local.y, fwd)
+    yaw_err = npmath.atan2(_local.x, fwd)
     controls.pitch = clamp(pitch_err * gain, -1, 1)
     controls.yaw = clamp(yaw_err * gain, -1, 1)
     # Bank-to-turn: roll so the target sits "above" the nose, then pull up.
-    roll_err = jsmath.atan2(_local.x, _local.y)
+    roll_err = npmath.atan2(_local.x, _local.y)
     bank_weight = smoothstep(0.12, 0.6, angle)
     controls.roll = clamp(roll_err * 1.6, -1, 1) * bank_weight if abs(roll_err) < 2.3 else 0
     return angle
@@ -51,7 +51,7 @@ def angle_to(ship: Ship, point: Vec3) -> float:
     length = _local.length()
     if length < 1e-3:
         return 0
-    return jsmath.acos(clamp(-_local.z / length, -1, 1))
+    return npmath.acos(clamp(-_local.z / length, -1, 1))
 
 
 def avoid_obstacles(ship: Ship, obstacles: Sequence[Obstacle], lookahead: float, out: Vec3) -> Vec3 | None:

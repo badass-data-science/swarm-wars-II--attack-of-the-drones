@@ -13,12 +13,12 @@ model and rate controller as every other ship.
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from ..ai.steering import avoid_obstacles, steer_toward
 from ..combat.guidance import pn_accel
+from ..core import npmath
 from ..core.mathutil import clamp
 from ..core.vec import Vec3
 from ..flight.flight_model import Controls
@@ -92,7 +92,7 @@ class LocustController:
     def _pick_target(self, ship: Ship) -> Ship | None:
         """Return the nearest hostile, drones counted 1.6× farther (or drones only with prey_drones)."""
         best = None
-        bd = math.inf
+        bd = npmath.INF
         drones = self.prey_drones and any(
             s.alive and s.team != ship.team and s.kind == "drone" for s in self.world.ships
         )

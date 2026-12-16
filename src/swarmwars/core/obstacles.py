@@ -15,11 +15,12 @@ count, which are then tested one at a time in the same arithmetic and order.
 
 from __future__ import annotations
 
-import math
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
+
+from . import npmath
 
 if TYPE_CHECKING:
     from .vec import Vec3
@@ -61,7 +62,7 @@ class Field:
         A superset (whole grid cells of side GRID), or None if the query is too wide or not finite, for the
         caller to fall back to the full arrays. Call build first.
         """
-        if not (reach <= 4 * GRID and math.isfinite(px + py + pz)):
+        if not (reach <= 4 * GRID and npmath.isfinite(px + py + pz)):
             return None
         g = self._grid
         out: list[int] = []
@@ -180,7 +181,7 @@ def nearest_ahead(
         cand = f.near(px, py, pz, lookahead + 2 * f.rmax + sr + 26)
         if cand is not None:
             best = -1
-            best_along = math.inf
+            best_along = npmath.INF
             for i in cand:
                 tx = oxl[i] - px
                 ty = oyl[i] - py
@@ -203,7 +204,7 @@ def nearest_ahead(
     ok = (along >= 0) & (along <= lookahead + f.r) & (lateral2 < clear * clear)
     if not ok.any():
         return -1
-    return int(np.where(ok, along, math.inf).argmin())  # first minimum, as the loop's strict `along < best`
+    return int(np.where(ok, along, npmath.INF).argmin())  # first minimum, as the loop's strict `along < best`
 
 
 def contacts(sx: F64, sy: F64, sz: F64, sr: F64, f: Field | None) -> Any:

@@ -19,9 +19,7 @@ different arm, so the pilot cannot react to the change. Closed loop: the fight i
 pilot and operator reacting as they would.
 """
 
-import math
 import os
-import random
 import sys
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Sequence
@@ -86,7 +84,7 @@ def rows(d: str, prefix: str) -> list[Row]:
 def mse(x: Iterable[float]) -> tuple[float, float]:
     """Return the mean and standard error of x: (mean, se)."""
     xs = list(x)
-    return mean(xs), sd(xs) / math.sqrt(len(xs))
+    return mean(xs), sd(xs) / np.sqrt(len(xs))
 
 
 def fit(xs: list[float], ys: list[float]) -> tuple[float, float, float]:
@@ -260,7 +258,7 @@ def part_b(cells: dict[tuple[int, int], Cell]) -> None:
     """Print part B: simulated study participants choosing a per-person hold policy from k early trials.
 
     Each simulated participant has one operator type and k training engagements drawn at random (600 per
-    type and k, from random.Random(5) in the published order), scored open-loop. Policies: per-person (raw
+    type and k, from NumPy's default_rng(5)), scored open-loop. Policies: per-person (raw
     means), per-person shrunk (empirical Bayes across persons), one policy for all (the population's best
     arm) and always 20 s. Each is scored by the expected test J of the arm chosen and its regret against the
     type's best arm.
@@ -269,7 +267,7 @@ def part_b(cells: dict[tuple[int, int], Cell]) -> None:
         "\nB. Simulated participants (one operator type each; k early trials scored open-loop);"
         " mean expected J on later trials, and regret vs each type's best arm"
     )
-    rng = random.Random(5)
+    rng = np.random.default_rng(5)
     for tau in (0, 2, 5):
         cs = {op: cells[(tau, op)] for op in OPS if (tau, op) in cells}
         if len(cs) < 3:
@@ -277,7 +275,9 @@ def part_b(cells: dict[tuple[int, int], Cell]) -> None:
         best = {op: c.best() for op, c in cs.items()}
         for k in (3, 6, 12, 24):
             # (operator type, indices of the person's k scored engagements), 600 rounds over the three types.
-            persons = [(op, rng.sample(range(len(c.seeds)), k)) for _ in range(600) for op, c in cs.items()]
+            persons = [
+                (op, rng.choice(len(c.seeds), k, replace=False)) for _ in range(600) for op, c in cs.items()
+            ]
             # One row per simulated participant: the open-loop advantages of their k scored trials, per arm.
             X = {a: np.stack([cs[op].olad[a][idx] for op, idx in persons]) for a in ("ignore", 5)}
             mu = {a: X[a].mean(axis=1) for a in X}

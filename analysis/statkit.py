@@ -4,18 +4,16 @@ Each script keeps the method it was published with: which critical value an inte
 fixed constant) and what it does with fewer than two values. These functions take those choices as arguments,
 so a script's report is unchanged when its arithmetic moves here.
 
-Sums are exactly rounded (math.fsum over the NumPy array), not NumPy's pairwise sum, and means are exactly
-rounded too, as the statistics module's were. A printed mean sitting next to a rounding tie (12.25 → 12.2)
-then does not depend on the order of the data, and the published reports reproduce digit for digit.
+Sums and means are NumPy's (pairwise summation). Until 2026-12-16 they were exactly rounded (math.fsum and
+fractions), so that reports reproduced the browser era's digit for digit; a printed mean next to a rounding
+tie can now differ in its last printed digit from those reports (docs/RESEARCH_NOTES.md, Numerics).
 
     from statkit import mean, sd, var, mean_ci, sign_p, line, ols
 """
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable, Iterable
-from fractions import Fraction
 
 import numpy as np
 from scipy import stats
@@ -32,39 +30,25 @@ def as_array(x: Iterable[float]) -> np.ndarray:
 
 
 def total(a: np.ndarray) -> float:
-    """Return the exactly rounded sum of an array's values."""
-    return math.fsum(a.ravel())
+    """Return the sum of an array's values."""
+    return float(np.sum(a))
 
 
 def mean(x: Iterable[float]) -> float:
-    """Return the exactly rounded arithmetic mean of x, or NaN for no values.
-
-    The sum is carried in two floats, its exactly rounded value s and the exactly rounded remainder e (both
-    math.fsum), and (s + e) / n is rounded once. Dividing s alone would round twice: a block mean of
-    −13.749999999999998 came out as −13.75 and printed as −13.8 instead of the published −13.7.
-    """
-    a = as_array(x).ravel()
-    n = a.size
-    if not n:
-        return math.nan
-    s = math.fsum(a)
-    if not math.isfinite(s):
-        return s / n
-    e = math.fsum(np.append(a, -s))
-    return float((Fraction(s) + Fraction(e)) / n)
+    """Return the arithmetic mean of x, or NaN for no values."""
+    a = as_array(x)
+    return float(np.mean(a)) if a.size else float(np.nan)
 
 
 def var(x: Iterable[float]) -> float:
     """Return the sample variance of x (n − 1 in the denominator), or NaN for fewer than two values."""
     a = as_array(x)
-    if a.size < 2:
-        return math.nan
-    return total((a - mean(a)) ** 2) / (a.size - 1)
+    return float(np.var(a, ddof=1)) if a.size >= 2 else float(np.nan)
 
 
 def sd(x: Iterable[float]) -> float:
     """Return the sample standard deviation of x (denominator n − 1), or NaN for fewer than 2 values."""
-    return math.sqrt(var(x))
+    return float(np.sqrt(var(x)))
 
 
 def mean_ci(x: Iterable[float], crit: Crit = 1.96, single: str = "nan") -> Interval:
@@ -77,12 +61,12 @@ def mean_ci(x: Iterable[float], crit: Crit = 1.96, single: str = "nan") -> Inter
     a = as_array(x)
     n = a.size
     if not n:
-        return (math.nan, math.nan, math.nan)
+        return (float(np.nan),) * 3
     m = mean(a)
     if n < 2:
-        return (m, math.nan, math.nan) if single == "nan" else (m, m, m)
+        return (m, float(np.nan), float(np.nan)) if single == "nan" else (m, m, m)
     c = crit(n) if callable(crit) else crit
-    h = c * sd(a) / math.sqrt(n)
+    h = c * sd(a) / float(np.sqrt(n))
     return (m, m - h, m + h)
 
 
@@ -102,7 +86,7 @@ def line(x: Iterable[float], y: Iterable[float]) -> tuple[float, float, float]:
     """Fit y = a + b·x by least squares; return (slope b, intercept a, Pearson r). NaNs if x is constant."""
     xa, ya = as_array(x), as_array(y)
     if xa.size < 2 or np.all(xa == xa[0]):
-        return (math.nan, math.nan, math.nan)
+        return (float(np.nan),) * 3
     r = stats.linregress(xa, ya)
     return float(r.slope), float(r.intercept), float(r.rvalue)
 

@@ -9,7 +9,9 @@ comment-only edit changes the fingerprint.
 
 Until 2026-12-12 the JavaScript was the reference and results carried the browser's ``sim-…`` fingerprint of
 the JavaScript sources. The last one, JS_FINAL, is the simulation the Python port was verified bit-identical
-to (the golden outputs in tests/golden/ carry it); the Python port took over from it unchanged.
+to; the Python port took over from it unchanged. On 2026-12-16 the simulation moved to NumPy's math and
+random numbers, and the golden outputs in tests/golden/ were regenerated from Python (scripts/rebaseline.py).
+They carry CANON, the fingerprint they were made with.
 """
 
 from __future__ import annotations
@@ -26,6 +28,9 @@ PKG = Path(__file__).resolve().parents[1]  # src/swarmwars
 # The browser's last fingerprint (commit 3dd4889): the simulation the golden outputs were recorded with.
 JS_FINAL = "sim-49488c51-cfg-0d38f2c8"
 
+# The fingerprint the golden outputs carry (written by scripts/rebaseline.py).
+CANON = "py-pending"
+
 # Modules that affect a simulation's outcome (paths relative to src/swarmwars).
 SIM_PACKAGES = ("ai", "combat", "core", "entities", "flight", "swarm")
 SIM_FILES = [
@@ -36,7 +41,7 @@ SIM_FILES = [
     "combat/projectiles.py",
     "combat/weapons.py",
     "core/events.py",
-    "core/jsmath.py",
+    "core/npmath.py",
     "core/jsnum.py",
     "core/mathutil.py",
     "core/obstacles.py",
@@ -95,9 +100,11 @@ def sim_version() -> dict[str, Any]:
 
 
 def from_golden(text: str) -> str:
-    """Return golden output text with the browser's fingerprint (JS_FINAL) replaced by the current one.
+    """Return golden output text with the fingerprint it was made with (CANON) replaced by the current one.
 
-    The golden outputs were recorded by the JavaScript; the Python port reproduces them with its own
-    fingerprint in place of the browser's. Any change to the simulation's results still shows as a difference.
+    Outputs carry the fingerprint of the code that made them, which changes with any edit to a simulation
+    file; the tests compare results, so the recorded fingerprint stands for the current one. Any change to the
+    simulation's results still shows as a difference. JS_FINAL (the browser era's) is replaced the same way.
     """
-    return text.replace(JS_FINAL, sim_version()["id"])
+    now = sim_version()["id"]
+    return text.replace(CANON, now).replace(JS_FINAL, now)

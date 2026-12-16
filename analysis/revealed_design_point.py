@@ -17,7 +17,6 @@ controls that must reproduce analysis/revealed_design.json.
 """
 
 import os
-import random
 import sys
 from collections.abc import Callable, Iterable
 
@@ -162,10 +161,8 @@ def replicate(d: str) -> None:
     c = load(d, f"rep_{best}_")
     seeds = sorted(set(c["urgency"]) & set(c["threat"]) & set(c["single"]))
     e = expected(c, seeds)
-    # 2000 resamples of the seeds, drawn one at a time from the seeded stream in the published order.
-    rng = random.Random(11)
-    # idx[resample, draw] = index of the drawn seed.
-    idx = np.array([[rng.randrange(len(seeds)) for _ in seeds] for _ in range(2000)])
+    # 2000 resamples of the seeds (seeded NumPy generator); idx[resample, draw] = index of the drawn seed.
+    idx = np.random.default_rng(11).integers(len(seeds), size=(2000, len(seeds)))
     D = np.stack(
         [np.array([c[k][x]["leaderDamage"] for x in seeds])[idx].mean(axis=1) for k in POLICIES], axis=-1
     )

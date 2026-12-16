@@ -20,9 +20,7 @@ import argparse
 import copy
 import gc
 import json
-import math
 import os
-import random
 import sys
 import time
 from pathlib import Path
@@ -60,6 +58,7 @@ from panda3d.core import (
 from .. import paths
 from ..ai.fighter_ai import FighterAI
 from ..config import CONFIG
+from ..core import npmath
 from ..core.jsnum import js_json
 from ..core.vec import Quat as SimQuat
 from ..core.vec import Vec3 as SimVec3
@@ -345,6 +344,7 @@ class SwarmWarsApp(ShowBase):
         self.acc = 0.0
         self.cam_mode = args.camera
         self.head = [0.0, 0.0]  # head look yaw, pitch (rad)
+        self.shake_rng = np.random.default_rng()  # cosmetic camera shake, unseeded
         self.show_diag = False
         self.autopilot: FighterAI | None = None
         self.replay: Recording | None = None
@@ -1081,7 +1081,7 @@ class SwarmWarsApp(ShowBase):
         ext["t"] += dt
         if self.cam_mode == "orbit":
             a = ext["t"] * 0.25
-            desired = SimVec3(math.cos(a) * 150, 45, math.sin(a) * 150).add(p.position)
+            desired = SimVec3(npmath.cos(a) * 150, 45, npmath.sin(a) * 150).add(p.position)
             look = p.position.clone()
         else:
             look = p.position.clone()
@@ -1095,7 +1095,7 @@ class SwarmWarsApp(ShowBase):
         if ext["pos"] is None:
             ext["pos"], ext["look"] = desired, look
         else:
-            k = 1 - math.exp(-2.5 * dt)
+            k = 1 - npmath.exp(-2.5 * dt)
             ext["pos"].lerp(desired, k)
             ext["look"].lerp(look, k)
         self.camera.reparent_to(self.render)
@@ -1147,7 +1147,11 @@ class SwarmWarsApp(ShowBase):
             self.camera.reparent_to(self.render)
             self.camera.set_pos(
                 *coords.pos(
-                    SimVec3(math.sin(t * 0.05) * 900, 120 + math.sin(t * 0.07) * 80, math.cos(t * 0.05) * 900)
+                    SimVec3(
+                        npmath.sin(t * 0.05) * 900,
+                        120 + npmath.sin(t * 0.07) * 80,
+                        npmath.cos(t * 0.05) * 900,
+                    )
                 )
             )
             self.camera.look_at(Point3(*coords.pos(SimVec3(0, 0, -400))))
@@ -1183,15 +1187,16 @@ class SwarmWarsApp(ShowBase):
         Head look with spring-back (right stick), lag behind the ship's rotation under G, and shake from hits.
         Cosmetic (uses Python's random).
         """
-        k = 1 - math.exp(-8 * dt)  # dampFactor(8, dt)
+        k = 1 - npmath.exp(-8 * dt)  # dampFactor(8, dt)
         self.head[0] += (-self.input.axes["lookX"] * 1.7 - self.head[0]) * k
         self.head[1] += (-self.input.axes["lookY"] * 0.9 - self.head[1]) * k
         av = p.flight.angular_velocity
         sh = self.cues.shake * self.cues.shake * 0.03
+        jx, jy, jz = (self.shake_rng.random(3) - 0.5).tolist()
         q = SimQuat().set_from_euler_yxz(
-            self.head[1] - av.x * 0.025 + (random.random() - 0.5) * sh,
-            self.head[0] - av.y * 0.025 + (random.random() - 0.5) * sh,
-            -av.z * 0.012 + (random.random() - 0.5) * sh * 0.5,
+            self.head[1] - av.x * 0.025 + jx * sh,
+            self.head[0] - av.y * 0.025 + jy * sh,
+            -av.z * 0.012 + jz * sh * 0.5,
         )
         return Quat(*coords.quat(q))
 
@@ -1202,7 +1207,7 @@ class SwarmWarsApp(ShowBase):
             return
         self._fov_size = size
         aspect = size[0] / size[1]
-        h = math.degrees(2 * math.atan(math.tan(math.radians(FOV_V / 2)) * aspect))
+        h = npmath.degrees(2 * npmath.atan(npmath.tan(npmath.radians(FOV_V / 2)) * aspect))
         for lens in (self.cam_lens, self.cockpit_lens):
             lens.set_fov(h, FOV_V)
 
@@ -1268,7 +1273,7 @@ class SwarmWarsApp(ShowBase):
         p3 = self.cam.get_relative_point(self.render, Point3(*coords.pos(sim_point)))
         w, h = self.win.get_x_size(), self.win.get_y_size()
         fov = self.cam_lens.get_fov()
-        tx, ty = math.tan(math.radians(fov[0] / 2)), math.tan(math.radians(fov[1] / 2))
+        tx, ty = npmath.tan(npmath.radians(fov[0] / 2)), npmath.tan(npmath.radians(fov[1] / 2))
         d = max(abs(p3.y), 1e-6)
         nx, ny = p3.x / (d * tx), p3.z / (d * ty)
         if p3.y <= 1e-6:

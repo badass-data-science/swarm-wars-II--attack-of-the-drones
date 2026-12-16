@@ -5,7 +5,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 export PYTHONPATH="$ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
-if python3 -c 'import gmpy2, numpy, pandas, scipy' 2>/dev/null; then
+if python3 -c 'import numpy, pandas, scipy' 2>/dev/null; then
   exec python3 -m swarmwars.lab "$@"
 elif command -v uv >/dev/null; then
   exec uv run --quiet --no-project --with-editable "$ROOT[analysis]" python -m swarmwars.lab "$@"

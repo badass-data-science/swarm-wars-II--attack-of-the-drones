@@ -20,12 +20,13 @@ The long sessions run in worker processes, one per check, so the file takes abou
 from __future__ import annotations
 
 import json
-import math
 import unittest
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any
+
+import numpy as np
 
 from swarmwars.ai.fighter_ai import FighterAI
 from swarmwars.ai.steering import steer_toward
@@ -121,7 +122,7 @@ def school(max_per_lesson: float = 120) -> list[dict[str, Any]]:
                     data["hi"] = True
                     dn["throttleDown"] = True
             elif title == "Pitch":
-                ax["pitch"] = 1 if d.get("up", 0) < math.pi / 2 else -1
+                ax["pitch"] = 1 if d.get("up", 0) < np.pi / 2 else -1
             elif title == "Roll":
                 ax["roll"] = 1
             elif title == "Rudder (yaw)":
@@ -224,7 +225,7 @@ def school_bounds() -> list[dict[str, Any]]:
     radius, margin = 5000, 400
 
     def yaw_q(deg: float, pitch_deg: float = 0) -> Quat:
-        return Quat().set_from_euler_yxz(pitch_deg * math.pi / 180, deg * math.pi / 180, 0)
+        return Quat().set_from_euler_yxz(pitch_deg * np.pi / 180, deg * np.pi / 180, 0)
 
     def out(d: Vec3, dist: float) -> Vec3:
         return s0.clone().add_scaled_vector(d.clone().normalize(), dist)
@@ -443,7 +444,7 @@ def study_counterfactual() -> dict[str, Any]:
             o = orders.get(g.world.tick)
             if o:
                 g.act(o)
-            inp.axes["pitch"] = math.sin(g.world.tick / 90) * 0.4  # keep the pilot moving
+            inp.axes["pitch"] = float(np.sin(g.world.tick / 90)) * 0.4  # keep the pilot moving
             g.sim_step(1 / 60)
         inp.axes["pitch"] = 0.0
         if g.mode == "dead" and not g._run_ended:

@@ -12,11 +12,11 @@ DIR is .smoke/s10. Pre-registered in docs/PREREGISTRATION.md (tenth batch, 2026-
 SciPy (statkit.py).
 """
 
-import math
 import os
 import sys
 
 import labdata
+import numpy as np
 from labdata import BySeed, J, audit, by_sweep, chattering, fmt_ci, rows
 
 from statkit import Interval, mean, sd
@@ -64,12 +64,12 @@ def s10a(d: str) -> None:
             eff[(so, dl)] = [J(h2[s]) - J(none[s]) for s in h2 if s in none]
     if len(eff) == 4 and all(eff.values()):
         m = {k: mean(v) for k, v in eff.items()}
-        se = {k: sd(v) / math.sqrt(len(v)) for k, v in eff.items()}
+        se = {k: sd(v) / np.sqrt(len(v)) for k, v in eff.items()}
 
         def contrast(label: str, w: dict[tuple[int, int], float]) -> Interval:
             """Print and return the contrast Σ w·m of the cells' hold effects with a 95% normal interval."""
             est = sum(w[k] * m[k] for k in w)
-            h = 1.96 * math.sqrt(sum((w[k] * se[k]) ** 2 for k in w))
+            h = 1.96 * np.sqrt(sum((w[k] * se[k]) ** 2 for k in w))
             print(f"   {label:<58} {est:+.1f} [{est - h:+.1f}, {est + h:+.1f}]")
             return est, est - h, est + h
 

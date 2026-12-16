@@ -21,9 +21,7 @@ always 20 s, 5 s, ignore; hindsight = best arm on the test seeds.
 J = pilot damage + λ·drones lost (λ = 10).
 """
 
-import math
 import os
-import random
 import sys
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Sequence
@@ -79,7 +77,7 @@ class Cell:
 def ci(x: Iterable[float]) -> tuple[float, float]:
     """Return the mean and standard error of x: (mean, se)."""
     xs = list(x)
-    return mean(xs), sd(xs) / math.sqrt(len(xs))
+    return mean(xs), sd(xs) / np.sqrt(len(xs))
 
 
 def load_rows(d: str, prefix: str) -> list[Row]:
@@ -195,7 +193,7 @@ def main(d: str, lam: float = 10.0) -> None:
         f"J = pilot damage + {lam:g} × drones lost."
         " Advantage d = J(arm) − J(default 20 s hold); negative = the arm is better."
     )
-    print(f"Empirical-Bayes prior SD of true advantages across {len(est)} cell-arms: {math.sqrt(A2):.1f} J")
+    print(f"Empirical-Bayes prior SD of true advantages across {len(est)} cell-arms: {np.sqrt(A2):.1f} J")
 
     def choose(c: Cell, rule: str, idx: Sequence[int] | None = None, src: str = "adv") -> Arm | None:
         """Return the override response (arm) a selection rule picks for cell c, or None without an estimate.
@@ -329,7 +327,7 @@ def main(d: str, lam: float = 10.0) -> None:
         print(f"   τ = {tau_or_all}: " + "   ".join(parts))
     allc = list(cells.values())
     # Learning curves: regret vs number of training engagements (300 resamples without replacement).
-    rng = random.Random(11)
+    rng = np.random.default_rng(11)
     print("\nLearning curve: mean regret on test (J above the hindsight-best arm), averaged over cells")
     for n in (20, 50, 100, 200, 400):
         out = {}
@@ -351,7 +349,7 @@ def main(d: str, lam: float = 10.0) -> None:
                     continue
                 # 100 draws of n engagements; with the whole record (n = N) one draw is enough.
                 for _ in range(100 if n < N else 1):
-                    idx = rng.sample(range(N), n)
+                    idx = rng.choice(N, n, replace=False).tolist()
                     pick = choose(c, rule, idx, src)
                     assert pick is not None  # the record exists, so the rule picks an arm
                     regs.append(c.tj[pick] - c.tj[c.best])

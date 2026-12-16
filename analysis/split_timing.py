@@ -18,7 +18,6 @@ J(λ) = pilot damage + λ·drones lost.
 """
 
 import os
-import random
 import sys
 from collections import defaultdict
 from collections.abc import Callable, Iterable
@@ -429,8 +428,8 @@ def breaks(d: str, d3: str | None = None) -> None:
     """Print the break-even λ of threat-aware → 2 s window → single screen, per seed set and pooled.
 
     d: training (a1_/a1s_/a2_) and test (t_) files; d3: third seed set (fix_ splitRule 0,3; nar_ splitOverlap
-    2). Intervals: 95% percentile bootstrap over engagements, 2000 resamples from random.Random(3) in the
-    published order.
+    2). Intervals: 95% percentile bootstrap over engagements, 2000 resamples from NumPy's
+    default_rng(3).
     """
     # seed set → [(threat-aware row, 2 s window row, single-screen row)] per engagement
     sets: dict[str, list[tuple[Row, Row, Row]]] = {"4001–4080": [], "5001–5080": [], "7001–7080": []}
@@ -460,7 +459,7 @@ def breaks(d: str, d3: str | None = None) -> None:
         dL = mean([u[a]["dronesLost"] - u[b]["dronesLost"] for u in us])
         return (-dD / dL if dL < 0 else float("inf")), dD, dL
 
-    rng = random.Random(3)
+    rng = np.random.default_rng(3)
     print(
         "Break-even λ* = Δdamage / −Δdrones lost (95% bootstrap over engagements)."
         " Policies: threat-aware, 2 s window (no horizon, no size filter), single screen"
@@ -473,8 +472,8 @@ def breaks(d: str, d3: str | None = None) -> None:
             (2, 0, "threat-aware → single"),
         ):
             x, dD, dL = be(us, a, b)
-            # 2000 resamples of the engagements, drawn one at a time from the seeded stream (published order)
-            idx = np.array([[rng.randrange(len(us)) for _ in us] for _ in range(2000)])
+            # 2000 resamples of the engagements from the seeded generator
+            idx = rng.integers(len(us), size=(2000, len(us)))
             bD = np.array([u[a]["leaderDamage"] - u[b]["leaderDamage"] for u in us])[idx].mean(axis=1)
             bL = np.array([u[a]["dronesLost"] - u[b]["dronesLost"] for u in us])[idx].mean(axis=1)
             bs = np.sort(np.where(bL < 0, -bD / np.where(bL < 0, bL, -1), np.inf))

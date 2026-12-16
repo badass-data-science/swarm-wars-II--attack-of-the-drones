@@ -19,12 +19,12 @@ rows), orderAfter (the order the operator gave) and locustsNear (locusts near th
 """
 
 import os
-import random
 import sys
 from collections import defaultdict
 from collections.abc import Callable, Iterable
 from typing import Any, NamedTuple
 
+import numpy as np
 from labdata import BySeed, Row, read_json
 
 from statkit import Interval, mean, mean_ci
@@ -144,7 +144,7 @@ def main(td: str, fd: str, lam: float = 10.0) -> None:
             js.append(j)
         return mean(js)
 
-    rng = random.Random(1)  # the learning curve's draws, in the published order
+    rng = np.random.default_rng(1)  # the learning curve's draws
     summary: list[Summary] = []
     print(
         f"J = pilot damage + {lam:g} × drones lost."
@@ -240,7 +240,15 @@ def main(td: str, fd: str, lam: float = 10.0) -> None:
             for nn in (1, 2, 5, 10, 20, 40):
                 if nn > len(seeds):
                     break
-                picks = [min(ARMS, key=lambda a: est(a, rng.sample(seeds, nn), fact, br)) for _ in range(300)]
+                picks = [
+                    min(
+                        ARMS,
+                        key=lambda a: est(
+                            a, [seeds[i] for i in rng.choice(len(seeds), nn, replace=False)], fact, br
+                        ),
+                    )
+                    for _ in range(300)
+                ]
                 curve.append(
                     f"n={nn}: {sum(p == best for p in picks) / 300:.0%} right,"
                     f" regret {mean([tj[p] - tj[best] for p in picks]):+.1f}"

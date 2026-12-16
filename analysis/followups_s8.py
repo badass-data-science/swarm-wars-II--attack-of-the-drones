@@ -18,7 +18,6 @@ pilot (m; None with no drone alive), raiders alive, wave, cumulative drone hold-
 columns 0, 2 and 5.
 """
 
-import math
 import sys
 from collections import defaultdict
 
@@ -59,7 +58,9 @@ def window(r: Row, t0: float, t1: float, col: int) -> list[float]:
     """Return one sample column over the whole seconds in [t0, t1), skipping missing (None) values."""
     S = r["samples"]
     return [
-        S[k][col] for k in range(max(0, math.ceil(t0)), min(len(S), math.ceil(t1))) if S[k][col] is not None
+        S[k][col]
+        for k in range(max(0, int(np.ceil(t0))), min(len(S), int(np.ceil(t1))))
+        if S[k][col] is not None
     ]
 
 

@@ -15,9 +15,7 @@ pilot-loss rate. A history test checks that a fight does not depend on the seeds
 same batch (the seeds run in reverse order must reproduce the forward runs exactly). Results in FINDINGS §18.
 """
 
-import math
 import os
-import random
 import sys
 from typing import Any
 
@@ -63,8 +61,7 @@ def perm_F(blocks: list[list[float]], N: int = 5000, seed: int = 7) -> tuple[flo
     F is the between-block variance of means relative to the pooled within variance; p = (hits + 1) / (N + 1),
     where hits counts permutations with F at least the observed one.
 
-    The N permutations come from the seeded shuffles the published p-values used (random.Random(seed)
-    shuffling the pooled seeds again and again); shuffling an index list makes the same swaps. Their F
+    The N permutations of the pooled seeds come from a seeded NumPy generator (default_rng(seed)); their F
     statistics are computed together, one row per arrangement.
     """
     sizes = np.array([len(b) for b in blocks])
@@ -79,12 +76,7 @@ def perm_F(blocks: list[list[float]], N: int = 5000, seed: int = 7) -> tuple[flo
         within = ((X - np.repeat(means, sizes, axis=1)) ** 2).sum(axis=1) / (pool.size - len(sizes))
         return between / within
 
-    rng = random.Random(seed)
-    idx = list(range(pool.size))
-    perms = np.empty((N, pool.size), dtype=np.intp)
-    for i in range(N):
-        rng.shuffle(idx)
-        perms[i] = idx
+    perms = np.random.default_rng(seed).permuted(np.tile(np.arange(pool.size), (N, 1)), axis=1)
     obs = float(F(pool[None, :])[0])
     hit = int((F(pool[perms]) >= obs).sum())
     return obs, (hit + 1) / (N + 1)
@@ -99,11 +91,11 @@ def report(name: str, blocks: list[list[float]], labels: list[str]) -> tuple[flo
     F, pF = perm_F(blocks)
     print(f"\n{name}: {len(blocks)} blocks, {sum(map(len, blocks))} seeds")
     for lab, b in zip(labels, blocks):
-        se = sd(b) / math.sqrt(len(b))
+        se = sd(b) / np.sqrt(len(b))
         print(f"   {lab:<22} {mean(b):+7.1f} [{mean(b) - 2.02 * se:+7.1f}, {mean(b) + 2.02 * se:+7.1f}]")
     print(
         f"   Cochran Q = {Q:.1f} on {df} df (p = {chi2_sf(Q, df):.3f}), I² = {I2:.0%},"
-        f" between-block SD τ = {math.sqrt(tau2):.1f}; permutation F = {F:.2f} (p = {pF:.3f})"
+        f" between-block SD τ = {np.sqrt(tau2):.1f}; permutation F = {F:.2f} (p = {pF:.3f})"
     )
     return Q, df
 

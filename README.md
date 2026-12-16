@@ -59,7 +59,7 @@ swarmwars-play --help               # every option (seed, wing, autonomy, comms,
 
 | Install | Adds |
 |---|---|
-| `pip install swarmwars` | the simulation and the Swarm Lab (`swarmwars-lab`): gmpy2 and NumPy |
+| `pip install swarmwars` | the simulation and the Swarm Lab (`swarmwars-lab`): NumPy and SciPy |
 | `pip install "swarmwars[frontend]"` | the game in a window (`swarmwars-play`): Panda3D, SciPy, pandas |
 | `pip install "swarmwars[analysis]"` | results as pandas DataFrames with SciPy statistics, journal figures (matplotlib) |
 | `pip install "swarmwars[notebook]"` | the Swarm Lab notebook: JupyterLab and ipywidgets, plus the analysis extra |
@@ -89,7 +89,9 @@ Three.js) served from a web server such as Apache. The Python port was held bit-
 against it trial for trial and batch for batch, and then replaced it. The repository no longer contains any
 JavaScript or web pages, and the old web-server setup no longer applies; the browser version survives only in
 the git history (last commit with it: 3dd4889). Every finding in docs/ was produced by the browser version and
-reproduces in Python (`lab/queries/`, `scripts/reproduce.py`).
+reproduced exactly in Python up to commit a3de28c (`lab/queries/`, `scripts/reproduce.py`). On 2026-12-16 the
+simulation moved to NumPy's math and random numbers, so a seed now plays a different battle and the findings
+reproduce statistically rather than trial for trial (docs/RESEARCH_NOTES.md, Numerics).
 
 ## Controls
 
@@ -175,10 +177,11 @@ Settings**, or start with `--no-voice` (`--mute` silences everything). On Linux,
   pause and game-over menus.
 - **Deterministic replays.** Every mission is recorded as seed + settings +
   per-tick pilot controls + discrete actions. Watch it from the game-over
-  menu or the main menu's recent replays, or `swarmwars-play --replay FILE.json` (recordings from the
-  browser version play too). When the replay reaches the recorded end, it compares a state hash with the
-  original run. The test suite checks this automatically: 8 adaptive drones, lossy comms and an AI pilot
-  replay bit-identically.
+  menu or the main menu's recent replays, or `swarmwars-play --replay FILE.json`. When the replay reaches
+  the recorded end, it compares a state hash with the original run. The test suite checks this
+  automatically: 8 adaptive drones, lossy comms and an AI pilot replay bit-identically. Recordings made
+  before 2026-12-16 (and the browser version's) still play, but they no longer re-create the same fight:
+  the random numbers changed, so they end with a hash mismatch.
 - **Counterfactual branches.** Pause a replay at any moment and choose
   **Take control from here**. You resume flying from the exact recorded state,
   and the branch (original prefix + your new input) is itself a deterministic,

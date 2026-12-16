@@ -12,7 +12,6 @@ that turns them into Panda3D's (coords.py's mapping as a node transform). Cosmet
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable
 from typing import Any
 
@@ -32,6 +31,7 @@ from panda3d.core import (
     Texture,
 )
 
+from ..core import npmath
 from . import displays, geometry
 from .geometry import Mesh, hex_rgba
 from .systems import Canvas, ratio
@@ -128,7 +128,7 @@ class Cockpit:
         # Instrument cowl, tilted to face the pilot.
         cowl = bf.attach_new_node("cowl")
         cowl.set_pos(0, -0.43, -1.0)
-        cowl.set_p(math.degrees(-0.55))
+        cowl.set_p(npmath.degrees(-0.55))
         cparts = [
             geometry.box((0, -0.01, 0), (1.75, 0.36, 0.05), DARK),
             geometry.box((0, 0.18, 0.04), (1.8, 0.03, 0.12), TRIM),
@@ -231,10 +231,10 @@ class Cockpit:
         t = game.world.time
         # Stick deflects with pitch, roll and yaw; the throttle slides and tilts forward with the throttle.
         self.stick.set_hpr(
-            math.degrees(-c.roll * 0.35), math.degrees(-c.pitch * 0.35), math.degrees(-c.yaw * 0.3)
+            npmath.degrees(-c.roll * 0.35), npmath.degrees(-c.pitch * 0.35), npmath.degrees(-c.yaw * 0.3)
         )
         self.throttle.set_pos(-0.74, -0.5, -0.3 - c.throttle * 0.2)
-        self.throttle.set_p(math.degrees(-0.3 + c.throttle * 0.6))
+        self.throttle.set_p(npmath.degrees(-0.3 + c.throttle * 0.6))
         tg = game.targeting
         blink = (t * 4) % 1 < 0.5
         lock = tg.lock if tg is not None else 0.0
@@ -249,7 +249,7 @@ class Cockpit:
         for name, (node, on, off) in self.lights.items():
             node.set_color_scale(on if state[name] else off)
         hull = max(0.0, ratio(p.hull, p.max_hull))
-        a = (math.sin(t * 8) * 0.5 + 0.5) * 1.5 if hull < 0.3 and p.alive else 0.0
+        a = (npmath.sin(t * 8) * 0.5 + 0.5) * 1.5 if hull < 0.3 and p.alive else 0.0
         self.alarm.node().set_color((a, a * 0.13, a * 0.07, 1))
         self.flash_level = max(0.0, self.flash_level - dt * 30)
         f = self.flash_level / 6

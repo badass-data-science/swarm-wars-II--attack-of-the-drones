@@ -8,11 +8,10 @@ nnd          mean nearest-neighbour distance [m]
 
 from __future__ import annotations
 
-import math
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
-from ..core import jsmath
+from ..core import npmath
 
 if TYPE_CHECKING:
     from ..entities.ship import Ship
@@ -44,7 +43,7 @@ def order_parameters(ships: Sequence[Ship]) -> dict[str, Any] | None:
         rx = s.position.x - cx
         ry = s.position.y - cy
         rz = s.position.z - cz
-        rl = jsmath.hypot(rx, ry, rz) or 1
+        rl = npmath.hypot(rx, ry, rz) or 1
         r2 += rl * rl
         ax = rx / rl
         ay = ry / rl
@@ -52,19 +51,19 @@ def order_parameters(ships: Sequence[Ship]) -> dict[str, Any] | None:
         mx += ay * uz - az * uy
         my += az * ux - ax * uz
         mz += ax * uy - ay * ux
-        best = math.inf
+        best = npmath.INF
         for o in ships:
             if o is s:
                 continue
             d = s.position.distance_to_squared(o.position)
             if d < best:
                 best = d
-        nnd += math.sqrt(best)
+        nnd += npmath.sqrt(best)
     return {
         "n": n,
-        "polarization": jsmath.hypot(px, py, pz) / n,
-        "milling": jsmath.hypot(mx, my, mz) / n,
-        "dispersion": math.sqrt(r2 / n),
+        "polarization": npmath.hypot(px, py, pz) / n,
+        "milling": npmath.hypot(mx, my, mz) / n,
+        "dispersion": npmath.sqrt(r2 / n),
         "nnd": nnd / n,
         "centroid": [cx, cy, cz],
     }

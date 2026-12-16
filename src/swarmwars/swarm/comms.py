@@ -9,17 +9,18 @@ lost messages are eventually repaired.
 
 from __future__ import annotations
 
-import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
+
+from ..core import npmath
 
 if TYPE_CHECKING:
     from ..core.world import World
     from ..entities.ship import Ship
 
 COMMS_MODES: dict[str, dict[str, Any]] = {
-    "ideal": {"label": "Ideal", "range": math.inf, "latency": 0, "loss": 0, "relay": False, "heartbeat": 2},
+    "ideal": {"label": "Ideal", "range": npmath.INF, "latency": 0, "loss": 0, "relay": False, "heartbeat": 2},
     "degraded": {
         "label": "Degraded",
         "range": 1200,
@@ -81,7 +82,7 @@ class CommsNet:
     def in_range(self, a: Ship, b: Ship) -> bool:
         """Return True if b is within radio range of a."""
         r = self.p["range"]
-        return r == math.inf or a.position.distance_to_squared(b.position) <= r * r
+        return r == npmath.INF or a.position.distance_to_squared(b.position) <= r * r
 
     def broadcast(self, frm: Ship, nodes: Sequence[Ship], msg: Any) -> None:
         """Transmit msg from node frm to all nodes in range."""
