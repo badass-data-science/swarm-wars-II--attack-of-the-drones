@@ -8,6 +8,17 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 - **Live link in the mission briefing.** The book-series address at the end of the briefing is now a link: a
   click opens it in your web browser (it is underlined while the pointer is over it). The panel also has an
   "Open the book series in your web browser" button, so it works from a gamepad or the keyboard too.
+- **The browser version's cockpit instruments, back in the Python game.** The Panda3D port had shown the
+  flight data as plain text and the aim point as a "+". It now draws the browser's head-up display and cockpit
+  again. On the HUD: the gun reticle (the laser convergence point) with the shield arc on its left and the
+  hull arc on its right, hit and kill markers, the flight-path marker, contact markers (drones as chevrons),
+  target brackets with range, name, hull and shield bars, the missile-lock diamond, the lead pip, arrows
+  toward off-screen targets and waypoints, the SPD tape with throttle, G load and acceleration, the CAP and
+  BST bars with the missile count, the G-STRAIN meter, the score bar, the wing panel, the Flight School lesson
+  panel and the on-screen out-of-bounds and missile warnings. In the cockpit: the arched canopy frame, the
+  dashboard with the SYSTEMS, TARGET and RADAR screens, the lock, missile, shield and assist warning lights,
+  a throttle lever and side-stick that move with your controls, a red alarm light when the hull is critical
+  and a flash on hits. The status line (frame rate, controller, seed, tick) moved to the top right.
 
 ## 2026-12-15
 

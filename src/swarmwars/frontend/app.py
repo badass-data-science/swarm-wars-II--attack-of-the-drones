@@ -46,10 +46,8 @@ from panda3d.core import (
     GeomVertexData,
     GeomVertexFormat,
     InternalName,
-    LineSegs,
     NodePath,
     PerspectiveLens,
-    Point2,
     Point3,
     Quat,
     TextNode,
@@ -68,9 +66,11 @@ from ..game.game import Game
 from ..research.replay import Recording
 from . import coords, geometry
 from .audio import Audio
+from .cockpit import Cockpit
 from .controls import DeviceInput
 from .cues import Cues
 from .geometry import Mesh, hex_rgba
+from .hud import Hud, Proj, control_hints
 from .menus import DEFAULT_SETTINGS, Menus, load_settings, save_settings
 from .systems import Canvas, Systems
 from .voice import Voice
@@ -223,6 +223,8 @@ class SwarmWarsApp(ShowBase):
         self.game.on_message = self._message
         self.world = self.game.world
         self.world.events.on("shipDestroyed", self._on_destroyed)
+        self.world.events.on("boltHit", self._on_bolt_hit)
+        self.world.events.on("locustDetonated", self._on_locust_detonated)
         self.audio = Audio(self, paths.cache_dir() / "sounds")
         self.voice = Voice(enabled=not (args.offscreen or args.mute))
         self.voice.enabled = self.voice.enabled and self.settings["voice"]
@@ -248,8 +250,8 @@ class SwarmWarsApp(ShowBase):
 
         self._build_lights()
         self._build_world()
-        self._build_cockpit()
         self._build_hud()
+        self._build_cockpit()
         self.filters = CommonFilters(self.win, self.cam)
         self.bloom = False
         self._set_bloom(self.settings["bloom"])
@@ -648,7 +650,7 @@ class SwarmWarsApp(ShowBase):
         """
         self.cockpit = NodePath("cockpit")
         lens = PerspectiveLens()
-        lens.set_near_far(0.05, 50)
+        lens.set_near_far(0.01, 10)
         self.cockpit_lens = lens
         cam = self.cockpit.attach_new_node(_camera_node("cockpit-cam", lens))
         self.cockpit_cam = cam
@@ -657,17 +659,6 @@ class SwarmWarsApp(ShowBase):
         dr.set_clear_depth_active(True)
         dr.set_camera(cam)
         self.cockpit_dr = dr
-        dark, frame, screen = hex_rgba(0x1A1E24), hex_rgba(0x2A3038), hex_rgba(0x0B2A1A)
-        parts = [
-            geometry.box((0, 1.45, -0.86), (2.9, 0.9, 0.5), dark),
-            geometry.box((-0.62, 0.99, -0.74), (0.44, 0.03, 0.2), screen),
-            geometry.box((0.62, 0.99, -0.74), (0.44, 0.03, 0.2), screen),
-            geometry.box((0, 0.99, -0.76), (0.5, 0.03, 0.17), screen),
-            _strut((-1.3, 1.0, -0.62), (-0.78, 1.95, 1.08), 0.045, frame),
-            _strut((1.3, 1.0, -0.62), (0.78, 1.95, 1.08), 0.045, frame),
-            _strut((-0.78, 1.95, 1.08), (0.78, 1.95, 1.08), 0.045, frame),
-        ]
-        mesh_node("cockpit", Mesh.concat(parts)).reparent_to(self.cockpit)
         sun = DirectionalLight("cockpit-sun")
         sun.set_color((0.9, 0.85, 0.8, 1))
         self.cockpit_sun = self.cockpit.attach_new_node(sun)
@@ -675,9 +666,10 @@ class SwarmWarsApp(ShowBase):
         amb.set_color((0.22, 0.24, 0.3, 1))
         self.cockpit.set_light(self.cockpit_sun)
         self.cockpit.set_light(self.cockpit.attach_new_node(amb))
+        self.cockpit_rig = Cockpit(self.cockpit, self.win, self._font, mesh_node)
 
     def _build_hud(self) -> None:
-        """Text panels, crosshair, target and waypoint markers, the G-vision overlay."""
+        """Build the HUD canvas (hud.py), the message and status text and the G-vision overlay."""
         font = None
         for path in (
             "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
@@ -689,6 +681,8 @@ class SwarmWarsApp(ShowBase):
                 break
         self._font = font
         self.canvas = Canvas(self.pixel2d, font)
+        self.hud_canvas = Canvas(self.pixel2d, font, sort=45)
+        self.hud = Hud(self.game)
 
         def text(
             pos: tuple[float, float],
@@ -711,20 +705,13 @@ class SwarmWarsApp(ShowBase):
                 wordwrap=wrap,
             )
 
-        self.t_left = text((0.06, 0.22), self.a2dBottomLeft, TextNode.A_left)
-        self.t_right = text((-0.06, 0.22), self.a2dBottomRight, TextNode.A_right)
-        self.t_wing = text((0, 0.1), self.a2dBottomCenter, TextNode.A_center)
-        self.t_info = text((0.05, -0.07), self.a2dTopLeft, TextNode.A_left, 0.035)
+        self.t_info = text((-0.05, -0.07), self.a2dTopRight, TextNode.A_right, 0.035)
+        self.t_info.setFg((0.49, 1, 0.77, 0.4))
         self.t_msgs = [
             text((0, -0.15 - 0.065 * i), self.a2dTopCenter, TextNode.A_center, 0.055) for i in range(4)
         ]
-        self.t_lesson = text((0.05, -0.2), self.a2dTopLeft, TextNode.A_left, 0.036, wrap=34)
         self.t_center = text((0, 0.25), self.aspect2d, TextNode.A_center, 0.08)
         self.t_diag = text((0.05, -0.3), self.a2dTopLeft, TextNode.A_left, 0.035)
-        OnscreenText(text="+", pos=(0, -0.015), scale=0.06, fg=(0.49, 1, 0.77, 0.8), parent=self.aspect2d)
-        self.marker = _square(self.aspect2d, 0.045, (1, 0.55, 0.2, 1))
-        self.waypoint = _square(self.aspect2d, 0.035, (0.2, 0.87, 1, 1))
-        self.waypoint.set_r(45)
         cm = CardMaker("vision")
         cm.set_frame(-1, 1, -1, 1)
         self.vision = self.render2d.attach_new_node(cm.generate())
@@ -743,9 +730,22 @@ class SwarmWarsApp(ShowBase):
         self.messages.append((text, rgba, time.monotonic() + 3))
         self.messages = self.messages[-4:]
 
+    def _on_bolt_hit(self, e: dict[str, Any]) -> None:
+        """Flash the cockpit light when a bolt hits the player (dimmer when the shield takes it)."""
+        if e["ship"] is self.game.player:
+            self.cockpit_rig.pulse(2 if e["shieldHit"] else 5)
+
+    def _on_locust_detonated(self, e: dict[str, Any]) -> None:
+        """Flash the cockpit light when a locust detonates on the player."""
+        if e["target"] is self.game.player:
+            self.cockpit_rig.pulse(8)
+
     def _on_destroyed(self, p: dict[str, Any]) -> None:
-        """Show an explosion flash where a ship died."""
+        """Show an explosion flash where a ship died (and light the cockpit when it was within 400 m)."""
         s = p["ship"]
+        pl = self.game.player
+        if pl is not None and (s is pl or s.distance_to(pl) < 400):
+            self.cockpit_rig.pulse(8)
         size = 2.0 if s is self.game.player else 0.6 if s.kind == "locust" else 1.4
         node = self._boom.copy_to(self.fx_root)
         node.set_pos(*coords.pos(s.position))
@@ -764,6 +764,7 @@ class SwarmWarsApp(ShowBase):
         if self.aspect2d.is_hidden() == hud_on:  # the HUD and overlays hide behind an open menu
             (self.aspect2d.show if hud_on else self.aspect2d.hide)()
             (self.canvas.root.show if hud_on else self.canvas.root.hide)()
+            (self.hud_canvas.root.show if hud_on else self.hud_canvas.root.hide)()
         if self.menus.active:
             self.menus.update(dt, pressed)
         else:
@@ -1027,6 +1028,9 @@ class SwarmWarsApp(ShowBase):
                 self.camera.set_pos(0, -42, 11)
                 self.camera.set_hpr(0, -10, 0)
             self.cockpit_dr.set_active(cockpit)
+            self.cockpit_rig.set_active(cockpit)
+            if cockpit:
+                self.cockpit_rig.update(dt, g)
             self.cockpit_sun.set_quat(self.sun_np.get_quat(self.player_np))
         else:  # main menu: a slow cinematic drift around the field (the browser's)
             t = time.monotonic()
@@ -1038,6 +1042,7 @@ class SwarmWarsApp(ShowBase):
             )
             self.camera.look_at(Point3(*coords.pos(SimVec3(0, 0, -400))))
             self.cockpit_dr.set_active(False)
+            self.cockpit_rig.set_active(False)
         self._sync_fov()
         self._sync_projectiles()
         self._sync_gates()
@@ -1146,33 +1151,42 @@ class SwarmWarsApp(ShowBase):
             for i, n in enumerate(self.gate_root.get_children()):
                 n.set_alpha_scale(1.0 if i == gi else 0.12 if i < gi else 0.35)
 
-    def _project(self, sim_point: Any, node: NodePath) -> None:
-        """Place a 2D marker over a world point (hidden if behind the camera)."""
+    def _proj(self, sim_point: SimVec3) -> Proj:
+        """Return a world point on the screen in pixels (y down), as the browser's Hud.project.
+
+        Behind the camera only its direction from the view axis is meaningful (for edge arrows).
+        """
         p3 = self.cam.get_relative_point(self.render, Point3(*coords.pos(sim_point)))
-        p2 = Point2()
-        if p3.y > 0 and self.cam_lens.project(p3, p2):
-            node.show()
-            node.set_pos(p2.x * self.get_aspect_ratio(), 0, p2.y)
-        else:
-            node.hide()
+        w, h = self.win.get_x_size(), self.win.get_y_size()
+        fov = self.cam_lens.get_fov()
+        tx, ty = math.tan(math.radians(fov[0] / 2)), math.tan(math.radians(fov[1] / 2))
+        d = max(abs(p3.y), 1e-6)
+        nx, ny = p3.x / (d * tx), p3.z / (d * ty)
+        if p3.y <= 1e-6:
+            return Proj(0.0, 0.0, True, nx, ny)
+        return Proj((nx + 1) / 2 * w, (1 - ny) / 2 * h, False, nx, ny)
 
     def _sync_hud(self, dt: float) -> None:
-        """Text panels (10 Hz), markers and the G-vision overlay (every frame)."""
+        """Draw the HUD canvas and the G-vision overlay (every frame); update messages and status (10 Hz)."""
         g = self.game
         p = g.player
-        tg = g.targeting.target if g.targeting is not None else None
-        if p is not None and tg is not None and tg.alive:
-            self._project(tg.position, self.marker)
-            self.marker.set_color(
-                (1, 0.2, 0.15, 1) if g.targeting is not None and g.targeting.locked else (1, 0.55, 0.2, 1)
+        cv = self.hud_canvas
+        cv.begin()
+        live = g.mode == "playing" and self.replay is None
+        if (
+            p is not None
+            and p.alive
+            and (live or (g.mode in ("playing", "spectate") and self.cam_mode == "cockpit"))
+        ):
+            self.hud.draw(
+                cv,
+                self.win.get_x_size(),
+                self.win.get_y_size(),
+                self._proj,
+                dt,
+                control_hints(lambda a: self.input.label(a, long=False)),
             )
-        else:
-            self.marker.hide()
-        wp = getattr(g.scenario, "data", {}).get("waypoint") if g.scenario is not None else None
-        if wp is not None:
-            self._project(wp, self.waypoint)
-        else:
-            self.waypoint.hide()
+        cv.end()
         if p is not None and p.pilot is not None:
             pil = p.pilot
             a = 0.92 if not pil.conscious else max(0.0, min(0.85, (pil.strain - 0.55) * 2.2))
@@ -1204,55 +1218,9 @@ class SwarmWarsApp(ShowBase):
         )
         self.t_diag.setText(self.input.diagnostics() if self.show_diag else "")
         if p is None or g.mode == "menu":
-            for t in (self.t_left, self.t_right, self.t_wing, self.t_lesson, self.t_center):
-                t.setText("")
+            self.t_center.setText("")
             self.t_info.setText("")
             return
-        f = p.flight
-        pc = g.player_controller
-        self.t_left.setText(
-            f'SPD {f.speed:5.0f} m/s   THR {100 * p.controls.throttle:3.0f}%{"  AB" if f.boosting else ""}\n'
-            f'G {f.g_load:4.1f}   strain {p.pilot.strain if p.pilot else 0:.2f}\n'
-            f'ASSIST {"ON" if f.assist else "OFF"}   FUEL {getattr(pc, "boost_fuel", 0):3.0f}'
-        )
-        ms = getattr(p, "missiles", None)
-        tgt = (
-            ""
-            if tg is None or not tg.alive
-            else f"\nTGT {tg.name}  {p.position.distance_to(tg.position):5.0f} m"
-            + ("  LOCK" if g.targeting is not None and g.targeting.locked else "")
-        )
-        self.t_right.setText(
-            f'SHIELD {max(0, p.shield):3.0f}   HULL {max(0, p.hull):3.0f}\n'
-            f'MSL {ms.count if ms else 0}   WAVE {g.waves.wave}   KILLS {g.stats["kills"]}'
-            f'   SCORE {g.stats["score"]}{tgt}'
-        )
-        sq = g.squad
-        if sq is not None:
-            st = sq.status()
-            prop = st["proposal"]
-            self.t_wing.setText(
-                f"WING {st['alive']}/{st['total']} · {st['label']}"
-                + (f" ({st['formation']})" if st["order"] == "formUp" else "")
-                + f" · {st['autonomy']} · comms {st['comms']}"
-                + (f"\nPROPOSAL: {prop['label']} ({prop['remaining']:.1f} s)" if prop else "")
-            )
-        else:
-            self.t_wing.setText("")
-        info = (
-            g.scenario.hud_info(self.input.device)
-            if g.scenario is not None and g.scenario.kind == "school"
-            else None
-        )
-        if info:
-            bar = "█" * round(10 * info["progress"]) + "░" * (10 - round(10 * info["progress"]))
-            self.t_lesson.setText(
-                f"LESSON {info['index']}/{info['total']}: {info['title']}\n"
-                + "\n".join(info["lines"])
-                + f"\n{bar}"
-            )
-        else:
-            self.t_lesson.setText("")
         self.t_center.setText("")
 
     def quit(self) -> None:
@@ -1268,47 +1236,6 @@ def _camera_node(name: str, lens: PerspectiveLens) -> Any:
     cam = Camera(name)
     cam.set_lens(lens)
     return cam
-
-
-def _strut(a: tuple[float, float, float], b: tuple[float, float, float], w: float, color: np.ndarray) -> Mesh:
-    """Return a square bar of width w from a to b (cockpit frame)."""
-    pa, pb = np.array(a, dtype=float), np.array(b, dtype=float)
-    d = pb - pa
-    d /= np.linalg.norm(d)
-    u = np.cross(d, [0, 0, 1] if abs(d[2]) < 0.9 else [1, 0, 0])
-    u /= np.linalg.norm(u)
-    v = np.cross(d, u)
-    corners = [s * u * w / 2 + t * v * w / 2 for s in (-1, 1) for t in (-1, 1)]
-    pts = [tuple(pa + c) for c in corners] + [tuple(pb + c) for c in corners]
-    faces = [
-        (0, 1, 3),
-        (0, 3, 2),
-        (4, 6, 7),
-        (4, 7, 5),
-        (0, 4, 5),
-        (0, 5, 1),
-        (2, 3, 7),
-        (2, 7, 6),
-        (0, 2, 6),
-        (0, 6, 4),
-        (1, 5, 7),
-        (1, 7, 3),
-    ]
-    return geometry.hull(pts, faces, color)
-
-
-def _square(parent: NodePath, half: float, color: tuple[float, float, float, float]) -> NodePath:
-    """Return a square outline marker in 2D."""
-    ls = LineSegs()
-    ls.set_thickness(2)
-    ls.set_color(1, 1, 1, 1)
-    ls.move_to(-half, 0, -half)
-    for x, z in ((half, -half), (half, half), (-half, half), (-half, -half)):
-        ls.draw_to(x, 0, z)
-    np_ = parent.attach_new_node(ls.create())
-    np_.set_color(*color)
-    np_.hide()
-    return np_
 
 
 def spectate_options(query: str) -> dict[str, Any]:
