@@ -2,7 +2,8 @@
 
 Splash, main, mission briefing, pause, debrief, game over, replay, settings and controls, recent replays.
 Panels are drawn on the 2D canvas; the focus moves with the stick, D-pad, arrow keys or mouse, and fire, Enter
-or a click picks. Settings persist in a JSON file (the browser keeps them in localStorage).
+or a click picks. A link drawn in a panel's body opens in the system's web browser when clicked. Settings
+persist in a JSON file (the browser keeps them in localStorage).
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ import json
 import os
 import textwrap
 import time
+import webbrowser
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -121,6 +123,9 @@ class Screen:
     width: float | None = None  # panel width in pixels (default 640, wide 1180)
     sliders: dict[int, Slider] = field(default_factory=dict)  # row index → slider
     bar_x: float = 0.55  # where a slider's bar starts, as a fraction of the row's width
+    links: list[tuple[tuple[float, float, float, float], str]] = field(
+        default_factory=list
+    )  # (x, y, w, h), URL
 
 
 class Menus:
@@ -145,6 +150,7 @@ class Menus:
         self.capture_status = ""
         self.focus_before_clear = 0
         self._clear: Callable[[], None] = lambda: None
+        self.link_status = ""  # result of the last attempt to open a link
         app.accept("mouse1", self._click)
         app.accept("keystroke", self._key)
 
@@ -257,6 +263,10 @@ class Menus:
         if self.screen is None or pos is None or self.entry is not None or self.app.input.capturing:
             return
         sc = self.screen
+        for (x, y, w, h), url in sc.links:
+            if x <= pos[0] <= x + w and y <= pos[1] <= y + h:
+                self.open_url(url)
+                return
         for i, (x, y, w, h) in enumerate(sc.rects):
             if x <= pos[0] <= x + w and y <= pos[1] <= y + h:
                 self.focus = i
@@ -267,6 +277,31 @@ class Menus:
                     return
                 self._pick(i)
                 return
+
+    def open_url(self, url: str) -> None:
+        """Open url in the system's web browser and note in link_status whether that worked."""
+        try:
+            ok = webbrowser.open(url)
+        except webbrowser.Error:
+            ok = False
+        self.link_status = (
+            "Opened in your web browser." if ok else "Could not open a web browser; the address is above."
+        )
+
+    def link(self, cv: Canvas, url: str, x: float, y: float, size: float = 13) -> float:
+        """Draw url as a link that a click opens (underlined under the pointer); return the height used.
+
+        Call it from a panel's body while the panel is drawn: it registers the hit box in the screen's links.
+        """
+        w, h = len(url) * size * 0.62, size * 1.45  # monospace: about 0.62 em per character
+        mouse = self._mouse()
+        hover = mouse is not None and x <= mouse[0] <= x + w and y <= mouse[1] <= y + h
+        col = css("#e8fff5") if hover else css("#79c9ff")
+        cv.text(url, x, y + size * 0.7, col, size)
+        cv.line(x, y + size * 1.3, x + w, y + size * 1.3, col if hover else css("#79c9ff", 0.6))
+        if self.screen is not None:
+            self.screen.links.append(((x, y, w, h), url))
+        return h
 
     def _key(self, ch: str) -> None:
         """Handle typed keys: seed editing, and clearing a binding on the bindings screen.
@@ -321,6 +356,7 @@ class Menus:
             min(pw * 0.45, max(340.0, longest * 8.7 + 28)) if sc.wide else pw - 60
         )  # 14 px monospace ≈ 8.7 px a character
         sc.rects = []
+        sc.links = []
         mouse = self._mouse()
         by = y + 6
         bh = sc.row_h - 6
@@ -487,17 +523,19 @@ class Menus:
             for t in STORY:
                 h += wrap(cv, t, x, y + h, w, css("#cfe9ff", 0.9), 13) + 10
             h += wrap(
-                cv,
-                f"{BOOKS['before']}{BOOKS['title']}{BOOKS['after']} ({BOOKS['url']})",
-                x,
-                y + h,
-                w,
-                css("#79c9ff"),
-                13,
+                cv, f"{BOOKS['before']}{BOOKS['title']}{BOOKS['after']}", x, y + h, w, css("#79c9ff"), 13
             )
+            h += self.link(cv, BOOKS["url"], x, y + h + 2, 13) + 2
+            if self.link_status:
+                h += wrap(cv, self.link_status, x, y + h + 6, w, css("#cfe9ff", 0.6), 12) + 6
             return h
 
-        self.show(Screen("story", "MISSION BRIEFING", f"{TITLE}: {SUBTITLE}", [("Back", self.main)], body))
+        self.link_status = ""
+        items: list[tuple[str, Callable[[], None]]] = [
+            ("Back", self.main),
+            ("Open the book series in your web browser", lambda: self.open_url(BOOKS["url"])),
+        ]
+        self.show(Screen("story", "MISSION BRIEFING", f"{TITLE}: {SUBTITLE}", items, body))
 
     def pause(self) -> None:
         """Pause menu during a run."""

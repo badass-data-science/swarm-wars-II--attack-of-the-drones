@@ -92,8 +92,10 @@ research/version     simulation version fingerprint
 lab.py, lab_ui.py    the Swarm Lab (command line and notebook)
 paths.py             where files are written: a checkout's .smoke/, or the XDG directories when installed
 analysis.py, plots.py results as pandas DataFrames with SciPy statistics; journal figures (matplotlib)
-frontend/            the Panda3D window: app (scene, cockpit, HUD), controls (devices, bindings), labels,
-                     menus, debrief, systems (map and scopes), sounds, audio, voice, cues, story, coords
+frontend/            the Panda3D window: app (scene, loop), hud (2D head-up display), cockpit (3D cockpit,
+                     lights, stick) and displays (its SYSTEMS / TARGET / RADAR screens), controls (devices,
+                     bindings), labels, menus, debrief, systems (map, scopes, 2D canvas), sounds, audio,
+                     voice, cues, story, coords
 ```
 
 ## Key conventions

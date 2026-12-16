@@ -146,6 +146,32 @@ class Canvas:
         ux, uy = (x1 - x0) / d, (y1 - y0) / d
         self.segments(np.column_stack((x0 + ux * t0, y0 + uy * t0, x0 + ux * t1, y0 + uy * t1)), c)
 
+    def stroke(
+        self, xs: np.ndarray, ys: np.ndarray, c: RGBA, width: float = 1.5, closed: bool = False
+    ) -> None:
+        """Draw connected segments through the points, width px wide (above 1.6 px as filled quads)."""
+        xs, ys = np.asarray(xs, dtype=np.float64), np.asarray(ys, dtype=np.float64)
+        if closed:
+            xs, ys = np.append(xs, xs[0]), np.append(ys, ys[0])
+        if width <= 1.6:
+            self.polyline(xs, ys, c)
+            return
+        dx, dy = np.diff(xs), np.diff(ys)
+        d = np.maximum(np.hypot(dx, dy), 1e-9)
+        nx, ny = -dy / d * width / 2, dx / d * width / 2  # half-width normal of each segment
+        x0, y0, x1, y1 = xs[:-1], ys[:-1], xs[1:], ys[1:]
+        a = np.column_stack((x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny))
+        b = np.column_stack((x0 + nx, y0 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny))
+        self.tris.append((np.vstack((a, b)), c))
+
+    def arc(
+        self, cx: float, cy: float, r: float, a0: float, a1: float, c: RGBA, width: float = 1.5, n: int = 0
+    ) -> None:
+        """Draw a circular arc from angle a0 to a1 (rad, clockwise on screen as y is down), width px wide."""
+        n = n or max(4, int(abs(a1 - a0) / (2 * np.pi) * 64))
+        a = np.linspace(a0, a1, n + 1)
+        self.stroke(cx + r * np.cos(a), cy + r * np.sin(a), c, width)
+
     def rect(self, x: float, y: float, w: float, h: float, c: RGBA) -> None:
         """Draw a rectangle outline."""
         self.segments(

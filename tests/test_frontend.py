@@ -651,3 +651,116 @@ class TestStudyScreens(unittest.TestCase):
                 [Game(seed=1).replay(Recording.from_json(t["replay"])) for t in b["trials"]], [True, True]
             )
             app.destroy()
+
+
+@unittest.skipUnless(
+    importlib.util.find_spec("panda3d"), "Panda3D not installed (pip install -e '.[frontend]')"
+)
+class TestBriefingLink(unittest.TestCase):
+    """The mission briefing's book link opens in the web browser, by mouse click or by its button."""
+
+    def test_link_opens(self) -> None:
+        """A click on the drawn URL and the panel's button both pass the URL to webbrowser.open."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from panda3d.core import NodePath
+
+        from swarmwars.frontend.menus import Menus
+        from swarmwars.frontend.story import BOOKS
+        from swarmwars.frontend.systems import Canvas
+
+        app = SimpleNamespace(
+            accept=lambda *a: None,
+            mouseWatcherNode=None,
+            win=SimpleNamespace(get_x_size=lambda: 1280, get_y_size=lambda: 720),
+            input=SimpleNamespace(axes={"pitch": 0.0}, capturing=False),
+        )
+        m = Menus(app, Canvas(NodePath("overlay"), font=None))
+        m.story()
+        with mock.patch.object(m.cv, "text"):  # no font in the test
+            m.draw()
+        assert m.screen is not None
+        self.assertEqual([u for _, u in m.screen.links], [BOOKS["url"]])
+        (x, y, w, h), _ = m.screen.links[0]
+        with (
+            mock.patch("webbrowser.open", return_value=True) as browser,
+            mock.patch.object(m, "_mouse", return_value=(x + w / 2, y + h / 2)),
+        ):
+            m._click()
+            browser.assert_called_once_with(BOOKS["url"])
+            self.assertEqual(m.link_status, "Opened in your web browser.")
+        with mock.patch("webbrowser.open", return_value=False) as browser:
+            m._pick(1)  # the "Open … in your web browser" button, for gamepad players
+            browser.assert_called_once_with(BOOKS["url"])
+            self.assertIn("Could not open", m.link_status)
+
+
+@unittest.skipUnless(
+    importlib.util.find_spec("panda3d"), "Panda3D not installed (pip install -e '.[frontend]')"
+)
+class TestCockpitDisplays(unittest.TestCase):
+    """The HUD (hud.py) and the cockpit screens (displays.py) draw every element from a live game."""
+
+    def test_hud_and_screens(self) -> None:
+        """With a target selected and locked: brackets, LOCK, lead pip, flight data; the TARGET screen."""
+        from unittest import mock
+
+        from panda3d.core import NodePath
+
+        from swarmwars.core.vec import Vec3
+        from swarmwars.frontend import displays
+        from swarmwars.frontend.hud import Hud, Proj, control_hints
+        from swarmwars.frontend.systems import Canvas
+        from swarmwars.game.game import Game
+
+        g = Game(seed=7)
+        g.start_game({"wing": 4})
+        hud = Hud(g)
+        assert g.player is not None
+        for _ in range(60 * 30):  # until the first wave is in
+            g.sim_step(1 / 60)
+            if g.world.hostiles_of("blue"):
+                break
+        g.act("targetNearest")
+        g.sim_step(1 / 60)
+        assert g.targeting is not None and g.targeting.target is not None
+        g.targeting.lock, g.targeting.locked = 1.0, True
+        p = g.player
+        assert p is not None
+
+        def project(v: Vec3) -> Proj:
+            """Project ahead of the player onto a 1600 × 900 screen (a stand-in camera on the nose)."""
+            loc = p.to_local(Vec3(), v)
+            d = max(abs(loc.z), 1e-6)
+            nx, ny = loc.x / d, loc.y / d
+            return Proj((nx + 1) * 800, (1 - ny) * 450, loc.z > 0, nx, ny)
+
+        texts: list[str] = []
+        cv = Canvas(NodePath("hud"), font=None)
+        with mock.patch.object(cv, "text", side_effect=lambda s, *a, **k: texts.append(s)):
+            cv.begin()
+            hud.kill_marker = 1.0
+            hud.draw(cv, 1600, 900, project, 1 / 60, control_hints(lambda a: None))
+            cv.end()
+        joined = "\n".join(texts)
+        for want in ("SCORE", "HOSTILES", "SPD m/s", "THR", "CAP BST", "MSL 8", "WING 4/4", "G-STRAIN"):
+            self.assertIn(want, joined)
+        self.assertTrue("LOCK" in texts or any(t.endswith(" km") or t.endswith(" m") for t in texts))
+        self.assertGreater(len(cv.tris) + len(cv.lines), 0)
+
+        s = displays.screen_state(g)
+        assert s is not None and s["target"] is not None
+        self.assertTrue(s["locked"])
+        self.assertTrue(any(b[3] == "red" for b in s["blips"]))
+        texts.clear()
+        with mock.patch.object(cv, "text", side_effect=lambda s, *a, **k: texts.append(s)):
+            cv.begin()
+            displays.draw_status(cv, 0, 0, s)
+            displays.draw_target(cv, displays.W, 0, s)
+            displays.draw_radar(cv, 2 * displays.W, 0, s)
+            cv.end()
+        for want in ("SYSTEMS", "SHIELD", "TARGET", "MISSILE LOCK", "RADAR", "ASSIST ON"):
+            self.assertIn(want, texts)
+        self.assertTrue(any(t.startswith("RNG ") for t in texts))
+        self.assertTrue(any(t.startswith("CLS ") for t in texts))
