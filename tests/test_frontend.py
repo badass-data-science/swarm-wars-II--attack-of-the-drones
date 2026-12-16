@@ -764,3 +764,33 @@ class TestCockpitDisplays(unittest.TestCase):
             self.assertIn(want, texts)
         self.assertTrue(any(t.startswith("RNG ") for t in texts))
         self.assertTrue(any(t.startswith("CLS ") for t in texts))
+
+        # A target with no shield (Flight School's practice drones, locusts) used to divide by zero.
+        tgt = g.targeting.target
+        tgt.max_shield = tgt.shield = 0
+        p.max_shield = p.shield = 0
+        with mock.patch.object(cv, "text"):
+            cv.begin()
+            hud.draw(cv, 1600, 900, project, 1 / 60, control_hints(lambda a: None))
+            s = displays.screen_state(g)
+            assert s is not None
+            displays.draw_status(cv, 0, 0, s)
+            displays.draw_target(cv, displays.W, 0, s)
+            cv.end()
+        self.assertEqual(s["shield"], 0.0)
+
+    def test_bolts_are_boxes(self) -> None:
+        """Each bolt is two additive boxes (glow and core): 72 vertices, centred on the bolt."""
+        import numpy as np
+        from panda3d.core import NodePath
+
+        from swarmwars.frontend.app import DynamicBolts
+
+        b = DynamicBolts(NodePath("r"), "bolts")
+        pos = np.array([[0.0, 100.0, 0.0], [5.0, 50.0, -2.0]])
+        vel = np.array([[0.0, 750.0, 0.0], [0.0, 0.0, 750.0]])  # the second flies straight up
+        b.set(pos, vel, np.array([[0.33, 1.0, 0.8], [1.0, 0.3, 0.2]]))
+        self.assertEqual(b.vdata.get_num_rows(), 144)
+        self.assertFalse(b.np.is_hidden())
+        b.set(np.zeros((0, 3)), np.zeros((0, 3)), np.zeros((0, 3)))
+        self.assertTrue(b.np.is_hidden())

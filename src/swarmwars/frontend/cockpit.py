@@ -34,7 +34,7 @@ from panda3d.core import (
 
 from . import displays, geometry
 from .geometry import Mesh, hex_rgba
-from .systems import Canvas
+from .systems import Canvas, ratio
 
 METAL, DARK, TRIM = hex_rgba(0x2A2F36), hex_rgba(0x15181D), hex_rgba(0x3A4250)
 SCREEN_SIZE = (0.42, 0.294)  # metres (the browser's PlaneGeometry)
@@ -243,12 +243,12 @@ class Cockpit:
         state = {
             "lock": locked or (lock > 0 and blink),
             "incoming": incoming > 0 and blink,
-            "shield": p.shield / p.max_shield > 0.02,
+            "shield": ratio(p.shield, p.max_shield) > 0.02,
             "assist": p.flight.assist,
         }
         for name, (node, on, off) in self.lights.items():
             node.set_color_scale(on if state[name] else off)
-        hull = max(0.0, p.hull / p.max_hull)
+        hull = max(0.0, ratio(p.hull, p.max_hull))
         a = (math.sin(t * 8) * 0.5 + 0.5) * 1.5 if hull < 0.3 and p.alive else 0.0
         self.alarm.node().set_color((a, a * 0.13, a * 0.07, 1))
         self.flash_level = max(0.0, self.flash_level - dt * 30)
