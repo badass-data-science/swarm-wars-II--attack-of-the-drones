@@ -33,6 +33,11 @@ from ..swarm.metrics import order_parameters
 RGBA = tuple[float, float, float, float]
 
 
+def ratio(a: float, b: float) -> float:
+    """Return a / b, or 0 when b is 0 (a ship with no shield; the browser's 0 / 0 gave a harmless NaN)."""
+    return a / b if b else 0.0
+
+
 def css(c: str, a: float = 1.0) -> RGBA:
     """Return '#rrggbb' as RGBA with alpha a."""
     c = c.lstrip("#")

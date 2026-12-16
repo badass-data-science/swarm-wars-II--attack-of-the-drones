@@ -26,7 +26,7 @@ from ..combat.ballistics import lead_point
 from ..config import CONFIG
 from ..core.units import fmt_accel, fmt_distance, fmt_g
 from ..core.vec import Vec3
-from .systems import RGBA, Canvas, css
+from .systems import RGBA, Canvas, css, ratio
 
 C: dict[str, RGBA] = {
     "main": css("#7dffc4"),
@@ -141,9 +141,9 @@ class Hud:
             ),
             C["main"],
         )
-        hull = max(0.0, p.hull / p.max_hull)
+        hull = max(0.0, ratio(p.hull, p.max_hull))
         for frac, left, col in (
-            (p.shield / p.max_shield, True, C["blue"]),
+            (ratio(p.shield, p.max_shield), True, C["blue"]),
             (hull, False, C["main"] if hull > 0.3 else C["red"]),
         ):
             r2, span = 34 * k, 1.2
@@ -241,8 +241,8 @@ class Hud:
             cv.text(fmt_distance(dist), s.x + r + 6, s.y - r + 6, C["amber"], fs)
             cv.text(t.name, s.x + r + 6, s.y - r + 22 * k, C["amber"], fs)
             cv.fill_rect(s.x - r, s.y + r + 5, r * 2, 3, css("#ffc04d", 0.25))
-            cv.fill_rect(s.x - r, s.y + r + 5, r * 2 * max(0.0, t.hull / t.max_hull), 3, C["amber"])
-            cv.fill_rect(s.x - r, s.y + r + 10, r * 2 * max(0.0, t.shield / t.max_shield), 2, C["blue"])
+            cv.fill_rect(s.x - r, s.y + r + 5, r * 2 * max(0.0, ratio(t.hull, t.max_hull)), 3, C["amber"])
+            cv.fill_rect(s.x - r, s.y + r + 10, r * 2 * max(0.0, ratio(t.shield, t.max_shield)), 2, C["blue"])
             tg = g.targeting
             if tg.lock > 0:  # a diamond that closes in, turning red and solid when locked
                 lr = r * (2.2 - 1.2 * tg.lock)
@@ -435,7 +435,7 @@ class Hud:
             throttle * th,
             C["amber"] if f.boosting else C["main"],
         )
-        sp = min(1.0, f.speed / (f.p.max_speed * f.p.boost_multiplier))
+        sp = min(1.0, ratio(f.speed, f.p.max_speed * f.p.boost_multiplier))
         ys = top + th - sp * th
         cv.line(x0 - 14 * k, ys, x0 + 2 * k, ys, C["white"])
         cv.text(f"{round(f.speed)}", x0 - 18 * k, ys, C["main"], fs, "right")
@@ -444,8 +444,8 @@ class Hud:
         cv.text(
             f"{fmt_g(f.g_load)}  {fmt_accel(f.g_load * 9.81)}", x0, top + th + 34 * k, C["main"], fs, "right"
         )
-        energy = p.lasers.energy / p.lasers.cfg["energyMax"]
-        fuel = pc.boost_fuel / pc.boost_max
+        energy = ratio(p.lasers.energy, p.lasers.cfg["energyMax"])
+        fuel = ratio(pc.boost_fuel, pc.boost_max)
         cv.rect(x1, top, 8 * k, th, C["dim"])
         cv.fill_rect(x1, top + th - energy * th, 8 * k, energy * th, C["blue"] if energy > 0.2 else C["red"])
         cv.rect(x1 + 14 * k, top, 8 * k, th, C["dim"])

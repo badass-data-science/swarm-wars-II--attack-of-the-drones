@@ -36,6 +36,7 @@ from panda3d.core import (
     AmbientLight,
     CardMaker,
     ClockObject,
+    ColorBlendAttrib,
     DirectionalLight,
     Geom,
     GeomLines,
@@ -153,6 +154,115 @@ class DynamicLines:
             self.np.show()
         else:
             self.np.hide()
+
+
+# Box corners as (±1, ±1, ±1) in (u, v, along) and the 12 triangles of its 6 faces, as corner indices.
+_BOX_CORNERS = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)], dtype=float)
+_BOX_TRIS = np.array(
+    [
+        0,
+        1,
+        3,
+        0,
+        3,
+        2,
+        4,
+        6,
+        7,
+        4,
+        7,
+        5,
+        0,
+        4,
+        5,
+        0,
+        5,
+        1,
+        2,
+        3,
+        7,
+        2,
+        7,
+        6,
+        0,
+        2,
+        6,
+        0,
+        6,
+        4,
+        1,
+        5,
+        7,
+        1,
+        7,
+        3,
+    ]
+)
+
+
+class DynamicBolts:
+    """Laser bolts as glowing boxes along their velocity, rebuilt every frame (the browser's Projectiles.js).
+
+    Each bolt is two additive boxes: a 0.9 × 0.9 × 9 m glow in the laser's colour at 45 % and a 0.22 × 0.22
+    × 7 m core, its colour 60 % of the way to white. Boxes, not lines, so a bolt seen end on (the pilot's own
+    shots, flying away from the guns) still shows as a bright square that shrinks with range.
+    """
+
+    SIZES = ((0.45, 4.5), (0.11, 3.5))  # (half-width, half-length) m: glow, core
+
+    def __init__(self, parent: NodePath, name: str) -> None:
+        """Create an empty, unlit, additive layer named name under parent."""
+        self.vdata = GeomVertexData(name, FMT, Geom.UH_dynamic)
+        self.prim = GeomTriangles(Geom.UH_dynamic)
+        geom = Geom(self.vdata)
+        geom.add_primitive(self.prim)
+        node = GeomNode(name)
+        node.add_geom(geom)
+        self.np = parent.attach_new_node(node)
+        self.np.set_light_off()
+        self.np.set_two_sided(True)
+        self.np.set_depth_write(False)
+        self.np.set_attrib(
+            ColorBlendAttrib.make(
+                ColorBlendAttrib.M_add, ColorBlendAttrib.O_incoming_alpha, ColorBlendAttrib.O_one
+            )
+        )
+        self.np.set_bin("fixed", 10)
+        node.set_bounds_type(0)
+        node.set_final(True)
+
+    def set(self, pos: np.ndarray, vel: np.ndarray, rgb: np.ndarray) -> None:
+        """Draw bolts centred at pos (N×3, Panda axes) moving along vel (N×3) in colours rgb (N×3, 0..1)."""
+        n = len(pos)
+        if n == 0:
+            self.np.hide()
+            return
+        d = vel / np.maximum(np.linalg.norm(vel, axis=1, keepdims=True), 1e-9)
+        # Any two unit vectors perpendicular to the flight direction (up is Panda +Z; +X when d is vertical).
+        ref = np.where(np.abs(d[:, 2:3]) > 0.9, [[1.0, 0.0, 0.0]], [[0.0, 0.0, 1.0]])
+        u = np.cross(d, ref)
+        u /= np.linalg.norm(u, axis=1, keepdims=True)
+        v = np.cross(d, u)
+        white = np.ones_like(rgb)
+        colours = (np.c_[rgb, np.full(n, 0.45)], np.c_[rgb + (white - rgb) * 0.6, np.ones(n)])
+        rows = []
+        for (hw, hl), col in zip(self.SIZES, colours, strict=True):
+            c = _BOX_CORNERS[_BOX_TRIS]  # 36 × 3
+            pts = (
+                pos[:, None, :]
+                + c[None, :, 0:1] * hw * u[:, None, :]
+                + c[None, :, 1:2] * hw * v[:, None, :]
+                + c[None, :, 2:3] * hl * d[:, None, :]
+            )
+            r = np.zeros((n, 36, 10), dtype=np.float32)
+            r[:, :, 0:3] = pts
+            r[:, :, 6:10] = col[:, None, :]
+            rows.append(r.reshape(-1, 10))
+        _fill(self.vdata, np.concatenate(rows))
+        self.prim.clear_vertices()
+        self.prim.add_consecutive_vertices(0, 72 * n)
+        self.np.node().mark_bounds_stale()
+        self.np.show()
 
 
 class FrontGame(Game):
@@ -612,7 +722,7 @@ class SwarmWarsApp(ShowBase):
         self.asteroids = mesh_node("asteroids", geometry.asteroid_field(centers, radii))
         self.asteroids.reparent_to(self.render)
 
-        self.bolts = DynamicLines(self.render, "bolts", 2.5)
+        self.bolts = DynamicBolts(self.render, "bolts")
         self.trails = DynamicLines(self.render, "missiles", 3.0)
         self.flak = DynamicLines(self.render, "flak", 6.0, points=True)
         self.ship_nodes: dict[int, NodePath] = {}
@@ -1097,19 +1207,18 @@ class SwarmWarsApp(ShowBase):
             lens.set_fov(h, FOV_V)
 
     def _sync_projectiles(self) -> None:
-        """Bolts as short streaks, missiles as smoke-white streaks, flak shells as points."""
+        """Bolts as glowing boxes, missiles as smoke-white streaks, flak shells as points."""
         pr = self.world.projectiles
         bolts = [b for b in pr.bolts if b.active]
         if bolts:
-            head = np.array([coords.pos(b.pos) for b in bolts])
+            pos = np.array([coords.pos(b.pos) for b in bolts])
             vel = np.array([coords.pos(b.vel) for b in bolts])
-            pts = np.empty((2 * len(bolts), 3))
-            pts[0::2], pts[1::2] = head - vel * 0.03, head
-            blue = np.array([b.team == "blue" for b in bolts])
-            col = np.where(blue[:, None], [0.55, 1.0, 0.87, 1.0], [1.0, 0.45, 0.25, 1.0])
-            self.bolts.set(pts, np.repeat(col, 2, axis=0))
+            rgb = (
+                np.array([((b.color >> 16) & 255, (b.color >> 8) & 255, b.color & 255) for b in bolts]) / 255
+            )
+            self.bolts.set(pos, vel, rgb)
         else:
-            self.bolts.set(np.zeros((0, 3)), np.zeros((0, 4)))
+            self.bolts.set(np.zeros((0, 3)), np.zeros((0, 3)), np.zeros((0, 3)))
         ms = pr.missiles
         if ms:
             head = np.array([coords.pos(m.pos) for m in ms])

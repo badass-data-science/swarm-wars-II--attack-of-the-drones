@@ -20,6 +20,15 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
   a throttle lever and side-stick that move with your controls, a red alarm light when the hull is critical
   and a flash on hits. The status line (frame rate, controller, seed, tick) moved to the top right.
 
+### Fixed
+- **Crash in Flight School's Guns lesson.** The new HUD divided by the target's maximum shield, which is 0 for
+  the practice drones (and for locusts), so the game exited with a ZeroDivisionError once one was targeted. A
+  ship with no shield now shows an empty shield bar.
+- **Your own laser shots were invisible.** The Python port drew each bolt as a thin line, and a shot flying
+  straight away from you is seen end on, so it shrank to a dot hidden under the reticle. Bolts are now glowing
+  boxes as in the browser version (a 0.9 × 0.9 × 9 m glow around a white-hot core, added light), so each shot
+  flashes out from the guns and shrinks toward the aim point.
+
 ## 2026-12-15
 
 ### Fixed

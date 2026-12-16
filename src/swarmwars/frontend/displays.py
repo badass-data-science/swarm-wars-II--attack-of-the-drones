@@ -18,7 +18,7 @@ import numpy as np
 from ..core.jsmath import atan2
 from ..core.units import fmt_distance, fmt_speed
 from ..core.vec import Vec3
-from .systems import RGBA, Canvas, css
+from .systems import RGBA, Canvas, css, ratio
 
 GREEN, CYAN, AMBER, RED = css("#6dffb0"), css("#7fd8ff"), css("#ffbf4d"), css("#ff4b3a")
 DIM = css("#78c8ff", 0.25)
@@ -83,8 +83,8 @@ def screen_state(game: Any) -> dict[str, Any] | None:
             "distance": tgt.distance_to(p),
             "closing": closing,
             "heading": atan2(nose.x - tl.x, -(nose.z - tl.z)),
-            "hull": max(0.0, tgt.hull / tgt.max_hull),
-            "shield": tgt.shield / tgt.max_shield,
+            "hull": max(0.0, ratio(tgt.hull, tgt.max_hull)),
+            "shield": ratio(tgt.shield, tgt.max_shield),
         }
     blips: list[tuple[float, float, float, str, bool]] = []  # x, y, z (ship frame), kind/team, selected
     a = Vec3()
@@ -112,10 +112,10 @@ def screen_state(game: Any) -> dict[str, Any] | None:
     sq = game.squad.status() if game.squad is not None else None
     return {
         "time": w.time,
-        "shield": p.shield / p.max_shield,
-        "hull": max(0.0, p.hull / p.max_hull),
-        "energy": p.lasers.energy / p.lasers.cfg["energyMax"],
-        "boost": pc.boost_fuel / pc.boost_max,
+        "shield": ratio(p.shield, p.max_shield),
+        "hull": max(0.0, ratio(p.hull, p.max_hull)),
+        "energy": ratio(p.lasers.energy, p.lasers.cfg["energyMax"]),
+        "boost": ratio(pc.boost_fuel, pc.boost_max),
         "missiles": p.missiles.count,
         "missiles_max": p.missiles.cfg["count"],
         "assist": p.flight.assist,
