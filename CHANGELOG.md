@@ -37,6 +37,9 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
     The tests compare them to a tolerance and run NumPy without its AVX-512 code, whose last bits differ from
     other CPUs' and would make long fights drift apart between machines.
     Trials run about 18 % faster.
+  - A 10 % sample of the lab batches behind the findings (28,969 trials) was rerun and compared condition
+    by condition with the saved data (`scripts/compare_batches.py`): no win rate, time, damage, loss or
+    effect differs beyond chance (4,196 tests, none flagged at a 5 % false discovery rate).
 
 ### Fixed
 - **Crash in Flight School's Guns lesson.** The new HUD divided by the target's maximum shield, which is 0 for

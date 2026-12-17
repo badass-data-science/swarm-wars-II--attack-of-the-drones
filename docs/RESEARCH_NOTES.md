@@ -727,8 +727,26 @@ upward (the mean of n random unit vectors has length ≈ 1/√n).
   (`NPY_DISABLE_CPU_FEATURES`, set by `tests/__init__.py`), and compared to a relative tolerance (10⁻¹² for
   single functions, 10⁻⁶ for runs; `tests/canon.py`) to absorb what remains (NumPy and libm versions). The
   game and the lab run with whatever the CPU offers: a seed reproduces a battle on the same machine, and
-  results agree across machines statistically. The seed-quality checks under Replication across seed sets were made with
-  mulberry32.
+  results agree across machines statistically. The seed-quality checks under Replication across seed sets
+  were made with mulberry32.
+  *Statistical check of the findings* (2026-12-17). A seeded sample of the batches behind the findings was
+  rerun with the new code: whole jobs drawn at random (seed 20261217) from each of the 26 batches in
+  `lab/queries/` with lab jobs, until each had at least 10 % of its trials. That gave 268 jobs and 28,969
+  trials. `scripts/compare_batches.py` compared every cell with the saved browser data:
+  - win and loss rates (Fisher's exact test);
+  - mean time, leader damage and drones lost (Welch's t-test);
+  - each cell's paired effect against its file's first cell, the quantity the findings report (Welch's
+    t-test on the paired differences).
+  Of 4,196 tests, 3.7 % had p < 0.05 (5 % expected by chance), and Benjamini–Hochberg at 5 % flagged none.
+  By kind: rates 2.0–2.6 %, levels 4.2–5.1 %, effects 1.9–5.0 %.
+  The rate tests and the win effect fall short of 5 % because those tests are discrete and conservative,
+  which is also why a Kolmogorov–Smirnov test of their p-values against U(0, 1) rejects.
+  The smallest p-values:
+  - `vod/lam_A8` (drones lost, p = 1.0·10⁻⁴): the `vod/lam_*` jobs ran on constants that were never
+    committed (lab/queries/README.md).
+  - `osc/b1040_op3_tau0` (time to end, p ≈ 3–7·10⁻⁴ in its three cells): the cells share one seed set, so
+    this is one draw, and the file's paired effects agree.
+  The findings therefore stand with NumPy's random numbers and math.
 - **Common random numbers.** Every agent and subsystem has its own keyed RNG
   stream, so a seed is a true paired replicate across conditions. *Lesson
   learned:* a single shared stream made comms conditions appear to differ
