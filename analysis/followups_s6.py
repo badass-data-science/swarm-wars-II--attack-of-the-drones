@@ -68,8 +68,8 @@ def mech(label: str, R: BySeed) -> None:
         if rd:
             first.append(rd[0]["t"])
         dist += [x["d"] for x in rd if x["drone"]]
-        byDrone.append(sum(x["drone"] for x in rd) / len(rd) if rd else 0)
-        early.append(sum(x["t"] < 25 for x in rd))
+        byDrone.append(np.count_nonzero([x["drone"] for x in rd]) / len(rd) if rd else 0)
+        early.append(int(np.count_nonzero([x["t"] < 25 for x in rd])))
         if r.get("diag"):
             dmgR.append(r["diag"]["dmgRaider"])
             dmgO.append(r["diag"]["dmgOther"])
