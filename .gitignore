@@ -11,3 +11,5 @@ dist/
 *.egg-info/
 .venv/
 .mypy_cache/
+# uv's lock file, written when the scripts fall back to uv run; the project keeps no lock file
+uv.lock

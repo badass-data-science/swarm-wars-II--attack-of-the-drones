@@ -2,6 +2,23 @@
 
 All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfighter"), the cockpit combat game and human–swarm research testbed. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Entries are grouped by date, newest first; the `swarmwars` package version is noted where it changed (it is not on PyPI yet). Research results behind each change are in [docs/FINDINGS.md](docs/FINDINGS.md) and [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md).
 
+## 2026-12-18
+
+### Added
+- **`lab/queries/het_forward.tsv`**, the forward runs of the seeds `het` runs in reverse. The seed
+  heterogeneity test's history check took them from the browser-era `trust` batch, so with NumPy-era data it
+  needed a hand-made file. Now `scripts/reproduce.py run lab/queries/het.tsv lab/queries/het_forward.tsv`
+  reruns the whole test.
+- **`scripts/reproduce.py collect OUT DATA DEST`** copies a rerun's trial files into `DEST/<name>.json`, the
+  layout the analysis scripts read.
+
+### Changed
+- **`scripts/bisect_lab.sh` is documented as a browser-era tool** (its header, docs/PYTHON.md and AGENTS.md).
+  It compares row for row with the browser lab of commits up to 3dd4889, so it cannot test NumPy-era code.
+  When `reproduce.py run` flags a batch, check the default restores first, then rerun the batch at a3de28c
+  (Python with the browser's numerics), and bisect only if that fails too.
+- `uv.lock`, written when the scripts fall back to `uv run`, is git-ignored.
+
 ## 2026-12-17
 
 ### Changed

@@ -201,7 +201,7 @@ def main(hd: str, td: str | None = None, fd: str | None = None, s3: str | None =
     unselected(hd, groups)
     # History test: the reversed batch must match the forward one in damage, duration and drones lost. The
     # forward runs are TRUST_DIR's pol_tau0 files (browser data) or, without it, HET_DIR's
-    # history_forward.json (the history job rerun without seedOrder=reverse; lab/queries/README.md).
+    # history_forward.json (the history job run forward: lab/queries/het_forward.tsv).
     hp = os.path.join(hd, "history_reverse.json")
     hf = os.path.join(hd, "history_forward.json")
     if os.path.exists(hp) and (td or os.path.exists(hf)):

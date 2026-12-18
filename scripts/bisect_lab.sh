@@ -15,10 +15,18 @@
 # tells whether it ran on code that was committed (scripts/reproduce.py, lab/queries/README.md).
 # Only commits up to JS_LAST have a browser lab (later ones are Python only, and src/ then holds the Python
 # package), so a range is cut off there.
+#
+# A browser-era tool: it needs Node and Chromium (the old commits' scripts/lab.sh), and it compares row for row
+# with the browser lab, so it can only say where a batch stopped reproducing in the browser up to JS_LAST.
+# Since 2026-12-16 the Python simulation uses NumPy's numerics and reproduces the batches statistically
+# (scripts/reproduce.py run). When that check flags a batch, first look for a missing default restore (ERAS in
+# scripts/reproduce.py), then rerun it at a3de28c, the last commit with the browser's numerics in Python, in
+# a worktree of that commit: its scripts/reproduce.py run compares row for row (it needs gmpy2). Use this
+# script only if that fails too.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 REPO=$PWD
-[ $# -ge 2 ] || { sed -n '2,17p' "$0"; exit 2; }
+[ $# -ge 2 ] || { sed -n '2,25p' "$0"; exit 2; }
 DATA=$1 Q=$2
 JS_LAST=3dd4889  # the last commit with the JavaScript (AGENTS.md)
 [ -s "$DATA" ] || { echo "no saved file $DATA"; exit 2; }

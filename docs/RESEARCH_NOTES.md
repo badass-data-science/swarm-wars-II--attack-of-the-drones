@@ -1473,9 +1473,9 @@ exclude 0.
   (p ≈ 0.23); ΔJ −3.6 [−7.8, +0.6]; pilot lost only with operator / only
   without 52 / 80 (p = 0.018).
 - *Recheck on NumPy's PCG64* (2026-12-17; all 34 jobs of `het` rerun, data
-  in the same layout; `history_forward.json` from the history job without
-  `seedOrder=reverse`). History: 40/40 identical. Consecutive blocks
-  −14.1, +3.2, −0.2, −11.2, −9.4, −18.3; Q = 3.2 on 5 df (p = 0.66).
+  in the same layout; `history_forward.json` from the history job run
+  forward, `lab/queries/het_forward.tsv`). History: 40/40 identical.
+  Consecutive blocks −14.1, +3.2, −0.2, −11.2, −9.4, −18.3; Q = 3.2 on 5 df (p = 0.66).
   Spread-out blocks −4.8, −11.9, −11.7, −5.0, −21.7, +1.1; Q = 1.8 on 5 df
   (p = 0.87). All 12: Q = 5.1 on 11 df (p = 0.93); ΔJ −8.7 [−15.2, −2.2].
   No-operator J: Q = 5.9 on 11 df; pilot-loss rates χ² = 7.0 on 11 df.
