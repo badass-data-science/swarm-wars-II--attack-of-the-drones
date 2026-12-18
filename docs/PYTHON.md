@@ -120,10 +120,17 @@ near a commit: the new-contact release came in off by default in ebc9e04 and bec
 but the batches between them already ran it, so `splitNewContact:0` is restored for batches written before
 ebc9e04. Rows saved before a change to a diagnostic's layout are compared without that field, and the verdict
 says so (`LAYOUT_CHANGES`: S6's early-split feint, whose `diag` groups 18d2a01 split).
-When a batch does not reproduce, `scripts/bisect_lab.sh DATA QUERY` (still a browser tool: it checks out old
-commits, up to 3dd4889, the last with the browser lab, in worktrees and needs Chromium) finds the first commit
-whose browser lab stops reproducing it (a default changed: add its restore to `ERAS`), and `--at COMMIT` checks the commit that
-followed the batch (if that fails too, the batch ran on code that was never committed).
+When `run` flags a batch, look first for a default that changed without a restore in `ERAS`. Then rerun the
+batch at a3de28c, the last commit with the browser's numerics in Python, in a worktree of that commit: its
+`reproduce.py run` compares row for row (it needs gmpy2). Only if that fails too does the browser era hold the
+cause. Then `scripts/bisect_lab.sh DATA QUERY` finds the first commit whose browser lab stops reproducing the
+batch (a default changed: add its restore to `ERAS`), and `--at COMMIT` checks the commit that followed the
+batch (if that fails too, the batch ran on code that was never committed). `bisect_lab.sh` is a browser-era
+tool: it compares row for row with the browser lab of commits up to 3dd4889, the last with the JavaScript,
+checked out in worktrees, and needs Node and Chromium. It cannot test NumPy-era code.
+`scripts/reproduce.py collect OUT .smoke/<dir> DEST` copies a rerun's trial files into `DEST/<name>.json`, the
+layout the analysis scripts read, for reports on the rerun alone (as for `het` with
+`lab/queries/het_forward.tsv`, whose forward runs the seed heterogeneity history test needs).
 
 Everything the browser offered has a Python counterpart, so the browser game retired on 2026-12-12.
 
@@ -350,8 +357,9 @@ scripts/test_py.sh            # unit tests, gameplay checks, lab identities, fro
 scripts/rebaseline.py         # regenerate the golden outputs (only for a validated change of results)
 scripts/lab_py.sh "<query>"   # the Swarm Lab
 scripts/counterfactuals.py B.json   # open-loop re-simulations of a study bundle's trials
-scripts/reproduce.py run lab/queries/s8.tsv --out D  # rerun a saved browser batch in Python; compare rows
-scripts/bisect_lab.sh DATA QUERY  # first commit whose browser lab no longer reproduces a saved batch file
+scripts/reproduce.py run lab/queries/s8.tsv --out D  # rerun a saved browser batch in Python; compare statistically
+scripts/reproduce.py collect D .smoke/s8 DEST  # the rerun's trial files as DEST/<name>.json, for analysis scripts
+scripts/bisect_lab.sh DATA QUERY  # browser era only: first commit whose browser lab no longer reproduces a file
 scripts/lab_notebook.sh       # the Swarm Lab notebook in JupyterLab
 ```
 

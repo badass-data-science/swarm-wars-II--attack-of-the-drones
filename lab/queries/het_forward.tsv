@@ -1,0 +1,9 @@
+# NumPy-era job, added 2026-12-17: the forward counterpart of het.tsv's history_reverse (seeds 2001-2040 run
+# forward), for analysis/seed_heterogeneity.py's history test, which in the browser era took its forward runs
+# from the trust batch. No browser data was saved for it (run reports MISSING). The write time is
+# history_reverse's, so the rerun gets the same default restores. Rerun it with het.tsv, then collect both:
+#   scripts/reproduce.py run lab/queries/het.tsv lab/queries/het_forward.tsv --out .smoke/repro_het
+#   scripts/reproduce.py collect .smoke/repro_het .smoke/het .smoke/het_numpy
+#   scripts/analyze.sh seed_heterogeneity .smoke/het_numpy
+# kind, data file, when it was written (Unix s), query.
+lab	.smoke/het/history_forward.json	1795902352	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=40&sweepParam=overrideOperator&sweepValues=0,3&set=swarmDelay:25,overrideHold:20,retaskDelay:0&seedBase=2000

@@ -4,7 +4,8 @@ Every Swarm Lab batch that docs/FINDINGS.md and docs/RESEARCH_NOTES.md report on
 produced it: one file per batch, named after its data directory (`.smoke/<batch>/`, git-ignored, so the data
 itself is not in the repository). Exported 2026-12-11 from the queue scripts that ran the batches; the
 2026-11-28 batches that had none (`osc`, `aoh`, `aoh2`, `vod`, `vodc`, `vodo`) were recovered from their run
-scripts and the run commands in that day's session log, and each file's header says so.
+scripts and the run commands in that day's session log, and each file's header says so. One file holds a job
+that only the NumPy era ran: `het_forward.tsv`, the forward runs the `het` history test needs (Status, below).
 
 Each line is tab-separated: the job kind (`lab`, or `game` for headless game runs), the data file, when it was
 written (Unix seconds) and the query, exactly as it was run. Lines starting with `#` are notes.
@@ -16,6 +17,7 @@ scripts/reproduce.py run lab/queries/s8.tsv --out .smoke/repro_s8          # eve
 scripts/reproduce.py run lab/queries/s8.tsv --out .smoke/repro_s8 --first  # just the first
 scripts/reproduce.py run lab/queries/s8.tsv --out .smoke/repro_s8 --rows   # row for row (same numerics only)
 scripts/reproduce.py report .smoke/s8 .smoke/repro_s8 "followups_s8 all DIR"  # the report: saved data vs the rerun
+scripts/reproduce.py collect .smoke/repro_s8 .smoke/s8 .smoke/s8_numpy     # the rerun as <name>.json, for reports
 ```
 
 The saved data was written by the browser, whose random numbers and math the simulation no longer uses (since
@@ -42,11 +44,15 @@ flagged by Benjamini-Hochberg at 5 %. The smallest p-values come from `vod/lam_A
 below) and one `osc` file whose three cells share a seed set. `het` was rerun in full (34 jobs, 2,720
 trials) to repeat the seed heterogeneity test on NumPy's generator: 476 tests, 4.0 % with p < 0.05, none
 flagged over the batch, and the test's conclusions hold (docs/FINDINGS.md section 18).
-docs/RESEARCH_NOTES.md (Numerics) has the details. To repeat that test, copy each rerun job's
-`labtrials.json` to `<name>.json` in one directory. Its history test then needs the forward runs, which in
-the browser era came from `trust`. Make them by rerunning `het.tsv`'s `history_reverse` line without
-`&seedOrder=reverse`, then save its trials as `history_forward.json` in that directory. Then run
-`scripts/analyze.sh seed_heterogeneity DIR`.
+docs/RESEARCH_NOTES.md (Numerics) has the details. The test's history check needs forward runs of the
+reversed seeds, which in the browser era came from `trust`. `het_forward.tsv` is that job, for the NumPy era
+only (it has no saved browser data, so `run` reports it MISSING). To repeat the test:
+
+```
+scripts/reproduce.py run lab/queries/het.tsv lab/queries/het_forward.tsv --out .smoke/repro_het
+scripts/reproduce.py collect .smoke/repro_het .smoke/het .smoke/het_numpy
+scripts/analyze.sh seed_heterogeneity .smoke/het_numpy
+```
 
 **Row for row, with the browser's numerics (2026-12-12, up to commit a3de28c).**
 The first job of every batch reproduces in the Python port, row for row on the fields its saved rows carry,
@@ -66,7 +72,7 @@ followed them. docs/RESEARCH_NOTES.md (Reproduction in Python) has the details.
 | `aoh2` | 9 | `scripts/analyze.sh adaptive_hold .smoke/osc .smoke/aoh2 10 2.5`<br>`scripts/analyze.sh adaptive_hold .smoke/osc .smoke/aoh2 12 10` |
 | `diag` | 60 | `scripts/analyze.sh staggered_diag .smoke/diag` |
 | `grs` | 336 | `scripts/analyze.sh game_range all .smoke/grs`<br>`scripts/analyze.sh gate_confirm .smoke/grs`<br>`scripts/analyze.sh multiaxis_scaling .smoke/grs`<br>`scripts/analyze.sh staggered_diag .smoke/grs a1_r 1000,1400,1800`<br>`scripts/analyze.sh multiaxis_scaling .smoke/grs .smoke/split` |
-| `het` | 34 | `scripts/analyze.sh seed_heterogeneity .smoke/het`<br>`scripts/analyze.sh seed_heterogeneity .smoke/het .smoke/trust .smoke/osc .smoke/trust/set3` |
+| `het` | 34 (+1 in `het_forward.tsv`, NumPy era) | `scripts/analyze.sh seed_heterogeneity .smoke/het`<br>`scripts/analyze.sh seed_heterogeneity .smoke/het .smoke/trust .smoke/osc .smoke/trust/set3` |
 | `hum` | 90 | `scripts/analyze.sh human_trust validate .smoke/hum .smoke/tp`<br>`scripts/analyze.sh human_trust bundles .smoke/hum/cf_P3.json` |
 | `mrs` | 62 | `scripts/analyze.sh map_rule .smoke/mrs`<br>`scripts/analyze.sh policy_switch .smoke/mrs`<br>`scripts/analyze.sh revealed_design_point candidates .smoke/mrs`<br>`scripts/analyze.sh revealed_design_point choose .smoke/mrs`<br>`scripts/analyze.sh revealed_design_point replicate .smoke/mrs` |
 | `nc` | 152 | `scripts/analyze.sh new_contact .smoke/nc` |

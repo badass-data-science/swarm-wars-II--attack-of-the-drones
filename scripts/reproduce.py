@@ -14,6 +14,8 @@ is either. This script:
                               summary per kind of test, with Benjamini-Hochberg at 5 % over all of them (exit
                               status 1 if it flags any). --rows compares row for row instead, on the fields
                               the saved rows carry (later versions add fields)
+  collect OUT DATA DEST       copy the rerun's trial rows for the data directory DATA (e.g. .smoke/het) from
+                              OUT into DEST as DEST/<name>.json, the layout the analysis scripts read
   report DATA OUT CMD...      run analysis reports (CMD, DIR standing for the data directory) on the saved
                               data and on a copy with the Python rows swapped in, and diff the two
 
@@ -351,6 +353,30 @@ def _run_stats(jobs: list[tuple[str, str, str, str, float | None]], out: Path) -
     return 1 if flagged or failed else 0
 
 
+def _reruns(data: str, out: Path) -> list[tuple[str, Path]]:
+    """Return (file name, rerun trials) for each job of the data directory data rerun into out.
+
+    run writes a job's outputs to out/<data file with / replaced by _>/; data is relative to the repo.
+    """
+    rel = os.path.relpath(REPO / data, REPO).replace("/", "_") + "_"
+    return [
+        (d.name[len(rel) :], d / "labtrials.json")
+        for d in sorted(out.glob(rel + "*"))
+        if (d / "labtrials.json").exists()
+    ]
+
+
+def cmd_collect(args: argparse.Namespace) -> int:
+    """Copy the rerun trials of a data directory into DEST/<name>.json; return 1 if there were none."""
+    dest = Path(args.dest)
+    dest.mkdir(parents=True, exist_ok=True)
+    found = _reruns(args.data, Path(args.out))
+    for name, src in found:
+        shutil.copy(src, dest / name)
+    print(f"{len(found)} files copied to {dest}")
+    return 0 if found else 1
+
+
 def cmd_report(args: argparse.Namespace) -> int:
     """Run each report on the saved data and on the Python rows; print SAME or the diff; 1 if any differs."""
     data = REPO / args.data
@@ -360,13 +386,10 @@ def cmd_report(args: argparse.Namespace) -> int:
         copy = Path(tmp) / data.name
         shutil.copytree(data, copy)
         rel = os.path.relpath(data, REPO)
-        swapped = 0
-        for d in out.glob(rel.replace("/", "_") + "_*"):
-            name = d.name[len(rel.replace("/", "_")) + 1 :]
-            if (d / "labtrials.json").exists():
-                shutil.copy(d / "labtrials.json", copy / name)
-                swapped += 1
-        print(f"{swapped} files swapped in")
+        swapped = _reruns(args.data, out)
+        for name, src in swapped:
+            shutil.copy(src, copy / name)
+        print(f"{len(swapped)} files swapped in")
         for c in args.cmds:
             texts = []
             for where in (rel, str(copy)):
@@ -413,6 +436,12 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument(
                 "--rows", action="store_true", help="compare row for row (data written by the same numerics)"
             )
+    p = sub.add_parser("collect")
+    p.add_argument("out", help="the run subcommand's --out directory")
+    p.add_argument(
+        "data", help="the data directory the jobs write to, relative to the repo (e.g. .smoke/het)"
+    )
+    p.add_argument("dest", help="directory to copy the trial rows into, as <name>.json")
     p = sub.add_parser("report")
     p.add_argument("data", help="the saved data directory, relative to the repo (e.g. .smoke/s8)")
     p.add_argument("out", help="the run subcommand's --out directory")
@@ -422,7 +451,7 @@ def main(argv: list[str] | None = None) -> int:
         pkg = f"{REPO}[analysis]"
         cmd = ["uv", "run", "--quiet", "--no-project", "--with-editable", pkg, "python", *sys.argv]
         return subprocess.run(cmd, env={**os.environ, "REPRODUCE_UV": "1"}).returncode
-    return {"jobs": cmd_jobs, "run": cmd_run, "report": cmd_report}[args.cmd](args)
+    return {"jobs": cmd_jobs, "run": cmd_run, "collect": cmd_collect, "report": cmd_report}[args.cmd](args)
 
 
 if __name__ == "__main__":
