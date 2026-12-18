@@ -728,7 +728,7 @@ upward (the mean of n random unit vectors has length ≈ 1/√n).
   single functions, 10⁻⁶ for runs; `tests/canon.py`) to absorb what remains (NumPy and libm versions). The
   game and the lab run with whatever the CPU offers: a seed reproduces a battle on the same machine, and
   results agree across machines statistically. The seed-quality checks under Replication across seed sets
-  were made with mulberry32.
+  were made with mulberry32 and repeated on PCG64 (2026-12-17, below).
   *Statistical check of the findings* (2026-12-17). A seeded sample of the batches behind the findings was
   rerun with the new code: whole jobs drawn at random (seed 20261217) from each of the 26 batches in
   `lab/queries/` with lab jobs, until each had at least 10 % of its trials. That gave 268 jobs and 28,969
@@ -758,11 +758,20 @@ upward (the mean of n random unit vectors has length ≈ 1/√n).
   provisional, and important claims are re-checked on an independent set
   (`seedBase`). RNG checks over 20,000 consecutive seeds (block χ²/df ≈ 1.0,
   correlations between neighbouring seeds within ±0.01 for the world RNG and
-  every per-agent stream) found no defect. A dedicated test (§4, seed
-  heterogeneity) found no structure: neither run order, seed contiguity
-  nor seed magnitude matters, and spread across 31 fresh blocks matches
-  chance. The earlier disagreement is attributed to sampling noise (per-seed
-  SD of a paired ΔJ ≈ 74, so SE ≈ 12 J per 40 seeds) and selection of
+  every per-agent stream) found no defect in mulberry32. Repeated on NumPy's
+  PCG64 (2026-12-17; `scripts/analyze.sh rng_checks`, the first 64 draws of
+  the world RNG and 19 keyed streams for seeds 1–20,000; SE of r 0.007):
+  χ² per block of 1,000 seeds, mean χ²/df 0.995 over 400 blocks;
+  neighbouring-seed correlations (draws 0–7) within ±0.017; correlations
+  between streams of one seed (first draw and draws 2–4) within ±0.022;
+  lag-1 autocorrelation within ±0.002; Benjamini–Hochberg at 5 % flags none
+  of the 1,340 tests, and each family's p-values pass a KS test against
+  U(0, 1) (p ≥ 0.37). A dedicated test (§4, seed heterogeneity) found no
+  structure: neither run order, seed contiguity nor seed magnitude matters,
+  and spread across 31 fresh blocks matches chance. Rerun on PCG64 it gives
+  the same answers (§4, Recheck on NumPy's PCG64). The earlier
+  disagreement is attributed to sampling noise (per-seed SD of a paired
+  ΔJ ≈ 74, so SE ≈ 12 J per 40 seeds) and selection of
   extreme cells. Rule: confirm any effect picked out of a grid on a fresh
   seed set decided in advance. Lab options `seedStride` (spread-out seeds)
   and `seedOrder=reverse` remain available as checks.
@@ -1463,6 +1472,24 @@ exclude 0.
 - *All 31 never-selected blocks* (1,240 seeds): Q = 35.4 on 30 df
   (p ≈ 0.23); ΔJ −3.6 [−7.8, +0.6]; pilot lost only with operator / only
   without 52 / 80 (p = 0.018).
+- *Recheck on NumPy's PCG64* (2026-12-17; all 34 jobs of `het` rerun, data
+  in the same layout; `history_forward.json` from the history job without
+  `seedOrder=reverse`). History: 40/40 identical. Consecutive blocks
+  −14.1, +3.2, −0.2, −11.2, −9.4, −18.3; Q = 3.2 on 5 df (p = 0.66).
+  Spread-out blocks −4.8, −11.9, −11.7, −5.0, −21.7, +1.1; Q = 1.8 on 5 df
+  (p = 0.87). All 12: Q = 5.1 on 11 df (p = 0.93); ΔJ −8.7 [−15.2, −2.2].
+  No-operator J: Q = 5.9 on 11 df; pilot-loss rates χ² = 7.0 on 11 df.
+  Exploratory low-seed blocks pooled −6.3 [−15.4, +2.8] (the earlier +7.5
+  hint is gone). Confirmation low −8.4 [−18.0, +1.1], high +1.6 [−8.6,
+  +11.9], z = −1.41 (p = 0.16). All 31 never-selected blocks: Q = 34.9 on
+  30 df (p = 0.25); ΔJ −6.1 [−10.3, −1.9]; discordant pilot losses 42 / 80
+  (p = 0.001). Against the saved browser data (`scripts/compare_batches.py`):
+  476 tests, 4.0 % with p < 0.05, none flagged by Benjamini–Hochberg at
+  5 %. The smallest p is `low_4400`'s loss rate (2 of 40 → 15 of 40 with
+  no operator, p = 7·10⁻⁴): the lowest browser loss rate of the batch, in
+  both cells, meeting a high draw; flagged only when the 68 loss-rate tests
+  are taken alone. Under `SeedSequence` the seed number is hashed, so seed size has
+  no route to the outcome.
 - **Interpretation.** No determinism, ordering, contiguity or magnitude
   effect. The earlier conflict between seed sets is consistent with
   sampling noise in a heavy-tailed paired outcome (SD ≈ 74 J), amplified
