@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import math
 from typing import TYPE_CHECKING, Any
 
 from ..ai.steering import angle_to
+from ..core import npmath
 
 if TYPE_CHECKING:
     from ..core.world import World
@@ -36,7 +36,7 @@ class Targeting:
         Closeness is the angle off the nose, with a small distance tie-break: 20 km counts as 1 rad.
         """
         best = None
-        best_score = math.inf
+        best_score = npmath.INF
         for s in world.hostiles_of(ship.team):
             score = angle_to(ship, s.position) + ship.distance_to(s) / 20000
             if score < best_score:

@@ -17,10 +17,11 @@ the speed range. In this testbed there is no aerodynamics (no drag, no lift), so
 This is the "Act" capability of each loop in the OODA analysis (FINDINGS §31).
 """
 
-import math
 import os
 import re
 from dataclasses import dataclass
+
+import numpy as np
 
 G = 9.81
 """Standard gravity (m/s²), the unit of the G limit and the pilot's tolerance."""
@@ -108,7 +109,7 @@ class Envelope:
     @property
     def reverse_max(self) -> float:
         """Time for a 180° turn at top speed (s)."""
-        return math.pi / self.omega(self.v_max)
+        return np.pi / self.omega(self.v_max)
 
     @property
     def ps_max(self) -> float:
@@ -143,14 +144,14 @@ def main() -> None:
         e = E[k]
         print(
             f"   {NAMES[k]:<15} {e.accel:>5.0f} m/s² {e.v_max:>5.0f} m/s {e.t_top:>5.1f} s"
-            f" {e.a_turn:>5.0f} ({e.g_turn:.1f} g) {e.corner:>5.0f} m/s {math.degrees(e.omega_max):>6.1f} °/s"
+            f" {e.a_turn:>5.0f} ({e.g_turn:.1f} g) {e.corner:>5.0f} m/s {np.degrees(e.omega_max):>6.1f} °/s"
             f" {e.radius_max:>5.0f} m {e.reverse_max:>7.1f} s {e.ps_max / 1000:>7.1f} kW/kg"
         )
     print("\n   Sustained turn rate ω(V) in °/s:")
     speeds = (25, 50, 75, 100, 125, 150, 175)
     print(f"   {'class':<15}" + "".join(f"{v:>7} m/s" for v in speeds))
     for k in CLASSES:
-        print(f"   {NAMES[k]:<15}" + "".join(f"{math.degrees(E[k].omega(v)):>11.1f}" for v in speeds))
+        print(f"   {NAMES[k]:<15}" + "".join(f"{np.degrees(E[k].omega(v)):>11.1f}" for v in speeds))
     print("\n   Turn-rate ratio at each class's own top speed (> 1: the first out-turns the second):")
     for a, b in (("drone", "locust"), ("player", "locust"), ("drone", "enemy"), ("player", "enemy")):
         print(f"   {NAMES[a]} / {NAMES[b]}: {E[a].omega_max / E[b].omega_max:.2f}")

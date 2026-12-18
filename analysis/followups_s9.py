@@ -16,12 +16,12 @@ DIR is .smoke/s9. Pre-registered in docs/PREREGISTRATION.md (ninth batch, 2026-1
 SciPy (statkit.py).
 """
 
-import math
 import os
 import sys
 from collections import defaultdict
 
 import labdata
+import numpy as np
 from labdata import BySeed, J, Row, audit, by_sweep, chattering, fmt_ci, lost, rows
 
 from statkit import Interval, mean, mean_ci, sd
@@ -91,7 +91,7 @@ def s9a(d: str) -> None:
             diffs[(R, K)] = [J(A[s]) - J(B[s]) for s in A if s in B]
     if all(diffs.get(k) for k in diffs) and len(diffs) == 4:
         m = {k: mean(v) for k, v in diffs.items()}
-        se = {k: sd(v) / math.sqrt(len(v)) for k, v in diffs.items()}
+        se = {k: sd(v) / np.sqrt(len(v)) for k, v in diffs.items()}
 
         def contrast(label: str, w: dict[tuple[int, str], float]) -> None:
             """Print the contrast Σ w·m of the four cells' hold effects with a 95% normal interval.
@@ -99,7 +99,7 @@ def s9a(d: str) -> None:
             The cells are independent seed sets, so the variance of the estimate is Σ (w·se)².
             """
             est = sum(w[k] * m[k] for k in w)
-            h = 1.96 * math.sqrt(sum((w[k] * se[k]) ** 2 for k in w))
+            h = 1.96 * np.sqrt(sum((w[k] * se[k]) ** 2 for k in w))
             print(f"   {label:<44} {est:+.1f} [{est - h:+.1f}, {est + h:+.1f}]")
 
         contrast(

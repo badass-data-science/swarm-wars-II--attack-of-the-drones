@@ -5,12 +5,13 @@ Ported from the C2, LOA, screen, split, safety and re-tasking tests in tests/tes
 
 from __future__ import annotations
 
-import math
 import unittest
 from types import SimpleNamespace
 from typing import Any
 
-from swarmwars.core import jsmath
+import numpy as np
+
+from swarmwars.core import npmath
 from swarmwars.core.vec import Vec3
 from swarmwars.entities.ship import Ship
 from swarmwars.flight.flight_model import Controls
@@ -64,8 +65,8 @@ class TestMetrics(unittest.TestCase):
         self.assertAlmostEqual(order_parameters(aligned)["polarization"], 1, places=9)  # type: ignore[index]
         ring = []
         for i in range(12):
-            a = (i / 12) * math.pi * 2
-            ring.append(mk([jsmath.cos(a) * 50, 0, jsmath.sin(a) * 50], [-jsmath.sin(a), 0, jsmath.cos(a)]))
+            a = (i / 12) * np.pi * 2
+            ring.append(mk([npmath.cos(a) * 50, 0, npmath.sin(a) * 50], [-npmath.sin(a), 0, npmath.cos(a)]))
         o = order_parameters(ring)
         assert o is not None
         self.assertAlmostEqual(o["milling"], 1, places=9)
@@ -109,7 +110,7 @@ class TestComms(unittest.TestCase):
             for d in ds:
                 d.belief = msg(0)
             net = CommsNet(w, "ideal")
-            net.configure({"loss": 0.5, "latency": 0, "range": math.inf, "relay": False})
+            net.configure({"loss": 0.5, "latency": 0, "range": np.inf, "relay": False})
             before = w.rng.state
             for v in range(1, 21):
                 net.broadcast(lead, ds, msg(v))
@@ -373,7 +374,7 @@ class TestScreen(unittest.TestCase):
         sq = setup([], 5)
         self.assertAlmostEqual(sq._value_threshold(), 10, places=9)
         sq.drone_value = 10
-        self.assertEqual(sq._value_threshold(), math.inf)
+        self.assertEqual(sq._value_threshold(), np.inf)
         sq.drone_value = 0
         self.assertEqual(sq._value_threshold(), 1)
         sq.drone_value_model = {"a0": -4, "a": 1, "c0": 1, "c1": 0}
@@ -466,8 +467,8 @@ class TestScreen(unittest.TestCase):
                 for i in range(10):
                     h = mk("red", "locust", 0)
                     r = 1250 + i * 5
-                    h.object.position.set(jsmath.cos(a) * r, 0, jsmath.sin(a) * r)
-                    h.velocity.set(-jsmath.cos(a) * 120, 0, -jsmath.sin(a) * 120)
+                    h.object.position.set(npmath.cos(a) * r, 0, npmath.sin(a) * r)
+                    h.velocity.set(-npmath.cos(a) * 120, 0, -npmath.sin(a) * 120)
                     g.append(h)
                 out.append(g)
             return out
@@ -482,7 +483,7 @@ class TestScreen(unittest.TestCase):
             sq._update_screen_split(w.hostiles_of("blue"))
             return len(sq.screen_axes)
 
-        two, three = [0, math.pi], [0, 2 * math.pi / 3, 4 * math.pi / 3]
+        two, three = [0, np.pi], [0, 2 * np.pi / 3, 4 * np.pi / 3]
         gate = {"minGroups": 3, "minDrones": 8}
         self.assertEqual((setup(two), setup(three)), (2, 3))
         self.assertEqual(setup(two, 12, gate), 0)

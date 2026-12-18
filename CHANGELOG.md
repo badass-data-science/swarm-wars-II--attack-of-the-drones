@@ -20,6 +20,27 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
   a throttle lever and side-stick that move with your controls, a red alarm light when the hull is critical
   and a flash on hits. The status line (frame rate, controller, seed, tick) moved to the top right.
 
+### Changed
+- **The simulation's math and random numbers are NumPy's; the lab's statistics are NumPy's and SciPy's.**
+  - `core/npmath.py` replaces the browser-exact `core/jsmath.py`; gmpy2 is no longer a dependency, and SciPy
+    joins NumPy in the core install.
+  - `core/rng.py` is NumPy's PCG64; keyed streams are seeded by `SeedSequence`.
+  - The lab's mean, SD, Wilson interval, exact McNemar test and t critical values come from NumPy and SciPy.
+    t-intervals with more than 31 pairs are up to 4 % wider: the browser's table stopped at 30 degrees of
+    freedom and used 1.96 beyond.
+  - The analysis scripts' bootstraps and permutations draw from NumPy's seeded generator.
+  - Exact halves now round to even in printed numbers: 1.25 g shows as "1.2 g".
+  - **A seed now plays a different battle.** Results before this change reproduce statistically, not trial
+    for trial; exact reproduction needs commit a3de28c. Recordings made before it still play, but end with a
+    hash mismatch.
+  - The golden outputs in `tests/golden/` were regenerated from Python by the new `scripts/rebaseline.py`.
+    The tests compare them to a tolerance and run NumPy without its AVX-512 code, whose last bits differ from
+    other CPUs' and would make long fights drift apart between machines.
+    Trials run about 18 % faster.
+  - A 10 % sample of the lab batches behind the findings (28,969 trials) was rerun and compared condition
+    by condition with the saved data (`scripts/compare_batches.py`): no win rate, time, damage, loss or
+    effect differs beyond chance (4,196 tests, none flagged at a 5 % false discovery rate).
+
 ### Fixed
 - **Crash in Flight School's Guns lesson.** The new HUD divided by the target's maximum shield, which is 0 for
   the practice drones (and for locusts), so the game exited with a ZeroDivisionError once one was targeted. A

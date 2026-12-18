@@ -135,15 +135,10 @@ def run_lab(query: str, dest: Path) -> None:
     eraAfter=key:value,… in the query is applied after each trial's sweep value, where the split is on.
     """
     sys.path.insert(0, str(REPO / "src"))
-    from swarmwars.core import jsmath
     from swarmwars.core.jsnum import js_json
     from swarmwars.lab import Lab
     from swarmwars.research.experiment import SWEEPABLE
 
-    if not jsmath.EXACT:  # without gmpy2 jsmath falls back to libm, which does not match V8
-        raise RuntimeError(
-            "gmpy2 is missing: install the package (pip install -e '.[analysis]'; main re-runs under uv)"
-        )
     params = parse_qsl(query, keep_blank_values=True)
     after = [kv.split(":") for k, v in params if k == "eraAfter" for kv in v.split(",") if kv]
     lab_query = "&".join(f"{k}={v}" for k, v in params if k != "eraAfter")
@@ -333,17 +328,17 @@ def cmd_report(args: argparse.Namespace) -> int:
 
 
 def _needs_env() -> bool:
-    """Return whether this interpreter lacks the simulation's dependencies (gmpy2, NumPy)."""
+    """Return whether this interpreter lacks the simulation's dependencies (NumPy, SciPy)."""
     try:
-        import gmpy2  # noqa: F401
         import numpy  # noqa: F401
+        import scipy  # noqa: F401
     except ImportError:
         return True
     return False
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Parse the command line and run a subcommand (run re-runs itself under uv without gmpy2)."""
+    """Parse the command line and run a subcommand (run re-runs itself under uv without NumPy or SciPy)."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("jobs", "run"):

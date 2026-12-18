@@ -27,9 +27,9 @@ boost. Forward is local −Z. Arithmetic follows the JavaScript term for term (s
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
 
+from ..core import npmath
 from ..core.vec import Body, Quat, Vec3
 
 G0 = 9.81
@@ -180,7 +180,7 @@ class FlightModel:
             f.set(0, 0, -controls.throttle * p.main_thrust * mult)
             self.saturated.lateral = False
         # G-limiter (linear scaling of the force vector).
-        a_max = (p.g_limit or math.inf) * G0 * p.mass
+        a_max = (p.g_limit or npmath.INF) * G0 * p.mass
         fl = f.length()
         self.g_limited = fl > a_max
         if self.g_limited:

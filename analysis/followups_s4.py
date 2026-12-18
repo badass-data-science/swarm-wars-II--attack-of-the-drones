@@ -13,12 +13,12 @@ DIR is .smoke/s4. Pre-registered in docs/PREREGISTRATION.md (fourth 2026-11-29 b
 lost; negative differences favour the first-named policy.
 """
 
-import math
 import sys
 from collections import defaultdict
 from typing import Any
 
 import labdata
+import numpy as np
 from labdata import BySeed, J, by_sweep, fmt_ci, lost, rows
 
 from statkit import Interval, mean, mean_ci, var
@@ -119,7 +119,7 @@ def s4d(d: str) -> None:
     oth = [J(r) - J(fact[r["seed"]]) for r in held if r["to"] != "screen"]
     if scr and oth:
         diff = mean(scr) - mean(oth)
-        se = math.sqrt(var(scr) / len(scr) + var(oth) / len(oth))
+        se = np.sqrt(var(scr) / len(scr) + var(oth) / len(oth))
         print(
             f"  PRIMARY (pre-registered, H3): mean ΔJ(→ screen) − mean ΔJ(other decisions) = {diff:+.1f}"
             f" [{diff - 1.96 * se:+.1f}, {diff + 1.96 * se:+.1f}]"

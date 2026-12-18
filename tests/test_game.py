@@ -1,11 +1,13 @@
-"""The game layer (game/game.py, game/waves.py, research/telemetry.py, research/study.py) against the browser.
+"""The game layer (game/game.py, game/waves.py, research/telemetry.py, research/study.py) against golden runs.
 
 golden/runs.json.gz (recorded by scripts/golden_runs.sh, removed with the JavaScript) holds combat runs flown
 in the real game: their recordings, the results of re-simulating them (unchanged, without wing orders, with
 every order held 5 s) and the telemetry of the unchanged replay, and the pilot's raw input on every tick.
 Python replays each recording and must reproduce the end-state hash, every result field and every telemetry
 number; it also flies each run again live from the logged input (stick, throttle lever and rate, held buttons)
-and must record the browser's recording. Ship ids are compared relative to the player's (the browser page made
+and must record the same recording. Since 2026-12-16 the outputs are the Python simulation's own
+(scripts/rebaseline.py; the pilot's logged input is the browser's), and numbers are compared to a tolerance
+(tests/canon.py). Ship ids are compared relative to the player's (the browser page made
 other ships before these runs). The file also holds study sessions with their pilot input; Python runs them
 live and must produce the same bundles.
 """
@@ -20,6 +22,8 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from swarmwars.core.jsnum import js_json
 from swarmwars.entities.player_controller import ScriptedInput
 from swarmwars.game.game import Game
@@ -27,7 +31,7 @@ from swarmwars.research.replay import Recording, control_activity, state_hash
 from swarmwars.research.study import LOA_PROTOCOL, REVEALED_SWITCH_PROTOCOL, Study, williams_row
 from swarmwars.research.version import from_golden, sim_version
 
-from .test_equivalence import first_json_difference
+from .canon import first_difference
 
 GOLDEN = Path(os.environ.get("SWARMWARS_RUNS") or Path(__file__).parent / "golden" / "runs.json.gz")
 _ID_KEYS = ("id", "ship", "source", "target", "a", "b")
@@ -111,7 +115,8 @@ def refly_run(run: dict[str, Any]) -> dict[str, str]:
         "header": js_json({k: v for k, v in out["header"].items() if k != "createdAt"}),
         "controls": js_json(out["controls"]),
         "actions": js_json(out["actions"]),
-        "end": js_json([out["endTick"], out["endHash"]]),
+        "end": js_json(out["endTick"]),
+        "endHash": out["endHash"],
         "live": js_json(g.run_result("golden")),
         **({"hud": js_json(hud)} if hud is not None else {}),
     }
@@ -176,7 +181,8 @@ def run_study(session: dict[str, Any]) -> str:
     """Run a reference study session live in Python as the browser did; return its bundle as JSON text.
 
     The same participant and (shortened) protocol, the same policy choices, the pilot's logged input and wing
-    orders per trial, a trial in which the pilot dies ended on that tick, and the same NASA-TLX ratings,
+    orders per trial (then hands off, if the fight outlasts the input), a trial in which the pilot dies ended
+    on that tick, and the same NASA-TLX ratings,
     comment and drone value after each trial (devtests.js goldenStudies). Wall-clock timestamps are removed.
     """
     g = Game()
@@ -187,6 +193,13 @@ def run_study(session: dict[str, Any]) -> str:
             st.choose_policy(session["choices"][k])
         g.start_study_trial()
         _feed(g, inputs, trials[k]["replay"]["actions"], {})
+        inp = g.input
+        assert isinstance(inp, ScriptedInput)
+        inp.axes.update(pitch=0.0, yaw=0.0, roll=0.0)
+        while (
+            g.mode == "playing"
+        ):  # the logged input ran out before this fight ended: hands off until it does
+            g.sim_step(1 / 60)
         if g.mode == "dead" and not g._run_ended:
             g.end_run("destroyed")
         tlx = {"mental": 40 + k, "physical": 20, "temporal": 55, "performance": 30 + 5 * k, "effort": 50}
@@ -254,14 +267,17 @@ class TestGoldenRuns(unittest.TestCase):
                 self.assertIs(json.loads(py["same"])["verified"], True, "state hash at the recorded end")
                 for key in ("same", "drop", "hold5"):
                     if key in run:
-                        js = js_json(run[key])
-                        self.assertEqual(js, py[key], f"{key}: {first_json_difference(js, py[key])}")
-                js_tel = js_json(relative_ids(run["telemetry"], run["replayPlayerId"]))
-                self.assertEqual(
-                    js_tel, py["telemetry"], f'telemetry: {first_json_difference(js_tel, py["telemetry"])}'
-                )
+                        msg = first_difference(run[key], json.loads(py[key]))
+                        if msg:
+                            self.fail(f"{key}: {msg}")
+                js_tel = relative_ids(run["telemetry"], run["replayPlayerId"])
+                msg = first_difference(js_tel, json.loads(py["telemetry"]))
+                if msg:
+                    self.fail(f"telemetry: {msg}")
                 rec = run["recording"]
-                self.assertEqual(js_json(control_activity(rec["controls"])), js_json(run["live"]["control"]))
+                msg = first_difference(control_activity(rec["controls"]), run["live"]["control"])
+                if msg:
+                    self.fail(f"control activity: {msg}")
 
     def test_live_refly(self) -> None:
         """Every run flown again live from the browser's logged input records the browser's recording.
@@ -282,13 +298,15 @@ class TestGoldenRuns(unittest.TestCase):
                     "header": js_json({k: v for k, v in rec["header"].items() if k != "createdAt"}),
                     "controls": js_json(rec["controls"]),
                     "actions": js_json(rec["actions"]),
-                    "end": js_json([rec["endTick"], rec["endHash"]]),
+                    "end": js_json(rec["endTick"]),
                     "live": js_json(run["live"]),
                 }
                 if "hud" in run["input"]:  # the Flight School student's lesson panel
                     js["hud"] = js_json(run["input"]["hud"])
                 for key in js:
-                    self.assertEqual(js[key], py[key], f"{key}: {first_json_difference(js[key], py[key])}")
+                    msg = first_difference(js[key], py[key])
+                    if msg:
+                        self.fail(f"{key}: {msg}")
 
     def test_study_sessions(self) -> None:
         """Every protocol's study session, run live from the browser's input, gives the browser's bundle.
@@ -304,8 +322,9 @@ class TestGoldenRuns(unittest.TestCase):
         reasons = set()
         for session, py in zip(sessions, results):
             with self.subTest(protocol=session["protocol"]["name"], participant=session["participant"]):
-                js = js_json(_no_wall_clock(session["bundle"]))
-                self.assertEqual(js, py, first_json_difference(js, py))
+                msg = first_difference(_no_wall_clock(session["bundle"]), json.loads(py))
+                if msg:
+                    self.fail(msg)
                 reasons |= {t["result"]["reason"] for t in session["bundle"]["trials"]}
         self.assertEqual(reasons, {"time", "cleared", "destroyed"}, "every way a trial ends is covered")
 
@@ -317,13 +336,13 @@ class TestGoldenRuns(unittest.TestCase):
         """
         ref = load_runs()["replays"]
         py = run_replays(ref)
-        js = {k: js_json(_no_wall_clock(ref[k])) for k in ("firstRec", "againRec", "branchRec")}
-        for key, text in js.items():
+        for key in ("firstRec", "againRec", "branchRec"):
             with self.subTest(recording=key):
-                self.assertEqual(text, py[key], first_json_difference(text, py[key]))
-        self.assertEqual(
-            ref["firstRec"]["endHash"], ref["againRec"]["endHash"], "flying again repeats the fight"
-        )
+                msg = first_difference(_no_wall_clock(ref[key]), json.loads(py[key]))
+                if msg:
+                    self.fail(msg)
+        again = (json.loads(py["firstRec"])["endHash"], json.loads(py["againRec"])["endHash"])
+        self.assertEqual(again[0], again[1], "flying again repeats the fight")
         self.assertEqual((ref["nextSeed"], ref["branched"], ref["branchVerified"]), (424243, True, True))
         self.assertEqual((py["nextSeed"], py["branched"], py["branchVerified"]), (424243, True, True))
 
@@ -352,9 +371,7 @@ class TestPythonRuns(unittest.TestCase):
 
     def test_control_activity(self) -> None:
         """A 1 Hz square wave on pitch for 60 s: RMS 0.8, about 120 reversals a minute, no roll activity."""
-        import math
-
-        c = [[0.8 if math.sin(2 * math.pi * i / 60) > 0 else -0.8, 0, 0, 0.5, 0, 0, 0] for i in range(3600)]
+        c = [[0.8 if np.sin(2 * np.pi * i / 60) > 0 else -0.8, 0, 0, 0.5, 0, 0, 0] for i in range(3600)]
         a = control_activity(c)
         assert a is not None
         self.assertAlmostEqual(a["pitchRms"], 0.8, delta=1e-9)
@@ -490,8 +507,6 @@ class TestBranch(unittest.TestCase):
 
         The branch has different input and a wing order.
         """
-        import math
-
         from swarmwars.entities.player_controller import ScriptedInput
         from swarmwars.game.game import Game
         from swarmwars.research.replay import state_hash
@@ -506,7 +521,7 @@ class TestBranch(unittest.TestCase):
         g.start_game({"scenario": "combat"})
         ax, dn = inp.axes, inp.down
         for i in range(1500):
-            ax["pitch"], ax["roll"] = math.sin(i / 40) * 0.7, math.cos(i / 70) * 0.5
+            ax["pitch"], ax["roll"] = float(np.sin(i / 40)) * 0.7, float(np.cos(i / 70)) * 0.5
             dn["fire"] = i % 90 < 40
             if i == 300:
                 g.act("squadAttack")

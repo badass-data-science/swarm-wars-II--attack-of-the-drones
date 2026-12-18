@@ -30,13 +30,12 @@ the JavaScript reductions.
 
 from __future__ import annotations
 
-import math
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from ..config import CONFIG
-from ..core import jsmath
+from ..core import npmath
 from ..core.jsnum import to_fixed
 from ..core.vec import Vec3
 from .comms import CommsNet
@@ -49,7 +48,7 @@ _u = Vec3()
 _a = Vec3()
 _b = Vec3()
 _c = Vec3()
-GOLDEN = math.pi * (3 - math.sqrt(5))
+GOLDEN = npmath.PI * (3 - npmath.sqrt(5))
 SQRT1_2 = 0.7071067811865476  # Math.SQRT1_2
 
 ORDERS: dict[str, dict[str, Any]] = {
@@ -225,7 +224,7 @@ class Squad:
         self.hold_now: float = self.override_hold
         self._op_order: str | None = None
         self._reverted: Reverted | None = None  # after the automation replaced the operator's order
-        self.hold_stats: dict[str, float] = {"insist": 0, "noise": 0, "min": math.inf, "max": -math.inf}
+        self.hold_stats: dict[str, float] = {"insist": 0, "noise": 0, "min": npmath.INF, "max": -npmath.INF}
         # Order-switching cost: re-tasking dead time per drone and order change (see task_of).
         self.retask_delay: float = CONFIG["retask"]["delay"]
         self.retasks = 0  # drone re-tasking events
@@ -457,8 +456,8 @@ class Squad:
         if formation == "column":
             return out.set(0, -4, (i + 1) * s * 1.1)
         if formation == "ring":
-            a = (i / n) * math.pi * 2
-            return out.set(jsmath.cos(a) * s * 1.6, jsmath.sin(a) * s * 1.6, 10)
+            a = (i / n) * npmath.PI * 2
+            return out.set(npmath.cos(a) * s * 1.6, npmath.sin(a) * s * 1.6, 10)
         # wedge (V)
         k = i // 2 + 1
         side = 1 if i % 2 else -1
@@ -526,7 +525,7 @@ class Squad:
             # or kept).
             t0 = min(c.tau for c in use)
             late = threat.get("late")
-            late = -math.inf if late is None else late
+            late = -npmath.INF if late is None else late
             use = [c for c in use if kept(c) or c.tau - t0 <= threat["overlap"] or c.tau <= late]
         # Too few drones for minPerDisk on every disk: drop the least urgent cluster (the first in list order
         # on ties).
@@ -548,9 +547,9 @@ class Squad:
         for c in use:
             w_total = w_total + c.wt
         share = [spare * c.wt / w_total for c in use]
-        q = [threat["minPerDisk"] + math.floor(x) for x in share]
+        q = [threat["minPerDisk"] + npmath.floor(x) for x in share]
         extra = n_drones - sum(q)
-        by_rem = sorted(range(len(use)), key=lambda k: -(share[k] - math.floor(share[k])))
+        by_rem = sorted(range(len(use)), key=lambda k: -(share[k] - npmath.floor(share[k])))
         t = 0
         while extra > 0:
             q[by_rem[t % len(by_rem)]] += 1
@@ -601,7 +600,7 @@ class Squad:
         a, c0, c1 = m["a"], m["c0"], m["c1"]
         lam = max(0, self.drone_value)
         if a <= lam * c1:
-            return math.inf
+            return npmath.INF
         return max(1, (lam * c0 - a0) / (a - lam * c1))
 
     def _track_near_misses(self) -> None:
@@ -663,13 +662,13 @@ class Squad:
                 _a.set(1, 0, 0).cross(u)
             _a.normalize()
             _b.cross_vectors(u, _a)
-            r = self.screen_spacing * math.sqrt(max(0, i) + 0.5)
+            r = self.screen_spacing * npmath.sqrt(max(0, i) + 0.5)
             th = max(0, i) * GOLDEN
             return (
                 out.copy(self.leader.position)
                 .add_scaled_vector(u, rng)
-                .add_scaled_vector(_a, r * jsmath.cos(th))
-                .add_scaled_vector(_b, r * jsmath.sin(th))
+                .add_scaled_vector(_a, r * npmath.cos(th))
+                .add_scaled_vector(_b, r * npmath.sin(th))
             )
         self.slot_offset(max(0, i), len(alive), out, b.formation, b.order)
         return out.apply_quaternion(self.leader.quaternion).add(self.leader.position)
@@ -712,7 +711,7 @@ class Squad:
                 continue
             b = d.belief or self.message
             if d.task is None:
-                d.task = Task(b, -math.inf, None)
+                d.task = Task(b, -npmath.INF, None)
                 continue
             task = d.task
             target = task.pending or task.belief
@@ -722,7 +721,7 @@ class Squad:
                 elif b.order == task.belief.order:  # switched back before it took effect
                     task.belief = b
                     task.pending = None
-                    task.until = -math.inf
+                    task.until = -npmath.INF
                 elif task.pending is not None and b.order == task.pending.order:
                     task.pending = b  # same new task, new details: clock runs on
                 else:
@@ -762,7 +761,7 @@ class Squad:
             # JavaScript's order).
             def gauss() -> float:
                 """Return a standard normal deviate (Box–Muller) from the tracker's stream."""
-                return math.sqrt(-2 * jsmath.log(1 - rng.next())) * jsmath.cos(2 * math.pi * rng.next())
+                return npmath.sqrt(-2 * npmath.log(1 - rng.next())) * npmath.cos(2 * npmath.PI * rng.next())
 
             for h in hostiles:
                 if h.position.distance_to(lead) > self.track_range:
@@ -827,7 +826,7 @@ class Squad:
                 return False
             s = {
                 "since": self.world.time,
-                "delay": -self.sensor_delay * jsmath.log(1 - self._sensor_rng.next()),
+                "delay": -self.sensor_delay * npmath.log(1 - self._sensor_rng.next()),
             }
             self._sensor[h] = s
         return self.world.time - s["since"] >= s["delay"]
@@ -860,7 +859,7 @@ class Squad:
             items.append(_Item(u, 1 / d, d, -h.velocity.clone().sub(self.leader.velocity).dot(u), h))
         # Contacts for new-contact timing: locusts within contact_range.
         n_contacts = 0
-        min_seen = math.inf
+        min_seen = npmath.INF
         for h in hostiles:
             if h.kind != "locust":
                 continue
@@ -930,7 +929,7 @@ class Squad:
             if p is not None:
                 c.u.copy(p).lerp(c.u, 0.5).normalize()
             c.covered = p is not None  # matches an axis that had a disk at the last update
-            c.az = jsmath.atan2(c.u.x, -c.u.z)  # stable ordering so drones keep their disk
+            c.az = npmath.atan2(c.u.x, -c.u.z)  # stable ordering so drones keep their disk
         # New axis: a later cluster more than newAxis° from every cluster at the fight's first split, still
         # inbound
         # (nearest locust beyond new_axis_range), is a new contact (all its locusts count as new).
@@ -938,7 +937,7 @@ class Squad:
             if self._known_axes is None:
                 self._known_axes = [c.u.clone() for c in cl]
             else:
-                cos_a = jsmath.cos(self.split_threat["newAxis"] * math.pi / 180)
+                cos_a = npmath.cos(self.split_threat["newAxis"] * npmath.PI / 180)
                 any_new = False
                 for c in cl:
                     if c.min_d > self.new_axis_range and all(a.dot(c.u) < cos_a for a in self._known_axes):
@@ -964,8 +963,8 @@ class Squad:
                     **self.split_threat,
                     "minShare": 0,
                     "minN": 1,
-                    "overlap": math.inf,
-                    "horizon": math.inf,
+                    "overlap": npmath.INF,
+                    "horizon": npmath.INF,
                 }
             elif policy == "narrow":
                 no = self.drone_value_model.get("narrowOverlap")
@@ -973,7 +972,7 @@ class Squad:
                     **self.split_threat,
                     "minShare": 0,
                     "minN": 1,
-                    "horizon": math.inf,
+                    "horizon": npmath.INF,
                     "overlap": 2 if no is None else no,
                 }
             else:
@@ -989,8 +988,8 @@ class Squad:
                     **self.split_threat,
                     "minShare": 0,
                     "minN": self._value_threshold(),
-                    "overlap": math.inf,
-                    "horizon": math.inf,
+                    "overlap": npmath.INF,
+                    "horizon": npmath.INF,
                     "newContact": 0,
                     "newAxis": 0,
                     "commit": self.split_commit if self.split_commit is not None else True,
@@ -1000,10 +999,10 @@ class Squad:
         # Largest-remainder allocation proportional to cluster size, at least one drone each.
         n_drones = len(drones)
         tot = sum(c.n for c in cl)
-        q = [max(1, math.floor(n_drones * c.n / tot)) for c in cl]
+        q = [max(1, npmath.floor(n_drones * c.n / tot)) for c in cl]
         extra = n_drones - sum(q)
         order = sorted(
-            range(len(cl)), key=lambda k: -(n_drones * cl[k].n / tot - math.floor(n_drones * cl[k].n / tot))
+            range(len(cl)), key=lambda k: -(n_drones * cl[k].n / tot - npmath.floor(n_drones * cl[k].n / tot))
         )
         t = 0
         while extra > 0:
@@ -1149,7 +1148,7 @@ class Squad:
         if not self.forward_escort > 0 or self.order != "defend" or not self._swarm_in_sight(4):
             return
         a = self.alive
-        n = math.ceil(self.forward_escort * len(a))
+        n = npmath.ceil(self.forward_escort * len(a))
         for j, d in enumerate(a[:n]):
             self._forward[d] = j
         self.forward_updates += 1  # diagnostic: 0.5 s updates with a forward escort out

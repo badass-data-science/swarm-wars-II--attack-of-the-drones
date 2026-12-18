@@ -3,7 +3,8 @@
 The JavaScript simulation does its vector math through Three.js. Floating-point results depend
 on the order of operations, so each method here repeats the Three.js formula term for term
 (for example ``divide_scalar`` multiplies by ``1/s`` rather than dividing, as Three.js does).
-That keeps Python trajectories bit-identical to JavaScript ones. Methods mutate in place and
+That kept Python trajectories bit-identical to JavaScript ones while the port was checked against them
+(until 2026-12-16; the math is NumPy's now, docs/RESEARCH_NOTES.md, Numerics). Methods mutate in place and
 return ``self`` so chains read like the JavaScript (``v.copy(a).sub(b).normalize()``).
 
 Only the methods the simulation uses are ported; add more by copying the Three.js formula.
@@ -11,10 +12,9 @@ Only the methods the simulation uses are ported; add more by copying the Three.j
 
 from __future__ import annotations
 
-import math
 import sys
 
-from . import jsmath
+from . import npmath
 
 
 class Vec3:
@@ -100,7 +100,7 @@ class Vec3:
         """Divide in place by multiplying by 1/s, as Three.js does (not by dividing); return self."""
         # JavaScript's 1 / 0 is ±Infinity, where Python raises ZeroDivisionError: give the IEEE result
         # explicitly.
-        return self.multiply_scalar(1 / s if s != 0 else math.copysign(math.inf, s))
+        return self.multiply_scalar(1 / s if s != 0 else npmath.copysign(npmath.INF, s))
 
     def negate(self) -> Vec3:
         """Negate in place (self = −self); return self."""
@@ -119,9 +119,7 @@ class Vec3:
 
     def length(self) -> float:
         """Return |self|."""
-        # math.sqrt is correctly rounded on both sides (IEEE 754 requires it), so it may be used here; the
-        # transcendental functions go through jsmath instead.
-        return math.sqrt(self.x * self.x + self.y * self.y + self.z * self.z)
+        return npmath.sqrt(self.x * self.x + self.y * self.y + self.z * self.z)
 
     def normalize(self) -> Vec3:
         """Scale to unit length (a zero vector stays zero); returns self."""
@@ -140,7 +138,7 @@ class Vec3:
 
     def distance_to(self, v: Vec3) -> float:
         """Return |self − v|."""
-        return math.sqrt(self.distance_to_squared(v))
+        return npmath.sqrt(self.distance_to_squared(v))
 
     def lerp(self, v: Vec3, alpha: float) -> Vec3:
         """Move toward v by the fraction alpha; returns self."""
@@ -153,11 +151,11 @@ class Vec3:
         """Return the angle between self and v in radians (π/2 if either is zero)."""
         # Three.js r170: clamp the cosine to [−1, 1] before acos, because rounding can push |cos θ| just past
         # 1 for (anti)parallel vectors.
-        denominator = math.sqrt(self.length_sq() * v.length_sq())
+        denominator = npmath.sqrt(self.length_sq() * v.length_sq())
         if denominator == 0:
-            return math.pi / 2
+            return npmath.PI / 2
         theta = self.dot(v) / denominator
-        return jsmath.acos(max(-1.0, min(1.0, theta)))
+        return npmath.acos(max(-1.0, min(1.0, theta)))
 
     def cross_vectors(self, a: Vec3, b: Vec3) -> Vec3:
         """Set self to the cross product a × b; return self."""
@@ -232,7 +230,7 @@ class Quat:
 
     def length(self) -> float:
         """Return the quaternion norm."""
-        return math.sqrt(self.x * self.x + self.y * self.y + self.z * self.z + self.w * self.w)
+        return npmath.sqrt(self.x * self.x + self.y * self.y + self.z * self.z + self.w * self.w)
 
     def normalize(self) -> Quat:
         """Scale to unit norm (zero becomes the identity); returns self."""
@@ -281,18 +279,18 @@ class Quat:
     def set_from_axis_angle(self, axis: Vec3, angle: float) -> Quat:
         """Set to the rotation by angle (rad) about the unit vector axis; returns self."""
         half = angle / 2
-        s = jsmath.sin(half)
-        self.x, self.y, self.z, self.w = axis.x * s, axis.y * s, axis.z * s, jsmath.cos(half)
+        s = npmath.sin(half)
+        self.x, self.y, self.z, self.w = axis.x * s, axis.y * s, axis.z * s, npmath.cos(half)
         return self
 
     def set_from_euler_yxz(self, x: float, y: float, z: float) -> Quat:
         """Set from Euler angles in order 'YXZ' (Three.js setFromEuler)."""
-        c1 = jsmath.cos(x / 2)
-        c2 = jsmath.cos(y / 2)
-        c3 = jsmath.cos(z / 2)
-        s1 = jsmath.sin(x / 2)
-        s2 = jsmath.sin(y / 2)
-        s3 = jsmath.sin(z / 2)
+        c1 = npmath.cos(x / 2)
+        c2 = npmath.cos(y / 2)
+        c3 = npmath.cos(z / 2)
+        s1 = npmath.sin(x / 2)
+        s2 = npmath.sin(y / 2)
+        s3 = npmath.sin(z / 2)
         self.x = s1 * c2 * c3 + c1 * s2 * s3
         self.y = c1 * s2 * c3 - s1 * c2 * s3
         self.z = c1 * c2 * s3 - s1 * s2 * c3
@@ -336,25 +334,25 @@ class Quat:
         # stability.
         trace = m11 + m22 + m33
         if trace > 0:
-            s = 0.5 / math.sqrt(trace + 1.0)
+            s = 0.5 / npmath.sqrt(trace + 1.0)
             self.w = 0.25 / s
             self.x = (m32 - m23) * s
             self.y = (m13 - m31) * s
             self.z = (m21 - m12) * s
         elif m11 > m22 and m11 > m33:
-            s = 2.0 * math.sqrt(1.0 + m11 - m22 - m33)
+            s = 2.0 * npmath.sqrt(1.0 + m11 - m22 - m33)
             self.w = (m32 - m23) / s
             self.x = 0.25 * s
             self.y = (m12 + m21) / s
             self.z = (m13 + m31) / s
         elif m22 > m33:
-            s = 2.0 * math.sqrt(1.0 + m22 - m11 - m33)
+            s = 2.0 * npmath.sqrt(1.0 + m22 - m11 - m33)
             self.w = (m13 - m31) / s
             self.x = (m12 + m21) / s
             self.y = 0.25 * s
             self.z = (m23 + m32) / s
         else:
-            s = 2.0 * math.sqrt(1.0 + m33 - m11 - m22)
+            s = 2.0 * npmath.sqrt(1.0 + m33 - m11 - m22)
             self.w = (m21 - m12) / s
             self.x = (m13 + m31) / s
             self.y = (m23 + m32) / s

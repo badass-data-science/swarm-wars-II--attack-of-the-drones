@@ -6,10 +6,10 @@ shared steering helpers.
 
 from __future__ import annotations
 
-import math
 from typing import TYPE_CHECKING
 
 from ..combat.ballistics import lead_point
+from ..core import npmath
 from ..core.vec import Vec3
 from ..flight.flight_model import Controls
 from .steering import avoid_obstacles, steer_toward
@@ -92,7 +92,7 @@ class FighterAI:
     def select_target(self, ship: Ship) -> Ship | None:
         """Return the target to engage. Default: nearest living hostile (override for drones and squads)."""
         best = None
-        best_d = math.inf
+        best_d = npmath.INF
         for s in self.world.ships:
             if not s.alive or s.team == ship.team:
                 continue

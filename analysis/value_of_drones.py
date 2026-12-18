@@ -15,9 +15,7 @@ leaderDamage, dronesLost, …). DIR holds scen.sh (name drones set), fix_<name>.
 lam_<name>.json (droneValue sweep) and cal_m{4,8,12}.json (splitMinN 1,m+1). Results in FINDINGS §13.
 """
 
-import math
 import os
-import random
 import sys
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
@@ -73,7 +71,7 @@ def ols0(xs: Sequence[float], ys: Sequence[float]) -> tuple[float, float]:
     x, y = np.asarray(xs, dtype=float), np.asarray(ys, dtype=float)
     (b,), res, *_ = np.linalg.lstsq(x[:, None], y, rcond=None)
     s2 = float(((y - b * x) ** 2).sum()) / (len(x) - 1)  # residual variance on n − 1 df
-    return float(b), math.sqrt(s2 / float(x @ x))
+    return float(b), np.sqrt(s2 / float(x @ x))
 
 
 def envelope(
@@ -170,10 +168,10 @@ def breakevens(allpol: dict[str, dict[str, BySeed]], P: Mapping[str, tuple[float
 
     ΔD and ΔL are summed over scenarios (each scenario's mean over its seeds run under all three policies).
     The 95% interval is the 2.5% / 97.5% order statistics (50th and 1950th of 2000) of a paired bootstrap
-    over seeds, resampled within each scenario from random.Random(1) in the published order. Then the
+    over seeds, resampled within each scenario from NumPy's default_rng(1). Then the
     pilot-loss form: drones per pilot life, ΔL / ΔP, from the scenario-pooled means P.
     """
-    rng = random.Random(1)
+    rng = np.random.default_rng(1)
     # Per scenario, the seeds run under all three fixed policies.
     base = {
         n: sorted(set(allpol[n]["single"]) & set(allpol[n]["threat-aware"]) & set(allpol[n]["urgency split"]))
@@ -200,9 +198,8 @@ def breakevens(allpol: dict[str, dict[str, BySeed]], P: Mapping[str, tuple[float
     every = {n: np.arange(len(v))[None, :] for n, v in base.items()}  # one "resample": every seed once
     for a, b in (("threat-aware", "urgency split"), ("single", "threat-aware"), ("single", "urgency split")):
         est = float(ratio(a, b, every)[0])
-        # 2000 resamples drawn one seed at a time from the seeded stream, in the published order
-        draws = [{n: [rng.randrange(len(v)) for _ in v] for n, v in base.items()} for _ in range(2000)]
-        bs = np.sort(ratio(a, b, {n: np.array([dr[n] for dr in draws]) for n in base}))
+        # 2000 resamples of the seeds within each scenario, from the seeded generator
+        bs = np.sort(ratio(a, b, {n: rng.integers(len(v), size=(2000, len(v))) for n, v in base.items()}))
         print(
             f"   break-even λ* ({b} vs {a}) = {est:.1f} damage points per drone,"
             f" bootstrap 95% [{bs[50]:.1f}, {bs[1949]:.1f}]"

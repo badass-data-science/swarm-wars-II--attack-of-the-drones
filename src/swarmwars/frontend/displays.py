@@ -10,12 +10,12 @@ stalks). Each is drawn on a 2D canvas at an offset into a strip that the cockpit
 
 from __future__ import annotations
 
-import math
 from typing import Any
 
 import numpy as np
 
-from ..core.jsmath import atan2
+from ..core import npmath
+from ..core.npmath import atan2
 from ..core.units import fmt_distance, fmt_speed
 from ..core.vec import Vec3
 from .systems import RGBA, Canvas, css, ratio
@@ -178,7 +178,7 @@ def draw_target(cv: Canvas, x: float, y: float, s: dict[str, Any]) -> None:
         [(0, -30), (8, 4), (30, 10), (26, 18), (6, 16), (0, 22), (-6, 16), (-26, 18), (-30, 10), (-8, 4)],
         dtype=float,
     )
-    ca, sa = math.cos(t["heading"]), math.sin(t["heading"])
+    ca, sa = npmath.cos(t["heading"]), npmath.sin(t["heading"])
     cv.stroke(
         cx + outline[:, 0] * ca - outline[:, 1] * sa,
         cy + outline[:, 0] * sa + outline[:, 1] * ca,
@@ -203,19 +203,19 @@ def draw_radar(cv: Canvas, x: float, y: float, s: dict[str, Any]) -> None:
     """RADAR screen: top-down (nose up), range compressed by a square root; stalks show elevation."""
     _frame(cv, x, y, "RADAR", CYAN)
     cx, cy, rr = x + W / 2, y + H / 2 + 10, min(W, H) / 2 - 24
-    a = np.linspace(0, 2 * math.pi, 65)
+    a = np.linspace(0, 2 * npmath.PI, 65)
     for f in (1, 0.66, 0.33):
         cv.polyline(cx + rr * f * np.cos(a), cy + rr * f * 0.8 * np.sin(a), DIM)
     cv.line(cx - rr, cy, cx + rr, cy, DIM)
     cv.line(cx, cy - rr * 0.8, cx, cy + rr * 0.8, DIM)
-    sw = (s["time"] * 1.8) % (2 * math.pi)
-    cv.line(cx, cy, cx + math.cos(sw) * rr, cy + math.sin(sw) * rr * 0.8, css("#7fd8ff", 0.35))
+    sw = (s["time"] * 1.8) % (2 * npmath.PI)
+    cv.line(cx, cy, cx + npmath.cos(sw) * rr, cy + npmath.sin(sw) * rr * 0.8, css("#7fd8ff", 0.35))
     cv.text(fmt_distance(RANGE), x + W - 60, y + 18, DIM, 11)
     cols = {"obstacle": css("#a08c78", 0.5), "blue": GREEN, "missile": AMBER, "red": RED}
     for bx, by, bz, kind, selected in s["blips"]:
-        k = math.sqrt(min(1.0, math.hypot(bx, bz) / RANGE))  # spread out the near contacts
-        ang = math.atan2(bx, -bz)
-        px, py = cx + math.sin(ang) * k * rr, cy - math.cos(ang) * k * rr * 0.8
+        k = npmath.sqrt(min(1.0, npmath.hypot(bx, bz) / RANGE))  # spread out the near contacts
+        ang = npmath.atan2(bx, -bz)
+        px, py = cx + npmath.sin(ang) * k * rr, cy - npmath.cos(ang) * k * rr * 0.8
         elev = max(-1.0, min(1.0, by / 600)) * 18
         col = cols[kind]
         cv.line(px, py, px, py - elev, col)

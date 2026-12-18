@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-import math
 from typing import Protocol
 
-from . import jsmath
+from . import npmath
 
 
 class XYZ(Protocol):
@@ -28,7 +27,7 @@ def lerp(a: float, b: float, t: float) -> float:
 
 def damp_factor(lam: float, dt: float) -> float:
     """Return the frame-rate independent exponential smoothing factor 1 − e^(−λ·dt)."""
-    return 1 - jsmath.exp(-lam * dt)
+    return 1 - npmath.exp(-lam * dt)
 
 
 def smoothstep(e0: float, e1: float, x: float) -> float:
@@ -58,5 +57,5 @@ def segment_sphere(p0: XYZ, p1: XYZ, c: XYZ, r: float) -> float:
     disc = b * b - 4 * a * cc
     if disc < 0:
         return -1
-    t = (-b - math.sqrt(disc)) / (2 * a)
+    t = (-b - npmath.sqrt(disc)) / (2 * a)
     return t if 0 <= t <= 1 else -1

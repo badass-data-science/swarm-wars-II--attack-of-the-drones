@@ -8,9 +8,12 @@ approximations, measurable quantities, SI units, reproducibility and telemetry o
 
 Until 2026-12-12 the game was JavaScript in the browser. The Python port was held bit-identical to it, verified
 against it, and replaced it; the JavaScript is in the git history (last commit with it: 3dd4889). Every finding
-in docs/ was produced by the browser version and reproduces in Python (`lab/queries/`, `scripts/reproduce.py`).
-Module docstrings still say which JavaScript file each module was ported from, and comments explain arithmetic
-kept in the JavaScript's order; keep both, they explain why the code looks as it does.
+in docs/ was produced by the browser version and reproduced exactly in Python (`lab/queries/`,
+`scripts/reproduce.py`) up to commit a3de28c. On 2026-12-16 the simulation moved to NumPy's math and random
+numbers and the lab's statistics to NumPy and SciPy: the same seed now plays a different battle, so the
+findings reproduce statistically, not trial for trial (docs/RESEARCH_NOTES.md, Numerics). Module docstrings
+still say which JavaScript file each module was ported from, and comments explain arithmetic kept in the
+JavaScript's order; keep both, they explain why the code looks as it does.
 
 ## Run / test
 - **`scripts/check.sh`: run the full suite before committing.** It runs the Python tests (unit tests, the
@@ -39,18 +42,23 @@ kept in the JavaScript's order; keep both, they explain why the code looks as it
 - Headless outputs go in `.smoke/` (git-ignored).
 
 ## Golden outputs (tests/golden/)
-The browser recorded what its simulation produced, and the Python port must reproduce it exactly:
-`trace.json.gz` (every simulation module on recorded inputs; `tests/test_equivalence.py`), `runs.json.gz`
-(game runs, study sessions, fly-again and a branch, with the pilot's input per tick; `tests/test_game.py`) and
-`lab.json.gz` (the Swarm Lab on 65 designs; `tests/test_lab_golden.py`). They pin the simulation the findings
-came from (`JS_FINAL` in `research/version.py`), so a change that alters any result fails them.
+The golden files pin what the simulation produces on fixed inputs: `trace.json.gz` (every simulation module;
+`tests/test_equivalence.py`), `runs.json.gz` (game runs flown live from a pilot's logged input, their replays,
+study sessions, fly-again and a branch; `tests/test_game.py`) and `lab.json.gz` (the Swarm Lab on 65 designs;
+`tests/test_lab_golden.py`). The inputs were recorded by the browser; since 2026-12-16 the outputs are the
+Python simulation's own, made by `scripts/rebaseline.py` (they carry `CANON` in `research/version.py`). Numbers
+are compared to a relative tolerance (`tests/canon.py`: 1e-12 for single functions, 1e-6 for runs); strings,
+events and outcomes must be equal. NumPy's AVX-512 code for `exp`, `log`, `atan2`, `acos` … differs from its
+AVX2/SSE code in the last bit, and a long fight amplifies that past 1e-6, so the tests and `rebaseline.py`
+switch the AVX-512 code off (`tests/__init__.py` sets `NPY_DISABLE_CPU_FEATURES` before NumPy loads): every
+x86 machine then computes the golden outputs alike. Import the `tests` package before NumPy in any script
+that checks them. A change that alters any result fails them.
 - New models come in **off by default** (an option or SWEEPABLE key), so the golden outputs still hold; test the
   new model with its own unit tests and with the lab.
 - Adopting a model as the default, or any other change meant to alter default results, needs the golden files
-  re-baselined from the Python port. There is no tool for that yet (the files were recorded by the browser): it
-  means regenerating each file's expected outputs from the Python port on the same recorded inputs, after the
-  change has been validated statistically with the lab (see "Validating behaviour changes"). Say so in the
-  commit, the CHANGELOG and docs/RESEARCH_NOTES.md, and expect results from before to need the old commit.
+  regenerated: `scripts/rebaseline.py` (all three, or `trace`, `runs`, `lab`), after the change has been
+  validated statistically with the lab (see "Validating behaviour changes"). Say so in the commit, the
+  CHANGELOG and docs/RESEARCH_NOTES.md, and expect results from before to need the old commit.
 
 ## Packaging
 The repository is the `swarmwars` distribution (pip and PyPI): `pyproject.toml` at the root (version from
@@ -65,7 +73,8 @@ CI's package job builds the sdist and wheel and runs `swarmwars-lab` from the wh
 ## Architecture (src/swarmwars/)
 ```
 config.py            all tunables (SI). make_flight_params() turns intuitive specs into forces/torques
-core/                vec (Three.js vector/quaternion formulas), jsmath (V8's math), jsnum, seeded Rng, Events,
+core/                vec (Three.js vector/quaternion formulas), npmath (scalar math through NumPy), jsnum (number
+                     formatting), seeded Rng (NumPy PCG64), Events,
                      World (ships, obstacles, projectiles), units
 flight/flight_model  rigid body + flight computer (rate P-control, velocity P-control, G-limit)
 flight/pilot         human G-tolerance (strain integrator, greyout, G-LOC, redout)
@@ -109,16 +118,20 @@ frontend/            the Panda3D window: app (scene, loop), hud (2D head-up disp
   `Game.act`; keep gameplay logic out of it.
 - **Determinism.** The simulation advances only in `Game.sim_step(1/60)`. All gameplay randomness uses `world.rng`
   (spawns/waves) or a keyed stream `world.stream(key)` per agent/subsystem (common random numbers — keep new
-  stochastic components on their own stream so experiments stay paired). Cosmetic effects may use `random`.
-- **Math.** Never use `math.sin`, `cos`, `atan2`, `acos`, `exp`, `log` or `hypot` in simulation code: use
-  `swarmwars.core.jsmath` (correctly rounded via gmpy2/MPFR, except `atan2`, which repeats LLVM libc's algorithm,
-  as the browser's V8 did; glibc matches neither). Keep arithmetic in the order it is written: the golden
-  outputs compare doubles bit for bit.
-- **Use the scientific stack (NumPy, SciPy, pandas) wherever it can be exact.** In simulation code NumPy is
-  allowed for elementwise `+ − × ÷`, `sqrt` and comparisons in the code's operation order (see
-  `core/obstacles.py`); never for transcendental functions (use `jsmath`) or reductions such as `np.sum`
-  (different summation order). Analysis of results goes in `swarmwars/analysis.py` (pandas, SciPy); the lab's own
-  statistics stay byte-identical to the golden outputs.
+  stochastic components on their own stream so experiments stay paired). Both are `core/rng.py` (NumPy's PCG64;
+  keyed streams seeded by `SeedSequence` from the world seed and the key). Cosmetic effects may use an unseeded
+  `np.random.default_rng()`. A seed reproduces a run exactly on the same machine; on a CPU with AVX-512 and one without,
+  NumPy's functions differ in the last bit, which a long fight amplifies (`NPY_DISABLE_CPU_FEATURES`, as in
+  `tests/__init__.py`, makes them agree).
+- **Math.** Use NumPy and SciPy, not Python's `math`, `random`, `statistics`, `decimal` or `fractions`. In
+  simulation code, scalar math goes through `swarmwars.core.npmath` (NumPy's ufuncs returning Python floats, with
+  JavaScript's out-of-domain results: `log(0)` = −inf, `acos(2)` = NaN; `floor`/`ceil`/`trunc` return ints). Its
+  constants are `npmath.PI`, `INF`, `NAN`.
+- **Use the scientific stack (NumPy, SciPy, pandas).** Vectorize where the work is on arrays (see
+  `core/obstacles.py`); on single numbers and 3-vectors call `npmath` (NumPy's float64 scalars are slower than
+  Python floats in arithmetic, and `npmath` converts back). The lab's statistics (`research/experiment.py`: mean,
+  SD, Wilson interval, t critical values, exact McNemar) are NumPy and SciPy; analysis of results goes in
+  `swarmwars/analysis.py` (pandas, SciPy).
 - **Events** (`world.events`): `laserFired`, `boltHit`, `shipDamaged`, `shipDestroyed`, `missileFired`,
   `missileLocked`, `pilotGLOC`, and so on. Telemetry subscribes to everything (`'*'`).
 - **Rendering.** The world renders with the main camera, then the cockpit scene renders on top after a depth
@@ -132,7 +145,7 @@ frontend/            the Panda3D window: app (scene, loop), hud (2D head-up disp
   defaults.
 - **Physics.** Keep it linear where possible. Document any new nonlinear term and make it optional.
 - Python names are snake_case; CONFIG keys stay camelCase. Type-hinted. Dependencies: `pyproject.toml`
-  (core: gmpy2, NumPy; extras: `analysis`, `frontend`, `notebook`).
+  (core: NumPy, SciPy; extras: `analysis`, `frontend`, `notebook`).
 
 ## Readability conventions
 - **Python** (everywhere): a PEP 257 docstring on every module, class and function: a one-line summary in
@@ -147,9 +160,9 @@ frontend/            the Panda3D window: app (scene, loop), hud (2D head-up disp
 - **Analysis numerics** use the scientific stack (NumPy, SciPy, pandas; run with `scripts/analyze.sh NAME …`
   or a `python3` that has the `analysis` extra). Means, SDs, intervals, sign tests and fits come from
   `analysis/statkit.py`, not the `statistics` module or hand-written sums; vectorize grids, permutations and
-  bootstraps with arrays. Keep each script's published method (its critical values, its seeded
-  `random.Random` draws, in the same order): the reports in docs/FINDINGS.md and docs/RESEARCH_NOTES.md must
-  still reproduce. `statkit.mean` is exactly rounded, so a printed mean does not depend on summation order.
+  bootstraps with arrays, drawn from a seeded `np.random.default_rng(seed)`. Keep each script's published
+  method (its critical values, its seed): since 2026-12-16 the reports reproduce the published ones to their
+  statistical precision (bootstrap intervals come from NumPy's draws, sums are NumPy's), not digit for digit.
 - **Simulation files** (`SIM_FILES` in `research/version.py`): the fingerprint hashes their source text,
   comments included, so a comment-only edit still changes it. Bundle readability edits there with a real
   simulation change rather than making them on their own.

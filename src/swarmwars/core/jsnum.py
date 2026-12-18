@@ -1,18 +1,21 @@
-"""JavaScript number semantics the simulation relies on.
+"""Number formatting and integer helpers kept from the JavaScript era.
 
-Python floats and JavaScript numbers are both IEEE 754 doubles, so + - * / and sqrt give
-bit-identical results. The differences live in integer bit operations (JavaScript works on
-32-bit integers), rounding (``Math.round`` rounds halves up, Python's ``round`` rounds them to
-even) and ``toFixed``. The helpers here reproduce the JavaScript behaviour exactly.
+The game's files (replays, telemetry, study bundles, lab results) print numbers as the browser did
+(``js_str``, ``js_json``), so files from both eras read the same way. ``to_fixed`` formats a fixed number of
+decimals with NumPy (exact decimal expansion of the double; exact halves round to even since 2026-12-16,
+where the browser rounded them away from zero). ``js_round`` rounds halves toward +∞ as ``Math.round`` did;
+``u32``, ``i32`` and ``imul`` are 32-bit integer operations used by the version fingerprint's hash.
 """
 
 from __future__ import annotations
 
 import dataclasses
 import json as _json
-import math
 import re
-from decimal import ROUND_HALF_UP, Decimal
+
+import numpy as np
+
+from . import npmath
 
 M32 = 0xFFFFFFFF
 
@@ -20,9 +23,9 @@ M32 = 0xFFFFFFFF
 def u32(x: int | float) -> int:
     """Return ``x >>> 0``: ToUint32 (truncate toward zero, then wrap modulo 2**32; NaN and ±∞ give 0)."""
     if isinstance(x, float):
-        if not math.isfinite(x):
+        if not npmath.isfinite(x):
             return 0
-        x = math.trunc(x)
+        x = npmath.trunc(x)
     return x & M32
 
 
@@ -42,20 +45,21 @@ def js_round(x: float) -> float:
 
     Python's round() rounds halves to even, so it cannot be used.
     """
-    if not math.isfinite(x):
+    if not npmath.isfinite(x):
         return x
-    f = math.floor(x)
+    f = npmath.floor(x)
     return float(f + 1) if x - f >= 0.5 else float(f)
 
 
 def to_fixed(x: float, digits: int) -> str:
-    """Return ``x.toFixed(digits)``: decimal rounding of the exact double, halves away from zero."""
-    if not math.isfinite(x):
-        return "NaN" if math.isnan(x) else ("Infinity" if x > 0 else "-Infinity")
+    """Return x with exactly `digits` decimals, rounding the exact double (exact halves to even)."""
+    if not npmath.isfinite(x):
+        return "NaN" if npmath.isnan(x) else ("Infinity" if x > 0 else "-Infinity")
     if x == 0:
         x = 0.0  # (-0).toFixed(2) is "0.00"; (-0.001).toFixed(2) stays "-0.00", as in JavaScript
-    q = Decimal(x).quantize(Decimal(1).scaleb(-digits), rounding=ROUND_HALF_UP)
-    return format(q, "f")
+    return np.format_float_positional(
+        x, precision=digits, unique=False, fractional=True, trim="k" if digits else "-"
+    )
 
 
 def js_str(x: float) -> str:
@@ -64,15 +68,19 @@ def js_str(x: float) -> str:
     The shortest round-trip digits, written without an exponent from 1e-7 to below 1e21 and as ``1.5e+21`` /
     ``1e-7`` outside that range.
     """
-    if isinstance(x, bool):
+    if isinstance(x, bool | np.bool_):
         return "true" if x else "false"
+    if isinstance(x, np.integer):
+        x = int(x)
+    elif isinstance(x, np.floating):
+        x = float(x)  # repr of a NumPy scalar is "np.float64(…)"
     if isinstance(x, int):
         x = float(x) if abs(x) >= 2**53 else x
         if isinstance(x, int):
             return str(x)
-    if math.isnan(x):
+    if npmath.isnan(x):
         return "NaN"
-    if math.isinf(x):
+    if npmath.isinf(x):
         return "Infinity" if x > 0 else "-Infinity"
     if x == 0:
         return "0"
@@ -106,12 +114,12 @@ def js_json(v: object) -> str:
     """
     if v is None:
         return "null"
-    if v is True:
+    if v is True or v is np.True_:
         return "true"
-    if v is False:
+    if v is False or v is np.False_:
         return "false"
-    if isinstance(v, int | float):
-        return js_str(v) if math.isfinite(v) else "null"
+    if isinstance(v, int | float | np.integer | np.floating):
+        return js_str(v) if npmath.isfinite(v) else "null"
     if isinstance(v, str):
         return _json.dumps(v, ensure_ascii=False)
     if isinstance(v, dict):
@@ -120,6 +128,8 @@ def js_json(v: object) -> str:
             + ",".join(_json.dumps(str(k), ensure_ascii=False) + ":" + js_json(x) for k, x in v.items())
             + "}"
         )
+    if isinstance(v, np.ndarray):
+        return js_json(v.tolist())
     if isinstance(v, list | tuple):
         return "[" + ",".join(js_json(x) for x in v) + "]"
     if dataclasses.is_dataclass(v) and not isinstance(

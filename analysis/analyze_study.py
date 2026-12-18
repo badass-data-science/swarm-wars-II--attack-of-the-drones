@@ -15,7 +15,6 @@ scripts/counterfactuals.py open-loop) to derive new metrics; this script uses th
 
 import argparse
 import json
-import math
 import os
 from collections.abc import Iterable
 
@@ -184,7 +183,7 @@ def main() -> None:
         for metric in show:
             for a_lv, b_lv, name in (("manual", "adaptive", "autonomy"), ("ideal", "contested", "comms")):
                 mu, lo, hi, n = effect(metric, name, a_lv, b_lv)
-                flag = " *" if not math.isnan(lo) and (lo > 0 or hi < 0) else ""
+                flag = " *" if not np.isnan(lo) and (lo > 0 or hi < 0) else ""
                 print(
                     f"  {metric:<16} {name:<9} {b_lv:>9} − {a_lv:<8} {mu:+8.2f}"
                     f" [{lo:+.2f}, {hi:+.2f}] n={n}{flag}"
@@ -197,7 +196,7 @@ def main() -> None:
                 continue
             for metric in show:
                 mu, lo, hi, n = ci((wide[metric][c] - wide[metric][base]).dropna())
-                flag = " *" if not math.isnan(lo) and (lo > 0 or hi < 0) else ""
+                flag = " *" if not np.isnan(lo) and (lo > 0 or hi < 0) else ""
                 print(f"  {c:<6} {metric:<16} {mu:+8.2f} [{lo:+.2f}, {hi:+.2f}] n={n}{flag}")
     print(f'\nWrote {os.path.join(a.outdir, "trials.csv")} and participant_means.csv')
 

@@ -14,7 +14,6 @@ From Python, ``run_lab(query)`` returns those three as Python objects (``Lab.tri
 from __future__ import annotations
 
 import argparse
-import math
 import os
 import re
 import sys
@@ -26,6 +25,7 @@ from typing import Any
 from urllib.parse import parse_qsl
 
 from . import paths
+from .core import npmath
 from .core.jsnum import js_json, js_str, to_fixed, u32
 from .research.experiment import DEFAULTS, SWEEPABLE, paired_compare, run_trial, summarize
 
@@ -50,13 +50,13 @@ _INT = re.compile(r"\s*([+-]?\d+)")
 def parse_float(s: str) -> float:
     """Return JavaScript's parseFloat(s): the longest numeric prefix, NaN if there is none."""
     m = _FLOAT.match(s)
-    return float(m.group(1).replace("Infinity", "inf")) if m else math.nan
+    return float(m.group(1).replace("Infinity", "inf")) if m else npmath.NAN
 
 
 def parse_int(s: str) -> float:
     """Return JavaScript's parseInt(s, 10) (NaN if there is no leading integer)."""
     m = _INT.match(s)
-    return int(m.group(1)) if m else math.nan
+    return int(m.group(1)) if m else npmath.NAN
 
 
 def default_jobs() -> int:
@@ -70,7 +70,7 @@ def default_jobs() -> int:
 
 def _num(x: float) -> float | int:
     """Return an integral float as int (JavaScript numbers print and index the same either way)."""
-    return int(x) if math.isfinite(x) and x == int(x) else x
+    return int(x) if npmath.isfinite(x) and x == int(x) else x
 
 
 class Lab:
@@ -97,7 +97,7 @@ class Lab:
         # as the browser does.
         for kv in q.get("set", "").split(","):
             k, _, v = kv.partition(":")
-            if k in SWEEPABLE and math.isfinite(parse_float(v)):
+            if k in SWEEPABLE and npmath.isfinite(parse_float(v)):
                 self.fixed.append((k, _num(parse_float(v))))
         self.seed_base = int(parse_int(q["seedBase"])) if "seedBase" in q else 1000
         self.seed_stride = int(parse_int(q["seedStride"])) if "seedStride" in q else 1
@@ -116,7 +116,7 @@ class Lab:
             "withAsteroids": True,
             "sweepParam": sp,
             "sweepValues": [
-                _num(x) for x in map(parse_float, form["sweepValues"].split(",")) if math.isfinite(x)
+                _num(x) for x in map(parse_float, form["sweepValues"].split(",")) if npmath.isfinite(x)
             ],
         }
         self.jobs = jobs or default_jobs()
@@ -326,7 +326,7 @@ class Lab:
         shifts = [
             _num(x)
             for x in map(parse_float, self.q.get("tempoShift", "-4,-2,0,2,4").split(","))
-            if math.isfinite(x)
+            if npmath.isfinite(x)
         ]
         seeds = self.seed_idx()
         bases = [self.base_case(s) for s in seeds]
@@ -359,7 +359,7 @@ class Lab:
     def _criticality(self) -> dict[str, Any]:
         """criticality=H: the factual run, then each automation decision k held back H s."""
         h = parse_float(self.q.get("criticality", ""))
-        hold = _num(h) if math.isfinite(h) and h else 0
+        hold = _num(h) if npmath.isfinite(h) and h else 0
         seeds = self.seed_idx()
         bases = [self.base_case(s) for s in seeds]
         facts = self.run_all(bases)
@@ -526,7 +526,11 @@ def summary_lines(out: dict[str, Any]) -> Iterable[str]:
             )
             yield s
     for r in out.get("labresult", []):
-        tw = r["timeToWin"] if r["timeToWin"] is not None and not math.isnan(r["timeToWin"]) else float("nan")
+        tw = (
+            r["timeToWin"]
+            if r["timeToWin"] is not None and not npmath.isnan(r["timeToWin"])
+            else float("nan")
+        )
         yield (
             f"{('sweep=' + js_str(r['sweep']) + ' ') if r.get('sweep') is not None else ''}"
             f"drones={r['drones']:>2} {r['order']:<7} {r.get('comms', 'ideal'):<9} n={r['n']} "
@@ -547,7 +551,7 @@ def _nan(d: dict[str, Any]) -> dict[str, float]:
 
     That is what the browser's JSON round trip gives.
     """
-    return {k: math.nan if v is None else v for k, v in d.items()}
+    return {k: npmath.NAN if v is None else v for k, v in d.items()}
 
 
 def main(argv: list[str] | None = None) -> int:

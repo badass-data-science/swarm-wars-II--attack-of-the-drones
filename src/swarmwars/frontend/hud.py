@@ -13,7 +13,6 @@ Sizes scale with the window as in the browser (k = min(width, height) / 900).
 
 from __future__ import annotations
 
-import math
 import textwrap
 import time
 from collections.abc import Callable
@@ -24,6 +23,7 @@ import numpy as np
 
 from ..combat.ballistics import lead_point
 from ..config import CONFIG
+from ..core import npmath
 from ..core.units import fmt_accel, fmt_distance, fmt_g
 from ..core.vec import Vec3
 from .systems import RGBA, Canvas, css, ratio
@@ -129,8 +129,8 @@ class Hud:
         x, y = b.x, b.y
         rr = 22 * k
         for i in range(4):  # a ring broken into four arcs
-            a0 = i * math.pi / 2 + 0.3
-            cv.arc(x, y, rr, a0, a0 + math.pi / 2 - 0.6, C["main"])
+            a0 = i * npmath.PI / 2 + 0.3
+            cv.arc(x, y, rr, a0, a0 + npmath.PI / 2 - 0.6, C["main"])
         cv.segments(
             np.array(
                 [
@@ -147,7 +147,7 @@ class Hud:
             (hull, False, C["main"] if hull > 0.3 else C["red"]),
         ):
             r2, span = 34 * k, 1.2
-            base = math.pi if left else 0.0
+            base = npmath.PI if left else 0.0
             cv.arc(x, y, r2, base - span / 2, base + span / 2, (1, 1, 1, 0.12), 3 * k)
             if frac > 0:
                 cv.arc(x, y, r2, base + span / 2 - span * min(1.0, frac), base + span / 2, col, 3 * k)
@@ -246,10 +246,10 @@ class Hud:
             tg = g.targeting
             if tg.lock > 0:  # a diamond that closes in, turning red and solid when locked
                 lr = r * (2.2 - 1.2 * tg.lock)
-                a = math.pi / 4 + (0.0 if tg.locked else g.world.time * 3)
+                a = npmath.PI / 4 + (0.0 if tg.locked else g.world.time * 3)
                 hs = lr * 0.705
                 corners = np.array([[-hs, -hs], [hs, -hs], [hs, hs], [-hs, hs]])
-                ca, sa = math.cos(a), math.sin(a)
+                ca, sa = npmath.cos(a), npmath.sin(a)
                 xs = s.x + corners[:, 0] * ca - corners[:, 1] * sa
                 ys = s.y + corners[:, 0] * sa + corners[:, 1] * ca
                 cv.stroke(xs, ys, C["red"] if tg.locked else C["amber"], 3 if tg.locked else 1.5, closed=True)
@@ -270,9 +270,9 @@ class Hud:
         if lp is not None and dist < 2500:
             ld = project(lp)
             if not ld.behind:
-                near = not bore.behind and math.hypot(ld.x - bore.x, ld.y - bore.y) < 20 * k
+                near = not bore.behind and npmath.hypot(ld.x - bore.x, ld.y - bore.y) < 20 * k
                 col = C["red"] if near else C["amber"]
-                cv.arc(ld.x, ld.y, 7 * k, 0, 2 * math.pi, col, 2.5 if near else 1.5)
+                cv.arc(ld.x, ld.y, 7 * k, 0, 2 * npmath.PI, col, 2.5 if near else 1.5)
                 cv.circle(ld.x, ld.y, 1.5, col, 8)
                 if on:
                     cv.line(s.x, s.y, ld.x, ld.y, css("#ffc04d", 0.25))
@@ -284,10 +284,10 @@ class Hud:
         dx, dy = s.nx, -s.ny
         if abs(dx) < 1e-3 and abs(dy) < 1e-3:
             dy = 1.0
-        a = math.atan2(dy, dx)
+        a = npmath.atan2(dy, dx)
         rr = min(w, h) * 0.36
-        x, y = w / 2 + math.cos(a) * rr, h / 2 + math.sin(a) * rr
-        ca, sa = math.cos(a), math.sin(a)
+        x, y = w / 2 + npmath.cos(a) * rr, h / 2 + npmath.sin(a) * rr
+        ca, sa = npmath.cos(a), npmath.sin(a)
         pts = [
             (x + px * ca - py * sa, y + px * sa + py * ca)
             for px, py in ((16 * k, 0), (-6 * k, -10 * k), (-6 * k, 10 * k))
@@ -368,7 +368,7 @@ class Hud:
         if auto == "manual":
             mode = "  MANUAL"
         elif q["override"] > 0:
-            mode = f"  {auto.upper()} in {math.ceil(q['override'])}s"
+            mode = f"  {auto.upper()} in {npmath.ceil(q['override'])}s"
         else:
             mode = f"  {auto.upper()}"
         cv.text(f"engaged {q['engaged']}{mode}", x, y + 36 * k, C["dim"], fs)

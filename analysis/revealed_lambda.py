@@ -23,9 +23,7 @@ Usage: python3 analysis/revealed_lambda.py {bundles|simulate|design} …
 """
 
 import json
-import math
 import os
-import random
 import sys
 from typing import Any
 
@@ -147,7 +145,7 @@ def cmd_design(path: str | None = None) -> None:
 
 
 def simulate_choices(
-    design: dict[str, Any], lam: float, beta: float, blocks: int, rng: random.Random
+    design: dict[str, Any], lam: float, beta: float, blocks: int, rng: np.random.Generator
 ) -> list[Choice]:
     """Return the simulated choices of a participant with true drone value lam and choice sharpness beta.
 
@@ -156,7 +154,7 @@ def simulate_choices(
     """
     E = np.array([[c["expected"][p] for p in POLICIES] for c in design["conditions"]], dtype=float)
     J = E[..., 0] + lam * E[..., 1]  # (attack, policy)
-    if beta == math.inf:
+    if beta == np.inf:
         pick = [[POLICIES[k]] * blocks for k in J.argmin(axis=1)]
         return [
             (c["expected"], pick[i][b]) for b in range(blocks) for i, c in enumerate(design["conditions"])
@@ -167,7 +165,7 @@ def simulate_choices(
     out = []
     for _ in range(blocks):
         for i, c in enumerate(design["conditions"]):
-            # one uniform draw per choice from the seeded stream, as in the published runs
+            # one uniform draw per choice from the seeded stream
             r = rng.random() * totals[i]
             k = POLICIES[-1]
             for p, wp in zip(POLICIES, weights[i]):
@@ -218,7 +216,7 @@ def _sim_cell(args: tuple[str | None, float, float, int, int, int]) -> dict[str,
     path, lam, beta, blocks, reps, seed = args
     d = load_design(path)
     fl = FastLik(d)
-    rng = random.Random(seed)
+    rng = np.random.default_rng(seed)
     ests = []
     for _ in range(reps):
         ch = simulate_choices(d, lam, beta, blocks, rng)
@@ -257,7 +255,7 @@ def cmd_simulate(path: str | None = None, reps: int = 200, out: str | None = Non
 
     d = load_design(path)
     lams = [2, 4.5, 8, 10, 15, 30, 60]
-    betas = [math.inf, 0.3, 0.1, 0.03]
+    betas = [np.inf, 0.3, 0.1, 0.03]
     cells = [
         (path, lam, b, k, reps, 1000 * i + 7)
         for i, (k, b, lam) in enumerate((k, b, lam) for k in (1, 2, 4) for b in betas for lam in lams)
@@ -273,7 +271,7 @@ def cmd_simulate(path: str | None = None, reps: int = 200, out: str | None = Non
         "   CI width   CI open above"
     )
     for r in rows:
-        bs = "det" if r["beta"] == math.inf else f"{r['beta']:g}"
+        bs = "det" if r["beta"] == np.inf else f"{r['beta']:g}"
         print(
             f"  {r['lam']:>6} {bs:>5} {r['choices']:>8}"
             f"   {r['median']:6.1f} [{r['q25']:5.1f},{r['q75']:5.1f}]"
@@ -282,9 +280,7 @@ def cmd_simulate(path: str | None = None, reps: int = 200, out: str | None = Non
         )
     if out:
         with open(out, "w") as fh:
-            json.dump(
-                [{**r, "beta": None if r["beta"] == math.inf else r["beta"]} for r in rows], fh, indent=1
-            )
+            json.dump([{**r, "beta": None if r["beta"] == np.inf else r["beta"]} for r in rows], fh, indent=1)
     return rows
 
 

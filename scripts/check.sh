@@ -10,7 +10,7 @@ mkdir -p .smoke
 fail=0
 step() { echo "== $1"; }
 PY=(python3)
-python3 -c 'import gmpy2, numpy, pandas, scipy' 2>/dev/null \
+python3 -c 'import numpy, pandas, scipy' 2>/dev/null \
   || PY=(uv run --quiet --no-project --with-editable ".[analysis]" python)
 
 step "Python tests (unit, golden equivalence, gameplay, studies, lab identities, front-end controls)"

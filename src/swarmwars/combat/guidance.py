@@ -12,8 +12,7 @@ PN drives the LOS rate to zero, i.e. a collision course: the textbook law for ho
 
 from __future__ import annotations
 
-import math
-
+from ..core import npmath
 from ..core.vec import Vec3
 
 
@@ -28,7 +27,7 @@ def pn_accel(out: Vec3, self_pos: Vec3, self_vel: Vec3, tgt_pos: Vec3, tgt_vel: 
     r2 = rx * rx + ry * ry + rz * rz
     if r2 < 1e-6:
         return out.set(0, 0, 0)
-    r = math.sqrt(r2)
+    r = npmath.sqrt(r2)
     # Ω = r × v / |r|²
     ox = (ry * vz - rz * vy) / r2
     oy = (rz * vx - rx * vz) / r2

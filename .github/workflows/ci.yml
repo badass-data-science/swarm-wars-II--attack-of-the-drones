@@ -1,6 +1,6 @@
 # Continuous integration: the same checks a contributor runs before committing (AGENTS.md).
-# The game, the Swarm Lab and the analysis scripts are the swarmwars package (pyproject.toml): gmpy2 for correctly
-# rounded math and NumPy, plus the analysis extra (pandas, SciPy, matplotlib) and the frontend extra (Panda3D,
+# The game, the Swarm Lab and the analysis scripts are the swarmwars package (pyproject.toml): NumPy and SciPy,
+# plus the analysis extra (pandas, SciPy, matplotlib) and the frontend extra (Panda3D,
 # for the front end's tests). The package job builds the sdist and wheel and installs the wheel on its own.
 name: CI
 

@@ -5,9 +5,10 @@ Python versions of tests in tests/tests.js.
 
 from __future__ import annotations
 
-import math
 import unittest
 from typing import Any
+
+import numpy as np
 
 from swarmwars.combat.ballistics import intercept_time, lead_point
 from swarmwars.combat.guidance import pn_accel
@@ -119,7 +120,7 @@ class TestFlightMore(unittest.TestCase):
         p: FlightParams = params()  # type: ignore[assignment]
         p.rate_gain = 0  # hold rate
         fm = FlightModel(p)
-        fm.angular_velocity.set(math.pi / 2, 0, 0)
+        fm.angular_velocity.set(np.pi / 2, 0, 0)
         o = Body()
         run(fm, o, Controls(), 1, 240)
         self.assertAlmostEqual(Vec3(0, 0, -1).apply_quaternion(o.quaternion).y, 1, delta=1e-3)

@@ -6,16 +6,16 @@ which the Python port leaves to a renderer.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import numpy as np
 
 from ..config import CONFIG
+from . import npmath
 from .events import Events
 from .obstacles import contacts, field_of
-from .rng import Rng, keyed_seed
+from .rng import Rng, stream_seed
 from .vec import Vec3
 
 if TYPE_CHECKING:
@@ -57,7 +57,7 @@ class World:
         """
         # The stream's seed hashes the world seed with the key, so it depends on nothing else drawn in the
         # run.
-        return Rng(keyed_seed(self.rng.initial_seed, key))
+        return Rng(stream_seed(self.rng.initial_seed, key))
 
     def add_ship(self, ship: Ship) -> Ship:
         """Add a ship and emit shipSpawned; returns the ship."""
@@ -120,7 +120,7 @@ class World:
                 if d2 >= min_d * min_d:
                     continue
                 # Coincident centres: any normal works; 1e-6 avoids a division by zero.
-                d = math.sqrt(d2) or 1e-6
+                d = npmath.sqrt(d2) or 1e-6
                 nx = dx / d
                 ny = dy / d
                 nz = dz / d
@@ -192,7 +192,7 @@ class World:
             d2 = dx * dx + dy * dy + dz * dz
             if d2 >= min_d * min_d:
                 continue
-            d = math.sqrt(d2) or 1
+            d = npmath.sqrt(d2) or 1
             nx = dx / d
             ny = dy / d
             nz = dz / d

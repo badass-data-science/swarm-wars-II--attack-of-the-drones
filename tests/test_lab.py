@@ -5,8 +5,10 @@
 
 from __future__ import annotations
 
-import math
 import unittest
+
+import numpy as np
+from scipy import stats
 
 from swarmwars.core.jsnum import js_json, js_str
 from swarmwars.lab import Lab, parse_float, parse_int, run_lab
@@ -38,17 +40,17 @@ class TestJsFormatting(unittest.TestCase):
     def test_js_json(self) -> None:
         """NaN and ±∞ become null; keys keep insertion order; no spaces."""
         self.assertEqual(
-            js_json({"b": [1.0, math.nan, math.inf, None, True], "a": 'é"'}),
+            js_json({"b": [1.0, np.nan, np.inf, None, True], "a": 'é"'}),
             '{"b":[1,null,null,null,true],"a":"é\\""}',
         )
 
     def test_parse(self) -> None:
         """The ports of parseFloat and parseInt read the leading number, NaN if there is none."""
         self.assertEqual(parse_float(" 2.5e1x"), 25)
-        self.assertEqual(parse_float("-Infinity"), -math.inf)
-        self.assertTrue(math.isnan(parse_float("x1")))
+        self.assertEqual(parse_float("-Infinity"), -np.inf)
+        self.assertTrue(np.isnan(parse_float("x1")))
         self.assertEqual(parse_int("12.9"), 12)
-        self.assertTrue(math.isnan(parse_int("")))
+        self.assertTrue(np.isnan(parse_int("")))
 
 
 class TestLabDesign(unittest.TestCase):
@@ -96,7 +98,7 @@ class TestStats(unittest.TestCase):
         self.assertEqual(mcnemar_exact(0, 0), 1)
         d = paired_diff([1, 2, 3], [2, 4, 6])
         self.assertEqual((d["n"], d["mean"]), (3, 2))
-        self.assertAlmostEqual(d["hi"] - d["mean"], 4.303 * 1 / math.sqrt(3), places=9)
+        self.assertAlmostEqual(d["hi"] - d["mean"], float(stats.t.ppf(0.975, 2)) * 1 / np.sqrt(3), places=9)
 
 
 class TestLabRun(unittest.TestCase):

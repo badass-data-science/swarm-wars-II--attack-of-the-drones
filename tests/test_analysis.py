@@ -5,7 +5,6 @@ Checked against the lab's own statistics and on constructed data.
 
 from __future__ import annotations
 
-import math
 import unittest
 
 import numpy as np
@@ -66,7 +65,7 @@ class TestStatistics(unittest.TestCase):
         d = np.array(b) - np.array(a)
         self.assertEqual(r["n"], 8)
         self.assertAlmostEqual(r["mean"], d.mean(), places=12)
-        self.assertAlmostEqual(r["t_hi"] - r["mean"], 2.364624 * d.std(ddof=1) / math.sqrt(8), places=5)
+        self.assertAlmostEqual(r["t_hi"] - r["mean"], 2.364624 * d.std(ddof=1) / np.sqrt(8), places=5)
         self.assertAlmostEqual(r["p_t"], 0.0245466, places=6)  # t = −2.91 on 7 df
         self.assertLess(r["p_wilcoxon"], 0.05)
         self.assertTrue(r["boot_lo"] < r["mean"] < r["boot_hi"])

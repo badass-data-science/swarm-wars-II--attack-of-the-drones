@@ -5,11 +5,11 @@ Every third wave brings a locust swarm, growing with the wave number; breaks bet
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from ..config import CONFIG
+from ..core import npmath
 from ..core.jsnum import js_round
 from ..core.vec import Quat, Vec3
 from ..swarm.flock import Flock
@@ -110,7 +110,7 @@ class Waves:
         )
         # Every third wave is a swarm wave: half the raiders (at least one) plus locusts.
         swarm_wave = self.wave % 3 == 0
-        raiders = max(1, math.floor(n / 2)) if swarm_wave else n
+        raiders = max(1, npmath.floor(n / 2)) if swarm_wave else n
         for i in range(raiders):
             pos = rng.unit_vector(_dir).multiply_scalar(rng.range(60, 350)).add(center)
             g.spawn_enemy(pos, skill, self.wave, i)
@@ -154,7 +154,7 @@ class Waves:
                     if k == 0
                     # Group 0 spawns around the drawn centre; group k around that centre rotated k·360°/K
                     # about the vertical through the player.
-                    else rel0.clone().apply_axis_angle(up, k * 2 * math.pi / n_axes).add(jitter).add(p0)
+                    else rel0.clone().apply_axis_angle(up, k * 2 * npmath.PI / n_axes).add(jitter).add(p0)
                 )
                 at = k * stagger
                 if at > 0:
