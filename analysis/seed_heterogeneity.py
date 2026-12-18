@@ -4,7 +4,8 @@
 Usage: python3 analysis/seed_heterogeneity.py HET_DIR [TRUST_DIR FIXED_DIR SET3_DIR]
 
 HET_DIR holds contig_<base>.json and stride_<base>.json (sweep = overrideOperator 0 / 3,
-hold 20 s, τ = 0; 40 seeds each) and history_reverse.json. The optional directories add
+hold 20 s, τ = 0; 40 seeds each), low_<base>.json, conf_low_<base>.json, conf_high_<base>.json and
+history_reverse.json (with, for NumPy-era data, history_forward.json). The optional directories add
 the earlier seed sets (2001–2080, 1001–1120, 3001–3120) as extra blocks.
 
 Primary (fixed before running): heterogeneity of the paired effect
@@ -100,6 +101,56 @@ def report(name: str, blocks: list[list[float]], labels: list[str]) -> tuple[flo
     return Q, df
 
 
+def unselected(hd: str, groups: dict[str, list[tuple[str, dict[Any, BySeed]]]]) -> None:
+    """Print the pooled tests over every block not picked for its value (HET_DIR's 31 blocks).
+
+    The blocks are the contiguous and strided ones (groups) plus low_<base>.json (seeds below 5,000) and the
+    pre-registered conf_low_<base>.json / conf_high_<base>.json. Prints Cochran's Q over them, the pooled ΔJ
+    with a 95% t-interval, the discordant pilot losses (lost only with / only without the operator; exact
+    two-sided sign test) and conf low vs conf high (Welch's t-test). Prints nothing without low_ or conf_
+    files.
+    """
+    extra: list[tuple[str, dict[Any, BySeed]]] = []
+    for f in sorted(os.listdir(hd)):
+        if f.endswith(".json") and (f.startswith("low_") or f.startswith("conf_")):
+            extra.append((f[: -len(".json")], load(os.path.join(hd, f))))
+    if not extra:
+        return
+    items = [it for g in groups.values() for it in g] + extra
+    bs = [[J(c[3][s]) - J(c[0][s]) for s in sorted(c[0])] for _, c in items]
+    Q, df, _, I2 = cochran(bs)
+    F, pF = perm_F(bs)
+    pooled = np.concatenate([as_array(b) for b in bs])
+    m = mean(pooled)
+    half = float(stats.t.ppf(0.975, pooled.size - 1)) * sd(pooled) / np.sqrt(pooled.size)
+    only_op = sum(
+        c[3][s]["outcome"] == "loss" and c[0][s]["outcome"] != "loss" for _, c in items for s in c[0]
+    )
+    only_no = sum(
+        c[0][s]["outcome"] == "loss" and c[3][s]["outcome"] != "loss" for _, c in items for s in c[0]
+    )
+    p_sign = float(stats.binomtest(only_op, only_op + only_no).pvalue)
+    print(f"\nAll unselected blocks: {len(bs)} blocks, {pooled.size} seeds")
+    print(
+        f"   Cochran Q = {Q:.1f} on {df} df (p = {chi2_sf(Q, df):.3f}), I² = {I2:.0%};"
+        f" permutation F = {F:.2f} (p = {pF:.3f})"
+    )
+    print(f"   pooled ΔJ {m:+.1f} [{m - half:+.1f}, {m + half:+.1f}], per-seed SD {sd(pooled):.1f}")
+    print(
+        f"   pilot lost only with the operator {only_op}, only without {only_no} (sign test p = {p_sign:.3f})"
+    )
+    lo = [b for (n, _), b in zip(items, bs) if n.startswith("conf_low")]
+    hi = [b for (n, _), b in zip(items, bs) if n.startswith("conf_high")]
+    if lo and hi:
+        lov = np.concatenate([as_array(b) for b in lo])
+        hiv = np.concatenate([as_array(b) for b in hi])
+        w = stats.ttest_ind(lov, hiv, equal_var=False)
+        print(
+            f"   confirmation blocks: low seeds {mean(lov):+.1f}, high seeds {mean(hiv):+.1f}"
+            f" (Welch p = {float(w.pvalue):.3f})"
+        )
+
+
 def main(hd: str, td: str | None = None, fd: str | None = None, s3: str | None = None) -> None:
     """Print the seed-heterogeneity tests.
 
@@ -147,12 +198,20 @@ def main(hd: str, td: str | None = None, fd: str | None = None, s3: str | None =
             f"\nSecondary, no-operator pilot-loss rate by block: {', '.join(f'{x:.0%}' for x in p)};"
             f" χ² = {X2:.1f} on {len(p) - 1} df (p = {chi2_sf(X2, len(p) - 1):.3f})"
         )
-    # History test: the reversed batch must match the forward one in damage, duration and drones lost.
+    unselected(hd, groups)
+    # History test: the reversed batch must match the forward one in damage, duration and drones lost. The
+    # forward runs are TRUST_DIR's pol_tau0 files (browser data) or, without it, HET_DIR's
+    # history_forward.json (the history job rerun without seedOrder=reverse; lab/queries/README.md).
     hp = os.path.join(hd, "history_reverse.json")
-    if os.path.exists(hp) and td:
+    hf = os.path.join(hd, "history_forward.json")
+    if os.path.exists(hp) and (td or os.path.exists(hf)):
         rev = load(hp)
-        fwd0 = next(iter(load(os.path.join(td, "pol_tau0_op0.json")).values()))
-        fwd3 = load(os.path.join(td, "pol_tau0_op3.json"))[20]
+        if td:
+            fwd0 = next(iter(load(os.path.join(td, "pol_tau0_op0.json")).values()))
+            fwd3 = load(os.path.join(td, "pol_tau0_op3.json"))[20]
+        else:
+            fwd = load(hf)
+            fwd0, fwd3 = fwd[0], fwd[3]
         same = sum(
             (rev[0][s]["leaderDamage"], rev[0][s]["time"], rev[0][s]["dronesLost"])
             == (fwd0[s]["leaderDamage"], fwd0[s]["time"], fwd0[s]["dronesLost"])

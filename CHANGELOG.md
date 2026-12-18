@@ -1,6 +1,35 @@
 # Changelog
 
-All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfighter"), the cockpit combat game and human–swarm research testbed. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project has no numbered releases yet, so entries are grouped by date, newest first. Research results behind each change are in [docs/FINDINGS.md](docs/FINDINGS.md) and [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md).
+All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfighter"), the cockpit combat game and human–swarm research testbed. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Entries are grouped by date, newest first; the `swarmwars` package version is noted where it changed (it is not on PyPI yet). Research results behind each change are in [docs/FINDINGS.md](docs/FINDINGS.md) and [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md).
+
+## 2026-12-17
+
+### Changed
+- **Version 0.0.2** of the `swarmwars` package.
+- **`scripts/reproduce.py run` compares statistically.** A browser-era batch no longer reproduces trial for
+  trial (since 2026-12-16 a seed plays a different battle), so `run` now compares each condition's win and
+  loss rates (Fisher's exact test), mean time, leader damage and drones lost (Welch's t-test) and paired
+  effects against the file's first cell with the saved data, prints how many tests have p < 0.05, and applies
+  Benjamini–Hochberg at 5 % over the whole batch (exit status 1 if it flags any test). `--rows` keeps the
+  row-for-row comparison, for data written by the same numerics. lab/queries/README.md, docs/PYTHON.md and
+  AGENTS.md describe the change.
+- **`analysis/seed_heterogeneity.py`** also pools every block not picked for its value (Cochran's Q, the
+  pooled effect, discordant pilot losses, low vs high seeds), and takes the history test's forward runs from
+  `history_forward.json` when the browser-era `trust` data is not given.
+
+### Added
+- **`swarmwars.batchcompare`**, the statistical comparison of two Swarm Lab trial files, shared by
+  `scripts/reproduce.py` and `scripts/compare_batches.py` (now a thin command line over it), with unit tests.
+- **`analysis/rng_checks.py`** (`scripts/analyze.sh rng_checks [N_SEEDS [FIRST_SEED]]`): the seed-quality
+  checks for NumPy's PCG64 generator and its keyed streams. These are uniformity over blocks of seeds,
+  correlations between neighbouring seeds, between streams and within a stream, with Benjamini–Hochberg and
+  KS summaries.
+- **The seed-quality checks, repeated on NumPy's random numbers.** Over 20,000 seeds the world RNG and 19
+  keyed streams show no structure: Benjamini–Hochberg flags none of 1,340 tests. The seed heterogeneity batch
+  (`het`, 34 jobs) was rerun in full and its conclusions hold: the spread across 31 unselected blocks is what
+  chance predicts (Q = 34.9 on 30 df, p = 0.25) and run order does not matter. The anticipatory operator's
+  estimate moves from −3.6 [−7.8, +0.6] to −6.1 [−10.3, −1.9] J. See docs/FINDINGS.md section 18 and
+  docs/RESEARCH_NOTES.md.
 
 ## 2026-12-16
 

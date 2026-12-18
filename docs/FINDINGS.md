@@ -629,7 +629,7 @@ The trust-calibrated policy was no better than ignoring the operators, and more 
 
 A third independent set (seeds 3001–3120) gave −2.4 J [−15.9, +11.1] for the same comparison. A permutation test says the first two sets differ far more than chance would explain (p < 0.001, and p < 0.004 after allowing for having picked the most different of 18 comparisons). Splitting all 320 seeds into blocks of 20 also shows more spread than chance (χ² = 33 on 15 degrees of freedom, p ≈ 0.004).
 
-I looked for a cause in the random number generator and found none. Over 20,000 consecutive seeds, the generator and the per-agent random streams show no structure (block χ²/df ≈ 1.0, correlations between neighbouring seeds within ±0.01). Re-running parts of the old grid with the current code reproduced it exactly, so it is not a code change.
+I looked for a cause in the random number generator and found none. Over 20,000 consecutive seeds, the generator and the per-agent random streams show no structure (block χ²/df ≈ 1.0, correlations between neighbouring seeds within ±0.01). Re-running parts of the old grid with the current code reproduced it exactly, so it is not a code change. (These checks were made on the browser's generator, mulberry32. Since 2026-12-16 the simulation draws from NumPy's PCG64, and the same checks on it also find no structure: see the end of section 18.)
 
 > **Resolved in section 18.** On 1,240 fresh seeds in 31 blocks, the spread between blocks is what chance predicts. The conflict above came from noisy outcomes, made worse by my looking at the most extreme comparisons. It was not a problem with the seeds. The practical advice below still holds.
 
@@ -682,6 +682,31 @@ The conflict was sampling noise. The difference in J between two policies has a 
 - **Fights are noisy, so effects of about 10 J need a couple of hundred seeds.** Forty seeds per cell only resolve effects of about 25 J.
 - **Results picked out of a grid are inflated.** When an effect stands out among many cells, re-test it on a fresh seed set that was decided before looking. The confirmations in section 17 (dead-time compensation, 20 s over 5 s, the erratic operator) did this and held; the anticipatory effect did not.
 - **No change to the simulation is needed.** Consecutive seeds are fine to use. `seedStride` and `seedOrder` stay in the Swarm Lab as checks.
+
+### Rechecked with NumPy's random numbers (2026-12-17)
+
+Everything above ran on the browser's generator, mulberry32. Since 2026-12-16 the simulation draws from NumPy's PCG64, each agent's stream seeded by `SeedSequence` from the world seed and the stream's name, so a seed now plays a different battle. I repeated both checks on the new generator.
+
+- **The generator** (`scripts/analyze.sh rng_checks`): the first 64 draws of the world RNG and 19 keyed streams (the subsystems, four raiders and eight drones) for seeds 1–20,000. Standard error of a correlation: 0.007.
+  - Uniformity, χ² in 20 bins over blocks of 1,000 seeds: 400 blocks, mean χ²/df = 0.995, 3.5 % with p < 0.05.
+  - Neighbouring seeds, draws 0–7 of each stream: 160 correlations, all within ±0.017.
+  - Between streams of one seed, every pair: 760 correlations, all within ±0.022.
+  - Lag-1 autocorrelation within a stream: all within ±0.002.
+  - Benjamini–Hochberg at 5 % flags none of these tests, and their p-values are uniform (Kolmogorov–Smirnov p = 0.37–0.97).
+- **The seed heterogeneity test**, with all 34 jobs of the batch rerun (`lab/queries/het.tsv`):
+
+  | | mulberry32 (above) | PCG64 |
+  |---|---|---|
+  | Consecutive blocks, Cochran Q on 5 df | 2.5 (p = 0.78) | 3.2 (p = 0.66) |
+  | Spaced blocks, Q on 5 df | 6.0 (p = 0.31) | 1.8 (p = 0.87) |
+  | All 31 unselected blocks, Q on 30 df | 35.4 (p = 0.23) | 34.9 (p = 0.25) |
+  | ΔJ over the 1,240 seeds | −3.6 [−7.8, +0.6] | −6.1 [−10.3, −1.9] |
+  | Pilot lost only with / only without the operator | 52 / 80 (p = 0.018) | 42 / 80 (p = 0.001) |
+  | Low vs high seeds (confirmation blocks) | −10.9 vs +2.7 (p = 0.06) | −8.4 vs +1.6 (p = 0.16) |
+
+  Seeds run in reverse order gave identical results for 40/40 seeds. The no-operator J and pilot-loss rate are as uniform across blocks as before (Q = 5.9 on 11 df, p = 0.88; χ² = 7.0, p = 0.80).
+
+The conclusions hold on the new generator: run order and seed contiguity do not matter, and the spread between blocks is what chance predicts. The new estimate for the anticipatory operator is 2.5 J more favourable than the old one, well within the error of either. Its interval now just excludes zero, so the operator helps slightly on J as well as on pilot survival. The low-seed blocks again came out more negative than the high ones, but not significantly. Seed size cannot matter under `SeedSequence`, which hashes the seed number. That leaves chance, as before.
 
 ## 19. Trust calibration with several hundred engagements
 
