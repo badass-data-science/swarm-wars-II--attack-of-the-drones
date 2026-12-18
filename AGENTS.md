@@ -177,9 +177,12 @@ frontend/            the Panda3D window: app (scene, loop), hud (2D head-up disp
 `docs/RESEARCH_NOTES.md` is the white-paper source of truth for models and results.
 When you change a model or parameter, update its equations and table there.
 Each lab batch a finding rests on gets a job file in `lab/queries/` (lab/queries/README.md: format, reports),
-so it can be rerun from a fresh clone (`scripts/reproduce.py`). `scripts/bisect_lab.sh` still runs the browser
-lab of old commits (in temporary worktrees, with Chromium) to find where a batch from the browser era stopped
-reproducing.
+so it can be rerun from a fresh clone (`scripts/reproduce.py run`). Browser-era batches reproduce
+statistically under NumPy's numerics: `run` compares each condition's rates, means and paired effects with the
+saved data (`swarmwars/batchcompare.py`; `scripts/compare_batches.py` for directories), and `--rows` compares
+row for row, for data written by the same numerics. `scripts/bisect_lab.sh` still runs the browser lab of old
+commits (in temporary worktrees, with Chromium) to find where a batch from the browser era stopped reproducing;
+it applies to the browser era only.
 `analysis/analyze_study.py` consumes study bundles (pandas, SciPy).
 
 ## Automation levels

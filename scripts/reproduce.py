@@ -8,10 +8,20 @@ is either. This script:
 
   jobs QUEUE.sh...            list the queue's jobs (kind, file, query) as TSV, with the settings that
                               restore the defaults in force when each file was written (--no-era: bare query)
-  run QUEUE.sh... --out OUT   rerun each lab job in the Python lab (resumable) and compare its rows with the
-                              saved file on the fields the saved rows carry (later versions add fields)
+  run QUEUE.sh... --out OUT   rerun each lab job in the Python lab (resumable) and compare it with the saved
+                              file statistically, cell by cell (swarmwars.batchcompare): per job, the
+                              number of tests, the share with p < 0.05 and the smallest p; at the end, the
+                              summary per kind of test, with Benjamini-Hochberg at 5 % over all of them (exit
+                              status 1 if it flags any). --rows compares row for row instead, on the fields
+                              the saved rows carry (later versions add fields)
   report DATA OUT CMD...      run analysis reports (CMD, DIR standing for the data directory) on the saved
                               data and on a copy with the Python rows swapped in, and diff the two
+
+Since 2026-12-16 the simulation's random numbers and math are NumPy's (docs/RESEARCH_NOTES.md, Numerics), so a
+seed plays a different battle from the one the browser-era data recorded: those batches reproduce
+statistically, which ``run`` checks by default. Row-for-row reproduction (``run --rows``, and ``report``'s
+identical reports) holds for data written by the same numerics: NumPy-era data with the current code, or the
+browser-era data at commit a3de28c (the last with the browser's numerics), where this script then did it.
 
 Game jobs (``gjob``) are listed but not rerun. Era settings: the data rows carry no simulation version, so a
 job file's write time, or else the data file's modification time, picks the era (see ERAS); ``--era-time``
@@ -265,6 +275,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     if args.first:
         seen: set[str] = set()
         jobs = [j for j in jobs if not (j[0] in seen or seen.add(j[0]))]  # type: ignore[func-returns-value]
+    if not args.rows:
+        return _run_stats(jobs, out)
     failed = 0
     for k, (_, _, f, query, written) in enumerate(jobs):
         dest = out / f.replace("/", "_")
@@ -289,6 +301,54 @@ def cmd_run(args: argparse.Namespace) -> int:
         print(f"[{k}] {verdict:<26} {time.time() - t0:5.0f} s  {f}{note}", flush=True)
     print(f"{len(jobs) - failed} of {len(jobs)} jobs reproduce")
     return 1 if failed else 0
+
+
+def _run_stats(jobs: list[tuple[str, str, str, str, float | None]], out: Path) -> int:
+    """Rerun the jobs and compare each with its saved file statistically; return 1 if any test is flagged."""
+    sys.path.insert(0, str(REPO / "src"))
+    from swarmwars.batchcompare import compare_rows, format_summary, is_trials, summary
+
+    tests: list[dict[str, Any]] = []
+    failed = 0
+    for k, (_, _, f, query, _written) in enumerate(jobs):
+        dest = out / f.replace("/", "_")
+        res = dest / "labtrials.json"
+        t0 = time.time()
+        if not res.exists():
+            try:
+                run_lab(query, dest)
+            except Exception as e:  # report and go on with the next job
+                print(f"[{k}] ERROR {f}: {e!r}", flush=True)
+                failed += 1
+                continue
+        src = REPO / f
+        if not src.exists() or not src.stat().st_size:
+            print(f"[{k}] MISSING (no saved file)  {f}", flush=True)
+            continue
+        old, new = read_rows(src), json.loads(res.read_text())
+        if not (is_trials(old) and is_trials(new)):
+            print(f"[{k}] SKIPPED (not trial rows)  {f}", flush=True)
+            continue
+        job = [{"file": f, **t} for t in compare_rows(old, new)]
+        tests += job
+        ps = [t["p"] for t in job if t["p"] is not None]
+        low = sum(p < 0.05 for p in ps)
+        least = f"{min(ps):.3g}" if ps else "-"
+        print(
+            f"[{k}] {len(ps):4d} tests, {low:3d} p<0.05, min p {least:>8s}  {time.time() - t0:5.0f} s  {f}",
+            flush=True,
+        )
+    print(format_summary(tests))
+    flagged = summary(tests)[-1][4] if tests else 0
+    print(
+        f"{len(jobs) - failed} of {len(jobs)} jobs run; "
+        + (
+            "Benjamini-Hochberg flags none: the batch reproduces statistically"
+            if not flagged
+            else f"Benjamini-Hochberg flags {flagged} test(s): look at the smallest p-values"
+        )
+    )
+    return 1 if flagged or failed else 0
 
 
 def cmd_report(args: argparse.Namespace) -> int:
@@ -350,6 +410,9 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--out", required=True, help="directory for the Python lab's outputs")
             p.add_argument("--first", action="store_true", help="only the first job of each queue")
             p.add_argument("--match", help="only jobs whose data file matches this regular expression")
+            p.add_argument(
+                "--rows", action="store_true", help="compare row for row (data written by the same numerics)"
+            )
     p = sub.add_parser("report")
     p.add_argument("data", help="the saved data directory, relative to the repo (e.g. .smoke/s8)")
     p.add_argument("out", help="the run subcommand's --out directory")

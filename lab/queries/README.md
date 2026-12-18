@@ -12,18 +12,43 @@ written (Unix seconds) and the query, exactly as it was run. Lines starting with
 ## Rerunning a batch
 
 ```
-scripts/reproduce.py run lab/queries/s8.tsv --out .smoke/repro_s8          # every lab job, in Python
+scripts/reproduce.py run lab/queries/s8.tsv --out .smoke/repro_s8          # every lab job, compared statistically
 scripts/reproduce.py run lab/queries/s8.tsv --out .smoke/repro_s8 --first  # just the first
-scripts/reproduce.py report .smoke/s8 .smoke/repro_s8 "followups_s8 all DIR"  # the report: saved browser data vs the rerun
+scripts/reproduce.py run lab/queries/s8.tsv --out .smoke/repro_s8 --rows   # row for row (same numerics only)
+scripts/reproduce.py report .smoke/s8 .smoke/repro_s8 "followups_s8 all DIR"  # the report: saved data vs the rerun
 ```
+
+The saved data was written by the browser, whose random numbers and math the simulation no longer uses (since
+2026-12-16 they are NumPy's; docs/RESEARCH_NOTES.md, Numerics). A seed now plays a different battle, so `run`
+compares each job with its saved file statistically, cell by cell (`swarmwars/batchcompare.py`): win and loss
+rates (Fisher), mean time, leader damage and drones lost (Welch), and each cell's paired effect against the
+file's first cell. It prints, per job, the number of tests, how many have p < 0.05 and the smallest p, then the
+summary per kind of test with Benjamini-Hochberg at 5 % over all of them, and exits with status 1 if that flags
+any test. A batch reproduces when it flags none. `--rows` compares row for row, which holds for data written by
+the same numerics: NumPy-era data with the current code, or the browser-era data at commit a3de28c. `report`'s
+reports are identical only under the same numerics too; otherwise compare them by eye.
 
 Defaults have changed since the earliest batches. `reproduce.py` adds the lab settings that restore the
 defaults in force when the data was written (its `ERAS` table, dated by the time column), so a rerun with the
 current code repeats the original experiment; docs/PYTHON.md explains the rule. Comparing needs the saved
 data in `.smoke/`; without it a rerun still gives the batch's results.
 
-## Status (2026-12-12)
+## Status
 
+**Statistically, with NumPy's numerics (2026-12-17).** A seeded 10 % sample of the jobs (seed 20261217:
+whole jobs drawn at random from each batch until it had at least 10 % of its trials; 268 jobs, 28,969 trials,
+every batch with lab jobs) was rerun and compared with the saved data: 4,196 tests, 3.7 % with p < 0.05, none
+flagged by Benjamini-Hochberg at 5 %. The smallest p-values come from `vod/lam_A8` (constants never committed,
+below) and one `osc` file whose three cells share a seed set. `het` was rerun in full (34 jobs, 2,720
+trials) to repeat the seed heterogeneity test on NumPy's generator: 476 tests, 4.0 % with p < 0.05, none
+flagged over the batch, and the test's conclusions hold (docs/FINDINGS.md section 18).
+docs/RESEARCH_NOTES.md (Numerics) has the details. To repeat that test, copy each rerun job's
+`labtrials.json` to `<name>.json` in one directory. Its history test then needs the forward runs, which in
+the browser era came from `trust`. Make them by rerunning `het.tsv`'s `history_reverse` line without
+`&seedOrder=reverse`, then save its trials as `history_forward.json` in that directory. Then run
+`scripts/analyze.sh seed_heterogeneity DIR`.
+
+**Row for row, with the browser's numerics (2026-12-12, up to commit a3de28c).**
 The first job of every batch reproduces in the Python port, row for row on the fields its saved rows carry,
 except the cases its file's notes describe (`vod/lam_*` ran on constants that were never committed; one
 `osc/pilot.json` row ran a minute before an uncommitted edit). Rerun in full, with every report identical:

@@ -10,7 +10,7 @@ and compared to a tolerance. Exact reproduction of browser-era results needs com
 
 ## Installing
 
-The package is `swarmwars` (version 0.0.1, `pyproject.toml` at the repository root; source in `src/swarmwars/`):
+The package is `swarmwars` (version 0.0.2, `pyproject.toml` at the repository root; source in `src/swarmwars/`):
 
 ```bash
 pip install swarmwars                 # simulation and Swarm Lab: NumPy, SciPy; command swarmwars-lab
@@ -106,8 +106,12 @@ CONFIG>`) in its place.
 The findings themselves are checked by rerunning their saved browser batches in Python. The queries of every
 batch are in `lab/queries/` (one job file per batch; lab/queries/README.md maps each to its reports):
 `scripts/reproduce.py run lab/queries/<batch>.tsv --out OUT` reruns each lab job (a queue script works too) and
-compares its trial rows with the saved file, and `scripts/reproduce.py report .smoke/<dir> OUT "<analysis> DIR"`
-runs a report on both and diffs them. Batches written before a default changed get the settings that restore
+compares it with the saved file. Since the move to NumPy's numerics (2026-12-16) a seed plays a different
+battle, so it compares statistically, cell by cell (`swarmwars/batchcompare.py`: rates, means and paired
+effects, with Benjamini-Hochberg over all tests); `--rows` compares trial rows one for one, which holds for data
+written by the same numerics (NumPy-era data now, browser-era data at commit a3de28c, where every batch was
+checked that way). `scripts/reproduce.py report .smoke/<dir> OUT "<analysis> DIR"` runs a report on both and
+diffs them (identical only under the same numerics; otherwise read the two reports side by side). Batches written before a default changed get the settings that restore
 it (the `ERAS` table in the script; the data rows carry no simulation version, so the job file's write time,
 or else the data file's modification time, dates it). `splitNewAxis:0` is restored after each trial's sweep value and only where the split is on, because
 its lab setter turns the threat-aware split on and a swept split key (`splitFilter`, `splitGate`) reshapes the
