@@ -710,7 +710,10 @@ upward (the mean of n random unit vectors has length ≈ 1/√n).
   of `lab/queries/README.md`, 87 printed lines changed, in 12 reports. The largest change was 0.2, and no
   interval moved across zero. The remaining built-in `sum()` calls became NumPy (`statkit.count` / `total`,
   `npmath.count` / `int_sum`). With the critical values held fixed, every report, the golden outputs and
-  the lab's trials were byte-identical.
+  the lab's trials were byte-identical. On 2026-12-19 the last hand-written float sum in the simulation went
+  too: the cluster weights of the squad's screen allocation are now summed by `npmath.total`. NumPy adds
+  fewer than eight values left to right, as the loop did. The regenerated golden outputs differ only in their
+  fingerprint (`CANON`).
   *Checks, with only the math changed* (the old generator kept for the inputs, against the browser trace):
   - Single functions agree to 2.6·10⁻¹⁶ relative (one ulp). `clamp`, `lerp`, `damp_factor`, `smoothstep` and
     `segment_sphere` agree to 2.6·10⁻¹⁵.
