@@ -126,8 +126,8 @@ frontend/            the Panda3D window: app (scene, loop), hud (2D head-up disp
 - **Math.** Use NumPy and SciPy, not Python's `math`, `random`, `statistics`, `decimal` or `fractions`. In
   simulation code, scalar math goes through `swarmwars.core.npmath` (NumPy's ufuncs returning Python floats, with
   JavaScript's out-of-domain results: `log(0)` = −inf, `acos(2)` = NaN; `floor`/`ceil`/`trunc` return ints). Its
-  constants are `npmath.PI`, `INF`, `NAN`; `npmath.count`, `int_sum` and `total` replace the built-in `sum()`
-  and hand-written sums on short lists. Critical values come from SciPy (`stats.t.ppf`, `stats.norm.ppf`),
+  constants are `npmath.PI`, `INF`, `NAN`; `npmath.count`, `int_sum`, `total` and `mean` replace the built-in
+  `sum()` and hand-written sums and means on lists. Critical values come from SciPy (`stats.t.ppf`, `stats.norm.ppf`),
   never typed-in constants.
 - **Use the scientific stack (NumPy, SciPy, pandas).** Vectorize where the work is on arrays (see
   `core/obstacles.py`); on single numbers and 3-vectors call `npmath` (NumPy's float64 scalars are slower than

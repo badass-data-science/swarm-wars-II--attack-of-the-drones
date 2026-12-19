@@ -10,6 +10,7 @@ import copy
 import re
 from typing import TYPE_CHECKING, Any
 
+from ..core import npmath
 from .telemetry import iso_now
 from .version import sim_version
 
@@ -338,10 +339,7 @@ class Study:
         """
         t = self.trials[-1]
         t["droneValue"] = drone_value
-        total: float = 0
-        for s in TLX_SCALES:
-            total = total + tlx[s["id"]]
-        t["tlx"] = {**tlx, "raw": total / len(TLX_SCALES)}
+        t["tlx"] = {**tlx, "raw": npmath.mean([tlx[s["id"]] for s in TLX_SCALES])}
         t["comment"] = comment
         # The TLX form closes the trial: advance to the next condition.
         self.index += 1

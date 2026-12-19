@@ -713,7 +713,18 @@ upward (the mean of n random unit vectors has length ≈ 1/√n).
   the lab's trials were byte-identical. On 2026-12-19 the last hand-written float sum in the simulation went
   too: the cluster weights of the squad's screen allocation are now summed by `npmath.total`. NumPy adds
   fewer than eight values left to right, as the loop did. The regenerated golden outputs differ only in their
-  fingerprint (`CANON`).
+  fingerprint (`CANON`). The summary statistics computed by hand moved to NumPy the same day:
+  - the collective-motion order parameters (`swarm/metrics.py`), now on N × 3 arrays;
+  - the lab's wing record;
+  - the game's damage-taken sum and mean proposal latency;
+  - the raw NASA-TLX score;
+  - the stick RMS.
+
+  These measure a run and never feed back into it. Battles and outcomes are unchanged, and a Swarm Lab batch
+  writes byte-identical files. In the regenerated golden outputs, 83 order-parameter values changed, all in
+  the trace or in lab wing sums, by at most 5.4·10⁻¹⁶ relative (NumPy's summation order). Nothing else
+  changed but the fingerprint. The per-agent sums inside the simulation's own decisions (boids, drone
+  separation, the simulated operator's group centroids) are still plain arithmetic on 3-vectors.
   *Checks, with only the math changed* (the old generator kept for the inputs, against the browser trace):
   - Single functions agree to 2.6·10⁻¹⁶ relative (one ulp). `clamp`, `lerp`, `damp_factor`, `smoothstep` and
     `segment_sphere` agree to 2.6·10⁻¹⁵.

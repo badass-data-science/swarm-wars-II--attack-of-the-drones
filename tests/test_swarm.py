@@ -72,6 +72,16 @@ class TestMetrics(unittest.TestCase):
         self.assertAlmostEqual(o["milling"], 1, places=9)
         self.assertAlmostEqual(o["polarization"], 0, places=9)
         self.assertAlmostEqual(o["dispersion"], 50, places=9)
+        # Adjacent ring members are 2·50·sin(π/12) apart.
+        self.assertAlmostEqual(o["nnd"], 100 * np.sin(np.pi / 12), places=9)
+        self.assertIsNone(order_parameters(ring[:1]))
+        # A ship at rest has no heading: it adds nothing to the polarization but still counts in N.
+        still = [mk([0, 0, 0], [1, 0, 0]), mk([3, 4, 0], [0, 0, 0])]
+        o = order_parameters(still)
+        assert o is not None
+        self.assertAlmostEqual(o["polarization"], 0.5, places=12)
+        self.assertAlmostEqual(o["nnd"], 5, places=12)
+        self.assertEqual(o["centroid"], [1.5, 2.0, 0.0])
 
 
 class TestComms(unittest.TestCase):

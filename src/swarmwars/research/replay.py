@@ -164,13 +164,11 @@ def control_activity(
         # Count reversals with hysteresis: track the current extreme `ext` in direction d (+1 rising, −1
         # falling, 0 not yet moving); a move of more than thresh back from the extreme is one reversal and
         # starts the opposite direction. Small jitter below thresh is not counted.
-        sq = 0.0
         rev = 0
         d = 0
         ext = controls[0][k]
         for row in controls:
             v = row[k]
-            sq += v * v
             if d == 0:
                 if v - ext > thresh:
                     d, ext = 1, v
@@ -187,6 +185,7 @@ def control_activity(
                 elif v - ext > thresh:
                     rev, d, ext = rev + 1, 1, v
         # Rates per minute of recorded time (n ticks at hz).
-        out[f"{name}Rms"] = float(to_fixed(npmath.sqrt(sq / n), 3))
+        rms = npmath.sqrt(npmath.mean([row[k] * row[k] for row in controls]))
+        out[f"{name}Rms"] = float(to_fixed(rms, 3))
         out[f"{name}RevPerMin"] = float(to_fixed(rev / (n / hz / 60), 2))
     return out

@@ -7,8 +7,8 @@ is several times slower than float in ordinary arithmetic, and plain floats keep
 Out-of-domain arguments give IEEE results without NumPy's RuntimeWarning, as JavaScript's Math did and as
 the simulation relies on: ``log(0)`` is −inf, ``log`` of a negative number and ``acos`` / ``asin`` outside
 [−1, 1] are NaN, and ``exp`` overflows to +inf. ``floor``, ``ceil`` and ``trunc`` return ints, for indexing.
-``count`` and ``int_sum`` reduce a short list (of truth values, of integers) to a Python int, ``total`` a list
-of floats to a Python float.
+``count`` and ``int_sum`` reduce a list (of truth values, of integers) to a Python int, ``total`` and ``mean``
+a list of floats to a Python float.
 
 Until 2026-12-16 this was ``jsmath``, which reproduced the browser's Math bit for bit (correctly rounded
 through gmpy2, and LLVM's atan2 and V8's hypot operation for operation). NumPy's functions agree with those to
@@ -148,6 +148,11 @@ def count(x: Sequence[object]) -> int:
 def total(x: Sequence[float]) -> float:
     """Return the sum of the floats x (np.sum, NumPy's pairwise summation), as a float; 0.0 for no values."""
     return float(_sum(_asarray(x, dtype=np.float64)))
+
+
+def mean(x: Sequence[float]) -> float:
+    """Return the mean of the floats x (np.mean), as a float; NaN for no values."""
+    return float(np.mean(_asarray(x, dtype=np.float64))) if len(x) else NAN
 
 
 def int_sum(x: Sequence[int]) -> int:

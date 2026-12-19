@@ -1219,6 +1219,8 @@ class Trial:
             "wing": {"samples": 0, "polarization": 0, "milling": 0, "dispersion": 0, "nnd": 0, "alive": 0},
             "diag": {"dmgRaider": 0, "dmgOther": 0, "groups": []},
         }
+        self.wing_samples: list[list[float]] = []
+        """The wing's order parameters at each 1 Hz sample, in WING_FIELDS order."""
         m = self.m
         # From here on, metrics are gathered by event handlers that read the simulation without changing it
         # (no rng draws, no ship changes), so measuring cannot alter the trial.
@@ -1473,18 +1475,11 @@ class Trial:
                     world.remove_ship(s)
             if leader.pilot is not None:
                 m["maxLeaderStrain"] = max(m["maxLeaderStrain"], leader.pilot.strain)
-            # Wing order parameters once per simulated second (hz ticks), summed here and averaged in the
-            # result.
+            # Wing order parameters once per simulated second (hz ticks), kept here and summed in result().
             if world.tick % hz == 0 and squad.drones:
                 op = order_parameters([d for d in squad.drones if d.alive])
                 if op:
-                    w = m["wing"]
-                    w["samples"] += 1
-                    w["polarization"] += op["polarization"]
-                    w["milling"] += op["milling"]
-                    w["dispersion"] += op["dispersion"]
-                    w["nnd"] += op["nnd"]
-                    w["alive"] += op["n"]
+                    self.wing_samples.append([op[k] for k in WING_FIELDS])
             # Per-group and OODA diagnostics at 10 Hz.
             if world.tick % (hz // 10) == 0:
                 self._sample_groups()
@@ -1509,6 +1504,24 @@ class Trial:
             pass
         return self.result()
 
+    def _wing_sums(self) -> dict[str, Any]:
+        """Return the wing's order parameters summed over the 1 Hz samples, with the sample count.
+
+        The record keeps sums (analysis.py and lab.py divide by "samples" for means); NumPy adds each column.
+        With no samples it is the initial record of zeros.
+        """
+        if not self.wing_samples:
+            return dict(self.m["wing"])
+        pol, mil, disp, nnd, alive = np.sum(np.asarray(self.wing_samples, dtype=float), axis=0)
+        return {
+            "samples": len(self.wing_samples),
+            "polarization": float(pol),
+            "milling": float(mil),
+            "dispersion": float(disp),
+            "nnd": float(nnd),
+            "alive": int(alive),
+        }
+
     def result(self) -> dict[str, Any]:
         """Return the trial's metrics: the same keys, in the same order, as the JS createTrial's."""
         squad, m, leader = self.squad, self.m, self.leader
@@ -1517,6 +1530,7 @@ class Trial:
         ov = self.overrider
         out: dict[str, Any] = {
             **m,
+            "wing": self._wing_sums(),
             "simVersion": sim_version()["id"],
             "overrides": ov.overrides if ov else 0,
             "overrideLog": ov.log if ov else [],
@@ -1596,6 +1610,9 @@ def sd(xs: list[float]) -> float:
     # The lab reports SD 0 (not NaN) for fewer than two values, as the browser lab did.
     return float(np.std(xs, ddof=1)) if len(xs) >= 2 else 0.0
 
+
+WING_FIELDS = ("polarization", "milling", "dispersion", "nnd", "n")
+"""The order_parameters fields sampled for the wing record (n is summed as "alive")."""
 
 Z95 = float(stats.norm.ppf(0.975))  # two-sided 95% normal critical value, 1.959964…
 
