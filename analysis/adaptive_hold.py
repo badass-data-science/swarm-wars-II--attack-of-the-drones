@@ -21,7 +21,7 @@ from typing import Any
 
 from labdata import BySeed, Row, read_json
 
-from statkit import Interval, mean, mean_ci, sign_p
+from statkit import Interval, count, mean, mean_ci, sign_p, t975
 
 OPS = {1: "panicky", 2: "erratic", 3: "anticipatory"}
 """Simulated operator types by their Swarm Lab code (0 would be no operator)."""
@@ -34,10 +34,11 @@ HOLDS = (2.5, 5, 10, 20, 40)
 def ci(ds: list[float]) -> Interval:
     """Return the mean of paired differences with a 95% interval: (mean, low, high).
 
-    This study's published method: critical value 2.02 for n ≤ 100 and 1.98 above (rounded t quantiles); a
-    single difference gives the point itself as its interval.
+    The critical value is t's with n − 1 degrees of freedom (SciPy; until 2026-12-18 the rounded 2.02 for
+    n ≤ 100 and 1.98 above); a single difference gives the point itself as its interval (this study's
+    published method).
     """
-    return mean_ci(ds, lambda n: 1.98 if n > 100 else 2.02, single="zero")
+    return mean_ci(ds, t975, single="zero")
 
 
 def cells(d: str, match: Any) -> dict[Any, BySeed]:
@@ -112,8 +113,8 @@ def main(fd: str, ad: str, lam: float = 10.0, start: float = 20.0) -> None:
             d25 = ci([J(a[s]) - J(F[2.5][s]) for s in seeds])
             db = ci([J(a[s]) - J(F[best][s]) for s in seeds])  # regret against the best fixed hold
             # Discordant pilot losses: b = lost only with the adaptive hold, c = lost only with 20 s.
-            b = sum(lost(a[s]) and not lost(F[20][s]) for s in seeds)
-            c = sum(lost(F[20][s]) and not lost(a[s]) for s in seeds)
+            b = count(lost(a[s]) and not lost(F[20][s]) for s in seeds)
+            c = count(lost(F[20][s]) and not lost(a[s]) for s in seeds)
             hend = mean([a[s]["holdEnd"] for s in seeds])
             ins = mean([a[s]["holdInsist"] for s in seeds])
             noi = mean([a[s]["holdNoise"] for s in seeds])
@@ -125,8 +126,8 @@ def main(fd: str, ad: str, lam: float = 10.0, start: float = 20.0) -> None:
                 ds = [J(a[s]) - J(F[h][s]) for s in seeds]
                 pooled[(h, "all")] += ds
                 pooled[(h, op)] += ds
-                pb = sum(lost(a[s]) and not lost(F[h][s]) for s in seeds)
-                pc = sum(lost(F[h][s]) and not lost(a[s]) for s in seeds)
+                pb = count(lost(a[s]) and not lost(F[h][s]) for s in seeds)
+                pc = count(lost(F[h][s]) and not lost(a[s]) for s in seeds)
                 pooled_s[(h, "all")][0] += pb
                 pooled_s[(h, "all")][1] += pc
     print("\nAdaptive minus fixed hold, pooled over the three operators and τ (n = 1080 paired fights):")

@@ -1535,8 +1535,8 @@ class Trial:
                 "holdInsist": squad.hold_stats["insist"],
                 "holdNoise": squad.hold_stats["noise"],
                 "nearMisses": squad.near_misses,
-                "safetyOverrides": sum(c.safety_overrides or 0 for c in dc),
-                "holdFires": sum(c.hold_fires or 0 for c in dc),
+                "safetyOverrides": npmath.int_sum([c.safety_overrides or 0 for c in dc]),
+                "holdFires": npmath.int_sum([c.hold_fires or 0 for c in dc]),
                 "autoDecisions": squad.auto_decisions,
                 "proposals": ps.proposed,
                 "approved": ps.accepted,
@@ -1717,7 +1717,7 @@ def paired_compare(base: list[dict[str, Any]], cond: list[dict[str, Any]]) -> di
         "dContacts": pd("leaderDroneContacts", True),
         "dNearMisses": pd("nearMisses", True),
         "dDronesLost": pd("dronesLost"),
-        "dWins": sum(int(y["outcome"] == "win") - int(x["outcome"] == "win") for x, y in pairs),
+        "dWins": npmath.int_sum([int(y["outcome"] == "win") - int(x["outcome"] == "win") for x, y in pairs]),
     }
 
 

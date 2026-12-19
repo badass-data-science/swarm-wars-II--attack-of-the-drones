@@ -19,6 +19,7 @@ from typing import Any
 
 from ..combat.weapons import LaserCannons, MissileRack
 from ..config import CONFIG
+from ..core import npmath
 from ..core.jsnum import to_fixed, u32
 from ..core.vec import Vec3
 from ..core.world import World
@@ -616,7 +617,7 @@ class Game:
         for e in ev:
             if e["type"] == "shipDamaged" and e.get("ship") == pid:
                 dmg = dmg + (e.get("amount") or 0)
-        glocs = sum(1 for e in ev if e["type"] == "pilotGLOC" and e.get("ship") == pid)
+        glocs = npmath.count([e["type"] == "pilotGLOC" and e.get("ship") == pid for e in ev])
         # Contacts: collisions between the player and one of its own drones.
         contacts = 0
         if sq is not None:
@@ -660,7 +661,7 @@ class Game:
             "autoDecisions": sq.auto_decisions if sq is not None else 0,
             # Dead drones still in the wing's list. A resupply (deploy_wing) removes the dead from the list,
             # so this counts the drones lost since the last resupply.
-            "dronesLost": sum(1 for d in sq.drones if not d.alive) if sq is not None else 0,
+            "dronesLost": npmath.count([not d.alive for d in sq.drones]) if sq is not None else 0,
             "proposals": proposals,
             "orderTime": dict(sq.order_time) if sq is not None else None,
             "wave": self.waves.wave,

@@ -20,14 +20,8 @@ from collections.abc import Iterable
 
 import numpy as np
 import pandas as pd
-from scipy import stats
 
-from statkit import as_array, mean, mean_ci
-
-
-def tcrit(df: int) -> float:
-    """Return the two-sided 95% Student t critical value for df degrees of freedom (NaN for df < 1)."""
-    return float("nan") if df <= 0 else float(stats.t.ppf(0.975, df))
+from statkit import as_array, mean, mean_ci, t975
 
 
 def ci(xs: Iterable[float]) -> tuple[float, float, float, int]:
@@ -37,7 +31,7 @@ def ci(xs: Iterable[float]) -> tuple[float, float, float, int]:
     """
     x = as_array(xs)
     x = x[~np.isnan(x)]
-    return (*mean_ci(x, lambda n: tcrit(n - 1)), x.size)
+    return (*mean_ci(x, t975), x.size)
 
 
 METRICS = [  # per-trial results stored in each trial's result

@@ -15,7 +15,7 @@ import sys
 
 from labdata import BySeed, J, Row, fmt_ci, load_by_sweep
 
-from statkit import Interval, mean, mean_ci
+from statkit import Interval, count, mean, mean_ci
 
 Cell = tuple[str, int]
 """A scenario cell: (attack, starting policy code)."""
@@ -62,7 +62,7 @@ def report(label: str, pr: list[tuple[Row, Row]]) -> None:
     dJ = ci([J(a) - J(b) for a, b in pr])
     dD = ci([a["leaderDamage"] - b["leaderDamage"] for a, b in pr])
     dL = ci([a["dronesLost"] - b["dronesLost"] for a, b in pr])
-    changed = sum((a["leaderDamage"], a["time"]) != (b["leaderDamage"], b["time"]) for a, b in pr)
+    changed = count((a["leaderDamage"], a["time"]) != (b["leaderDamage"], b["time"]) for a, b in pr)
     sw = mean([a.get("policySwitches") or 0 for a, _ in pr])
     print(
         f"   {label:<52} n = {len(pr):4}  ΔJ(10) {fmt_ci(dJ)}  Δdamage {fmt_ci(dD)}  Δlost {fmt_ci(dL, 2)}"

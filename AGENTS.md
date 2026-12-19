@@ -126,7 +126,8 @@ frontend/            the Panda3D window: app (scene, loop), hud (2D head-up disp
 - **Math.** Use NumPy and SciPy, not Python's `math`, `random`, `statistics`, `decimal` or `fractions`. In
   simulation code, scalar math goes through `swarmwars.core.npmath` (NumPy's ufuncs returning Python floats, with
   JavaScript's out-of-domain results: `log(0)` = −inf, `acos(2)` = NaN; `floor`/`ceil`/`trunc` return ints). Its
-  constants are `npmath.PI`, `INF`, `NAN`.
+  constants are `npmath.PI`, `INF`, `NAN`; `npmath.count` and `int_sum` replace the built-in `sum()` on short
+  lists. Critical values come from SciPy (`stats.t.ppf`, `stats.norm.ppf`), never typed-in constants.
 - **Use the scientific stack (NumPy, SciPy, pandas).** Vectorize where the work is on arrays (see
   `core/obstacles.py`); on single numbers and 3-vectors call `npmath` (NumPy's float64 scalars are slower than
   Python floats in arithmetic, and `npmath` converts back). The lab's statistics (`research/experiment.py`: mean,
@@ -159,10 +160,13 @@ frontend/            the Panda3D window: app (scene, loop), hud (2D head-up disp
   Long reports are split into one function per section.
 - **Analysis numerics** use the scientific stack (NumPy, SciPy, pandas; run with `scripts/analyze.sh NAME …`
   or a `python3` that has the `analysis` extra). Means, SDs, intervals, sign tests and fits come from
-  `analysis/statkit.py`, not the `statistics` module or hand-written sums; vectorize grids, permutations and
-  bootstraps with arrays, drawn from a seeded `np.random.default_rng(seed)`. Keep each script's published
-  method (its critical values, its seed): since 2026-12-16 the reports reproduce the published ones to their
-  statistical precision (bootstrap intervals come from NumPy's draws, sums are NumPy's), not digit for digit.
+  `analysis/statkit.py`, not the `statistics` module, hand-written sums or the built-in `sum()` (`count` for
+  how many, `total` for a sum); vectorize grids, permutations and bootstraps with arrays, drawn from a seeded
+  `np.random.default_rng(seed)`. Critical values are SciPy's quantiles (`statkit.Z975` for a normal interval,
+  `t975(n)` for t, `stats.*.ppf` for others), not rounded constants or tables. Keep each script's published
+  method (normal or t interval, its seed): since 2026-12-16 the reports reproduce the published ones to their
+  statistical precision (bootstrap intervals come from NumPy's draws, sums are NumPy's, critical values exact
+  since 2026-12-18), not digit for digit.
 - **Simulation files** (`SIM_FILES` in `research/version.py`): the fingerprint hashes their source text,
   comments included, so a comment-only edit still changes it. Bundle readability edits there with a real
   simulation change rather than making them on their own.

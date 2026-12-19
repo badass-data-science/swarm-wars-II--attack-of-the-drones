@@ -21,7 +21,7 @@ import labdata
 import numpy as np
 from labdata import BySeed, J, Row, by_sweep, fmt_ci, rows
 
-from statkit import Interval, mean, mean_ci
+from statkit import Interval, count, mean, mean_ci
 
 
 def ci(x: list[float]) -> Interval:
@@ -43,7 +43,7 @@ def identical(A: BySeed, B: BySeed) -> str:
     Used to show that a setting which should not change a fight (e.g. a hold that never applies) did not.
     """
     ks = [k for k in A if k in B]
-    same = sum(
+    same = count(
         (J(A[k]), A[k]["time"], A[k]["outcome"]) == (J(B[k]), B[k]["time"], B[k]["outcome"]) for k in ks
     )
     return f"{same}/{len(ks)} identical"
@@ -190,7 +190,7 @@ def s6c(d: str) -> None:
         F, T = by_sweep(rows(d, f"s6c_{c}_fwd_")), by_sweep(rows(d, f"s6c_{c}_trig_"))
         none = F.get(0, {})
         escort = F.get(0.5, {})
-        out = sum((r.get("forwardUpdates") or 0) > 0 for r in escort.values())
+        out = count((r.get("forwardUpdates") or 0) > 0 for r in escort.values())
         print(f"  {c.upper()} (seeds {seeds}); fights with a forward escort out: {out}/{len(escort)}")
         prim = compare("forward escort − none", F.get(0.5, {}), none)
         compare("earlier trigger − none", T.get(700, {}), none)
@@ -218,7 +218,7 @@ def s6c(d: str) -> None:
         by[r["seed"]][r["dt"]] = r
     ss = [s for s, v in by.items() if all(k in v for k in (None, 0, 3))]
     if ss:
-        same = sum((J(by[s][0]), by[s][0]["time"]) == (J(by[s][None]), by[s][None]["time"]) for s in ss)
+        same = count((J(by[s][0]), by[s][0]["time"]) == (J(by[s][None]), by[s][None]["time"]) for s in ss)
         print(f"  C1 tempo cost (seeds 33001–33200, {len(ss)} fights; Δt = 0 reproduces {same}):")
         compare("first screen +3 s − 0", {s: by[s][3] for s in ss}, {s: by[s][0] for s in ss})
 

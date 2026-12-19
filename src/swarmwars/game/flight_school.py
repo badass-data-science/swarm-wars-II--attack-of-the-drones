@@ -430,7 +430,7 @@ class FlightSchool:
 
         def guns_check(p: Any, dt: float) -> float:
             """Return guns-lesson progress: the fraction of the three targets destroyed."""
-            return sum(1 for t in d.data["targets"] if not t.alive) / 3
+            return npmath.count([not t.alive for t in d.data["targets"]]) / 3
 
         # Missiles
         def missiles_setup() -> None:

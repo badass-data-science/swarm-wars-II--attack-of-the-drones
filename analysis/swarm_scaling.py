@@ -22,7 +22,7 @@ import numpy as np
 from labdata import BySeed, Row, rows
 from scipy import stats
 
-from statkit import Interval, mean, mean_ci
+from statkit import Z975, Interval, mean, mean_ci
 
 Grid = dict[tuple[int, int], BySeed]
 """The scaling grid: {(drones, locusts): {seed: row}}."""
@@ -37,7 +37,7 @@ def load(d: str) -> Grid:
 
 
 def ci(x: list[float]) -> Interval:
-    """Return the mean with a 95% normal-approximation confidence interval (±1.96 SE): (mean, low, high).
+    """Return the mean with a 95% normal-approximation confidence interval (±Z975 SE): (mean, low, high).
 
     A single value gives the point itself as its interval (this study's published method).
     """
@@ -247,7 +247,7 @@ def loss_law(c: Grid) -> None:
     """Print the power law of drones lost in swarm size M and wing size N, fitted on log cell means.
 
     log L = log a + p·log M + q·log N by ordinary least squares over cells with wings ≥ 12 and swarms ≥ 16
-    (and some drones lost); the ± are 1.96 standard errors from s²·(XᵀX)⁻¹. Lanchester's square law with
+    (and some drones lost); the ± are Z975 standard errors from s²·(XᵀX)⁻¹. Lanchester's square law with
     small losses predicts p = 2, q = −1; the linear law, q = 0.
     """
     X: list[tuple[float, float, float]] = []  # design rows (1, log locusts, log drones)
@@ -264,8 +264,8 @@ def loss_law(c: Grid) -> None:
         s2 = float(((Ya - Xa @ b) ** 2).sum()) / (len(Xa) - 3)
         print(
             f"\nLoss law (wings ≥ 12, swarms ≥ 16, {len(Xa)} cells): drones lost ≈ {np.exp(b[0]):.3f}"
-            f" · locusts^{b[1]:.2f} (±{1.96 * np.sqrt(s2 * inv[1][1]):.2f})"
-            f" · drones^{b[2]:.2f} (±{1.96 * np.sqrt(s2 * inv[2][2]):.2f})"
+            f" · locusts^{b[1]:.2f} (±{Z975 * np.sqrt(s2 * inv[1][1]):.2f})"
+            f" · drones^{b[2]:.2f} (±{Z975 * np.sqrt(s2 * inv[2][2]):.2f})"
             "   [Lanchester square law, small losses: locusts² · drones⁻¹;"
             " linear law: independent of the wing size]"
         )

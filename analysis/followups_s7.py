@@ -20,7 +20,7 @@ import labdata
 import numpy as np
 from labdata import BySeed, J, Row, by_sweep, fmt_ci, lateness, lost, rows
 
-from statkit import Interval, mean, mean_ci
+from statkit import Interval, count, mean, mean_ci
 
 
 def ci(x: list[float]) -> Interval:
@@ -61,7 +61,7 @@ def s7a(d: str) -> None:
                 f"  holds per run {mean([r['holds'] for r in rs]):.2f}  (n {len(rs)})"
             )
     # Mode 1 rarely applies in the game (a locust is usually in track range), so most runs should match.
-    same = sum((J(m1[s]), m1[s]["time"]) == (J(none[s]), none[s]["time"]) for s in m1 if s in none)
+    same = count((J(m1[s]), m1[s]["time"]) == (J(none[s]), none[s]["time"]) for s in m1 if s in none)
     print(f"   mode 1 identical to no hold in {same}/{len([s for s in m1 if s in none])} runs")
     prim = compare("mode 2 − mode 1 (PRIMARY)", m2, m1)
     compare("mode 2 − no hold", m2, none)
@@ -169,7 +169,7 @@ def s7c(d: str) -> None:
             rs = list(R.values())
             late = (
                 f"  screen on station − arrival: median {np.median(lt):+.1f} s,"
-                f" late in {sum(x > 0 for x in lt)}/{len(lt)}"
+                f" late in {count(x > 0 for x in lt)}/{len(lt)}"
                 if lt
                 else ""
             )

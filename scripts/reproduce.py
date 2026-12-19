@@ -211,13 +211,15 @@ def compare(
 
     Top-level fields in skip are left out of the comparison (LAYOUT_CHANGES).
     """
+    import numpy as np
+
     if skip:
         old = [{k: v for k, v in r.items() if k not in skip} for r in old]
         new = [{k: v for k, v in r.items() if k not in skip} for r in new]
     added = sorted(set().union(*(set(b) - set(a) for a, b in zip(old, new))))
     if len(old) != len(new):
         return f"DIFFERS ({len(old)} vs {len(new)} rows)", added
-    bad = sum(1 for a, b in zip(old, new) if not same_fields(a, b))
+    bad = int(np.count_nonzero([not same_fields(a, b) for a, b in zip(old, new)]))
     if bad:
         return f"DIFFERS ({bad}/{len(old)} rows)", added
     return ("same bytes" if not skip and json.dumps(old) == json.dumps(new) else "same"), added
@@ -308,6 +310,8 @@ def cmd_run(args: argparse.Namespace) -> int:
 def _run_stats(jobs: list[tuple[str, str, str, str, float | None]], out: Path) -> int:
     """Rerun the jobs and compare each with its saved file statistically; return 1 if any test is flagged."""
     sys.path.insert(0, str(REPO / "src"))
+    import numpy as np
+
     from swarmwars.batchcompare import compare_rows, format_summary, is_trials, summary
 
     tests: list[dict[str, Any]] = []
@@ -334,7 +338,7 @@ def _run_stats(jobs: list[tuple[str, str, str, str, float | None]], out: Path) -
         job = [{"file": f, **t} for t in compare_rows(old, new)]
         tests += job
         ps = [t["p"] for t in job if t["p"] is not None]
-        low = sum(p < 0.05 for p in ps)
+        low = int(np.count_nonzero(np.asarray(ps, dtype=float) < 0.05))
         least = f"{min(ps):.3g}" if ps else "-"
         print(
             f"[{k}] {len(ps):4d} tests, {low:3d} p<0.05, min p {least:>8s}  {time.time() - t0:5.0f} s  {f}",

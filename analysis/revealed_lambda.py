@@ -11,7 +11,7 @@ pilot damage D_kc and drones lost L_kc for that attack c. Random-utility
 λ ≥ 0 is the operator's value of one drone in pilot damage points; β > 0 is
 choice precision (β → ∞: always the option with the lowest J). Estimation is
 by maximum likelihood on a grid; the 95% CI for λ is the profile-likelihood
-interval {λ : 2(ℓ_max − max_β ℓ(λ, β)) ≤ 3.84}. With deterministic choices the
+interval {λ : 2(ℓ_max − max_β ℓ(λ, β)) ≤ χ²₁(0.95) = 3.84}. With deterministic choices the
 likelihood is flat over the λ interval consistent with all choices, and the
 CI is that interval.
 
@@ -30,9 +30,10 @@ from typing import Any
 import numpy as np
 from labdata import read_json
 from numpy.typing import NDArray
+from scipy import stats
 from scipy.special import logsumexp
 
-from statkit import sign_p
+from statkit import count, sign_p
 
 Expected = dict[str, list[float]]
 """One attack's expected outcomes as shown to the operator: {policy: [pilot damage D, drones lost L]}."""
@@ -47,8 +48,8 @@ POLICIES = ("urgency", "threat", "single")
 LAM = np.arange(401) / 4  # λ grid 0–100
 BETA = np.array([0.005 * 1.25**i for i in range(40)] + [1e3])  # β grid 0.005–30, plus ≈ deterministic
 BANDS = (6.5, 21)  # pooled break-evens (docs/FINDINGS.md §13)
-CHI2_95 = 3.841
-"""95% quantile of χ² with 1 df: the profile-likelihood cut."""
+CHI2_95 = float(stats.chi2.ppf(0.95, 1))
+"""95% quantile of χ² with 1 df (3.8415; SciPy): the profile-likelihood cut."""
 
 
 def band(lam: float) -> str:
@@ -83,7 +84,7 @@ def profile_interval(prof: Grid) -> tuple[float, float, float]:
     """Return (λ̂, low, high) from a profile log-likelihood over LAM.
 
     λ̂ is the middle of the maximising λ values (the likelihood can be flat over an interval) and [low, high]
-    the outermost grid values of {λ : 2(ℓ_max − ℓ(λ)) ≤ 3.84}.
+    the outermost grid values of {λ : 2(ℓ_max − ℓ(λ)) ≤ χ²₁(0.95) = 3.84}.
     """
     mx = prof.max()
     best = LAM[prof >= mx - 1e-6]
@@ -237,10 +238,10 @@ def _sim_cell(args: tuple[str | None, float, float, int, int, int]) -> dict[str,
         "median": q(0.5),
         "q25": q(0.25),
         "q75": q(0.75),
-        "cover": sum(e["lo"] <= lam <= e["hi"] for e in ests) / reps,
-        "band": sum(band(e["lam"]) == band(lam) for e in ests) / reps,
+        "cover": count(e["lo"] <= lam <= e["hi"] for e in ests) / reps,
+        "band": count(band(e["lam"]) == band(lam) for e in ests) / reps,
         "width": np.median([e["hi"] - e["lo"] for e in ests]),
-        "open": sum(e["upper_open"] for e in ests) / reps,
+        "open": count(e["upper_open"] for e in ests) / reps,
     }
 
 
@@ -321,9 +322,9 @@ def cmd_bundles(paths: list[str]) -> None:
         if s is not None:
             diffs.append((e, s))
     if len(diffs) >= 2:
-        inside = sum(e["lo"] <= s <= e["hi"] for e, s in diffs)
-        above = sum(s > e["hi"] for e, s in diffs)
-        below = sum(s < e["lo"] for e, s in diffs)
+        inside = count(e["lo"] <= s <= e["hi"] for e, s in diffs)
+        above = count(s > e["hi"] for e, s in diffs)
+        below = count(s < e["lo"] for e, s in diffs)
         pval = sign_p(above, below)
         print(
             f"\nStated λ inside the revealed CI for {inside}/{len(diffs)} participants;"

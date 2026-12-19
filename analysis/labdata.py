@@ -28,7 +28,7 @@ import os
 from collections import defaultdict
 from typing import Any
 
-from statkit import mean, mean_ci, sign_p
+from statkit import count, mean, mean_ci, sign_p
 
 Row = dict[str, Any]
 """One trial's settings and results, as the Swarm Lab writes them (see the module docstring)."""
@@ -126,9 +126,9 @@ def compare(
     dJ = mean_ci([J(a) - J(b) for a, b in pr])
     dD = mean_ci([a["leaderDamage"] - b["leaderDamage"] for a, b in pr])
     dL = mean_ci([a["dronesLost"] - b["dronesLost"] for a, b in pr])
-    s = sum(lost(b) and not lost(a) for a, b in pr)
-    k = sum(lost(a) and not lost(b) for a, b in pr)
-    same = f"  identical {sum(J(a) == J(b) and a['time'] == b['time'] for a, b in pr)}" if identical else ""
+    s = count(lost(b) and not lost(a) for a, b in pr)
+    k = count(lost(a) and not lost(b) for a, b in pr)
+    same = f"  identical {count(J(a) == J(b) and a['time'] == b['time'] for a, b in pr)}" if identical else ""
     print(
         f"   {label:<{width}} n = {len(pr):4}  ΔJ(10) {fmt_ci(dJ)}  Δdamage {fmt_ci(dD)}"
         f"  Δlost {fmt_ci(dL, 2)}"
@@ -165,7 +165,7 @@ def audit(label: str, rs: list[Row]) -> None:
         print(f"   {label:<34} no data")
         return
     ff = [flipflops(r.get("decisions") or []) for r in rs]
-    chat = sum(len(f) >= 3 for f in ff)
+    chat = count(len(f) >= 3 for f in ff)
     kinds: dict[tuple[str, str], int] = defaultdict(int)
     for f in ff:
         for a, b in f:

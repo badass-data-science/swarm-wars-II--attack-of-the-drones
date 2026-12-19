@@ -146,7 +146,7 @@ class TestControls(unittest.TestCase):
             g.sim_step(1 / 60)
         a = debrief.analyze(g.telemetry, g.player.id, g.stats, g.recording)
         self.assertEqual(len(a["series"]), len(g.telemetry.snapshots))
-        self.assertAlmostEqual(sum(a["orderTime"].values()), a["T"])
+        self.assertAlmostEqual(float(np.sum(list(a["orderTime"].values()))), a["T"])
         self.assertTrue(a["hasWing"])
         labels = [k for k, _ in debrief.summary_rows(a)]
         self.assertIn("Time per order", labels)

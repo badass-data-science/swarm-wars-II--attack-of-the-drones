@@ -73,7 +73,7 @@ class TestIntervals(unittest.TestCase):
         """Half-width crit · SD / √n; a callable critical value gets n; the two single-value conventions."""
         x = [1.0, 2.0, 4.0, 7.0]
         m, lo, hi = statkit.mean_ci(x)
-        h = 1.96 * _var(x) ** 0.5 / 2
+        h = 1.959963984540054 * _var(x) ** 0.5 / 2  # the default: the normal quantile z(0.975)
         self.assertEqual(m, 3.5)
         self.assertAlmostEqual(lo, 3.5 - h)
         self.assertAlmostEqual(hi, 3.5 + h)
@@ -88,6 +88,32 @@ class TestIntervals(unittest.TestCase):
         self.assertEqual(seen, [4])
         self.assertTrue(np.isnan(statkit.mean_ci([5.0])[1]))
         self.assertEqual(statkit.mean_ci([5.0], single="zero"), (5.0, 5.0, 5.0))
+
+    def test_critical_values(self) -> None:
+        """Z975 and t975 match published tables; t975 is NaN below two values and tends to Z975."""
+        self.assertAlmostEqual(statkit.Z975, 1.959964, places=6)
+        for n, t in ((2, 12.7062), (4, 3.1824), (40, 2.0227), (120, 1.9801)):
+            self.assertAlmostEqual(statkit.t975(n), t, places=4)
+        self.assertTrue(np.isnan(statkit.t975(1)))
+        self.assertAlmostEqual(statkit.t975(10**7), statkit.Z975, places=5)
+
+
+class TestReductions(unittest.TestCase):
+    """statkit.count and total against plain Python."""
+
+    def test_count(self) -> None:
+        """Count true values of any iterable, generators included; an empty one counts 0."""
+        xs = [0, 1, 2, -3, 0.0, True, False]
+        self.assertEqual(statkit.count(xs), len([v for v in xs if v]))
+        self.assertEqual(statkit.count(v > 0 for v in xs), 3)
+        self.assertEqual(statkit.count([]), 0)
+        self.assertIsInstance(statkit.count([True]), int)
+
+    def test_total(self) -> None:
+        """Sum any iterable of numbers as a float; an empty one sums to 0.0."""
+        self.assertEqual(statkit.total(x / 4 for x in range(9)), 9.0)
+        self.assertEqual(statkit.total([]), 0.0)
+        self.assertIsInstance(statkit.total([1, 2]), float)
         self.assertTrue(all(np.isnan(v) for v in statkit.mean_ci([])))
 
 

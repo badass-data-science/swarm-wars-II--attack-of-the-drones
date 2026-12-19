@@ -702,6 +702,15 @@ upward (the mean of n random unit vectors has length ≈ 1/√n).
   PCG64 with keyed streams seeded by `SeedSequence(world seed, spawn key = the key's bytes)`, and the lab's mean,
   SD, Wilson interval, exact McNemar test and t critical values are NumPy's and SciPy's. The analysis scripts'
   bootstraps and permutations draw from `np.random.default_rng(seed)`, and `statkit`'s sums are NumPy's.
+  *Critical values* (2026-12-18). The analysis scripts' typed-in constants were replaced by SciPy's
+  quantiles. The normal ones went from 1.96 to `stats.norm.ppf(0.975)`. The t approximations became
+  `stats.t.ppf(0.975, n − 1)`; they had been 2.02 / 2.0 / 1.98, the three-entry tables and `1.96 + 2.4/df`.
+  map_rule's co-primary 2.241 became `stats.norm.ppf(1 − 0.025/2)`, and revealed_lambda's χ² cut 3.841 became
+  `stats.chi2.ppf(0.95, 1)`. Each interval keeps its distribution (normal or t). Over the 52 report commands
+  of `lab/queries/README.md`, 87 printed lines changed, in 12 reports. The largest change was 0.2, and no
+  interval moved across zero. The remaining built-in `sum()` calls became NumPy (`statkit.count` / `total`,
+  `npmath.count` / `int_sum`). With the critical values held fixed, every report, the golden outputs and
+  the lab's trials were byte-identical.
   *Checks, with only the math changed* (the old generator kept for the inputs, against the browser trace):
   - Single functions agree to 2.6·10⁻¹⁶ relative (one ulp). `clamp`, `lerp`, `damp_factor`, `smoothstep` and
     `segment_sphere` agree to 2.6·10⁻¹⁵.

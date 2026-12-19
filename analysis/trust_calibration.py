@@ -27,7 +27,7 @@ from typing import Any, NamedTuple
 import numpy as np
 from labdata import BySeed, Row, read_json
 
-from statkit import Interval, mean, mean_ci
+from statkit import Interval, count, mean, mean_ci, t975, total
 
 Arm = str | int
 """A response to an override: 'ignore' (suppress it), or hold it 5 or 20 s."""
@@ -56,10 +56,10 @@ class Summary(NamedTuple):
 def ci(ds: list[float]) -> Interval:
     """Return the mean of paired differences with a 95% interval: (mean, low, high).
 
-    This study's published method: critical value 2.0 for n ≤ 100 and 1.98 above; a single difference gives
-    the point itself as its interval.
+    The critical value is t's with n − 1 degrees of freedom (SciPy; until 2026-12-18 2.0 for n ≤ 100 and
+    1.98 above); a single difference gives the point itself as its interval (this study's published method).
     """
-    return mean_ci(ds, lambda n: 1.98 if n > 100 else 2.0, single="zero")
+    return mean_ci(ds, t975, single="zero")
 
 
 def load_train(d: str, tau: int, op: int) -> tuple[BySeed, Branches]:
@@ -136,7 +136,7 @@ def main(td: str, fd: str, lam: float = 10.0) -> None:
             j = J(fact[s])
             if arm != 20:
                 key = "suppress" if arm == "ignore" else 5
-                j += sum(
+                j += total(
                     J(br[(s, e["k"])][key]) - J(fact[s])
                     for e in fact[s]["log"]
                     if (s, e["k"]) in br and key in br[(s, e["k"])]
@@ -170,9 +170,9 @@ def main(td: str, fd: str, lam: float = 10.0) -> None:
                 continue
             m, lo, hi = ci(A)
             m5, lo5, hi5 = ci(A5)
-            helped = sum(a > 0 for a in A) / n
-            hurt = sum(a < 0 for a in A) / n
-            zero = sum(a == 0 for a in A) / n
+            helped = count(a > 0 for a in A) / n
+            hurt = count(a < 0 for a in A) / n
+            zero = count(a == 0 for a in A) / n
             print(
                 f"   trusting an override (held 20 s vs ignored): mean A {m:+6.1f} [{lo:+6.1f}, {hi:+6.1f}];"
                 f" helped {helped:.0%}, hurt {hurt:.0%}, no effect {zero:.0%}"
@@ -250,7 +250,7 @@ def main(td: str, fd: str, lam: float = 10.0) -> None:
                     for _ in range(300)
                 ]
                 curve.append(
-                    f"n={nn}: {sum(p == best for p in picks) / 300:.0%} right,"
+                    f"n={nn}: {count(p == best for p in picks) / 300:.0%} right,"
                     f" regret {mean([tj[p] - tj[best] for p in picks]):+.1f}"
                 )
             print("   learning curve: " + "; ".join(curve))

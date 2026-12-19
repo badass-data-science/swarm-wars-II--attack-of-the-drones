@@ -282,7 +282,7 @@ an.decisions_frame(lab.trials)            # every automation decision; also raid
 
 On that run: the wing cuts pilot damage by 206 points (t-CI −215 to −197, bootstrap −212 to −194) and
 survival goes from 2/14 to 14/14 (12 discordant pairs, McNemar p ≈ 0.0005). The lab's own statistics
-(`research/experiment.py`) stay byte-identical to the browser's, with the t-table and z = 1.96.
+(`research/experiment.py`) take their t and normal critical values from SciPy.
 
 ## The Swarm Lab notebook and publication figures
 

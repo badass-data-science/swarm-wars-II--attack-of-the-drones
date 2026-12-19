@@ -31,7 +31,7 @@ from typing import Any
 import numpy as np
 from labdata import BySeed, Row, read_json
 
-from statkit import line, mean, sd, var
+from statkit import Z975, line, mean, sd, total, var
 
 Arm = str | int
 """A response to an override: 'ignore' (suppress it), or hold it 5 or 20 s (the default)."""
@@ -136,7 +136,7 @@ def main(d: str, lam: float = 10.0) -> None:
             for s, f in fact.items():
                 for a, key in (("ignore", "suppress"), (5, 5)):
                     adv[a].append(
-                        sum(
+                        total(
                             J(br[(s, e["k"])][key]) - J(f) for e in f["log"] if key in br.get((s, e["k"]), {})
                         )
                     )
@@ -221,7 +221,7 @@ def main(d: str, lam: float = 10.0) -> None:
                 # Posterior mean under a N(0, A2) prior and a N(m, se²) likelihood.
                 v = m * A2 / (A2 + se * se) if A2 + se * se > 0 else 0.0
             else:
-                v = m if m + 1.96 * se < 0 else 0.0
+                v = m if m + Z975 * se < 0 else 0.0
             if v < bestv:
                 best, bestv = a, v
         return best
@@ -239,9 +239,9 @@ def main(d: str, lam: float = 10.0) -> None:
             calib.append((m, tm, se, tse))
             print(
                 f"   {arm_label(a):<7} training estimate {m:+6.1f}"
-                f" [{m - 1.96 * se:+6.1f}, {m + 1.96 * se:+6.1f}]"
+                f" [{m - Z975 * se:+6.1f}, {m + Z975 * se:+6.1f}]"
                 f" (shrunk {post:+6.1f});   measured on test {tm:+6.1f}"
-                f" [{tm - 1.96 * tse:+6.1f}, {tm + 1.96 * tse:+6.1f}]"
+                f" [{tm - Z975 * tse:+6.1f}, {tm + Z975 * tse:+6.1f}]"
             )
         byo: dict[str, list[float]] = defaultdict(list)  # order given → value of trusting it
         for o, _near, a_ in c.events:
@@ -261,7 +261,7 @@ def main(d: str, lam: float = 10.0) -> None:
                 tm, tse = c.tdiff[a]
                 print(
                     f"   policy-level {arm_label(a):<7} training {m:+6.1f}"
-                    f" [{m - 1.96 * se:+6.1f}, {m + 1.96 * se:+6.1f}];   test {tm:+6.1f}"
+                    f" [{m - Z975 * se:+6.1f}, {m + Z975 * se:+6.1f}];   test {tm:+6.1f}"
                 )
             for rule in ("raw", "shrunk", "conservative"):
                 picks["policy " + rule] = choose(c, rule, src="padv")

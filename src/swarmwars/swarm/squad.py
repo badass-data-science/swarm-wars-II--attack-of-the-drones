@@ -548,7 +548,7 @@ class Squad:
             w_total = w_total + c.wt
         share = [spare * c.wt / w_total for c in use]
         q = [threat["minPerDisk"] + npmath.floor(x) for x in share]
-        extra = n_drones - sum(q)
+        extra = n_drones - npmath.int_sum(q)
         by_rem = sorted(range(len(use)), key=lambda k: -(share[k] - npmath.floor(share[k])))
         t = 0
         while extra > 0:
@@ -998,9 +998,9 @@ class Squad:
             return
         # Largest-remainder allocation proportional to cluster size, at least one drone each.
         n_drones = len(drones)
-        tot = sum(c.n for c in cl)
+        tot = npmath.int_sum([c.n for c in cl])
         q = [max(1, npmath.floor(n_drones * c.n / tot)) for c in cl]
-        extra = n_drones - sum(q)
+        extra = n_drones - npmath.int_sum(q)
         order = sorted(
             range(len(cl)), key=lambda k: -(n_drones * cl[k].n / tot - npmath.floor(n_drones * cl[k].n / tot))
         )
@@ -1342,7 +1342,7 @@ class Squad:
                     if h.position.distance_to(lead) > 1100:
                         continue
                     dd = h.position.distance_to_squared(slot)
-                    taken = sum(1 for x in self.assignments.values() if x is h)
+                    taken = npmath.count([x is h for x in self.assignments.values()])
                     # Spread the screen: each drone already assigned to a hostile adds 80% to its squared
                     # distance for the next drone.
                     score = dd * (1 + taken * 0.8)

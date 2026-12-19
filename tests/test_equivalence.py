@@ -209,6 +209,15 @@ class TestEquivalence(unittest.TestCase):
             else:
                 self.assertTrue(close(want, got, RTOL_FN), (unhex(y), unhex(x), want, got))
 
+    def test_reductions(self) -> None:
+        """npmath.count and int_sum return Python ints, 0 for an empty list."""
+        self.assertEqual(npmath.count([True, False, True]), 2)
+        self.assertEqual(npmath.count([]), 0)
+        self.assertEqual(npmath.int_sum([3, -1, 4]), 6)
+        self.assertEqual(npmath.int_sum([]), 0)
+        self.assertIs(type(npmath.count([True])), int)
+        self.assertIs(type(npmath.int_sum([1])), int)
+
     def test_units(self) -> None:
         """Display strings match the recorded ones (fixed decimals, halves rounded as recorded)."""
         fns = [fmt_distance, fmt_speed, fmt_accel, fmt_g, fmt_mass, fmt_force, fmt_angle]
