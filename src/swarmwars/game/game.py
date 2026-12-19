@@ -612,11 +612,10 @@ class Game:
         ev = self.telemetry.events
         pid = p.id if p is not None else None
         # Damage taken sums the telemetry's shipDamaged events, whose amounts are already rounded to 0.01 (as
-        # the browser computes it); left-to-right sum as in JavaScript.
-        dmg = 0.0
-        for e in ev:
-            if e["type"] == "shipDamaged" and e.get("ship") == pid:
-                dmg = dmg + (e.get("amount") or 0)
+        # the browser computes it).
+        dmg = npmath.total(
+            [e.get("amount") or 0 for e in ev if e["type"] == "shipDamaged" and e.get("ship") == pid]
+        )
         glocs = npmath.count([e["type"] == "pilotGLOC" and e.get("ship") == pid for e in ev])
         # Contacts: collisions between the player and one of its own drones.
         contacts = 0
@@ -631,9 +630,6 @@ class Game:
         if sq is not None:
             ps = sq.proposal_stats
             lat = ps.latencies
-            total = 0.0
-            for x in lat:
-                total = total + x
             proposals = {
                 "proposed": ps.proposed,
                 "accepted": ps.accepted,
@@ -641,7 +637,7 @@ class Game:
                 "autoExecuted": ps.auto_executed,
                 "expired": ps.expired,
                 "latencies": list(lat),
-                "meanLatency": _fx(total / len(lat), 2) if lat else None,
+                "meanLatency": _fx(npmath.mean(lat), 2) if lat else None,
             }
         return {
             "reason": reason,

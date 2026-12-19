@@ -5,6 +5,15 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 ## 2026-12-19
 
 ### Changed
+- **Summary statistics computed by hand now use NumPy.** These are measurements of a run and don't steer it.
+  - `swarm/metrics.py` `order_parameters` (centroid, polarization, milling, dispersion, nearest-neighbour
+    distance) works on N × 3 arrays, with nearest neighbours from the matrix of squared distances. It replaces
+    the per-ship loops and the all-pairs double loop.
+  - The lab's wing record is summed with NumPy at the end of a trial. Its layout (sums plus `samples`) is
+    unchanged.
+  - Also: the game's damage-taken sum and mean proposal latency, the study's raw NASA-TLX score, and the stick
+    RMS of `control_activity`. They use `npmath.total` and the new `npmath.mean`.
+  - The golden outputs were regenerated (`scripts/rebaseline.py`; docs/RESEARCH_NOTES.md, Numerics).
 - **The squad's screen allocation sums its cluster weights with NumPy** (`npmath.total`, new), not a
   hand-written left-to-right loop. The golden outputs were regenerated (`scripts/rebaseline.py`). Only their
   fingerprint changed: for fewer than eight values NumPy adds left to right, so no result changed.
