@@ -2,6 +2,13 @@
 
 All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfighter"), the cockpit combat game and human–swarm research testbed. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Entries are grouped by date, newest first; the `swarmwars` package version is noted where it changed (it is not on PyPI yet). Research results behind each change are in [docs/FINDINGS.md](docs/FINDINGS.md) and [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md).
 
+## 2026-12-19
+
+### Changed
+- **The squad's screen allocation sums its cluster weights with NumPy** (`npmath.total`, new), not a
+  hand-written left-to-right loop. The golden outputs were regenerated (`scripts/rebaseline.py`). Only their
+  fingerprint changed: for fewer than eight values NumPy adds left to right, so no result changed.
+
 ## 2026-12-18
 
 ### Added

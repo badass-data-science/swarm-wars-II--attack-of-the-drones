@@ -542,10 +542,7 @@ class Squad:
         # remainder (Hamilton's method); remainder ties go to the earlier cluster, as the JavaScript's stable
         # sort.
         spare = n_drones - threat["minPerDisk"] * len(use)
-        # A plain left-to-right sum, as the JavaScript's.
-        w_total = 0.0
-        for c in use:
-            w_total = w_total + c.wt
+        w_total = npmath.total([c.wt for c in use])
         share = [spare * c.wt / w_total for c in use]
         q = [threat["minPerDisk"] + npmath.floor(x) for x in share]
         extra = n_drones - npmath.int_sum(q)
