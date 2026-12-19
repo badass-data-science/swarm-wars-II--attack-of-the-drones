@@ -98,8 +98,9 @@ def s9a(d: str) -> None:
 
             The cells are independent seed sets, so the variance of the estimate is Σ (w·se)².
             """
-            est = sum(w[k] * m[k] for k in w)
-            h = 1.96 * np.sqrt(sum((w[k] * se[k]) ** 2 for k in w))
+            wv = np.array(list(w.values()))
+            est = float(np.sum(wv * np.array([m[k] for k in w])))
+            h = 1.96 * np.sqrt(np.sum((wv * np.array([se[k] for k in w])) ** 2))
             print(f"   {label:<44} {est:+.1f} [{est - h:+.1f}, {est + h:+.1f}]")
 
         contrast(

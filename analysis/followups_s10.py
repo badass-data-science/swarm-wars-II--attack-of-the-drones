@@ -68,8 +68,9 @@ def s10a(d: str) -> None:
 
         def contrast(label: str, w: dict[tuple[int, int], float]) -> Interval:
             """Print and return the contrast Σ w·m of the cells' hold effects with a 95% normal interval."""
-            est = sum(w[k] * m[k] for k in w)
-            h = 1.96 * np.sqrt(sum((w[k] * se[k]) ** 2 for k in w))
+            wv = np.array(list(w.values()))
+            est = float(np.sum(wv * np.array([m[k] for k in w])))
+            h = 1.96 * np.sqrt(np.sum((wv * np.array([se[k] for k in w])) ** 2))
             print(f"   {label:<58} {est:+.1f} [{est - h:+.1f}, {est + h:+.1f}]")
             return est, est - h, est + h
 

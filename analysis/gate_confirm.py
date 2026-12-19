@@ -13,6 +13,7 @@ J(10) = pilot damage + 10 * drones lost.
 
 import sys
 
+import numpy as np
 from labdata import J, Row, fmt_ci, load_by_sweep, lost
 
 from statkit import Interval, mean, mean_ci, sign_p
@@ -41,9 +42,12 @@ def compare(label: str, pr: list[tuple[Row, Row]]) -> tuple[int, int]:
     dD = ci([a["leaderDamage"] - b["leaderDamage"] for a, b in pr])
     dL = ci([a["dronesLost"] - b["dronesLost"] for a, b in pr])
     dJ = ci([J(a) - J(b) for a, b in pr])
-    saved = sum(lost(b) and not lost(a) for a, b in pr)
-    killed = sum(lost(a) and not lost(b) for a, b in pr)
-    wins = (sum(a["outcome"] == "win" for a, _ in pr), sum(b["outcome"] == "win" for _, b in pr))
+    saved = int(np.count_nonzero([lost(b) and not lost(a) for a, b in pr]))
+    killed = int(np.count_nonzero([lost(a) and not lost(b) for a, b in pr]))
+    wins = (
+        int(np.count_nonzero([a["outcome"] == "win" for a, _ in pr])),
+        int(np.count_nonzero([b["outcome"] == "win" for _, b in pr])),
+    )
     print(
         f"   {label:<30} n = {len(pr):4}  Δdamage {fmt_ci(dD)}  Δdrones lost {fmt_ci(dL, 2)}  ΔJ(10) "
         f"{fmt_ci(dJ)}"
