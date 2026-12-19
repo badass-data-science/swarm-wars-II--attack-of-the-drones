@@ -34,6 +34,7 @@ def _needs_env() -> bool:
 
 def bundle_rows(b: dict[str, Any]) -> list[dict[str, Any]]:
     """Return the counterfactual rows of one study bundle (its trials that carry a replay)."""
+    from swarmwars.core import npmath
     from swarmwars.game.game import Game
 
     g = Game(seed=1)
@@ -58,7 +59,7 @@ def bundle_rows(b: dict[str, Any]) -> list[dict[str, Any]]:
                 "index": t["index"],
                 "condition": t["condition"]["id"],
                 "autonomy": t["condition"]["autonomy"],
-                "commands": sum(1 for a in t["replay"]["actions"] if a["type"].startswith("squad")),
+                "commands": npmath.count([a["type"].startswith("squad") for a in t["replay"]["actions"]]),
                 "factual": {
                     "damage": res["damageTaken"],
                     "dronesLost": res["dronesLost"],

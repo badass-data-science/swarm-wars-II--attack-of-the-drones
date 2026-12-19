@@ -16,7 +16,7 @@ import sys
 import numpy as np
 from labdata import J, Row, fmt_ci, load_by_sweep, lost
 
-from statkit import Interval, mean, mean_ci, sign_p
+from statkit import Interval, count, mean, mean_ci, sign_p
 
 WINGS = (8, 12, 18)
 """Wing sizes (drones)."""
@@ -91,8 +91,8 @@ def main(d: str) -> None:
         if pooled[k]:
             compare("pooled over wing sizes", pooled[k])
     if pooled[GATE4]:
-        s = sum(lost(b) and not lost(a) for a, b in pooled[GATE4])
-        k = sum(lost(a) and not lost(b) for a, b in pooled[GATE4])
+        s = count(lost(b) and not lost(a) for a, b in pooled[GATE4])
+        k = count(lost(a) and not lost(b) for a, b in pooled[GATE4])
         verdict = "confirmed" if s > k and sign_p(s, k) < 0.05 else "not confirmed"
         print(
             f"\n  PRIMARY (pre-registered): gate 4 vs single, pilot saved/lost {s}/{k}, p = "

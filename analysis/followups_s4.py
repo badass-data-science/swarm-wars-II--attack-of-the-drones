@@ -21,7 +21,7 @@ import labdata
 import numpy as np
 from labdata import BySeed, J, by_sweep, fmt_ci, lost, rows
 
-from statkit import Interval, mean, mean_ci, var
+from statkit import Z975, Interval, count, mean, mean_ci, var
 
 
 def ci(x: list[float]) -> Interval:
@@ -100,7 +100,7 @@ def s4d(d: str) -> None:
 
     Row k = 0 of a seed is the factual fight; row k > 0 re-runs it with its k-th decision (from → to) held
     3 s. Primary (pre-registered, H3): holding a decision to screen costs more than holding any other, tested
-    as the difference of the two group means with a Welch standard error and a 1.96 interval.
+    as the difference of the two group means with a Welch standard error and a normal interval (± Z975 SE).
     """
     R = rows(d, "s4d_")
     fact = {r["seed"]: r for r in R if r["k"] == 0}
@@ -114,7 +114,7 @@ def s4d(d: str) -> None:
         types[f"{r['from']} → {r['to']}"].append(J(r) - J(fact[r["seed"]]))
     print(f"   {'decision':<24} {'n':>5} {'ΔJ(10) when held 3 s':>26} {'changed':>8}")
     for t, v in sorted(types.items(), key=lambda kv: -len(kv[1])):
-        print(f"   {t:<24} {len(v):>5} {fmt_ci(ci(v)):>26} {sum(x != 0 for x in v):>8}")
+        print(f"   {t:<24} {len(v):>5} {fmt_ci(ci(v)):>26} {count(x != 0 for x in v):>8}")
     scr = [J(r) - J(fact[r["seed"]]) for r in held if r["to"] == "screen"]
     oth = [J(r) - J(fact[r["seed"]]) for r in held if r["to"] != "screen"]
     if scr and oth:
@@ -122,7 +122,7 @@ def s4d(d: str) -> None:
         se = np.sqrt(var(scr) / len(scr) + var(oth) / len(oth))
         print(
             f"  PRIMARY (pre-registered, H3): mean ΔJ(→ screen) − mean ΔJ(other decisions) = {diff:+.1f}"
-            f" [{diff - 1.96 * se:+.1f}, {diff + 1.96 * se:+.1f}]"
+            f" [{diff - Z975 * se:+.1f}, {diff + Z975 * se:+.1f}]"
             f"  (screen {mean(scr):+.1f}, n {len(scr)}; other {mean(oth):+.1f}, n {len(oth)})"
         )
 

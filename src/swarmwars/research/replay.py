@@ -158,7 +158,7 @@ def control_activity(
         return None
     out: dict[str, float] = {"minutes": float(to_fixed(n / hz / 60, 3))}
     # "Active": any stick axis deflected more than 0.05 on that tick.
-    active = sum(1 for c in controls if abs(c[0]) > 0.05 or abs(c[1]) > 0.05 or abs(c[2]) > 0.05)
+    active = npmath.count([abs(c[0]) > 0.05 or abs(c[1]) > 0.05 or abs(c[2]) > 0.05 for c in controls])
     out["activity"] = float(to_fixed(active / n, 3))
     for name, k in (("pitch", 0), ("yaw", 1), ("roll", 2)):
         # Count reversals with hysteresis: track the current extreme `ext` in direction d (+1 rising, −1

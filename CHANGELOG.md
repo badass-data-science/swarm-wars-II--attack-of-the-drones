@@ -13,6 +13,17 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
   layout the analysis scripts read.
 
 ### Changed
+- **Critical values come from SciPy.** The analysis scripts' rounded constants and short t tables are gone.
+  Normal intervals use `statkit.Z975` (`stats.norm.ppf(0.975)` = 1.959964 instead of 1.96). Intervals that
+  approximated t use `statkit.t975(n)` (`stats.t.ppf(0.975, n − 1)` instead of 2.02 / 2.0 / 1.98, the
+  three-entry tables of `order_switching` and `value_of_drones`, and `1.96 + 2.4/df`). map_rule's co-primary
+  value is `stats.norm.ppf(1 − 0.025/2)` and revealed_lambda's profile-likelihood cut is
+  `stats.chi2.ppf(0.95, 1)`. Which distribution each interval uses is unchanged. Some intervals' last
+  printed digit moves (docs/RESEARCH_NOTES.md, Numerics).
+- **No built-in `sum()` is left** outside `tests/test_statkit.py`, whose plain-Python references stay as an
+  independent check. Counts and sums are NumPy's: `statkit.count` and `total` in the analysis scripts,
+  `npmath.count` and `int_sum` in the simulation, `np.count_nonzero` / `np.sum` elsewhere. All are counts
+  or integer sums, or float sums of a few terms, and no report, golden output or lab result changes.
 - **`scripts/bisect_lab.sh` is documented as a browser-era tool** (its header, docs/PYTHON.md and AGENTS.md).
   It compares row for row with the browser lab of commits up to 3dd4889, so it cannot test NumPy-era code.
   When `reproduce.py run` flags a batch, check the default restores first, then rerun the batch at a3de28c

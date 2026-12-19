@@ -25,7 +25,7 @@ from typing import Any
 
 from labdata import BySeed, J, fmt_ci, load_by_sweep, lost, read_text
 
-from statkit import Interval, mean, mean_ci, sign_p
+from statkit import Interval, count, mean, mean_ci, sign_p
 
 Policy = str | tuple[int, int]
 """A policy key: a named policy, or a training rule (H, L) in seconds."""
@@ -65,7 +65,7 @@ GRID: list[tuple[int, int]] = [
 
 
 def ci(x: Iterable[float]) -> Interval:
-    """Return the mean with a 95% normal-approximation confidence interval (±1.96 SE): (mean, low, high).
+    """Return the mean with a 95% normal-approximation confidence interval (±Z975 SE): (mean, low, high).
 
     A single value gives the point itself as its interval (this study's published method).
     """
@@ -198,8 +198,8 @@ def test(d: str) -> None:
         dD = ci([P[a][s][x]["leaderDamage"] - P[b][s][x]["leaderDamage"] for s, x in units])
         dL = ci([P[a][s][x]["dronesLost"] - P[b][s][x]["dronesLost"] for s, x in units])
         dJ = ci([J(P[a][s][x]) - J(P[b][s][x]) for s, x in units])
-        sa = sum(lost(P[b][s][x]) and not lost(P[a][s][x]) for s, x in units)  # saved by a
-        sb = sum(lost(P[a][s][x]) and not lost(P[b][s][x]) for s, x in units)  # lost by a
+        sa = count(lost(P[b][s][x]) and not lost(P[a][s][x]) for s, x in units)  # saved by a
+        sb = count(lost(P[a][s][x]) and not lost(P[b][s][x]) for s, x in units)  # lost by a
         print(
             f"   {label:<58} n = {len(units):4}  Δdamage {fmt_ci(dD)}  Δdrones lost {fmt_ci(dL, 2)}"
             f"  ΔJ(10) {fmt_ci(dJ)}  pilot saved/lost {sa}/{sb} (p = {sign_p(sa, sb):.3f})"

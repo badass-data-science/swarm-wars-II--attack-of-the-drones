@@ -24,7 +24,7 @@ import numpy as np
 from labdata import BySeed, J, read_json
 from scipy import stats
 
-from statkit import as_array, mean, sd, var
+from statkit import as_array, count, mean, sd, t975, var
 
 
 def load(path: str) -> dict[Any, BySeed]:
@@ -86,14 +86,15 @@ def perm_F(blocks: list[list[float]], N: int = 5000, seed: int = 7) -> tuple[flo
 def report(name: str, blocks: list[list[float]], labels: list[str]) -> tuple[float, int]:
     """Print each block's mean with a 95% interval, Cochran's Q / I² and a permutation F test; return (Q, df).
 
-    The block intervals use the critical value 2.02 (t with 39 df, rounded; blocks of 40 seeds).
+    The block intervals use t's critical value with n − 1 degrees of freedom (SciPy; until 2026-12-18 the
+    rounded 2.02 of blocks of 40 seeds).
     """
     Q, df, tau2, I2 = cochran(blocks)
     F, pF = perm_F(blocks)
-    print(f"\n{name}: {len(blocks)} blocks, {sum(map(len, blocks))} seeds")
+    print(f"\n{name}: {len(blocks)} blocks, {int(np.sum([len(b) for b in blocks]))} seeds")
     for lab, b in zip(labels, blocks):
-        se = sd(b) / np.sqrt(len(b))
-        print(f"   {lab:<22} {mean(b):+7.1f} [{mean(b) - 2.02 * se:+7.1f}, {mean(b) + 2.02 * se:+7.1f}]")
+        h = t975(len(b)) * sd(b) / np.sqrt(len(b))
+        print(f"   {lab:<22} {mean(b):+7.1f} [{mean(b) - h:+7.1f}, {mean(b) + h:+7.1f}]")
     print(
         f"   Cochran Q = {Q:.1f} on {df} df (p = {chi2_sf(Q, df):.3f}), I² = {I2:.0%},"
         f" between-block SD τ = {np.sqrt(tau2):.1f}; permutation F = {F:.2f} (p = {pF:.3f})"
@@ -122,11 +123,11 @@ def unselected(hd: str, groups: dict[str, list[tuple[str, dict[Any, BySeed]]]]) 
     F, pF = perm_F(bs)
     pooled = np.concatenate([as_array(b) for b in bs])
     m = mean(pooled)
-    half = float(stats.t.ppf(0.975, pooled.size - 1)) * sd(pooled) / np.sqrt(pooled.size)
-    only_op = sum(
+    half = t975(pooled.size) * sd(pooled) / np.sqrt(pooled.size)
+    only_op = count(
         c[3][s]["outcome"] == "loss" and c[0][s]["outcome"] != "loss" for _, c in items for s in c[0]
     )
-    only_no = sum(
+    only_no = count(
         c[0][s]["outcome"] == "loss" and c[3][s]["outcome"] != "loss" for _, c in items for s in c[0]
     )
     p_sign = float(stats.binomtest(only_op, only_op + only_no).pvalue)
@@ -212,7 +213,7 @@ def main(hd: str, td: str | None = None, fd: str | None = None, s3: str | None =
         else:
             fwd = load(hf)
             fwd0, fwd3 = fwd[0], fwd[3]
-        same = sum(
+        same = count(
             (rev[0][s]["leaderDamage"], rev[0][s]["time"], rev[0][s]["dronesLost"])
             == (fwd0[s]["leaderDamage"], fwd0[s]["time"], fwd0[s]["dronesLost"])
             and (rev[3][s]["leaderDamage"], rev[3][s]["time"], rev[3][s]["dronesLost"])

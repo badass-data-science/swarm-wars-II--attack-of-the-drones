@@ -24,9 +24,10 @@ from collections import defaultdict
 from collections.abc import Callable
 from typing import Any
 
+import numpy as np
 from labdata import BySeed, J, Row, fmt_ci, load_by_sweep
 
-from statkit import Interval, mean, mean_ci
+from statkit import Interval, mean, mean_ci, total
 
 Group = dict[str, Any]
 """One locust group's diagnostic record (see the module docstring)."""
@@ -46,7 +47,7 @@ def load(d: str, R: int, s: str) -> dict[Any, BySeed]:
 
 
 def ci(x: list[float]) -> Interval:
-    """Return the mean with a 95% normal-approximation confidence interval (±1.96 SE): (mean, low, high).
+    """Return the mean with a 95% normal-approximation confidence interval (±Z975 SE): (mean, low, high).
 
     A single value gives the point itself as its interval; an empty list gives NaNs.
     """
@@ -82,7 +83,7 @@ def cover_at_arrival(g: Group) -> float:
 
 def late_damage(rows: BySeed, x: Any) -> float:
     """Return the pilot damage done by the late groups (k = 1, 2) of seed x."""
-    return sum(G(rows[x])[k]["dmg"] for k in LATE if len(G(rows[x])) > k)
+    return total(G(rows[x])[k]["dmg"] for k in LATE if len(G(rows[x])) > k)
 
 
 def group0_damage(r: Row) -> float:
@@ -210,7 +211,7 @@ def main(d: str) -> None:
                     if len(G(r)) > k and G(r)[k]["offAxis"] is not None:
                         a = G(r)[k]["offAxis"]
                         B[0 if a <= 45 else 1 if a <= 90 else 2 if a <= 135 else 3].append(G(r)[k]["dmg"])
-        tot = sum(len(v) for v in B.values()) or 1
+        tot = int(np.sum([len(v) for v in B.values()])) or 1
         print(f"   {R:>6}" + "".join(f"{mean(B[i]):8.1f} ({len(B[i]) / tot:3.0%})" for i in range(4)))
 
 

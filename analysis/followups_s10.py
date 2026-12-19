@@ -19,7 +19,7 @@ import labdata
 import numpy as np
 from labdata import BySeed, J, audit, by_sweep, chattering, fmt_ci, rows
 
-from statkit import Interval, mean, sd
+from statkit import Z975, Interval, count, mean, sd
 
 
 def compare(label: str, A: BySeed, B: BySeed) -> Interval | None:
@@ -70,7 +70,7 @@ def s10a(d: str) -> None:
             """Print and return the contrast Σ w·m of the cells' hold effects with a 95% normal interval."""
             wv = np.array(list(w.values()))
             est = float(np.sum(wv * np.array([m[k] for k in w])))
-            h = 1.96 * np.sqrt(np.sum((wv * np.array([se[k] for k in w])) ** 2))
+            h = Z975 * np.sqrt(np.sum((wv * np.array([se[k] for k in w])) ** 2))
             print(f"   {label:<58} {est:+.1f} [{est - h:+.1f}, {est + h:+.1f}]")
             return est, est - h, est + h
 
@@ -114,7 +114,7 @@ def s10b(d: str) -> None:
         if k in ("axes", "stag"):
             pooledA.update({(k, s): r for s, r in A.items()})
             pooledB.update({(k, s): r for s, r in B.items()})
-            chat_ok.append(bool(A) and sum(chattering(r) for r in A.values()) / len(A) < 0.05)
+            chat_ok.append(bool(A) and count(chattering(r) for r in A.values()) / len(A) < 0.05)
         else:
             ok.append(dj is not None and dj[2] < 3)
     prim = compare("pooled three-axis (PRIMARY, non-inferiority)", pooledA, pooledB)

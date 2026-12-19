@@ -7,6 +7,7 @@ is several times slower than float in ordinary arithmetic, and plain floats keep
 Out-of-domain arguments give IEEE results without NumPy's RuntimeWarning, as JavaScript's Math did and as
 the simulation relies on: ``log(0)`` is −inf, ``log`` of a negative number and ``acos`` / ``asin`` outside
 [−1, 1] are NaN, and ``exp`` overflows to +inf. ``floor``, ``ceil`` and ``trunc`` return ints, for indexing.
+``count`` and ``int_sum`` reduce a short list (of truth values, of integers) to a Python int.
 
 Until 2026-12-16 this was ``jsmath``, which reproduced the browser's Math bit for bit (correctly rounded
 through gmpy2, and LLVM's atan2 and V8's hypot operation for operation). NumPy's functions agree with those to
@@ -14,6 +15,8 @@ within an ulp or so; docs/RESEARCH_NOTES.md (Numerics) records the switch and it
 """
 
 from __future__ import annotations
+
+from collections.abc import Sequence
 
 import numpy as np
 
@@ -27,6 +30,7 @@ _asin, _acos, _atan2 = np.arcsin, np.arccos, np.arctan2
 _exp, _log, _sqrt, _hypot = np.exp, np.log, np.sqrt, np.hypot
 _floor, _ceil, _trunc, _copysign = np.floor, np.ceil, np.trunc, np.copysign
 _isnan, _isfinite, _degrees, _radians = np.isnan, np.isfinite, np.degrees, np.radians
+_count_nonzero, _sum, _asarray = np.count_nonzero, np.sum, np.asarray
 
 
 def sin(x: float) -> float:
@@ -133,3 +137,13 @@ def radians(x: float) -> float:
 def isinf(x: float) -> bool:
     """Return whether x is +inf or −inf."""
     return bool(np.isinf(x))
+
+
+def count(x: Sequence[object]) -> int:
+    """Return how many values of x are true (np.count_nonzero), as an int."""
+    return int(_count_nonzero(_asarray(x, dtype=bool)))
+
+
+def int_sum(x: Sequence[int]) -> int:
+    """Return the sum of the integers x (np.sum in int64), as an int; 0 for no values."""
+    return int(_sum(_asarray(x, dtype=np.int64)))

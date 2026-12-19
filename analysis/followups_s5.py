@@ -19,7 +19,7 @@ from typing import Any
 import labdata
 from labdata import BySeed, J, Row, by_sweep, fmt_ci, lost, rows
 
-from statkit import Interval, mean, mean_ci
+from statkit import Interval, count, mean, mean_ci
 
 
 def ci(x: list[float]) -> Interval:
@@ -90,7 +90,7 @@ def s5b(d: str) -> None:
     M2, M3 = by_sweep(rows(d, "s5b_m2_")), by_sweep(rows(d, "s5b_m3_"))
     print("S5b. Attackers that do not detour, 3 directions, 12 drones, seeds 30001–30160")
     for dl in (0, 3):
-        fired = sum(r.get("feintAt") is not None for r in M2.get(dl, {}).values())
+        fired = count(r.get("feintAt") is not None for r in M2.get(dl, {}).values())
         compare(f"attack the screen after {dl} s − none ({fired} fired)", M2.get(dl, {}), M2.get(-1, {}))
     none2 = M2.get(-1, {})
     # Pool the two delays: key each row by (delay, seed) and pair it with the no-feint row of its seed.
@@ -99,7 +99,7 @@ def s5b(d: str) -> None:
     print("  PRIMARY (pre-registered): attack the screen − none, pooled over delays")
     compare("attack the screen − none", pa, pb)
     print("  Secondary:")
-    fired = sum(r.get("feintAt") is not None for r in M3.get(0, {}).values())
+    fired = count(r.get("feintAt") is not None for r in M3.get(0, {}).values())
     compare(f"split early − none ({fired} fired)", M3.get(0, {}), M3.get(-1, {}))
 
 
@@ -123,7 +123,7 @@ def s5c(d: str) -> None:
         by[r["seed"]][r["dt"]] = r
     seeds = [s for s, v in by.items() if all(k in v for k in (None, 0, 3))]
     # Sanity check: the unchanged branch (dt 0) should reproduce the factual fight's J and duration exactly.
-    same = sum((J(by[s][0]), by[s][0]["time"]) == (J(by[s][None]), by[s][None]["time"]) for s in seeds)
+    same = count((J(by[s][0]), by[s][0]["time"]) == (J(by[s][None]), by[s][None]["time"]) for s in seeds)
     print(
         "S5c. The first screen order moved +3 s (late swarm, τ = 0, seeds 29001–29400): "
         f"{len(seeds)} fights, Δt = 0 reproduces {same}"

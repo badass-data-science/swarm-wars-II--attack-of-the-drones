@@ -24,7 +24,7 @@ import labdata
 import numpy as np
 from labdata import BySeed, J, Row, audit, by_sweep, chattering, fmt_ci, lost, rows
 
-from statkit import Interval, mean, mean_ci, sd
+from statkit import Z975, Interval, count, mean, mean_ci, sd
 
 
 def ci(x: list[float]) -> Interval:
@@ -100,7 +100,7 @@ def s9a(d: str) -> None:
             """
             wv = np.array(list(w.values()))
             est = float(np.sum(wv * np.array([m[k] for k in w])))
-            h = 1.96 * np.sqrt(np.sum((wv * np.array([se[k] for k in w])) ** 2))
+            h = Z975 * np.sqrt(np.sum((wv * np.array([se[k] for k in w])) ** 2))
             print(f"   {label:<44} {est:+.1f} [{est - h:+.1f}, {est + h:+.1f}]")
 
         contrast(
@@ -147,7 +147,7 @@ def s9b(d: str) -> None:
 
     A, B = arm(d, "s9b_split_ax4_", 45), arm(d, "s9b_split_def_", 0)
     print("S9b. New-axis detector replication against the early split; seeds 38001–38960")
-    print(f"   rule fired in {sum(bool(r.get('newAxisUpdates')) for r in A.values())}/{len(A)}")
+    print(f"   rule fired in {count(bool(r.get('newAxisUpdates')) for r in A.values())}/{len(A)}")
     prim = compare("new axis + 4 axes − default (PRIMARY)", A, B)
     ok = []  # misfire checks: ΔJ upper bound below +3
     for k, name in (("sim", "misfire: no feint"), ("stag", "misfire: staggered 5 s")):
@@ -273,7 +273,7 @@ def s9f(d: str) -> None:
         if k in ("axes", "stag"):
             pooledA.update({(k, s): r for s, r in A.items()})
             pooledB.update({(k, s): r for s, r in B.items()})
-            chat_ok.append(bool(A) and sum(chattering(r) for r in A.values()) / len(A) < 0.05)
+            chat_ok.append(bool(A) and count(chattering(r) for r in A.values()) / len(A) < 0.05)
         else:
             ok.append(dj is not None and dj[2] < 3)
     prim = compare("pooled three-axis (PRIMARY, non-inferiority)", pooledA, pooledB)

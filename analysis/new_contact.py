@@ -24,9 +24,10 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable
 from typing import Any
 
+import numpy as np
 from labdata import BySeed, J, Row, fmt_ci, load_by_sweep, lost, read_text
 
-from statkit import Interval, mean, mean_ci, sign_p
+from statkit import Interval, count, mean, mean_ci, sign_p
 
 Policies = dict[str, dict[str, BySeed]]
 """{policy: {scenario: {seed: row}}}."""
@@ -50,7 +51,7 @@ NAMES = [
 
 
 def ci(x: Iterable[float]) -> Interval:
-    """Return the mean with a 95% normal-approximation confidence interval (±1.96 SE): (mean, low, high).
+    """Return the mean with a 95% normal-approximation confidence interval (±Z975 SE): (mean, low, high).
 
     A single value gives the point itself as its interval (this study's published method).
     """
@@ -66,8 +67,8 @@ def cmp(P: Policies, a: str, b: str, ss: Iterable[str], label: str) -> None:
     dD = ci([P[a][s][x]["leaderDamage"] - P[b][s][x]["leaderDamage"] for s, x in units])
     dL = ci([P[a][s][x]["dronesLost"] - P[b][s][x]["dronesLost"] for s, x in units])
     dJ = ci([J(P[a][s][x]) - J(P[b][s][x]) for s, x in units])
-    sa = sum(lost(P[b][s][x]) and not lost(P[a][s][x]) for s, x in units)  # pilots saved by a
-    sb = sum(lost(P[a][s][x]) and not lost(P[b][s][x]) for s, x in units)  # pilots lost by a
+    sa = count(lost(P[b][s][x]) and not lost(P[a][s][x]) for s, x in units)  # pilots saved by a
+    sb = count(lost(P[a][s][x]) and not lost(P[b][s][x]) for s, x in units)  # pilots lost by a
     print(
         f"   {label:<52} n = {len(units):4}  Δdamage {fmt_ci(dD)}  Δdrones lost {fmt_ci(dL, 2)}"
         f"  ΔJ(10) {fmt_ci(dJ)}"
@@ -141,14 +142,14 @@ def main(d: str) -> None:
     cmp(P, "new contact", "timing only", STAG, "new contact − timing only, staggered")
     print("Secondary:")
     # With simultaneous arrivals no group is a late contact, so the rule should change nothing.
-    same = sum(
+    same = count(
         outcome(P["new contact"][s][x]) == outcome(P["timing only"][s][x])
         for s in SIMUL
         for x in P["new contact"][s]
     )
     print(
         f"   simultaneous scenarios: new contact identical to timing only in {same}"
-        f"/{sum(len(P['new contact'][s]) for s in SIMUL)} engagements"
+        f"/{int(np.sum([len(P['new contact'][s]) for s in SIMUL]))} engagements"
     )
     cmp(P, "new contact", "timing only", SIMUL, "new contact − timing only, simultaneous")
     cmp(P, "new contact", "urgency split", STAG, "new contact − urgency split, staggered")
@@ -311,13 +312,13 @@ def test2(d: str) -> None:
             dD = ci([T[s][G][x]["leaderDamage"] - T[s][0][x]["leaderDamage"] for s, x in units])
             dL = ci([T[s][G][x]["dronesLost"] - T[s][0][x]["dronesLost"] for s, x in units])
             dJ = ci([J(T[s][G][x]) - J(T[s][0][x]) for s, x in units])
-            same = sum(
+            same = count(
                 (T[s][G][x]["leaderDamage"], T[s][G][x]["time"])
                 == (T[s][0][x]["leaderDamage"], T[s][0][x]["time"])
                 for s, x in units
             )
-            sa = sum(lost(T[s][0][x]) and not lost(T[s][G][x]) for s, x in units)
-            sb = sum(lost(T[s][G][x]) and not lost(T[s][0][x]) for s, x in units)
+            sa = count(lost(T[s][0][x]) and not lost(T[s][G][x]) for s, x in units)
+            sb = count(lost(T[s][G][x]) and not lost(T[s][0][x]) for s, x in units)
             print(
                 f"   spawn {R} m, {grp:<12} n = {len(units):4}  Δdamage {fmt_ci(dD)}"
                 f"  Δdrones lost {fmt_ci(dL, 2)}"

@@ -21,7 +21,7 @@ from typing import Any
 
 from labdata import BySeed, J, Row, fmt_ci, load_by_sweep, lost
 
-from statkit import Interval, mean, mean_ci, sign_p
+from statkit import Interval, count, mean, mean_ci, sign_p, total
 
 ByScen = dict[str, dict[Any, BySeed]]
 """One condition's rows: {scenario: {sweep (0 off, 4 on): {seed: row}}}."""
@@ -66,9 +66,9 @@ def compare(label: str, pr: list[tuple[Row, Row]]) -> Interval | None:
     dJ = ci([J(a) - J(b) for a, b in pr])
     dD = ci([a["leaderDamage"] - b["leaderDamage"] for a, b in pr])
     dL = ci([a["dronesLost"] - b["dronesLost"] for a, b in pr])
-    same = sum((a["leaderDamage"], a["time"]) == (b["leaderDamage"], b["time"]) for a, b in pr)
-    saved = sum(lost(b) and not lost(a) for a, b in pr)
-    killed = sum(lost(a) and not lost(b) for a, b in pr)
+    same = count((a["leaderDamage"], a["time"]) == (b["leaderDamage"], b["time"]) for a, b in pr)
+    saved = count(lost(b) and not lost(a) for a, b in pr)
+    killed = count(lost(a) and not lost(b) for a, b in pr)
     print(
         f"   {label:<44} n = {len(pr):4}  ΔJ(10) {fmt_ci(dJ)}  Δdamage {fmt_ci(dD)}  Δlost {fmt_ci(dL, 2)}"
         f"  identical {same:4}  pilot saved/lost {saved}/{killed} (p = {sign_p(saved, killed):.3f})"
@@ -177,7 +177,7 @@ def a3(d: str) -> None:
         arrived = [g for g in groups if g["arriveT"] is not None]
         spread = [max(arrivals(x)) - min(arrivals(x)) for x in R if len(arrivals(x)) >= 2]  # last − first
         first = [min(arrivals(x)) for x in R if arrivals(x)]
-        locust_dmg = mean([sum(g["dmg"] for g in x["diag"]["groups"]) for x in R])
+        locust_dmg = mean([total(g["dmg"] for g in x["diag"]["groups"]) for x in R])
         cover = mean([g["coverArrive"] for g in arrived]) if arrived else nan
         travel = mean([g["travel"] for g in arrived if g["travel"] is not None]) if arrived else nan
         print(

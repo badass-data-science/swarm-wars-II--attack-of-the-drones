@@ -350,7 +350,7 @@ def study_revealed() -> dict[str, Any]:
             n += 1
             if g.squad is not None:
                 max_axes = max(max_axes, len(g.squad.screen_axes))
-            max_locusts = max(max_locusts, sum(1 for s in g.world.ships if s.kind == "locust"))
+            max_locusts = max(max_locusts, int(np.count_nonzero([s.kind == "locust" for s in g.world.ships])))
         if g.mode == "dead" and not g._run_ended:
             g.end_run("destroyed")
         t = st.trials[-1]
@@ -459,7 +459,9 @@ def study_counterfactual() -> dict[str, Any]:
         stored = (t["result"]["damageTaken"], t["result"]["dronesLost"])
         rows.append(
             {
-                "commands": sum(1 for a in t["replay"]["actions"] if a["type"].startswith("squad")),
+                "commands": int(
+                    np.count_nonzero([a["type"].startswith("squad") for a in t["replay"]["actions"]])
+                ),
                 "reproduces": same["verified"] is True
                 and (same["damageTaken"], same["dronesLost"]) == stored,
                 "dropChanges": (drop["damageTaken"], drop["dronesLost"]) != stored,

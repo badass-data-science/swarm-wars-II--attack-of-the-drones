@@ -14,8 +14,9 @@ J(10) = pilot damage + 10 * drones lost; negative differences favour the map rul
 import sys
 
 from labdata import BySeed, J, Row, fmt_ci, load_by_sweep, lost
+from scipy import stats
 
-from statkit import Interval, mean, mean_ci, sign_p
+from statkit import Z975, Interval, count, mean, mean_ci, sign_p
 
 Cell = tuple[int, int, int]
 """A scenario cell: (attack directions K, drones w, locusts L)."""
@@ -23,10 +24,11 @@ Cell = tuple[int, int, int]
 RULES = {0: "single", 2: "gate 4", 3: "threat-aware", 5: "map rule"}
 """splitRule sweep value → the rule's name in the tables."""
 CELLS: list[Cell] = [(K, w, L) for K in (2, 3) for w in (8, 12, 24) for L in (24, 48)]
-Z975 = 2.241  # two-sided 97.5% normal quantile (α = 0.025 per co-primary test)
+Z_COPRIMARY = float(stats.norm.ppf(1 - 0.025 / 2))
+"""Two-sided normal critical value at α = 0.025 per co-primary test (2.241; SciPy)."""
 
 
-def ci(x: list[float], z: float = 1.96) -> Interval:
+def ci(x: list[float], z: float = Z975) -> Interval:
     """Return the mean with a normal-approximation interval of half-width z·SE: (mean, low, high).
 
     A single value gives the point itself as its interval (this study's published method).
@@ -48,7 +50,7 @@ def paired(C: dict[Cell, dict[str, BySeed]], a: str, b: str, cells: list[Cell]) 
     return out
 
 
-def report(label: str, pr: list[tuple[Row, Row]], z: float = 1.96) -> None:
+def report(label: str, pr: list[tuple[Row, Row]], z: float = Z975) -> None:
     """Print the paired differences a − b over the pairs.
 
     Printed: ΔJ(10) (interval half-width z·SE), Δdamage and Δdrones lost (95%), the number of identical fights
@@ -61,9 +63,9 @@ def report(label: str, pr: list[tuple[Row, Row]], z: float = 1.96) -> None:
     dJ = ci([J(a) - J(b) for a, b in pr], z)
     dD = ci([a["leaderDamage"] - b["leaderDamage"] for a, b in pr])
     dL = ci([a["dronesLost"] - b["dronesLost"] for a, b in pr])
-    same = sum((a["leaderDamage"], a["time"]) == (b["leaderDamage"], b["time"]) for a, b in pr)
-    s = sum(lost(b) and not lost(a) for a, b in pr)
-    k = sum(lost(a) and not lost(b) for a, b in pr)
+    same = count((a["leaderDamage"], a["time"]) == (b["leaderDamage"], b["time"]) for a, b in pr)
+    s = count(lost(b) and not lost(a) for a, b in pr)
+    k = count(lost(a) and not lost(b) for a, b in pr)
     print(
         f"   {label:<46} n = {len(pr):4}  ΔJ(10) {fmt_ci(dJ)}  Δdamage {fmt_ci(dD)}  Δlost {fmt_ci(dL, 2)}"
         f"  identical {same:4}  pilot saved/lost {s}/{k} (p = {sign_p(s, k):.3g})"
@@ -89,8 +91,10 @@ def main(d: str) -> None:
         print(f"   {f'{c[0]} dir, {c[1]} drones, {c[2]} loc':<22}" + "".join(f"{v:>22}" for v in row))
     two = [c for c in CELLS if c[0] == 2]
     print("\n  CO-PRIMARY (pre-registered, 97.5% intervals):")
-    report("P1: map − threat-aware, 2-direction cells", paired(C, "map rule", "threat-aware", two), Z975)
-    report("P2: map − gate 4, all cells", paired(C, "map rule", "gate 4", CELLS), Z975)
+    report(
+        "P1: map − threat-aware, 2-direction cells", paired(C, "map rule", "threat-aware", two), Z_COPRIMARY
+    )
+    report("P2: map − gate 4, all cells", paired(C, "map rule", "gate 4", CELLS), Z_COPRIMARY)
     print("\n  Secondary (95% intervals), pooled:")
     for a in ("gate 4", "threat-aware", "map rule"):
         for K in (2, 3):

@@ -26,7 +26,7 @@ from typing import Any
 import numpy as np
 from labdata import BySeed, J, Row, fmt_ci, load_by_sweep, read_json
 
-from statkit import Interval, mean, mean_ci, sign_p
+from statkit import Interval, count, mean, mean_ci, sign_p
 
 ByScen = dict[str, BySeed]
 """One policy's rows: {scenario: {seed: row}}."""
@@ -50,7 +50,7 @@ load = load_by_sweep  # {sweep: {seed: row}} from every non-empty DIR/<prefix>*.
 
 
 def ci(x: Iterable[float]) -> Interval:
-    """Return the mean with a 95% normal-approximation confidence interval (±1.96 SE): (mean, low, high).
+    """Return the mean with a 95% normal-approximation confidence interval (±Z975 SE): (mean, low, high).
 
     A single value gives the point itself as its interval (this study's published method).
     """
@@ -210,8 +210,8 @@ def decompose(d: str) -> None:
     ):
         dD = ci([data[s][a][seed]["leaderDamage"] - data[s][b][seed]["leaderDamage"] for s, seed in units])
         dL = ci([data[s][a][seed]["dronesLost"] - data[s][b][seed]["dronesLost"] for s, seed in units])
-        sa = sum(bool(lost(data[s][b][seed])) and not lost(data[s][a][seed]) for s, seed in units)
-        sb = sum(bool(lost(data[s][a][seed])) and not lost(data[s][b][seed]) for s, seed in units)
+        sa = count(bool(lost(data[s][b][seed])) and not lost(data[s][a][seed]) for s, seed in units)
+        sb = count(bool(lost(data[s][a][seed])) and not lost(data[s][b][seed]) for s, seed in units)
         dJ = ci([J(data[s][a][seed], 10) - J(data[s][b][seed], 10) for s, seed in units])
         print(
             f"   {name:<38} Δdamage {fmt_ci(dD)}   Δdrones lost {fmt_ci(dL, 2)}"
@@ -307,14 +307,14 @@ def grid(d: str, quiet: bool = False) -> dict[float, tuple[Any, int]]:
         a1 = {s: load(d, f"a1_{s}_") for s in SCEN}
         for (h, w), m in (((INF, INF), 0), ((15, 6), 6), ((15, INF), 2), ((INF, 6), 4)):
             if (h, w) in g and all(m in a1[s] for s in SCEN):
-                same = sum(
+                same = count(
                     g[(h, w)][s][seed]["leaderDamage"] == a1[s][m][seed]["leaderDamage"]
                     and g[(h, w)][s][seed]["time"] == a1[s][m][seed]["time"]
                     for s in SCEN
                     for seed in g[(h, w)][s]
                     if seed in a1[s][m]
                 )
-                tot = sum(seed in a1[s][m] for s in SCEN for seed in g[(h, w)][s])
+                tot = count(seed in a1[s][m] for s in SCEN for seed in g[(h, w)][s])
                 print(f"   check: grid H {lab(h)}, W {lab(w)} == A1 mask {m} in {same}/{tot} trials")
     return choice
 

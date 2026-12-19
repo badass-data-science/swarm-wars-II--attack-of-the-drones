@@ -25,7 +25,7 @@ from typing import Any
 import numpy as np
 from labdata import BySeed, J, Row, fmt_ci, lost, rows
 
-from statkit import Interval, mean, mean_ci, sign_p
+from statkit import Interval, count, mean, mean_ci, sign_p
 
 
 def ci(x: list[float]) -> Interval:
@@ -64,7 +64,9 @@ def t1(d: str) -> None:
         if not seeds:
             print(f"  τ = {tau} s: no data")
             continue
-        same0 = sum(J(by[s][0]) == J(by[s][None]) and by[s][0]["time"] == by[s][None]["time"] for s in seeds)
+        same0 = count(
+            J(by[s][0]) == J(by[s][None]) and by[s][0]["time"] == by[s][None]["time"] for s in seeds
+        )
         print(
             f"  τ = {tau} s: {len(seeds)} seeds (Δt = 0 reproduces the factual run in {same0}/{len(seeds)})"
         )
@@ -82,12 +84,12 @@ def t1(d: str) -> None:
             )
             dj = ci([J(by[s][dt]) - J(by[s][0]) for s in ss])
             pl = mean([lost(by[s][dt]) for s in ss])
-            ch = sum(J(by[s][dt]) != J(by[s][0]) or by[s][dt]["time"] != by[s][0]["time"] for s in ss)
+            ch = count(J(by[s][dt]) != J(by[s][0]) or by[s][dt]["time"] != by[s][0]["time"] for s in ss)
             print(f"     {dt:>+8g}s {real:>+8.2f}s {fmt_ci(dj):>24} {pl:>10.0%} {ch:>4}/{len(ss)}")
         A = ci([(J(by[s][4]) - J(by[s][0])) - (J(by[s][0]) - J(by[s][-4])) for s in seeds])
         tag = "PRIMARY (pre-registered)" if tau == 0 else "same statistic"
         print(f"     {tag}: asymmetry A = [J(+4) − J(0)] − [J(0) − J(−4)] = {fmt_ci(A)}")
-        anyc = sum(any(J(by[s][k]) != J(by[s][0]) for k in by[s] if k is not None) for s in seeds)
+        anyc = count(any(J(by[s][k]) != J(by[s][0]) for k in by[s] if k is not None) for s in seeds)
         print(f"     seeds where any shift changed J: {anyc}/{len(seeds)}")
 
 
@@ -127,7 +129,7 @@ def t2(d: str) -> None:
             for r in rs
             if r["ooda"]["onStation"] is not None and r["ooda"]["arrival"] is not None
         ]
-        late = sum(x < 0 for x in margin)
+        late = count(x < 0 for x in margin)
         print(f"  comms {comms} ({len(rs)} fights): " + "; ".join(parts))
         print(
             f"     screen not complete before the first locust arrived in {late}/{len(margin)} fights;"
@@ -154,8 +156,8 @@ def compare(label: str, pr: list[tuple[Row, Row]]) -> Interval | None:
     dJ = ci([J(a) - J(b) for a, b in pr])
     dD = ci([a["leaderDamage"] - b["leaderDamage"] for a, b in pr])
     dL = ci([a["dronesLost"] - b["dronesLost"] for a, b in pr])
-    s = sum(lost(b) and not lost(a) for a, b in pr)
-    k = sum(lost(a) and not lost(b) for a, b in pr)
+    s = count(lost(b) and not lost(a) for a, b in pr)
+    k = count(lost(a) and not lost(b) for a, b in pr)
     print(
         f"     {label:<46} n = {len(pr):4}  ΔJ(10) {fmt_ci(dJ)}  Δdamage {fmt_ci(dD)}  Δlost {fmt_ci(dL, 2)}"
         f"  pilot saved/lost {s}/{k} (p = {sign_p(s, k):.3g})"
@@ -233,7 +235,7 @@ def t4(d: str) -> None:
         print(f"  commitment {'on' if c else 'off'}:")
         for f in (0, 3, 6):
             A, B = C[c].get(f, {}), C[c].get(-1, {})
-            fired = sum(r.get("feintAt") is not None for r in A.values())
+            fired = count(r.get("feintAt") is not None for r in A.values())
             compare(
                 f"feint after {f} s − none (fired in {fired}/{len(A)})", [(A[s], B[s]) for s in A if s in B]
             )

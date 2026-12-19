@@ -47,8 +47,8 @@ def analyze(tel: Any, player_id: int, stats: dict[str, Any], recording: Any = No
                 "shield": me["shield"] if me else 0,
                 "g": me["g"] if me else 0,
                 "strain": me.get("strain", 0) if me else 0,
-                "red": sum(1 for x in s["ships"] if x["team"] == "red"),
-                "drones": sum(1 for x in s["ships"] if x["kind"] == "drone"),
+                "red": int(np.count_nonzero([x["team"] == "red" for x in s["ships"]])),
+                "drones": int(np.count_nonzero([x["kind"] == "drone" for x in s["ships"]])),
             }
         )
     series = pd.DataFrame(rows, columns=["t", "hull", "shield", "g", "strain", "red", "drones"])
@@ -139,7 +139,7 @@ def summary_rows(a: dict[str, Any]) -> list[tuple[str, str]]:
             lat = res["latency"].dropna()
             if len(lat):
                 rows.append(("Mean response time", f"{lat.mean():.1f} s"))
-        tot = sum(a["orderTime"].values()) or 1
+        tot = float(np.sum(list(a["orderTime"].values()))) or 1
         rows.append(
             (
                 "Wing near misses (< 25 m)",

@@ -1,14 +1,16 @@
 """Statistical kernels shared by the analysis scripts (NumPy and SciPy).
 
-Each script keeps the method it was published with: which critical value an interval uses (1.96, a t table, a
-fixed constant) and what it does with fewer than two values. These functions take those choices as arguments,
-so a script's report is unchanged when its arithmetic moves here.
+Each script keeps the method it was published with: which distribution an interval's critical value comes
+from (the normal, or t with n − 1 degrees of freedom) and what it does with fewer than two values. These
+functions take those choices as arguments. The critical values are SciPy's quantiles (`Z975`, `t975`); until
+2026-12-18 the scripts used rounded constants and short t tables (1.96, 2.02, 1.98, …), so an interval's last
+printed digit can differ from the reports of before then.
 
 Sums and means are NumPy's (pairwise summation). Until 2026-12-16 they were exactly rounded (math.fsum and
 fractions), so that reports reproduced the browser era's digit for digit; a printed mean next to a rounding
 tie can now differ in its last printed digit from those reports (docs/RESEARCH_NOTES.md, Numerics).
 
-    from statkit import mean, sd, var, mean_ci, sign_p, line, ols
+    from statkit import Z975, t975, count, total, mean, sd, var, mean_ci, sign_p, line, ols
 """
 
 from __future__ import annotations
@@ -29,9 +31,26 @@ def as_array(x: Iterable[float]) -> np.ndarray:
     return np.asarray(x if isinstance(x, list | tuple | np.ndarray) else list(x), dtype=float)
 
 
-def total(a: np.ndarray) -> float:
-    """Return the sum of an array's values."""
-    return float(np.sum(a))
+Z975 = float(stats.norm.ppf(0.975))
+"""The two-sided 95% normal critical value, z₀.₉₇₅ = 1.959964… (SciPy)."""
+
+
+def t975(n: int) -> float:
+    """Return the two-sided 95% t critical value for a sample of n values (n − 1 degrees of freedom; SciPy).
+
+    Fewer than two values give NaN.
+    """
+    return float(stats.t.ppf(0.975, n - 1)) if n >= 2 else float(np.nan)
+
+
+def count(x: Iterable[object]) -> int:
+    """Return how many values of x are true (np.count_nonzero over their truth values)."""
+    return int(np.count_nonzero(np.fromiter((bool(v) for v in x), dtype=bool)))
+
+
+def total(x: Iterable[float]) -> float:
+    """Return the sum of x's values (NumPy's pairwise summation); 0.0 for no values."""
+    return float(np.sum(as_array(x)))
 
 
 def mean(x: Iterable[float]) -> float:
@@ -51,12 +70,12 @@ def sd(x: Iterable[float]) -> float:
     return float(np.sqrt(var(x)))
 
 
-def mean_ci(x: Iterable[float], crit: Crit = 1.96, single: str = "nan") -> Interval:
+def mean_ci(x: Iterable[float], crit: Crit = Z975, single: str = "nan") -> Interval:
     """Return (mean, low, high): the mean of x and an interval of half-width crit · SD / √n.
 
-    crit is a number (1.96 for the normal approximation) or a function of n giving the critical value (a t
-    table, say). For a single value the interval is (NaN, NaN) with single='nan', or the point itself with
-    single='zero'. No values give NaNs.
+    crit is a number (`Z975`, the default, for the normal approximation) or a function of n giving the
+    critical value (`t975` for t). For a single value the interval is (NaN, NaN) with single='nan', or the
+    point itself with single='zero'. No values give NaNs.
     """
     a = as_array(x)
     n = a.size

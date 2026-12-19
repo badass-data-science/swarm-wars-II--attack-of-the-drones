@@ -25,7 +25,7 @@ import labdata
 import numpy as np
 from labdata import BySeed, J, Row, by_sweep, fmt_ci, lateness, lost, rows
 
-from statkit import Interval, mean, mean_ci
+from statkit import Interval, count, mean, mean_ci
 
 
 def ci(x: list[float]) -> Interval:
@@ -113,7 +113,7 @@ def s8a(d: str) -> None:
                 f"   hold {h:g} s: {len(ep)} episodes; nearest raider {mean([e['r0'] for e in ep]):.0f} m"
                 f" → {mean([e['r1'] for e in ep]):.0f} m"
                 f" (closes {mean([e['r0'] - e['r1'] for e in ep]):.0f} m);"
-                f" first-wave episodes {sum(e['wave'] == 1 for e in ep)}"
+                f" first-wave episodes {count(e['wave'] == 1 for e in ep)}"
             )
     print("  P2/P3 the first hold, paired with no hold on the same seed (identical up to the hold's start):")
     for h in sorted(A):
@@ -172,7 +172,7 @@ def s8a(d: str) -> None:
             t0 = ref["holdLog"][0]["t0"] if ref and ref["holdLog"] else 0
             rr += [k["r"] for k in r["kills"] if k["by"] == "drone" and k["t"] >= t0]
         if rr:
-            near = sum(x < 500 for x in rr) / len(rr)
+            near = count(x < 500 for x in rr) / len(rr)
             print(f"   hold {h:g} s: median {np.median(rr):.0f} m, inside 500 m {near:.0%} (n {len(rr)})")
 
 
@@ -211,7 +211,7 @@ def s8b(d: str) -> None:
             print(
                 f"   {name:<20} J(10) {mean([J(r) for r in rs]):6.1f}"
                 f"  pilot lost {mean([lost(r) for r in rs]):5.1%}"
-                f"  rule fired in {sum(bool(r.get('newAxisUpdates')) for r in rs)}/{len(rs)}  (n {len(rs)})"
+                f"  rule fired in {count(bool(r.get('newAxisUpdates')) for r in rs)}/{len(rs)}  (n {len(rs)})"
             )
     prim = compare("new axis + 4 axes − default (PRIMARY)", na, default)
     compare("new axis + 4 axes − 4 axes", na, ax4)
@@ -226,7 +226,7 @@ def s8b(d: str) -> None:
     for k, name in (("sim", "no feint, 3 simultaneous axes"), ("stag", "staggered, 5 s")):
         A, B = arm(f"s8b_{k}_ax4_", 45), arm(f"s8b_{k}_def_", 0)
         dj = compare(name, A, B)
-        print(f"      rule fired in {sum(bool(r.get('newAxisUpdates')) for r in A.values())}/{len(A)}")
+        print(f"      rule fired in {count(bool(r.get('newAxisUpdates')) for r in A.values())}/{len(A)}")
         ok.append(dj is not None and dj[2] < 3)
     print("  Structural check: new contact G = 0 vs 4 in the early split (expected identical):")
     C = by_sweep(rows(d, "s8b_nc_"))
@@ -257,7 +257,7 @@ def s8c(d: str) -> None:
         lt = [x for x in (lateness(r) for r in rs) if x is not None]
         timing = (
             f"  on station in {len(lt)}/{len(rs)}, median {np.median(lt):+.1f} s vs first arrival,"
-            f" late in {sum(x > 0 for x in lt)}"
+            f" late in {count(x > 0 for x in lt)}"
             if lt
             else "  never on station"
         )

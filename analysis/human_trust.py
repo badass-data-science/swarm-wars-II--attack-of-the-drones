@@ -29,7 +29,7 @@ from typing import Any
 import numpy as np
 from labdata import BySeed, Row, read_json
 
-from statkit import line, mean, sd, var
+from statkit import Z975, count, line, mean, sd, var
 
 Arm = str | int
 """A response to an override: 'ignore' (suppress it), or hold it 5 or 20 s (the default)."""
@@ -156,12 +156,12 @@ def load_cells(hd: str, tp: str, J: Callable[[Row], float]) -> dict[tuple[int, i
                 and s in cl[20]
                 and s in cl[5]
             )
-            same20 = sum(
+            same20 = count(
                 ol[s][20]["leaderDamage"] == ol[s]["factual"]["leaderDamage"]
                 and ol[s][20]["time"] == ol[s]["factual"]["time"]
                 for s in seeds
             )
-            factual_cl = sum(
+            factual_cl = count(
                 ol[s]["factual"]["leaderDamage"] == cl[20][s]["leaderDamage"]
                 and ol[s]["factual"]["time"] == cl[20][s]["time"]
                 for s in seeds
@@ -194,7 +194,7 @@ def load_cells(hd: str, tp: str, J: Callable[[Row], float]) -> dict[tuple[int, i
 def part_a(cells: dict[tuple[int, int], Cell]) -> None:
     """Print part A: open-loop vs closed-loop estimates per cell, their calibration, and the chosen policies.
 
-    Per cell and arm: both records' mean advantage (± 1.96 SE), the test effect and the per-engagement
+    Per cell and arm: both records' mean advantage (± Z975 SE), the test effect and the per-engagement
     correlation of the two records. Then calibration lines (estimate → test effect, and open vs closed), and
     the mean test J of the hold policy each record would choose from all training engagements.
     """
@@ -219,8 +219,8 @@ def part_a(cells: dict[tuple[int, int], Cell]) -> None:
                 else float("nan")
             )
             print(
-                f"      {str(a) + (' s' if a == 5 else ''):<7} open-loop {mo:+6.1f} ± {1.96 * so:4.1f}"
-                f"   closed-loop {mc:+6.1f} ± {1.96 * sc:4.1f}   test {tt:+6.1f} "
+                f"      {str(a) + (' s' if a == 5 else ''):<7} open-loop {mo:+6.1f} ± {Z975 * so:4.1f}"
+                f"   closed-loop {mc:+6.1f} ± {Z975 * sc:4.1f}   test {tt:+6.1f} "
                 f"  per-engagement r(open, closed) {r:+.2f}"
             )
             pairs_ol.append((mo, tt))

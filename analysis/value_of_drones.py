@@ -25,19 +25,10 @@ import numpy as np
 from labdata import BySeed, Row, read_json, read_text
 from numpy.typing import NDArray
 
-from statkit import Interval, mean, mean_ci, ols
+from statkit import Interval, mean, mean_ci, ols, t975
 
 FIXED = ("single", "threat-aware", "urgency split")
 """The fixed screen policies, in tie-break order (splitRule 0, 3, 4)."""
-T975 = {39: 2.023, 79: 1.990, 119: 1.980}
-"""Two-sided 95% t critical values by degrees of freedom (40, 80 and 120 seeds)."""
-
-
-def tcrit(df: int) -> float:
-    """Return the two-sided 95% t critical value for df (the table, else 1.96 + 2.4/df: fine for df ≥ 20)."""
-    if df in T975:
-        return T975[df]
-    return 1.96 + 2.4 / max(df, 1)  # adequate for df ≥ 20
 
 
 def load(path: str) -> dict[Any, BySeed]:
@@ -51,9 +42,11 @@ def load(path: str) -> dict[Any, BySeed]:
 def ci(ds: Iterable[float]) -> Interval:
     """Return the mean of paired differences with a 95% t confidence interval: (mean, low, high).
 
-    A single difference gives the point itself as its interval (this study's published method).
+    The critical value is t's with n − 1 degrees of freedom (SciPy; until 2026-12-18 a three-entry table,
+    else 1.96 + 2.4/df). A single difference gives the point itself as its interval (this study's published
+    method).
     """
-    return mean_ci(ds, lambda n: tcrit(n - 1), single="zero")
+    return mean_ci(ds, t975, single="zero")
 
 
 def J(r: Row, lam: float) -> float:
@@ -112,7 +105,7 @@ def calibrate(d: str) -> tuple[float, float, float]:
         dlos = [
             cover[s]["dronesLost"] - skip[s]["dronesLost"] for s in seeds
         ]  # extra drones lost by covering
-        dsurv = sum(lost(skip[s]) - lost(cover[s]) for s in seeds)
+        dsurv = int(np.sum([int(lost(skip[s])) - int(lost(cover[s])) for s in seeds]))
         X += [m] * len(seeds)
         dD += ddam
         dL += dlos

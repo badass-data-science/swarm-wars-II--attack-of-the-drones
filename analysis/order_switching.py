@@ -20,20 +20,20 @@ from collections.abc import Callable, Iterable
 import numpy as np
 from labdata import BySeed, Row, read_json
 
-from statkit import Interval, mean, mean_ci, sign_p
+from statkit import Interval, count, mean, mean_ci, sign_p, t975, total
 
 OPS = {0: "none", 1: "panicky", 2: "random", 3: "anticipatory"}
 """Simulated operator types by their Swarm Lab code (0: no operator)."""
-T975 = {39: 2.023, 79: 1.990, 119: 1.980}
-"""Two-sided 95% t critical values by degrees of freedom (40, 80 and 120 seeds); 1.96 otherwise."""
 
 
 def ci(ds: Iterable[float]) -> Interval:
     """Return the mean of paired differences with a 95% t confidence interval: (mean, low, high).
 
-    A single difference gives the point itself as its interval (this study's published method).
+    The critical value is t's with n − 1 degrees of freedom (SciPy; until 2026-12-18 a three-entry table,
+    1.96 otherwise). A single difference gives the point itself as its interval (this study's published
+    method).
     """
-    return mean_ci(ds, lambda n: T975.get(n - 1, 1.96), single="zero")
+    return mean_ci(ds, t975, single="zero")
 
 
 def cells_of(d: str, match: str, start: str | None = None, exclude: str | None = None) -> dict[float, BySeed]:
@@ -122,7 +122,8 @@ def main(d: str, lam: float = 10.0) -> None:
                 }
                 line = (
                     f"   {hold:>4g}  {avg['leaderDamage']:7.1f} {avg['dronesLost']:5.2f}"
-                    f"  {sum(map(lost, rows)) / n:9.0%}  {sum(r['outcome'] == 'win' for r in rows) / n:4.0%}"
+                    f"  {count(map(lost, rows)) / n:9.0%}"
+                    f"  {count(r['outcome'] == 'win' for r in rows) / n:4.0%}"
                     f"  {avg['overrides']:9.1f}  {avg['orderChanges']:13.1f}  {avg['retasks']:8.1f}"
                 )
                 if op != 0 and base:
@@ -130,8 +131,8 @@ def main(d: str, lam: float = 10.0) -> None:
                     b0 = next(iter(base.values()))
                     seeds = sorted(set(c[hold]) & set(b0))
                     m, lo, hi = ci([J(c[hold][s]) - J(b0[s]) for s in seeds])
-                    bb = sum(lost(c[hold][s]) and not lost(b0[s]) for s in seeds)
-                    cc = sum(lost(b0[s]) and not lost(c[hold][s]) for s in seeds)
+                    bb = count(lost(c[hold][s]) and not lost(b0[s]) for s in seeds)
+                    cc = count(lost(b0[s]) and not lost(c[hold][s]) for s in seeds)
                     line += f"   {m:+7.1f} [{lo:+6.1f}, {hi:+6.1f}]      {bb}/{cc} ({sign_p(bb, cc):.3f})"
                 print(line)
     # Effect of the switching cost itself: τ vs τ = 0 at each hold, per operator.
@@ -182,7 +183,7 @@ def main(d: str, lam: float = 10.0) -> None:
             Y = np.array([[J(c[h][s]) for h in hs] for s in seeds])  # one row of J per seed
             slopes = 10 * (Y @ x) / (x @ x)  # least-squares slope of each seed's J on hold, per 10 s
             m, lo, hi = ci(slopes)
-            best = min(hs, key=lambda h: sum(J(r) for r in c[h].values()))
+            best = min(hs, key=lambda h: total(J(r) for r in c[h].values()))
             print(
                 f"   {OPS[op]:<12} τ={tau}: {m:+6.1f} [{lo:+6.1f}, {hi:+6.1f}] per 10 s;"
                 f" lowest mean J at hold {best:g} s"
@@ -219,14 +220,15 @@ def lead(d: str, lam: float = 10.0) -> None:
                 f"   {tau}   {v:>6g}     {(1800 + v * tau) / 1000:5.2f}"
                 f"    {mean([r['leaderDamage'] for r in rows]):6.1f}"
                 f" {mean([r['dronesLost'] for r in rows]):5.2f}"
-                f"  {sum(map(lost, rows)) / n:9.0%}  {sum(r['outcome'] == 'win' for r in rows) / n:4.0%}"
+                f"  {count(map(lost, rows)) / n:9.0%}"
+                f"  {count(r['outcome'] == 'win' for r in rows) / n:4.0%}"
             )
             if not v:
                 line += "   " + "—".center(40)  # no lead: nothing to compare with itself
             for ref in ((nolead,) if v else ()) + (base0,):
                 m, lo, hi = ci([J(C[s]) - J(ref[s]) for s in seeds])
-                b = sum(lost(C[s]) and not lost(ref[s]) for s in seeds)
-                c = sum(lost(ref[s]) and not lost(C[s]) for s in seeds)
+                b = count(lost(C[s]) and not lost(ref[s]) for s in seeds)
+                c = count(lost(ref[s]) and not lost(C[s]) for s in seeds)
                 line += f"   {m:+6.1f} [{lo:+6.1f}, {hi:+6.1f}]   {b:>2}/{c:<2} ({sign_p(b, c):.3f})"
             print(line)
 

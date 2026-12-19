@@ -88,8 +88,8 @@ def compare_rows(old: Rows, new: Rows) -> list[dict[str, Any]]:
     for c in keys:
         o, n = co[c], cn[c]
         for outcome in ("win", "loss"):
-            ko = sum(r["outcome"] == outcome for r in o.values())
-            kn = sum(r["outcome"] == outcome for r in n.values())
+            ko = int(np.count_nonzero([r["outcome"] == outcome for r in o.values()]))
+            kn = int(np.count_nonzero([r["outcome"] == outcome for r in n.values()]))
             p = fisher(ko, len(o), kn, len(n))
             out.append(
                 {"cell": c, "kind": "rate", "what": outcome, "p": p, "old": ko / len(o), "new": kn / len(n)}
