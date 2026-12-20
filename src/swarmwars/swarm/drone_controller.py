@@ -180,15 +180,19 @@ class DroneController(FighterAI):
         # Lead the slot by the leader's velocity (feed-forward).
         _slot.add_scaled_vector(leader.velocity, 0.35)
 
-        # Separation from neighbouring drones (boids rule 1).
-        _sep.set(0, 0, 0)
-        for o in sq.drones:
-            if o is ship or not o.alive:
-                continue
-            _d.copy(ship.position).sub(o.position)
-            dist = _d.length()
-            if 1e-3 < dist < 28:
-                _sep.add_scaled_vector(_d, (28 - dist) / dist)
+        # Separation from neighbouring drones (boids rule 1): synchronous and vectorized from the squad's
+        # start-of-tick snapshot, or sequential (the drones earlier in the ship list have already moved).
+        if sq.separation_snapshot:
+            _sep.set(*sq.separation_terms(ship, 28))
+        else:
+            _sep.set(0, 0, 0)
+            for o in sq.drones:
+                if o is ship or not o.alive:
+                    continue
+                _d.copy(ship.position).sub(o.position)
+                dist = _d.length()
+                if 1e-3 < dist < 28:
+                    _sep.add_scaled_vector(_d, (28 - dist) / dist)
         # Keep a smaller bubble (22 m) around the leader, pushed twice as hard.
         _d.copy(ship.position).sub(leader.position)
         dl = _d.length()

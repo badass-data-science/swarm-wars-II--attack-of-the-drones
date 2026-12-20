@@ -12,15 +12,18 @@ model and rate controller as every other ship.
 
 Two ways to evaluate the boids sums (the flock parameter ``snapshot``):
 
-- ``False`` (the default, as the JavaScript): each locust loops over the others when its controller runs.
+- ``False`` (sequential, as the JavaScript): each locust loops over the others when its controller runs.
   World.step runs each ship's controller and then its flight step, so a locust reads the positions and
   velocities that earlier locusts in the ship list already advanced this tick: the update is sequential and
   depends on the ship order.
-- ``True``: the first locust controller of a tick takes a snapshot of every member's position and velocity
-  and computes all the boids sums at once from it, as N × N arrays with NumPy (``boids_terms``). Every locust
-  then reads the same start-of-tick state (a synchronous update, independent of the ship order), and the
-  cost of the O(N²) neighbour search moves from Python into NumPy. Members that die later in the tick still
-  count as neighbours for the rest of that tick, as they were alive in the snapshot.
+- ``True`` (synchronous): the first locust controller of a tick takes a snapshot of every member's position
+  and velocity and computes all the boids sums at once from it, as N × N arrays with NumPy
+  (``boids_terms``). Every locust then reads the same start-of-tick state (a synchronous update, independent
+  of the ship order), and the cost of the O(N²) neighbour search moves from Python into NumPy. Members that
+  die later in the tick still count as neighbours for the rest of that tick, as they were alive in the
+  snapshot.
+
+The default is ``CONFIG["boids"]["flockSnapshot"]``.
 """
 
 from __future__ import annotations
@@ -32,6 +35,7 @@ import numpy as np
 
 from ..ai.steering import avoid_obstacles, steer_toward
 from ..combat.guidance import pn_accel
+from ..config import CONFIG
 from ..core import npmath
 from ..core.mathutil import clamp
 from ..core.vec import Vec3
@@ -69,7 +73,8 @@ class Flock:
             "blastRadius": 8,
             "terminalRange": 450,
             "navGain": 4,
-            "snapshot": False,  # synchronous boids from one start-of-tick snapshot (module docstring)
+            # Synchronous boids from one start-of-tick snapshot (module docstring).
+            "snapshot": CONFIG["boids"]["flockSnapshot"],
             **(params or {}),
         }
         self._snap_tick = -1

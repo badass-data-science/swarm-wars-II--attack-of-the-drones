@@ -363,8 +363,16 @@ SWEEPABLE: dict[str, dict[str, Any]] = {
     "swarmDelay": {"label": "swarm arrives this many s after the start", "apply": _set("swarmDelay")},
     "shipCollisions": {"label": "ship–ship collisions (0/1)", "apply": _set("shipCollisions", bool)},
     "flockSnapshot": {
-        "label": "locust boids from one start-of-tick snapshot, vectorized (0/1; default 0 = sequential)",
+        "label": "locust boids from one start-of-tick snapshot, vectorized (0/1; 0 = sequential)",
         "apply": _set("flockSnapshot", bool),
+    },
+    "boidsSnapshot": {
+        "label": "both flockSnapshot and wingSnapshot (0/1)",
+        "apply": lambda o, v: o.update(flockSnapshot=bool(v), wingSnapshot=bool(v)),
+    },
+    "wingSnapshot": {
+        "label": "drone formation separation from a start-of-tick snapshot, vectorized (0/1; 0 = sequential)",
+        "apply": _set("wingSnapshot", bool),
     },
 }
 
@@ -873,7 +881,8 @@ DEFAULTS: dict[str, Any] = {
     "startOrder": 0,
     "safety": None,
     "shipCollisions": None,
-    "flockSnapshot": False,
+    "flockSnapshot": None,
+    "wingSnapshot": None,
     "maxTime": 180,
     "withAsteroids": True,
 }
@@ -909,6 +918,10 @@ class Trial:
             o["flak"] = CONFIG["drone"]["flak"]["enabled"]
         if o["shipCollisions"] is None:
             o["shipCollisions"] = CONFIG["collisions"]["ships"]
+        # None means CONFIG["boids"] (the game's setting) for the boids update order.
+        for key in ("flockSnapshot", "wingSnapshot"):
+            if o[key] is None:
+                o[key] = CONFIG["boids"][key]
         seed = o["seed"]
         # Reusing a host world (spectating): reset it to the state a fresh World(seed) would have.
         if world is not None:
@@ -952,6 +965,7 @@ class Trial:
         self.leader = leader
 
         squad = Squad(world, leader, comms=o["comms"])
+        squad.separation_snapshot = bool(o["wingSnapshot"])
         self.squad = squad
         if o["commsOver"]:
             squad.net.configure(o["commsOver"])
