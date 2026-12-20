@@ -40,6 +40,16 @@ _v = Vec3()
 INF = npmath.INF
 
 
+def _centroid(out: Vec3, ships: list[Ship]) -> Vec3:
+    """Set out to the mean position of ships (at least one) and return it.
+
+    NumPy sums the N × 3 positions down axis 0, adding the rows in order as the hand-written loop did, and the
+    sum is scaled by 1/N as before, so the result is bit-identical to it.
+    """
+    total = np.array([(s.position.x, s.position.y, s.position.z) for s in ships]).sum(axis=0)
+    return out.set(*(total * (1 / len(ships))).tolist())
+
+
 def _fx(x: float, digits: int) -> float:
     """Return ``+x.toFixed(digits)``."""
     return float(to_fixed(x, digits))
@@ -638,10 +648,7 @@ class FeintPlanner:
         mine = [s for s in self.world.ships if s.alive and s.swarm_group == self.group]
         if not mine:
             return
-        c = Vec3()
-        for s in mine:
-            c.add(s.position)
-        c.multiply_scalar(1 / len(mine)).sub(self.leader.position).normalize()  # the group's own bearing
+        c = _centroid(Vec3(), mine).sub(self.leader.position).normalize()  # the group's own bearing
         if self.mode == 2:
             for s in mine:
                 if s.controller is not None:
@@ -693,11 +700,8 @@ class FeintPlanner:
 
         def centroid(g: int) -> tuple[list[Ship], Vec3] | None:
             """Return group g's living locusts and their centroid, or None if none are left."""
-            c = Vec3()
             m = [s for s in self.world.ships if s.alive and s.swarm_group == g]
-            for s in m:
-                c.add(s.position)
-            return (m, c.multiply_scalar(1 / len(m))) if m else None
+            return (m, _centroid(Vec3(), m)) if m else None
 
         own = centroid(self.group)
         if own is None:
@@ -1412,17 +1416,11 @@ class Trial:
         contact_r = squad.contact_range
         live = [d for d in squad.drones if d.alive]
         for k, g in enumerate(groups):
-            _c.set(0, 0, 0)
-            n = 0
-            dmin = INF
-            for s in world.ships:
-                if s.alive and s.swarm_group == k:
-                    _c.add(s.position)
-                    n += 1
-                    dmin = min(dmin, s.position.distance_to(lp))
-            if not n:
+            members = [s for s in world.ships if s.alive and s.swarm_group == k]
+            if not members:
                 continue
-            _c.multiply_scalar(1 / n).sub(lp).normalize()
+            dmin = min(s.position.distance_to(lp) for s in members)
+            _centroid(_c, members).sub(lp).normalize()
             cov = 0
             for d in live:
                 if squad.order_of(d) == "screen" and squad.facing_for(d, _ax).dot(_c) >= SQRT1_2:
