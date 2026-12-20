@@ -2,6 +2,30 @@
 
 All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfighter"), the cockpit combat game and human–swarm research testbed. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Entries are grouped by date, newest first; the `swarmwars` package version is noted where it changed (it is not on PyPI yet). Research results behind each change are in [docs/FINDINGS.md](docs/FINDINGS.md) and [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md).
 
+## 2026-12-20
+
+### Changed
+- **The boids are synchronous and vectorized by default, in the game and the lab.** The locust flock
+  (`flockSnapshot`) and the drones' formation separation (`wingSnapshot`) read one start-of-tick snapshot,
+  and NumPy computes every agent's sums at once. Both are set in the new `CONFIG["boids"]`, which the game
+  and the lab read. The lab options default to it, and `0` brings back the sequential update.
+  - Validated before adoption: `lab/queries/snap.tsv` (the flock, four swarm sizes) and `lab/queries/boids.tsv`
+    (both, six designs: base, three-axis split, staggered, feint, defend, attack without locusts). There was no
+    effect on wins, losses, time, leader damage or drones lost, per design or pooled (docs/RESEARCH_NOTES.md
+    §2.5–2.6).
+  - Speed: whole trials run 2.1× faster at 12 drones / 96 locusts and 1.3× at 24/48. At 12/48 the gain is
+    lost in battle-to-battle variation.
+  - The golden outputs were regenerated (`scripts/rebaseline.py`). Seeds play different battles from
+    before: results from before need the old commit, or the lab options set to 0, which
+    `scripts/reproduce.py` now does for older batches.
+- **The simulated operators' locust-group centroids are computed with NumPy** (feint bearing, early-split
+  centroids, per-group diagnostics). The change is bit-identical: the lab's files are byte for byte the same.
+
+### Added
+- **A synchronous, vectorized formation separation for the drones** (`Squad.separation_terms`).
+- **SWEEPABLE keys `wingSnapshot` and `boidsSnapshot`.** `boidsSnapshot` sets both update orders at once.
+- **A game test** that checks the game's swarm and wing follow `CONFIG["boids"]`.
+
 ## 2026-12-19
 
 ### Added

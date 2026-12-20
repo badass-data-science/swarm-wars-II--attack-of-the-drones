@@ -34,6 +34,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
+
 from ..config import CONFIG
 from ..core import npmath
 from ..core.jsnum import to_fixed
@@ -204,6 +206,11 @@ class Squad:
         self.world = world
         self.leader = leader
         self.drones: list[Ship] = []
+        # Formation separation from one start-of-tick snapshot, vectorized (separation_terms); False: each
+        # drone loops over the others as the ship loop has left them (DroneController._formation).
+        self.separation_snapshot: bool = CONFIG["boids"]["wingSnapshot"]
+        self._sep_tick = -1
+        self._sep_rows: dict[int, list[float]] = {}  # id(drone) -> its separation sum
         # Operator intent (what the leader has ordered).
         self.order = "defend"
         self.formation = "wedge"
@@ -348,6 +355,27 @@ class Squad:
     def message(self) -> Message:
         """Return a new message carrying the current intent."""
         return Message(self.version, self.order, self.formation, self.focus)
+
+    def separation_terms(self, ship: Ship, radius: float = 28) -> list[float]:
+        """Return a drone's formation separation sum Σ_j (x_i − x_j)·(r − d_ij)/d_ij over drones within r m.
+
+        Computed for every living drone at once from this tick's snapshot (taken on the first call of a tick)
+        with NumPy: neighbours are the other living drones with 1e-3 m < d_ij < radius, as in the sequential
+        loop of DroneController._formation. A drone missing from the snapshot gets a zero push this tick.
+        """
+        if self._sep_tick != self.world.tick:
+            self._sep_tick = self.world.tick
+            live = [d for d in self.drones if d.alive]
+            pos = np.array([(d.position.x, d.position.y, d.position.z) for d in live], dtype=float).reshape(
+                -1, 3
+            )
+            diff = pos[:, None, :] - pos[None, :, :]  # x_i − x_j
+            dist = np.sqrt(np.einsum("ijk,ijk->ij", diff, diff))
+            near = (dist > 1e-3) & (dist < radius)  # excludes i = j (d = 0)
+            w = np.where(near, (radius - dist) / np.where(near, dist, 1.0), 0.0)
+            sums = np.einsum("ij,ijk->ik", w, diff).tolist()
+            self._sep_rows = {id(d): sums[i] for i, d in enumerate(live)}
+        return self._sep_rows.get(id(ship), [0.0, 0.0, 0.0])
 
     def add(self, drone: Ship) -> None:
         """Add a drone; freshly deployed drones are briefed."""

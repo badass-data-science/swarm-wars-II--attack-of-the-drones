@@ -144,6 +144,13 @@ def _build() -> dict[str, Any]:
         # Ship–ship contact (World._collide_ships): damage = max(0, v_n − threshold) · damagePerMps,
         # same law as asteroid hits. Locusts are excluded (they detonate by proximity).
         "collisions": {"ships": True, "threshold": 15, "damagePerMps": 0.6},
+        # Update order of the boids sums (docs/RESEARCH_NOTES.md §2.5, §2.6). True: synchronous, every agent
+        # reads one start-of-tick snapshot and NumPy computes all the sums at once (flock.boids_terms,
+        # Squad.separation_terms); False: sequential, each agent reads its neighbours as the ship loop has
+        # left them. flockSnapshot: the locusts' separation, alignment and cohesion; wingSnapshot: the drones'
+        # formation separation. Synchronous by default since 2026-12-20 (validated with the lab:
+        # lab/queries/snap.tsv, lab/queries/boids.tsv).
+        "boids": {"flockSnapshot": True, "wingSnapshot": True},
         # Value-of-drones split rules (Squad.screenSplitRule 'value' / 'valueThreshold'). λ: pilot damage
         # points (shield + hull, 200 in all) one drone is worth. breaks: λ where the best split policy changes
         # (urgency split → threat-aware → single screen), pooled break-even points from two seed sets.

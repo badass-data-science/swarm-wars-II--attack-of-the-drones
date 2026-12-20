@@ -171,6 +171,40 @@ class TestFlockSnapshot(unittest.TestCase):
         self.assertFalse(np.array_equal(fly(False, False), fly(False, True)))
 
 
+class TestWingSnapshot(unittest.TestCase):
+    """The synchronous, vectorized formation separation of the drones (Squad.separation_terms)."""
+
+    def test_matches_sequential_loop(self) -> None:
+        """separation_terms gives the sequential loop's sum for every drone on a frozen state."""
+        w, _, sq, ds = wing(10)
+        for i, d in enumerate(ds):  # a jittered clump, some pairs inside 28 m and some outside
+            d.object.position.set(7.0 * i, 3.0 * (i % 3), -2.0 * (i % 4))
+        ds[4].destroy(None)
+        ds[6].object.position.copy(ds[7].position)  # coincident: not neighbours
+        for d in ds:
+            if not d.alive:
+                continue
+            want = Vec3()
+            for o in sq.drones:
+                if o is d or not o.alive:
+                    continue
+                v = d.position.clone().sub(o.position)
+                dist = v.length()
+                if 1e-3 < dist < 28:
+                    want.add_scaled_vector(v, (28 - dist) / dist)
+            np.testing.assert_allclose(sq.separation_terms(d, 28), xyz(want), rtol=1e-12, atol=1e-12)
+        self.assertEqual(sq.separation_terms(ds[4], 28), [0.0, 0.0, 0.0])  # dead: not in the snapshot
+
+    def test_one_snapshot_per_tick(self) -> None:
+        """Moving a drone mid-tick does not change the others' sums until the next tick."""
+        w, _, sq, ds = wing(4)
+        before = sq.separation_terms(ds[1])
+        ds[0].object.position.add(Vec3(3, 0, 0))
+        self.assertEqual(sq.separation_terms(ds[1]), before)
+        w.tick += 1
+        self.assertNotEqual(sq.separation_terms(ds[1]), before)
+
+
 class TestComms(unittest.TestCase):
     """The C2 radio network."""
 
