@@ -363,7 +363,7 @@ SWEEPABLE: dict[str, dict[str, Any]] = {
     "swarmDelay": {"label": "swarm arrives this many s after the start", "apply": _set("swarmDelay")},
     "shipCollisions": {"label": "ship–ship collisions (0/1)", "apply": _set("shipCollisions", bool)},
     "flockSnapshot": {
-        "label": "locust boids from one start-of-tick snapshot, vectorized (0/1; 0 = sequential)",
+        "label": "locust boids from one start-of-tick snapshot, vectorized (0/1; default 1; 0 = sequential)",
         "apply": _set("flockSnapshot", bool),
     },
     "boidsSnapshot": {
@@ -371,7 +371,7 @@ SWEEPABLE: dict[str, dict[str, Any]] = {
         "apply": lambda o, v: o.update(flockSnapshot=bool(v), wingSnapshot=bool(v)),
     },
     "wingSnapshot": {
-        "label": "drone formation separation from a start-of-tick snapshot, vectorized (0/1; 0 = sequential)",
+        "label": "drone formation separation from a start-of-tick snapshot, vectorized (0/1; default 1)",
         "apply": _set("wingSnapshot", bool),
     },
 }

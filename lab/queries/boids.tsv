@@ -1,0 +1,12 @@
+# NumPy-era batch, run 2026-12-20: validation of the synchronous, vectorized boids (boidsSnapshot = 1: the locust
+# flock and the drones' formation separation) against the sequential update, 100 paired seeds per design, before
+# they became the default (docs/RESEARCH_NOTES.md §2.5, §2.6). Ran on commit f24a592, with both still
+# off by default; sweep 0 is the sequential update. Rerun and compare, row for row (same numerics):
+#   scripts/reproduce.py run lab/queries/boids.tsv --out .smoke/repro_boids --rows
+# kind, data file, when it was written (Unix s), query.
+lab	.smoke/boids/base_d12_l48.json	1797760095	drones=12&orders=autoScreen&raiders=4&locusts=48&seeds=100&seedBase=6000&sweepParam=boidsSnapshot&sweepValues=0,1&set=swarmDelay:25
+lab	.smoke/boids/split3_d12_l48.json	1797760095	drones=12&orders=autoScreen&raiders=4&locusts=48&seeds=100&seedBase=6000&sweepParam=boidsSnapshot&sweepValues=0,1&set=swarmDelay:25,swarmAxes:3,splitRule:3
+lab	.smoke/boids/stagger_d12_l48.json	1797760095	drones=12&orders=autoScreen&raiders=4&locusts=48&seeds=100&seedBase=6000&sweepParam=boidsSnapshot&sweepValues=0,1&set=swarmDelay:25,swarmAxes:3,swarmStagger:8,splitRule:3
+lab	.smoke/boids/feint_d12_l48.json	1797760095	drones=12&orders=autoScreen&raiders=2&locusts=48&seeds=100&seedBase=6000&sweepParam=boidsSnapshot&sweepValues=0,1&set=swarmAxes:3,splitRule:3,feintMode:3,feint:0
+lab	.smoke/boids/defend_d24_l48.json	1797760095	drones=24&orders=defend&raiders=4&locusts=48&seeds=100&seedBase=6000&sweepParam=boidsSnapshot&sweepValues=0,1&set=swarmDelay:25
+lab	.smoke/boids/attack_d8_r6.json	1797760095	drones=8&orders=attack&raiders=6&seeds=100&seedBase=6000&sweepParam=boidsSnapshot&sweepValues=0,1

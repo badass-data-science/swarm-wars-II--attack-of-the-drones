@@ -207,11 +207,15 @@ pilot (uncrewed, so a much higher G limit) and a controller that takes squad ord
 (`squadAttack`, `squadDefend`, `squadFormUp`, `squadRecall`) are bound to the D-pad and keys 1–4 and routed
 through `Game.on_squad_command`.
 
-The locust flock has two update orders (`Flock.p["snapshot"]`, the lab's `flockSnapshot`): sequential (the
-default; each locust reads the neighbours as the ship loop has left them) and synchronous (one start-of-tick
-snapshot, all boids sums at once in NumPy via `flock.boids_terms`, independent of the ship order and faster
-for large swarms). Keep the two computing the same terms: `tests/test_swarm.py` checks them against each other
-on a frozen state.
+The boids sums have two update orders, set in `CONFIG["boids"]` for the game and the lab (lab options
+`flockSnapshot`, `wingSnapshot`, both at once `boidsSnapshot`):
+- synchronous, the default since 2026-12-20: one start-of-tick snapshot, all the sums at once in NumPy
+  (`flock.boids_terms`, `Squad.separation_terms`), independent of the ship order and faster for large swarms;
+- sequential: each agent reads its neighbours as the ship loop has left them (the JavaScript's order).
+
+Keep the two computing the same terms: `tests/test_swarm.py` checks them against each other on a frozen
+state, and one golden lab case pins the sequential mode. Don't change `CONFIG` at runtime to switch them: the
+fingerprint is cached. Use the lab options instead.
 
 ## Validating behaviour changes
 Do not eyeball balance. Run `scripts/lab_py.sh` before and after an AI, physics or weapon change and compare

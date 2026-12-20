@@ -64,6 +64,11 @@ ERAS: list[tuple[int, str, dict[str, str]]] = [
         {"splitNewAxis": "0", "maxAxes": "3", "retaskLead": "0"},
     ),
     (1796079086, "f4e33cc swarm-trigger hysteresis 300 m", {"swarmExit": "0"}),
+    (
+        1797760119,
+        "synchronous, vectorized boids (locust flock, drone separation) by default",
+        {"flockSnapshot": "0", "wingSnapshot": "0"},
+    ),
 ]
 
 # Restores whose lab setter also turns the split screen on (Experiment.js SWEEPABLE), even at 0. A query's

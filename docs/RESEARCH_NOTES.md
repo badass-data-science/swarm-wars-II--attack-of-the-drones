@@ -328,7 +328,9 @@ neighbour radius 90 m and separation radius 22 m.
 The initial design (pure lead pursuit, small fuse) produced stable tail chases.
 That is a known pursuit pathology, and it was diagnosed from trial traces.
 
-**Update order** (`swarm/flock.py`; the lab option `flockSnapshot`, off by default since 2026-12-19). A world
+**Update order** (`swarm/flock.py`; `CONFIG["boids"]["flockSnapshot"]`, the lab option `flockSnapshot`). Added
+off by default on 2026-12-19; **synchronous by default since 2026-12-20**, in the game and the lab (validation
+below and in §2.6). A world
 tick runs each ship's controller and then its flight step, one ship at a time. In the default, *sequential*
 update, a locust's boids sums therefore read the positions and velocities that locusts earlier in the ship
 list have already advanced this tick: the update is Gauss–Seidel-like and depends on the ship order. With
@@ -367,6 +369,34 @@ variation of the rest of the battle.
   feed-forward x_slot + 0.35·v_leader. Speed uses a PD law along the leader's
   heading, v_cmd = v_L + 0.9·e_∥ − 0.4·ė_∥, plus boids separation and
   matching of the leader's roll.
+- **Formation separation** (`DroneController._formation`): Σ_j (x_i − x_j)(28 − d_ij)/d_ij over the other
+  living drones within 28 m, weighted 3, plus a 22 m bubble around the leader pushed twice as hard. Update
+  order as for the locusts (§2.5; `CONFIG["boids"]["wingSnapshot"]`, lab option `wingSnapshot`): sequential
+  until 2026-12-20, now synchronous by default. `Squad.separation_terms` computes every drone's sum at once
+  from one start-of-tick snapshot with NumPy; the leader bubble (one neighbour, no sum) reads the leader as
+  before. It acts only in formation mode: drones fighting (FighterAI) do not use it.
+  *Validation of both switches together* (`lab/queries/boids.tsv`, `boidsSnapshot` 0 vs 1, 100 paired seeds
+  per design; the designs add what `snap.tsv` did not cover):
+
+  | Design | Wins seq → sync (McNemar p) | Δ time (s) | Δ leader damage | Δ drones lost |
+  |---|---|---|---|---|
+  | 12 / 48, autoScreen | 41 % → 36 % (0.41) | +11.2 [−2.3, +24.8] | −2.4 [−16.6, +11.7] | +0.38 [−0.08, +0.84] |
+  | + 3 axes, threat-aware split | 38 % → 29 % (0.14) | +10.7 [−2.8, +24.1] | −8.8 [−24.1, +6.5] | −0.24 [−0.82, +0.34] |
+  | + 8 s stagger | 36 % → 38 % (0.85) | −7.2 [−19.9, +5.4] | −0.7 [−15.7, +14.4] | −0.52 [−1.22, +0.18] |
+  | feint (early split, 3 axes, 2 raiders) | 61 % → 63 % (0.88) | +5.3 [−10.1, +20.7] | −0.2 [−14.2, +13.9] | −0.25 [−0.74, +0.24] |
+  | 24 / 48, defend | 90 % → 91 % (1.00) | −2.2 [−6.1, +1.8] | −2.2 [−11.5, +7.2] | −0.24 [−0.58, +0.10] |
+  | 8 drones, attack, 6 raiders, no locusts | identical trials | 0 | 0 | 0 |
+
+  Pooled over the 600 pairs: Δ time +3.0 s [−1.6, +7.6] (p = 0.21), Δ leader damage −2.4 [−7.4, +2.7]
+  (p = 0.36), Δ drones lost −0.14 [−0.34, +0.05] (p = 0.14); wins 71 sequential-only vs 62 synchronous-only
+  pairs (p = 0.49), timeouts 72 vs 86 (p = 0.30). The two 12 / 48 designs leaned toward longer fights and
+  fewer decided ones, but the staggered and defend designs leaned the other way and the pool shows no effect;
+  the flock-only batch (`snap.tsv`, 400 pairs) pools to Δ time +2.3 s [−3.6, +8.1]. The attack design, where
+  neither switch acts, plays the same battles trial for trial, as it should.
+  *Cost* (wall time per simulated second, seeds 1–4, both switches): 24 / 48 goes from 176 to 132 ms, and
+  24 drones defending against raiders only from 112 to 107 ms (the wing's separation alone). At 12 / 48 the
+  two came out at 94 and 102 ms here and at 95 and 73 ms in §2.5's flock-only timing: at that size the boids
+  are too small a share for the saving to show through the battle-to-battle variation.
 - **Screen (interposition):** threat axis û = normalize(Σ_h w_h (x_h − x_L)/|x_h − x_L|),
   with w_h = 1/d for locusts and 0.5/d for others, within 2.5 km, smoothed
   over time. Slots form a sunflower disk perpendicular to û at R = 500 m
@@ -758,7 +788,12 @@ upward (the mean of n random unit vectors has length ≈ 1/√n).
   separation, the simulated operator's group centroids) are still plain arithmetic on 3-vectors. The locust
   boids got a vectorized alternative the same day, the synchronous update `flockSnapshot` (§2.5), off by
   default: computing the sums for the whole flock at once needs a common snapshot, which changes the update
-  order, so it is a model option validated with the lab rather than a drop-in replacement.
+  order, so it is a model option validated with the lab rather than a drop-in replacement. On 2026-12-20 the
+  drones' formation separation got the same treatment (`wingSnapshot`, §2.6), both became the default after
+  a second validation batch, and the golden outputs were regenerated (the sequential mode stays pinned by
+  one golden lab case with `boidsSnapshot` = 0). `scripts/reproduce.py` restores the sequential update for
+  batches written before the change. The simulated operators' locust-group centroids moved to NumPy too
+  (`experiment._centroid`, the rows summed in order): bit-identical, the lab's files byte for byte.
   *Checks, with only the math changed* (the old generator kept for the inputs, against the browser trace):
   - Single functions agree to 2.6·10⁻¹⁶ relative (one ulp). `clamp`, `lerp`, `damp_factor`, `smoothstep` and
     `segment_sphere` agree to 2.6·10⁻¹⁵.

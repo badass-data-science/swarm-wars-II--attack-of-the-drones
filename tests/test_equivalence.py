@@ -581,7 +581,7 @@ LAB_CASES: list[tuple[dict[str, Any], list[tuple[str, float]]]] = [
     ),
     (
         {"seed": 1017, "drones": 8, "order": "autoScreen", "raiders": 2, "locusts": 40, "maxTime": 50},
-        [("flockSnapshot", 1), ("swarmAxes", 2)],
+        [("boidsSnapshot", 0), ("swarmAxes", 2)],  # the sequential boids (no longer the default)
     ),
 ]
 

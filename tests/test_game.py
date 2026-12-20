@@ -24,6 +24,7 @@ from typing import Any
 
 import numpy as np
 
+from swarmwars.config import CONFIG
 from swarmwars.core.jsnum import js_json
 from swarmwars.entities.player_controller import ScriptedInput
 from swarmwars.game.game import Game
@@ -390,6 +391,16 @@ class TestPythonRuns(unittest.TestCase):
         self.assertEqual(len(rec.actions), 3)
         again = Recording.from_json(json.loads(js_json(rec.to_json())))
         self.assertIs(Game(seed=99).replay(again), True)
+
+    def test_boids_update_order(self) -> None:
+        """The game's locust swarm and wing take their boids update order from CONFIG["boids"]."""
+        g = Game(seed=11, settings={"wing": 4})
+        g.start_game({"scenario": "combat", "overrides": {"seed": 4242, "firstWave": 3, "timeLimit": 20}})
+        _fly(g, 15)
+        locusts = [s for s in g.world.ships if s.kind == "locust"]
+        self.assertTrue(locusts)  # wave 3 is a swarm wave
+        self.assertIs(locusts[0].controller.flock.p["snapshot"], CONFIG["boids"]["flockSnapshot"])
+        self.assertIs(g.squad.separation_snapshot, CONFIG["boids"]["wingSnapshot"])
 
     def test_fly_again_and_seeds(self) -> None:
         """The same seed and inputs give the same fight; fresh missions advance the seed cursor."""
