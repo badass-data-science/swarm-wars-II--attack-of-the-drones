@@ -74,7 +74,7 @@ class Flock:
         }
         self._snap_tick = -1
         self._snap: dict[int, int] = {}  # id(member) -> row of the snapshot arrays
-        self._snap_terms: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None = None
+        self._snap_rows: list[list[float]] = []  # per row: separation, Σ velocity, Σ position (3 each), count
         self._snap_state: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None = None
 
     def add(self, ship: Ship) -> None:
@@ -87,30 +87,33 @@ class Flock:
         """Return the living members."""
         return [m for m in self.members if m.alive]
 
-    def snapshot_terms(self, ship: Ship) -> tuple[np.ndarray, np.ndarray, np.ndarray, int]:
+    def snapshot_terms(self, ship: Ship) -> tuple[list[float], list[float], list[float], int]:
         """Return ship's boids sums (separation, neighbour velocity sum, neighbour position sum, count).
 
-        Computed for every member at once from this tick's snapshot, taken on the first call of a tick. A
-        ship missing from the snapshot (added during the tick) gets its own row against the snapshot.
+        Computed for every living member at once from this tick's snapshot, taken on the first call of a
+        tick, and kept as Python floats (one list per member) so each locust reads its row cheaply. A ship
+        missing from the snapshot (added or revived during the tick) gets its own row against the snapshot.
         """
         if self._snap_tick != self.world.tick:
             self._snap_tick = self.world.tick
-            members = self.members
+            # Dead members are never neighbours and run no controller: leave them out of the arrays.
+            members = [m for m in self.members if m.alive]
             self._snap = {id(m): i for i, m in enumerate(members)}
             pos = np.array([(m.position.x, m.position.y, m.position.z) for m in members], dtype=float)
             vel = np.array([(m.velocity.x, m.velocity.y, m.velocity.z) for m in members], dtype=float)
             pos, vel = pos.reshape(-1, 3), vel.reshape(-1, 3)  # N × 3, also for N = 0
-            alive = np.array([m.alive for m in members], dtype=bool)
+            alive = np.ones(len(members), dtype=bool)
             v_max = np.array([m.flight.p.max_speed for m in members], dtype=float)
             self._snap_state = (pos, vel, alive, v_max)
-            self._snap_terms = boids_terms(
+            sep, ali, coh, n = boids_terms(
                 pos, vel, alive, v_max, self.p["neighborRadius"], self.p["sepRadius"]
             )
-        assert self._snap_terms is not None and self._snap_state is not None
+            self._snap_rows = np.hstack([sep, ali, coh, n[:, None]]).tolist()
+        assert self._snap_state is not None
         row = self._snap.get(id(ship))
         if row is not None:
-            sep, ali, coh, n = self._snap_terms
-            return sep[row], ali[row], coh[row], int(n[row])
+            r = self._snap_rows[row]
+            return r[0:3], r[3:6], r[6:9], int(r[9])
         pos, vel, alive, _ = self._snap_state
         own = np.array([[ship.position.x, ship.position.y, ship.position.z]])
         sep1, ali1, coh1, n1 = boids_terms(
@@ -122,7 +125,7 @@ class Flock:
             self.p["sepRadius"],
             rows=1,
         )
-        return sep1[0], ali1[0], coh1[0], int(n1[0])
+        return sep1[0].tolist(), ali1[0].tolist(), coh1[0].tolist(), int(n1[0])
 
 
 def boids_terms(
@@ -266,9 +269,9 @@ class LocustController:
         # Boids terms over neighbours.
         if p["snapshot"]:
             sep, ali, coh, n = self.flock.snapshot_terms(ship)
-            _sep.set(float(sep[0]), float(sep[1]), float(sep[2]))
-            _ali.set(float(ali[0]), float(ali[1]), float(ali[2]))
-            _coh.set(float(coh[0]), float(coh[1]), float(coh[2]))
+            _sep.set(*sep)
+            _ali.set(*ali)
+            _coh.set(*coh)
         else:
             n = self._boids_loop(ship, v_max, p)
         _des.add_scaled_vector(_sep, p["wSep"])
