@@ -1,0 +1,9 @@
+# NumPy-era batch, run 2026-12-19: validation of the synchronous, vectorized locust flock (flockSnapshot = 1)
+# against the default sequential update, 100 paired seeds per swarm size (docs/RESEARCH_NOTES.md §2.5 and
+# Numerics). No browser data exists for it. Rerun and compare with the saved files, row for row (same numerics):
+#   scripts/reproduce.py run lab/queries/snap.tsv --out .smoke/repro_snap --rows
+# kind, data file, when it was written (Unix s), query.
+lab	.smoke/snap/snap_d8_l32.json	1797727334	drones=8&orders=autoScreen&raiders=4&locusts=32&seeds=100&seedBase=5000&sweepParam=flockSnapshot&sweepValues=0,1&set=swarmDelay:25
+lab	.smoke/snap/snap_d12_l48.json	1797727334	drones=12&orders=autoScreen&raiders=4&locusts=48&seeds=100&seedBase=5000&sweepParam=flockSnapshot&sweepValues=0,1&set=swarmDelay:25
+lab	.smoke/snap/snap_d24_l48.json	1797727334	drones=24&orders=autoScreen&raiders=4&locusts=48&seeds=100&seedBase=5000&sweepParam=flockSnapshot&sweepValues=0,1&set=swarmDelay:25
+lab	.smoke/snap/snap_d12_l96.json	1797727334	drones=12&orders=autoScreen&raiders=4&locusts=96&seeds=100&seedBase=5000&sweepParam=flockSnapshot&sweepValues=0,1&set=swarmDelay:25

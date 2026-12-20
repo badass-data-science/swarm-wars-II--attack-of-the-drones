@@ -6,6 +6,7 @@ itself is not in the repository). Exported 2026-12-11 from the queue scripts tha
 2026-11-28 batches that had none (`osc`, `aoh`, `aoh2`, `vod`, `vodc`, `vodo`) were recovered from their run
 scripts and the run commands in that day's session log, and each file's header says so. One file holds a job
 that only the NumPy era ran: `het_forward.tsv`, the forward runs the `het` history test needs (Status, below).
+`snap.tsv` is a NumPy-era batch of its own: the lab validation of the synchronous flock (`flockSnapshot`).
 
 Each line is tab-separated: the job kind (`lab`, or `game` for headless game runs), the data file, when it was
 written (Unix seconds) and the query, exactly as it was run. Lines starting with `#` are notes.
@@ -87,6 +88,7 @@ followed them. docs/RESEARCH_NOTES.md (Reproduction in Python) has the details.
 | `s7` | 58 | `scripts/analyze.sh followups_s7 all .smoke/s7` |
 | `s8` | 80 | `scripts/analyze.sh followups_s8 all .smoke/s8` |
 | `s9` | 240 | `scripts/analyze.sh followups_s9 all .smoke/s9` |
+| `snap` | 4 (NumPy era) | — (the lab's paired summary; docs/RESEARCH_NOTES.md §2.5) |
 | `split` | 210 | `scripts/analyze.sh split_timing decompose .smoke/split`<br>`scripts/analyze.sh split_timing grid .smoke/split`<br>`scripts/analyze.sh split_timing test .smoke/split`<br>`scripts/analyze.sh split_timing choices .smoke/split`<br>`scripts/analyze.sh split_timing breaks .smoke/split .smoke/split3`<br>`scripts/analyze.sh swarm_scaling .smoke/split`<br>`scripts/analyze.sh multiaxis_scaling .smoke/grs .smoke/split` |
 | `split3` | 28 | `scripts/analyze.sh split_timing breaks .smoke/split .smoke/split3` |
 | `stag` | 180 | `scripts/analyze.sh staggered_split train .smoke/stag`<br>`scripts/analyze.sh staggered_split choose .smoke/stag`<br>`scripts/analyze.sh staggered_split test .smoke/stag` |

@@ -579,6 +579,10 @@ LAB_CASES: list[tuple[dict[str, Any], list[tuple[str, float]]]] = [
             ("droneValueThreshold", 3),
         ],
     ),
+    (
+        {"seed": 1017, "drones": 8, "order": "autoScreen", "raiders": 2, "locusts": 40, "maxTime": 50},
+        [("flockSnapshot", 1), ("swarmAxes", 2)],
+    ),
 ]
 
 

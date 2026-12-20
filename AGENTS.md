@@ -207,6 +207,12 @@ pilot (uncrewed, so a much higher G limit) and a controller that takes squad ord
 (`squadAttack`, `squadDefend`, `squadFormUp`, `squadRecall`) are bound to the D-pad and keys 1–4 and routed
 through `Game.on_squad_command`.
 
+The locust flock has two update orders (`Flock.p["snapshot"]`, the lab's `flockSnapshot`): sequential (the
+default; each locust reads the neighbours as the ship loop has left them) and synchronous (one start-of-tick
+snapshot, all boids sums at once in NumPy via `flock.boids_terms`, independent of the ship order and faster
+for large swarms). Keep the two computing the same terms: `tests/test_swarm.py` checks them against each other
+on a frozen state.
+
 ## Validating behaviour changes
 Do not eyeball balance. Run `scripts/lab_py.sh` before and after an AI, physics or weapon change and compare
 win rate, time-to-win and G-LOCs. A G-LOC count far above 0 for AI means the G limiter is broken.

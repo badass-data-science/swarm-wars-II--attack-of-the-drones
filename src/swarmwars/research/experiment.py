@@ -352,6 +352,10 @@ SWEEPABLE: dict[str, dict[str, Any]] = {
     "raiderDelay": {"label": "raiders arrive this many s after the start", "apply": _set("raiderDelay")},
     "swarmDelay": {"label": "swarm arrives this many s after the start", "apply": _set("swarmDelay")},
     "shipCollisions": {"label": "ship–ship collisions (0/1)", "apply": _set("shipCollisions", bool)},
+    "flockSnapshot": {
+        "label": "locust boids from one start-of-tick snapshot, vectorized (0/1; default 0 = sequential)",
+        "apply": _set("flockSnapshot", bool),
+    },
 }
 
 
@@ -865,6 +869,7 @@ DEFAULTS: dict[str, Any] = {
     "startOrder": 0,
     "safety": None,
     "shipCollisions": None,
+    "flockSnapshot": False,
     "maxTime": 180,
     "withAsteroids": True,
 }
@@ -1108,7 +1113,7 @@ class Trial:
         self.pending: list[_Pending] = []
         self._on_tagged: Callable[[Ship], None] | None = None
         if locusts:
-            flock = Flock(world)
+            flock = Flock(world, {"snapshot": bool(o["flockSnapshot"])})
             lc = Vec3(rng.range(-800, 800), rng.range(-300, 300), -(o["swarmRange"] or 1500))
             n_axes = max(1, int(js_round(swarm_axes)))
             spread, stagger = o["swarmSpread"], o["swarmStagger"]

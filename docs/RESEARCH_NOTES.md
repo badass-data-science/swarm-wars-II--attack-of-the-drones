@@ -328,6 +328,37 @@ neighbour radius 90 m and separation radius 22 m.
 The initial design (pure lead pursuit, small fuse) produced stable tail chases.
 That is a known pursuit pathology, and it was diagnosed from trial traces.
 
+**Update order** (`swarm/flock.py`; the lab option `flockSnapshot`, off by default since 2026-12-19). A world
+tick runs each ship's controller and then its flight step, one ship at a time. In the default, *sequential*
+update, a locust's boids sums therefore read the positions and velocities that locusts earlier in the ship
+list have already advanced this tick: the update is Gauss–Seidel-like and depends on the ship order. With
+`flockSnapshot` = 1 the update is *synchronous* (Jacobi-like): the first locust controller of a tick takes a
+snapshot of the flock, x_j(t) and v_j(t), and every locust's sums come from it. The neighbour sums are then
+computed for the whole flock at once with NumPy (`boids_terms`: an N × N distance matrix, a neighbour mask
+and matrix products), so the O(N²) neighbour search runs in NumPy instead of a Python loop. A locust that
+detonates during a tick still counts as a neighbour for the rest of that tick. The pursuit, guidance and
+flight steps are unchanged. The two updates differ by at most one tick (1/60 s) of neighbour motion, about
+2 m at 120 m/s, against a 22 m separation radius.
+
+*Validation* (`lab/queries/snap.tsv`; autoScreen, 4 raiders, swarm at 25 s, 100 paired seeds per size,
+sequential vs synchronous; Δ = synchronous − sequential, 95 % t-intervals; McNemar exact for wins):
+
+| Drones / locusts | Wins | Δ time to win (s) | Δ leader damage | Δ drones lost | G-LOCs |
+|---|---|---|---|---|---|
+| 8 / 32 | 14 % → 18 %, p = 0.48 | −2.6 [−13.6, +8.5] | −3.9 [−17.9, +10.2] | −0.31 [−0.62, −0.00] | 0.10 → 0.14 |
+| 12 / 48 | 35 % → 31 %, p = 0.45 | +6.5 [−3.9, +16.9] | −9.3 [−24.1, +5.5] | +0.05 [−0.39, +0.49] | 0.16 → 0.16 |
+| 24 / 48 | 74 % → 73 %, p = 1.00 | +4.2 [−8.1, +16.4] | −3.2 [−9.0, +2.5] | −0.33 [−0.76, +0.10] | 0.03 → 0.04 |
+| 12 / 96 | 0 % → 1 %, p = 1.00 | +1.0 [−12.4, +14.4] | +3.8 [−18.8, +26.4] | +0.15 [−0.37, +0.67] | 0.12 → 0.10 |
+
+Loss rates were equal or within 2 points, and survival McNemar p ≥ 0.7 throughout. Of the 20 tests, one (drones
+lost at 8 / 32) touches zero, as about one in twenty would by chance; the effect is not repeated at 12 / 48 or
+12 / 96. The update order does not change the battle's outcomes at the resolution of these
+batches. *Cost*, single process, wall time per simulated second over seeds 1–4 (the boids part timed alone):
+the boids part falls from 7.1 to 4.4 ms at 8 / 32, 22 to 6.0 ms at 12 / 48, 34 to 5.6 ms at 24 / 48 and 202 to
+16 ms at 12 / 96 (12×); whole trials go from 95 to 73 ms at 12 / 48 and from 351 to 167 ms at 12 / 96
+(2.1×). At 32 locusts the boids part is too small a share for the saving to show through the trial-to-trial
+variation of the rest of the battle.
+
 ### 2.6 Friendly wing — `src/swarm/Squad.js`, `DroneController.js`
 - **Orders:** attack (focus target, then the next), defend (threats within
   1.4 km of the leader or targeting the leader, assigned round-robin), form up
@@ -724,7 +755,10 @@ upward (the mean of n random unit vectors has length ≈ 1/√n).
   writes byte-identical files. In the regenerated golden outputs, 83 order-parameter values changed, all in
   the trace or in lab wing sums, by at most 5.4·10⁻¹⁶ relative (NumPy's summation order). Nothing else
   changed but the fingerprint. The per-agent sums inside the simulation's own decisions (boids, drone
-  separation, the simulated operator's group centroids) are still plain arithmetic on 3-vectors.
+  separation, the simulated operator's group centroids) are still plain arithmetic on 3-vectors. The locust
+  boids got a vectorized alternative the same day, the synchronous update `flockSnapshot` (§2.5), off by
+  default: computing the sums for the whole flock at once needs a common snapshot, which changes the update
+  order, so it is a model option validated with the lab rather than a drop-in replacement.
   *Checks, with only the math changed* (the old generator kept for the inputs, against the browser trace):
   - Single functions agree to 2.6·10⁻¹⁶ relative (one ulp). `clamp`, `lerp`, `damp_factor`, `smoothstep` and
     `segment_sphere` agree to 2.6·10⁻¹⁵.

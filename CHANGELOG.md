@@ -4,6 +4,20 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 
 ## 2026-12-19
 
+### Added
+- **A synchronous, vectorized locust flock, off by default** (lab option and SWEEPABLE key `flockSnapshot`,
+  flock parameter `snapshot`). The first locust controller of a tick snapshots the whole flock, and NumPy
+  computes every locust's separation, alignment and cohesion sums at once (`swarm/flock.py` `boids_terms`).
+  Every locust reads the same start-of-tick state, so the update no longer depends on the ship order, and
+  the O(N²) neighbour search leaves Python. The default sequential loop is unchanged.
+  - Validated with the lab (`lab/queries/snap.tsv`, 100 paired seeds at 8/32, 12/48, 24/48 and 12/96
+    drones/locusts): win and loss rates, time to win, leader damage, drones lost and G-LOCs show no
+    difference beyond chance (docs/RESEARCH_NOTES.md §2.5).
+  - Speed: the boids part runs 1.6× faster at 32 locusts, 3.7–6× at 48 and 12× at 96; a whole trial
+    1.3× faster at 12/48 and 2.1× at 12/96.
+  - A new golden lab case pins the snapshot mode; the golden outputs were regenerated
+    (`scripts/rebaseline.py`). The existing outputs are unchanged apart from their fingerprint.
+
 ### Changed
 - **Summary statistics computed by hand now use NumPy.** These are measurements of a run and don't steer it.
   - `swarm/metrics.py` `order_parameters` (centroid, polarization, milling, dispersion, nearest-neighbour
