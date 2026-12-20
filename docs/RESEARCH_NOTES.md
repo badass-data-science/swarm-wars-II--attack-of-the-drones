@@ -345,14 +345,14 @@ sequential vs synchronous; Δ = synchronous − sequential, 95 % t-intervals; Mc
 
 | Drones / locusts | Wins | Δ time to win (s) | Δ leader damage | Δ drones lost | G-LOCs |
 |---|---|---|---|---|---|
-| 8 / 32 | 14 % → 18 %, p = 0.48 | −2.7 [−13.5, +8.2] | −4.8 [−18.2, +8.7] | −0.32 [−0.62, −0.02] | 0.10 → 0.14 |
-| 12 / 48 | 35 % → 31 %, p = 0.42 | +7.3 [−3.0, +17.6] | −11.8 [−26.8, +3.1] | +0.09 [−0.34, +0.52] | 0.16 → 0.14 |
-| 24 / 48 | 74 % → 73 %, p = 1.00 | +4.2 [−8.1, +16.4] | −3.2 [−9.0, +2.5] | −0.25 [−0.71, +0.21] | 0.03 → 0.04 |
-| 12 / 96 | 0 % → 1 %, p = 1.00 | +0.8 [−12.5, +14.1] | +8.1 [−16.0, +32.2] | +0.21 [−0.32, +0.74] | 0.12 → 0.14 |
+| 8 / 32 | 14 % → 18 %, p = 0.48 | −2.6 [−13.6, +8.5] | −3.9 [−17.9, +10.2] | −0.31 [−0.62, −0.00] | 0.10 → 0.14 |
+| 12 / 48 | 35 % → 31 %, p = 0.45 | +6.5 [−3.9, +16.9] | −9.3 [−24.1, +5.5] | +0.05 [−0.39, +0.49] | 0.16 → 0.16 |
+| 24 / 48 | 74 % → 73 %, p = 1.00 | +4.2 [−8.1, +16.4] | −3.2 [−9.0, +2.5] | −0.33 [−0.76, +0.10] | 0.03 → 0.04 |
+| 12 / 96 | 0 % → 1 %, p = 1.00 | +1.0 [−12.4, +14.4] | +3.8 [−18.8, +26.4] | +0.15 [−0.37, +0.67] | 0.12 → 0.10 |
 
-Loss rates were equal or within 3 points, and survival McNemar p ≥ 0.5 throughout. Of the 20 interval tests, one
-(drones lost at 8 / 32) excludes zero, barely, as about one in twenty would by chance; its sign is not repeated
-at the other sizes. The update order does not change the battle's outcomes at the resolution of these
+Loss rates were equal or within 2 points, and survival McNemar p ≥ 0.7 throughout. Of the 20 tests, one (drones
+lost at 8 / 32) touches zero, as about one in twenty would by chance; the effect is not repeated at 12 / 48 or
+12 / 96. The update order does not change the battle's outcomes at the resolution of these
 batches. *Cost*, single process, wall time per simulated second over seeds 1–4 (the boids part timed alone):
 the boids part falls from 7.1 to 4.4 ms at 8 / 32, 22 to 6.0 ms at 12 / 48, 34 to 5.6 ms at 24 / 48 and 202 to
 16 ms at 12 / 96 (12×); whole trials go from 95 to 73 ms at 12 / 48 and from 351 to 167 ms at 12 / 96
