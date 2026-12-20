@@ -9,12 +9,26 @@ Desired velocity for each agent i::
 
 Steering then flies toward x_i + v_des·τ with throttle |v_des|/v_max, using the same rigid-body flight
 model and rate controller as every other ship.
+
+Two ways to evaluate the boids sums (the flock parameter ``snapshot``):
+
+- ``False`` (the default, as the JavaScript): each locust loops over the others when its controller runs.
+  World.step runs each ship's controller and then its flight step, so a locust reads the positions and
+  velocities that earlier locusts in the ship list already advanced this tick: the update is sequential and
+  depends on the ship order.
+- ``True``: the first locust controller of a tick takes a snapshot of every member's position and velocity
+  and computes all the boids sums at once from it, as N × N arrays with NumPy (``boids_terms``). Every locust
+  then reads the same start-of-tick state (a synchronous update, independent of the ship order), and the
+  cost of the O(N²) neighbour search moves from Python into NumPy. Members that die later in the tick still
+  count as neighbours for the rest of that tick, as they were alive in the snapshot.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
+
+import numpy as np
 
 from ..ai.steering import avoid_obstacles, steer_toward
 from ..combat.guidance import pn_accel
@@ -55,8 +69,13 @@ class Flock:
             "blastRadius": 8,
             "terminalRange": 450,
             "navGain": 4,
+            "snapshot": False,  # synchronous boids from one start-of-tick snapshot (module docstring)
             **(params or {}),
         }
+        self._snap_tick = -1
+        self._snap: dict[int, int] = {}  # id(member) -> row of the snapshot arrays
+        self._snap_terms: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None = None
+        self._snap_state: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None = None
 
     def add(self, ship: Ship) -> None:
         """Add a member."""
@@ -67,6 +86,74 @@ class Flock:
     def alive(self) -> list[Ship]:
         """Return the living members."""
         return [m for m in self.members if m.alive]
+
+    def snapshot_terms(self, ship: Ship) -> tuple[np.ndarray, np.ndarray, np.ndarray, int]:
+        """Return ship's boids sums (separation, neighbour velocity sum, neighbour position sum, count).
+
+        Computed for every member at once from this tick's snapshot, taken on the first call of a tick. A
+        ship missing from the snapshot (added during the tick) gets its own row against the snapshot.
+        """
+        if self._snap_tick != self.world.tick:
+            self._snap_tick = self.world.tick
+            members = self.members
+            self._snap = {id(m): i for i, m in enumerate(members)}
+            pos = np.array([(m.position.x, m.position.y, m.position.z) for m in members], dtype=float)
+            vel = np.array([(m.velocity.x, m.velocity.y, m.velocity.z) for m in members], dtype=float)
+            pos, vel = pos.reshape(-1, 3), vel.reshape(-1, 3)  # N × 3, also for N = 0
+            alive = np.array([m.alive for m in members], dtype=bool)
+            v_max = np.array([m.flight.p.max_speed for m in members], dtype=float)
+            self._snap_state = (pos, vel, alive, v_max)
+            self._snap_terms = boids_terms(
+                pos, vel, alive, v_max, self.p["neighborRadius"], self.p["sepRadius"]
+            )
+        assert self._snap_terms is not None and self._snap_state is not None
+        row = self._snap.get(id(ship))
+        if row is not None:
+            sep, ali, coh, n = self._snap_terms
+            return sep[row], ali[row], coh[row], int(n[row])
+        pos, vel, alive, _ = self._snap_state
+        own = np.array([[ship.position.x, ship.position.y, ship.position.z]])
+        sep1, ali1, coh1, n1 = boids_terms(
+            np.vstack([own, pos]),
+            np.vstack([[[ship.velocity.x, ship.velocity.y, ship.velocity.z]], vel]),
+            np.concatenate([[True], alive]),
+            np.full(len(alive) + 1, ship.flight.p.max_speed),
+            self.p["neighborRadius"],
+            self.p["sepRadius"],
+            rows=1,
+        )
+        return sep1[0], ali1[0], coh1[0], int(n1[0])
+
+
+def boids_terms(
+    pos: np.ndarray,
+    vel: np.ndarray,
+    alive: np.ndarray,
+    v_max: np.ndarray,
+    neighbor_radius: float,
+    sep_radius: float,
+    rows: int | None = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Return the boids sums of agents 0..rows−1 (all agents by default) against every living agent.
+
+    pos, vel: N × 3 positions (m) and velocities (m/s); alive: N booleans; v_max: N top speeds (m/s) of the
+    agents the sums are for. Neighbour j of agent i: alive, j ≠ i, 1e-3 m ≤ |x_i − x_j| ≤ neighbor_radius.
+    Returns (sep, ali, coh, n): rows × 3 arrays of Σ_j w_ij (x_i − x_j), with
+    w_ij = ((r_s − d)/r_s)·(v_max,i/d) for d < r_s (the separation push, rising from 0 at r_s to v_max at
+    contact), of Σ_j v_j and of Σ_j x_j, and the neighbour counts: the terms of LocustController._boids_loop,
+    summed by NumPy.
+    """
+    m = len(pos) if rows is None else rows
+    diff = pos[:m, None, :] - pos[None, :, :]  # x_i − x_j, rows × N × 3
+    dist = np.sqrt(np.einsum("ijk,ijk->ij", diff, diff))
+    nbr = (dist <= neighbor_radius) & (dist >= 1e-3) & alive[None, :]
+    nbr[np.arange(m), np.arange(m)] = False
+    close = nbr & (dist < sep_radius)
+    safe = np.where(close, dist, 1.0)
+    w = np.where(close, ((sep_radius - safe) / sep_radius) * (v_max[:m, None] / safe), 0.0)
+    sep = np.einsum("ij,ijk->ik", w, diff)
+    nf = nbr.astype(float)
+    return sep, nf @ vel, nf @ pos, nbr.sum(axis=1)
 
 
 class LocustController:
@@ -107,6 +194,31 @@ class LocustController:
                 bd = d
                 best = s
         return best
+
+    def _boids_loop(self, ship: Ship, v_max: float, p: dict[str, Any]) -> int:
+        """Accumulate ship's boids sums into _sep, _ali and _coh, one neighbour at a time; return the count.
+
+        The sequential update (snapshot off): members earlier in the ship list have already moved this tick.
+        """
+        _sep.set(0, 0, 0)
+        _ali.set(0, 0, 0)
+        _coh.set(0, 0, 0)
+        n = 0
+        for o in self.flock.members:
+            if o is ship or not o.alive:
+                continue
+            _d.copy(ship.position).sub(o.position)
+            d = _d.length()
+            if d > p["neighborRadius"] or d < 1e-3:
+                continue
+            n += 1
+            # Separation: push away from neighbours inside sepRadius, rising linearly from 0 at the edge to
+            # v_max at contact (_d / d is the unit vector away).
+            if d < p["sepRadius"]:
+                _sep.add_scaled_vector(_d, ((p["sepRadius"] - d) / p["sepRadius"]) * (v_max / d))
+            _ali.add(o.velocity)
+            _coh.add(o.position)
+        return n
 
     def update(self, ship: Ship, dt: float) -> Controls:
         """Return this tick's controls (and detonate on proximity)."""
@@ -152,24 +264,13 @@ class LocustController:
             _des.add(_pt)
 
         # Boids terms over neighbours.
-        _sep.set(0, 0, 0)
-        _ali.set(0, 0, 0)
-        _coh.set(0, 0, 0)
-        n = 0
-        for o in self.flock.members:
-            if o is ship or not o.alive:
-                continue
-            _d.copy(ship.position).sub(o.position)
-            d = _d.length()
-            if d > p["neighborRadius"] or d < 1e-3:
-                continue
-            n += 1
-            # Separation: push away from neighbours inside sepRadius, rising linearly from 0 at the edge to
-            # v_max at contact (_d / d is the unit vector away).
-            if d < p["sepRadius"]:
-                _sep.add_scaled_vector(_d, ((p["sepRadius"] - d) / p["sepRadius"]) * (v_max / d))
-            _ali.add(o.velocity)
-            _coh.add(o.position)
+        if p["snapshot"]:
+            sep, ali, coh, n = self.flock.snapshot_terms(ship)
+            _sep.set(float(sep[0]), float(sep[1]), float(sep[2]))
+            _ali.set(float(ali[0]), float(ali[1]), float(ali[2]))
+            _coh.set(float(coh[0]), float(coh[1]), float(coh[2]))
+        else:
+            n = self._boids_loop(ship, v_max, p)
         _des.add_scaled_vector(_sep, p["wSep"])
         if n:
             # Alignment: match the neighbours' mean velocity. Cohesion: steer toward their centroid.

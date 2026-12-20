@@ -11,12 +11,17 @@ from typing import Any
 
 import numpy as np
 
+from swarmwars.config import CONFIG
 from swarmwars.core import npmath
 from swarmwars.core.vec import Vec3
+from swarmwars.core.world import World
 from swarmwars.entities.ship import Ship
 from swarmwars.flight.flight_model import Controls
+from swarmwars.game.factory import create_locust
+from swarmwars.swarm import flock as flock_mod
 from swarmwars.swarm.comms import CommsNet
 from swarmwars.swarm.drone_controller import DroneController
+from swarmwars.swarm.flock import Flock, boids_terms
 from swarmwars.swarm.metrics import order_parameters
 from swarmwars.swarm.squad import Message, Squad
 from tests.test_combat import mini_world
@@ -82,6 +87,88 @@ class TestMetrics(unittest.TestCase):
         self.assertAlmostEqual(o["polarization"], 0.5, places=12)
         self.assertAlmostEqual(o["nnd"], 5, places=12)
         self.assertEqual(o["centroid"], [1.5, 2.0, 0.0])
+
+
+def xyz(v: Vec3) -> list[float]:
+    """Return a vector's components as a list."""
+    return [v.x, v.y, v.z]
+
+
+def locust_world(snapshot: bool, reverse: bool = False, n: int = 24) -> tuple[World, list[Ship]]:
+    """Return a world with a target ship at the origin and a clump of n locusts 600 m off, flying at it.
+
+    snapshot: the flock's synchronous mode. reverse: add the locusts to the world's ship list in reverse order
+    (the flock's member order stays the same).
+    """
+    w = World(5)
+    target = Ship(world=w, team="blue", kind="leader", name="leader", stats=CONFIG["drone"])
+    w.add_ship(target)
+    fl = Flock(w, {"snapshot": snapshot})
+    rng = np.random.default_rng(11)
+    locusts = [
+        create_locust(w, fl, position=Vec3(*(rng.normal(0, 15, 3) + [0, 0, -600])), look_at=Vec3(), index=i)
+        for i in range(n)
+    ]
+    # create_locust only joins the flock; the world steps ships in its own list order.
+    for sh in reversed(locusts) if reverse else locusts:
+        w.add_ship(sh)
+    return w, locusts
+
+
+class TestFlockSnapshot(unittest.TestCase):
+    """The synchronous, vectorized boids (flock parameter snapshot)."""
+
+    def test_matches_sequential_on_frozen_state(self) -> None:
+        """boids_terms gives the sequential loop's sums when no locust has moved."""
+        w, locusts = locust_world(False)
+        locusts[3].destroy(None)  # dead members are not neighbours
+        locusts[5].object.position.copy(locusts[6].position)  # coincident (< 1e-3 m): not neighbours
+        fl = locusts[0].flock
+        v_max = np.array([m.flight.p.max_speed for m in fl.members])
+        pos = np.array([xyz(m.position) for m in fl.members])
+        vel = np.array([xyz(m.velocity) for m in fl.members])
+        alive = np.array([m.alive for m in fl.members])
+        sep, ali, coh, n = boids_terms(pos, vel, alive, v_max, fl.p["neighborRadius"], fl.p["sepRadius"])
+        self.assertGreater(int((sep != 0).any(axis=1).sum()), 4)  # the clump is tight enough to separate
+        for i, sh in enumerate(fl.members):
+            if not sh.alive:
+                continue
+            k = sh.controller._boids_loop(sh, sh.flight.p.max_speed, fl.p)
+            self.assertEqual(k, n[i])
+            for got, want in ((sep[i], flock_mod._sep), (ali[i], flock_mod._ali), (coh[i], flock_mod._coh)):
+                np.testing.assert_allclose(got, xyz(want), rtol=1e-12, atol=1e-9)
+
+    def test_one_snapshot_per_tick(self) -> None:
+        """Every locust reads the start-of-tick snapshot, a ship added later gets its own row."""
+        w, locusts = locust_world(True)
+        fl = locusts[0].flock
+        before = fl.snapshot_terms(locusts[1])
+        locusts[0].object.position.add(Vec3(5, 5, 5))  # moving a member mid-tick changes nothing
+        again = fl.snapshot_terms(locusts[1])
+        for a, b in zip(before, again, strict=True):
+            np.testing.assert_array_equal(a, b)
+        w.tick += 1  # the next tick takes a new snapshot
+        moved = fl.snapshot_terms(locusts[1])
+        self.assertFalse(np.array_equal(before[2], moved[2]))
+        late = create_locust(w, fl, position=locusts[2].position.clone(), look_at=Vec3(), index=99)
+        # The newcomer sits on locust 2, so (closer than 1e-3 m, not neighbours) it sees what locust 2 sees.
+        _, _, coh, n = fl.snapshot_terms(late)
+        _, _, coh2, n2 = fl.snapshot_terms(locusts[2])
+        self.assertEqual(n, n2)
+        np.testing.assert_allclose(coh, coh2, rtol=1e-12)
+
+    def test_independent_of_ship_order(self) -> None:
+        """With the snapshot, the world's ship order does not change the flight; sequentially it does."""
+
+        def fly(snapshot: bool, reverse: bool) -> np.ndarray:
+            """Return the locusts' positions after 3 s of flight."""
+            w, locusts = locust_world(snapshot, reverse)
+            for _ in range(180):
+                w.step(1 / 60)
+            return np.array([xyz(sh.position) for sh in locusts])
+
+        np.testing.assert_array_equal(fly(True, False), fly(True, True))
+        self.assertFalse(np.array_equal(fly(False, False), fly(False, True)))
 
 
 class TestComms(unittest.TestCase):
