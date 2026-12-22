@@ -5,6 +5,8 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 ## 2026-12-21
 
 ### Changed
+- **The software has a DOI**, [10.5281/zenodo.25511899](https://doi.org/10.5281/zenodo.25511899), in the
+  README and `CITATION.cff`.
 - **Version 0.0.3** of the `swarmwars` package.
 - **`CITATION.cff`**, so GitHub and Zenodo can cite the software.
 - **The documents describe the Python program.** The blog posts, white paper and report no longer say the
