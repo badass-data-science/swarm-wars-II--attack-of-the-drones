@@ -26,6 +26,7 @@ from panda3d.core import (
     TransparencyAttrib,
 )
 
+from ..combat.weapons import LaserCannons, MissileRack
 from ..core.npmath import atan2
 from ..core.vec import Vec3
 from ..swarm.metrics import order_parameters
@@ -36,6 +37,23 @@ RGBA = tuple[float, float, float, float]
 def ratio(a: float, b: float) -> float:
     """Return a / b, or 0 when b is 0 (a ship with no shield; the browser's 0 / 0 gave a harmless NaN)."""
     return a / b if b else 0.0
+
+
+def laser_charge(p: Any) -> float:
+    """Return the charge (0..1) of ship p's laser capacitor, 0 if it carries no lasers."""
+    gun = next((w for w in p.weapons if isinstance(w, LaserCannons)), None)
+    return ratio(gun.energy, gun.cfg["energyMax"]) if gun is not None else 0.0
+
+
+def boost_charge(pc: Any) -> float:
+    """Return the afterburner fuel (0..1) of player controller pc; 0 for None (a lab leader has none)."""
+    return ratio(pc.boost_fuel, pc.boost_max) if pc is not None else 0.0
+
+
+def missile_load(p: Any) -> tuple[int, int]:
+    """Return (missiles left, rack size) of ship p; (0, 0) without a rack, as a Swarm Lab leader has none."""
+    rack = next((w for w in p.weapons if isinstance(w, MissileRack)), None)
+    return (rack.count, rack.cfg["count"]) if rack is not None else (0, 0)
 
 
 def css(c: str, a: float = 1.0) -> RGBA:

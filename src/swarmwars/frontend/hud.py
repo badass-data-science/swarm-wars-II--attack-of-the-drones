@@ -26,7 +26,7 @@ from ..config import CONFIG
 from ..core import npmath
 from ..core.units import fmt_accel, fmt_distance, fmt_g
 from ..core.vec import Vec3
-from .systems import RGBA, Canvas, css, ratio
+from .systems import RGBA, Canvas, boost_charge, css, laser_charge, missile_load, ratio
 
 C: dict[str, RGBA] = {
     "main": css("#7dffc4"),
@@ -444,14 +444,14 @@ class Hud:
         cv.text(
             f"{fmt_g(f.g_load)}  {fmt_accel(f.g_load * 9.81)}", x0, top + th + 34 * k, C["main"], fs, "right"
         )
-        energy = ratio(p.lasers.energy, p.lasers.cfg["energyMax"])
-        fuel = ratio(pc.boost_fuel, pc.boost_max)
+        energy = laser_charge(p)
+        fuel = boost_charge(pc)
         cv.rect(x1, top, 8 * k, th, C["dim"])
         cv.fill_rect(x1, top + th - energy * th, 8 * k, energy * th, C["blue"] if energy > 0.2 else C["red"])
         cv.rect(x1 + 14 * k, top, 8 * k, th, C["dim"])
         cv.fill_rect(x1 + 14 * k, top + th - fuel * th, 8 * k, fuel * th, C["amber"])
         cv.text("CAP BST", x1 - 4 * k, top - 12 * k, C["main"], fs)
-        cv.text(f"MSL {p.missiles.count}", x1, top + th + 16 * k, C["main"], fs)
+        cv.text(f"MSL {missile_load(p)[0]}", x1, top + th + 16 * k, C["main"], fs)
         if not f.assist:
             cv.text("FA OFF", x1, top + th + 34 * k, C["amber"], fs)
         if f.saturated.lateral:
