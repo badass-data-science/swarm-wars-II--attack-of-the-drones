@@ -19,6 +19,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from ..config import CONFIG
 from ..research.study import DEFAULT_PROTOCOL, DRONE_VALUE_ITEM, PROTOCOLS, SCREEN_POLICIES, TLX_SCALES
 from ..swarm.comms import COMMS_MODES
@@ -27,6 +29,8 @@ from . import debrief
 from .controls import AXIS_ACTIONS, BUTTON_ACTIONS, DUAL_ACTION_BUTTONS, KEYBOARD
 from .story import BOOKS, STORY, SUBTITLE, TEASER, TITLE
 from .systems import Canvas, css
+
+MOUSE_MOVE = 4.0  # pixels the pointer must travel to take the focus (ignores a jittering mouse)
 
 Body = Callable[[Canvas, float, float, float], float]  # draws at (x, y) in width w; returns the height used
 
@@ -151,6 +155,7 @@ class Menus:
         self.focus_before_clear = 0
         self._clear: Callable[[], None] = lambda: None
         self.link_status = ""  # result of the last attempt to open a link
+        self._mouse_ref: tuple[float, float] | None = None  # pointer position when it last took the focus
         app.accept("mouse1", self._click)
         app.accept("keystroke", self._key)
 
@@ -166,6 +171,7 @@ class Menus:
         self._fire_was = True
         self.entry = None
         self.entry_row = -1
+        self._mouse_ref = self._mouse()  # a pointer resting on the new panel does not take the focus
 
     def edit(
         self,
@@ -256,6 +262,21 @@ class Menus:
             return None
         m = mw.get_mouse()
         return (m.x + 1) / 2 * self.app.win.get_x_size(), (1 - m.y) / 2 * self.app.win.get_y_size()
+
+    def _mouse_moved(self, pos: tuple[float, float] | None) -> bool:
+        """Return whether the pointer, now at pos, has moved since it last took the focus.
+
+        Only a moving pointer takes the focus. One resting on a button would otherwise take it back every
+        frame, undoing each D-pad or key press.
+        """
+        ref = self._mouse_ref
+        still = (
+            pos is not None and ref is not None and np.hypot(pos[0] - ref[0], pos[1] - ref[1]) < MOUSE_MOVE
+        )
+        if still:
+            return False
+        self._mouse_ref = pos
+        return pos is not None
 
     def _click(self) -> None:
         """Mouse click: pick the button under the pointer."""
@@ -358,12 +379,13 @@ class Menus:
         sc.rects = []
         sc.links = []
         mouse = self._mouse()
+        moved = self._mouse_moved(mouse)
         by = y + 6
         bh = sc.row_h - 6
         for i, (label, _) in enumerate(sc.items):
             r = (px + 30, by, bw, bh)
             hover = mouse is not None and r[0] <= mouse[0] <= r[0] + r[2] and r[1] <= mouse[1] <= r[1] + r[3]
-            if hover and not (self.app.input.axes["pitch"] and abs(self.app.input.axes["pitch"]) > 0.6):
+            if hover and moved:
                 self.focus = i
             on = i == self.focus
             cv.fill_rect(*r, css("#7dffc4", 0.22) if on else css("#7dffc4", 0.06))

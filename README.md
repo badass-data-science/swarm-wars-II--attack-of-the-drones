@@ -129,6 +129,9 @@ The game names controls the way the connected controller labels them: Flight Sch
 controls reference and the bindings screen say "button 8", not "RT", with the Dual Action plugged in, and
 follow any remapping you make.
 
+In the menus, the D-pad (or the left stick, or the arrow keys) moves between the options and the guns button
+(or Enter) picks one; the mouse works too.
+
 Other keys: **N** skips a Flight School lesson, **F1** switches between the cockpit and a chase camera,
 **F2** shows the controller diagnostics, and **Enter** flies again after a run ends. Replays and telemetry
 are exported from the pause and game-over menus.
