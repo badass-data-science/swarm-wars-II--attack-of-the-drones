@@ -11,6 +11,7 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
   difference).
 
 ### Added
+- **Version 0.0.4** of the `swarmwars` package.
 - **Job files for the earliest findings** (`lab/queries/early.tsv`, FINDINGS §1–§5 and §7–§12), recovered
   from the session log, with the older defaults they ran on (flak, screen range, collisions) added to the
   rerun script's table.

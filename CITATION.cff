@@ -7,7 +7,7 @@ authors:
   - given-names: "Emily Marie"
     family-names: "Williams"
     orcid: "https://orcid.org/0009-0001-0657-8212"
-version: "0.0.3"
+version: "0.0.4"
 date-released: "2026-12-21"
 license: MIT
 doi: "10.5281/zenodo.25511899"
@@ -15,9 +15,6 @@ identifiers:
   - type: doi
     value: "10.5281/zenodo.25511899"
     description: "All versions"
-  - type: doi
-    value: "10.5281/zenodo.25511900"
-    description: "Version 0.0.3"
 repository-code: "https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones"
 keywords:
   - "human-swarm interaction"

@@ -7,4 +7,4 @@ the repository) pin its results. Installed with pip, ``swarmwars-play`` starts t
 """
 
 # The distribution's version (pyproject.toml reads it from here).
-__version__ = "0.0.3"
+__version__ = "0.0.4"
