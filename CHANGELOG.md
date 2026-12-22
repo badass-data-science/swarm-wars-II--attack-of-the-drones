@@ -5,6 +5,9 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 ## 2026-12-21
 
 ### Fixed
+- **Laser bolts, missiles and flak are drawn again.** Each layer was first rendered empty, and Panda3D kept
+  those empty bounds, so it culled every shot fired later. The shots still flew and hit; only the picture was
+  missing.
 - **The D-pad and the fire button work in the menus with the mouse pointer over them.** A pointer resting on
   a menu row took the highlight back every frame, which undid each D-pad or arrow-key press and made fire
   pick the row under the pointer. The mouse now takes the highlight only when it moves.
