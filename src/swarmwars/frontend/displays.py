@@ -18,7 +18,7 @@ from ..core import npmath
 from ..core.npmath import atan2
 from ..core.units import fmt_distance, fmt_speed
 from ..core.vec import Vec3
-from .systems import RGBA, Canvas, css, ratio
+from .systems import RGBA, Canvas, boost_charge, css, laser_charge, missile_load, ratio
 
 GREEN, CYAN, AMBER, RED = css("#6dffb0"), css("#7fd8ff"), css("#ffbf4d"), css("#ff4b3a")
 DIM = css("#78c8ff", 0.25)
@@ -114,10 +114,10 @@ def screen_state(game: Any) -> dict[str, Any] | None:
         "time": w.time,
         "shield": ratio(p.shield, p.max_shield),
         "hull": max(0.0, ratio(p.hull, p.max_hull)),
-        "energy": ratio(p.lasers.energy, p.lasers.cfg["energyMax"]),
-        "boost": ratio(pc.boost_fuel, pc.boost_max),
-        "missiles": p.missiles.count,
-        "missiles_max": p.missiles.cfg["count"],
+        "energy": laser_charge(p),
+        "boost": boost_charge(pc),
+        "missiles": missile_load(p)[0],
+        "missiles_max": missile_load(p)[1],
         "assist": p.flight.assist,
         "speed": p.flight.speed,
         "squad": sq,

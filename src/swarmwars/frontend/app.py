@@ -46,6 +46,7 @@ from panda3d.core import (
     GeomVertexFormat,
     InternalName,
     NodePath,
+    OmniBoundingVolume,
     PerspectiveLens,
     Point3,
     Quat,
@@ -104,6 +105,17 @@ def _fill(vdata: GeomVertexData, rows: np.ndarray) -> None:
         ).ravel()
 
 
+def _never_cull(node: GeomNode) -> None:
+    """Give a node whose vertices are rewritten every frame infinite bounds, so it is always drawn.
+
+    Panda3D caches a Geom's bounds, and writing to its vertex data does not renew them: a layer first
+    rendered empty would keep empty bounds and be culled for good.
+    """
+    node.modify_geom(0).set_bounds(OmniBoundingVolume())
+    node.set_bounds(OmniBoundingVolume())
+    node.set_final(True)
+
+
 def mesh_node(name: str, mesh: Mesh) -> NodePath:
     """Return a static node drawing the mesh's triangles."""
     vdata = GeomVertexData(name, FMT, Geom.UH_static)
@@ -134,8 +146,7 @@ class DynamicLines:
         self.np = parent.attach_new_node(node)
         self.np.set_light_off()
         self.np.set_render_mode_thickness(thickness)
-        self.np.node().set_bounds_type(0)
-        self.np.node().set_final(True)
+        _never_cull(node)
 
     def set(self, p: np.ndarray, c: np.ndarray) -> None:
         """Draw vertices p (N×3, consecutive pairs for lines) with colours c (N×4)."""
@@ -148,7 +159,6 @@ class DynamicLines:
         self.prim.clear_vertices()
         if n:
             self.prim.add_consecutive_vertices(0, n)
-        self.np.node().mark_bounds_stale()
         if n:
             self.np.show()
         else:
@@ -227,8 +237,7 @@ class DynamicBolts:
             )
         )
         self.np.set_bin("fixed", 10)
-        node.set_bounds_type(0)
-        node.set_final(True)
+        _never_cull(node)
 
     def set(self, pos: np.ndarray, vel: np.ndarray, rgb: np.ndarray) -> None:
         """Draw bolts centred at pos (N×3, Panda axes) moving along vel (N×3) in colours rgb (N×3, 0..1)."""
@@ -260,7 +269,6 @@ class DynamicBolts:
         _fill(self.vdata, np.concatenate(rows))
         self.prim.clear_vertices()
         self.prim.add_consecutive_vertices(0, 72 * n)
-        self.np.node().mark_bounds_stale()
         self.np.show()
 
 

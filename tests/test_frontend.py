@@ -882,6 +882,71 @@ class TestCockpitDisplays(unittest.TestCase):
             cv.end()
         self.assertEqual(s["shield"], 0.0)
 
+    def test_spectated_leader(self) -> None:
+        """The HUD and cockpit screens draw for a Swarm Lab leader: lasers, but no missiles or afterburner."""
+        from unittest import mock
+
+        from panda3d.core import NodePath
+
+        from swarmwars.frontend import displays
+        from swarmwars.frontend.app import spectate_options
+        from swarmwars.frontend.hud import Hud, Proj, control_hints
+        from swarmwars.frontend.systems import Canvas
+        from swarmwars.game.game import Game
+
+        g = Game(seed=7)
+        g.start_spectate(spectate_options("seed=1003&drones=4&order=screen&locusts=8"))
+        g.spectate.step(30)
+
+        def project(v: Any) -> Proj:
+            """Put every point at the centre of the screen."""
+            return Proj(800, 450, False, 0, 0)
+
+        texts: list[str] = []
+        cv = Canvas(NodePath("hud"), font=None)
+        with mock.patch.object(cv, "text", side_effect=lambda s, *a, **k: texts.append(s)):
+            cv.begin()
+            Hud(g).draw(cv, 1600, 900, project, 1 / 60, control_hints(lambda a: None))
+            s = displays.screen_state(g)
+            assert s is not None
+            displays.draw_status(cv, 0, 0, s)
+            displays.draw_target(cv, displays.W, 0, s)
+            displays.draw_radar(cv, 2 * displays.W, 0, s)
+            cv.end()
+        self.assertIn("MSL 0", texts)
+        self.assertGreater(s["energy"], 0.0)
+
+    def test_projectile_layers_are_never_culled(self) -> None:
+        """Bolts, missiles and flak added to a layer first seen empty are inside its bounds, so they draw.
+
+        Panda3D caches a Geom's bounds: empty ones, taken before the first shot, hid every later shot.
+        """
+        from panda3d.core import NodePath
+
+        from swarmwars.frontend.app import DynamicBolts, DynamicLines
+
+        root = NodePath("r")
+        none = np.zeros((0, 3))
+        bolts = DynamicBolts(root, "bolts")
+        lines = DynamicLines(root, "missiles", 3.0)
+        points = DynamicLines(root, "flak", 6.0, points=True)
+        bolts.set(none, none, none)
+        lines.set(none, np.zeros((0, 4)))
+        points.set(none, np.zeros((0, 4)))
+        layers = (bolts, lines, points)
+        for layer in layers:  # what the first frame's culling reads
+            layer.np.node().get_bounds()
+            layer.np.node().get_geom(0).get_bounds()
+        far = np.array([[0.0, 3000.0, 0.0], [0.0, 3010.0, 0.0]])
+        bolts.set(far, np.array([[0.0, 750.0, 0.0]] * 2), np.ones((2, 3)))
+        lines.set(far, np.ones((2, 4)))
+        points.set(far, np.ones((2, 4)))
+        for layer in layers:
+            with self.subTest(layer=layer.np.name):
+                self.assertFalse(layer.np.is_hidden())
+                self.assertTrue(layer.np.node().get_bounds().is_infinite())
+                self.assertTrue(layer.np.node().get_geom(0).get_bounds().is_infinite())
+
     def test_bolts_are_boxes(self) -> None:
         """Each bolt is two additive boxes (glow and core): 72 vertices, centred on the bolt."""
         import numpy as np
