@@ -4,6 +4,21 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 
 ## 2026-12-21
 
+### Fixed
+- **The same seed now plays the same battle on CPUs with and without AVX-512.** The vectorized locust boids
+  used matrix products, which OpenBLAS computes differently by CPU; they now use NumPy's `einsum`. Seeds play
+  slightly different battles than before (golden files regenerated; a 60-seed lab check showed no meaningful
+  difference).
+
+### Added
+- **Version 0.0.4** of the `swarmwars` package.
+- **Job files for the earliest findings** (`lab/queries/early.tsv`, FINDINGS §1–§5 and §7–§12), recovered
+  from the session log, with the older defaults they ran on (flak, screen range, collisions) added to the
+  rerun script's table.
+- **The "game" experiment jobs run in Python** (`research/gamerun.py`, through `scripts/reproduce.py run`):
+  the combat scenario flown by the AI pilot, which only the browser version could run. At a3de28c the port
+  reproduced sampled runs of all four batches row for row.
+
 ### Changed
 - **The software has a DOI**, [10.5281/zenodo.25511899](https://doi.org/10.5281/zenodo.25511899), in the
   README and `CITATION.cff`.

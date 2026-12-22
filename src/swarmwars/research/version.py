@@ -29,7 +29,7 @@ PKG = Path(__file__).resolve().parents[1]  # src/swarmwars
 JS_FINAL = "sim-49488c51-cfg-0d38f2c8"
 
 # The fingerprint the golden outputs carry (written by scripts/rebaseline.py).
-CANON = "py-a6676fb6-cfg-7394a259"
+CANON = "py-396fb2bc-cfg-7394a259"
 
 # Modules that affect a simulation's outcome (paths relative to src/swarmwars).
 SIM_PACKAGES = ("ai", "combat", "core", "entities", "flight", "swarm")

@@ -469,7 +469,7 @@ analysis/         the analysis scripts behind docs/FINDINGS.md and docs/RESEARCH
 lab/queries/      the Swarm Lab jobs behind every published finding
 scripts/          launchers (play_py.sh, lab_py.sh, …), check.sh, reproduce.py
 docs/             research notes, findings, the package guide (PYTHON.md)
-pyproject.toml    the package's metadata, dependencies and extras (version 0.0.3)
+pyproject.toml    the package's metadata, dependencies and extras (version 0.0.4)
 ```
 
 See [AGENTS.md](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/blob/main/AGENTS.md) for the architecture and conventions.
