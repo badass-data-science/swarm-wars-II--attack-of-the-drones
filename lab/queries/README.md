@@ -56,6 +56,10 @@ scripts/reproduce.py collect .smoke/repro_het .smoke/het .smoke/het_numpy
 scripts/analyze.sh seed_heterogeneity .smoke/het_numpy
 ```
 
+Game jobs fly the game's own combat scenario with an AI pilot (`src/swarmwars/research/gamerun.py`, ported
+from the browser devtest `gameOpening`); `run` reruns them too. At commit a3de28c the port reproduced the
+sampled runs of s7, s8, s9 and s10g row for row.
+
 **Row for row, with the browser's numerics (2026-12-12, up to commit a3de28c).**
 The first job of every batch reproduces in the Python port, row for row on the fields its saved rows carry,
 except the cases its file's notes describe (`vod/lam_*` ran on constants that were never committed; one

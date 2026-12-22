@@ -4,6 +4,11 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 
 ## 2026-12-21
 
+### Added
+- **The "game" experiment jobs run in Python** (`research/gamerun.py`, through `scripts/reproduce.py run`):
+  the combat scenario flown by the AI pilot, which only the browser version could run. At a3de28c the port
+  reproduced sampled runs of all four batches row for row.
+
 ### Changed
 - **The software has a DOI**, [10.5281/zenodo.25511899](https://doi.org/10.5281/zenodo.25511899), in the
   README and `CITATION.cff`.

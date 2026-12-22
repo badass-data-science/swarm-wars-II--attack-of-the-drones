@@ -8,7 +8,7 @@ is either. This script:
 
   jobs QUEUE.sh...            list the queue's jobs (kind, file, query) as TSV, with the settings that
                               restore the defaults in force when each file was written (--no-era: bare query)
-  run QUEUE.sh... --out OUT   rerun each lab job in the Python lab (resumable) and compare it with the saved
+  run QUEUE.sh... --out OUT   rerun each job in Python (resumable) and compare it with the saved
                               file statistically, cell by cell (swarmwars.batchcompare): per job, the
                               number of tests, the share with p < 0.05 and the smallest p; at the end, the
                               summary per kind of test, with Benjamini-Hochberg at 5 % over all of them (exit
@@ -25,7 +25,8 @@ statistically, which ``run`` checks by default. Row-for-row reproduction (``run 
 identical reports) holds for data written by the same numerics: NumPy-era data with the current code, or the
 browser-era data at commit a3de28c (the last with the browser's numerics), where this script then did it.
 
-Game jobs (``gjob``) are listed but not rerun. Era settings: the data rows carry no simulation version, so a
+Game jobs (``gjob``) fly the game's combat scenario (swarmwars/research/gamerun.py).
+Era settings: the data rows carry no simulation version, so a
 job file's write time, or else the data file's modification time, picks the era (see ERAS); ``--era-time``
 overrides both.
 """
@@ -56,6 +57,10 @@ REPO = Path(__file__).resolve().parent.parent
 # reproduces with the release off, and none between the two commits relies on it. It acts only where a
 # group arrives late (a staggered attack).
 ERAS: list[tuple[int, str, dict[str, str]]] = [
+    (1795775304, "76730fb drone flak by default", {"flak": "0"}),
+    (1795809772, "d34f2d9 screen range 500 m", {"screenRange": "220"}),
+    # The time the collision code was first run (the safety-layer jobs), just before its commit.
+    (1795887120, "8bd06ec ship collisions and the safety layer", {"shipCollisions": "0", "safety": "0"}),
     (1795943487, "ebc9e04/e77a199 new-contact release, 4 s by default", {"splitNewContact": "0"}),
     (1796028745, "ce3536f opening hold 6 s, mode 1", {"openingHold": "0", "openingHoldMode": "0"}),
     (
@@ -195,6 +200,20 @@ def layout_skips(query: str, written: float | None) -> tuple[tuple[str, ...], st
     return (), ""
 
 
+def run_game(query: str, dest: Path) -> None:
+    """Fly a game job (research/gamerun.py) and write its rows to dest/labtrials.json, as a lab job's."""
+    sys.path.insert(0, str(REPO / "src"))
+    from swarmwars.core.jsnum import js_json
+    from swarmwars.research.gamerun import run_game_job
+
+    rows = run_game_job(query, jobs=max(1, (os.cpu_count() or 2) // 2))
+    dest.mkdir(parents=True, exist_ok=True)
+    (dest / "labtrials.json").write_text(js_json(rows), encoding="utf-8")
+
+
+RUNNERS = {"lab": run_lab, "game": run_game}
+
+
 def read_rows(path: Path) -> Any:
     """Return the trial rows saved in path (the browser lab writes them HTML-escaped)."""
     return json.loads(html.unescape(path.read_text()))
@@ -261,7 +280,7 @@ def _jobs(
             src = REPO / f
             mtime = src.stat().st_mtime if src.exists() else 0
             written = era_time if era_time is not None else stamp if stamp is not None else mtime
-            if era and kind == "lab" and written:
+            if era and written:
                 query = era_query(query, written)
             rows.append((q, kind, f, query, written or None))
     return rows
@@ -275,10 +294,10 @@ def cmd_jobs(args: argparse.Namespace) -> int:
 
 
 def cmd_run(args: argparse.Namespace) -> int:
-    """Rerun the queues' lab jobs in the Python lab and print a verdict per job; return 1 if any differs."""
+    """Rerun the queues' jobs in Python and print a verdict per job; return 1 if any differs."""
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    jobs = [j for j in _jobs(args.queues, not args.no_era, args.era_time) if j[1] == "lab"]
+    jobs = _jobs(args.queues, not args.no_era, args.era_time)
     if args.match:
         jobs = [j for j in jobs if re.search(args.match, j[2])]
     if args.first:
@@ -287,13 +306,13 @@ def cmd_run(args: argparse.Namespace) -> int:
     if not args.rows:
         return _run_stats(jobs, out)
     failed = 0
-    for k, (_, _, f, query, written) in enumerate(jobs):
+    for k, (_, kind, f, query, written) in enumerate(jobs):
         dest = out / f.replace("/", "_")
         res = dest / "labtrials.json"
         t0 = time.time()
         if not res.exists():
             try:
-                run_lab(query, dest)
+                RUNNERS[kind](query, dest)
             except Exception as e:  # report and go on with the next job
                 print(f"[{k}] ERROR {f}: {e!r}", flush=True)
                 failed += 1
@@ -321,13 +340,13 @@ def _run_stats(jobs: list[tuple[str, str, str, str, float | None]], out: Path) -
 
     tests: list[dict[str, Any]] = []
     failed = 0
-    for k, (_, _, f, query, _written) in enumerate(jobs):
+    for k, (_, kind, f, query, _written) in enumerate(jobs):
         dest = out / f.replace("/", "_")
         res = dest / "labtrials.json"
         t0 = time.time()
         if not res.exists():
             try:
-                run_lab(query, dest)
+                RUNNERS[kind](query, dest)
             except Exception as e:  # report and go on with the next job
                 print(f"[{k}] ERROR {f}: {e!r}", flush=True)
                 failed += 1
