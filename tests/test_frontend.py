@@ -656,6 +656,109 @@ class TestStudyScreens(unittest.TestCase):
 @unittest.skipUnless(
     importlib.util.find_spec("panda3d"), "Panda3D not installed (pip install -e '.[frontend]')"
 )
+class TestMenuFocus(unittest.TestCase):
+    """The D-pad and fire work in the menus whatever row the mouse pointer rests on."""
+
+    def test_dpad_with_resting_mouse(self) -> None:
+        """A resting pointer leaves the D-pad's focus alone; a moving one takes it; fire picks the focus."""
+        from functools import partial
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from panda3d.core import InputDevice, NodePath
+
+        from swarmwars.frontend.controls import DeviceInput
+        from swarmwars.frontend.menus import Menus, Screen
+        from swarmwars.frontend.systems import Canvas
+
+        pads = {
+            "dual action": (
+                0x046D,
+                0xC216,
+                InputDevice.DeviceClass.flight_stick,
+                ["trigger"]
+                + [f"joystick{i}" for i in range(2, 13)]
+                + ["hat_left", "hat_right", "hat_up", "hat_down"],
+                ("hat_up", "hat_down", "joystick2"),
+            ),
+            "standard": (
+                0x045E,
+                0x028E,
+                InputDevice.DeviceClass.gamepad,
+                ["face_a", "dpad_up", "dpad_down"],
+                ("dpad_up", "dpad_down", "face_a"),
+            ),
+        }
+        for name, (vendor, product, cls, handles, (up, down, fire)) in pads.items():
+            with self.subTest(pad=name):
+                dev = SimpleNamespace(
+                    name="pad",
+                    vendor_id=vendor,
+                    product_id=product,
+                    device_class=cls,
+                    buttons=[SimpleNamespace(handle=n, pressed=False) for n in handles],
+                    axes=[],
+                )
+                base = SimpleNamespace(
+                    devices=SimpleNamespace(get_devices=lambda dev=dev: [dev]),
+                    accept=lambda *a: None,
+                    attach_input_device=lambda d: None,
+                    detach_input_device=lambda d: None,
+                    mouseWatcherNode=None,
+                )
+                inp = DeviceInput(base, store={})
+                app = SimpleNamespace(
+                    accept=lambda *a: None,
+                    mouseWatcherNode=None,
+                    win=SimpleNamespace(get_x_size=lambda: 1280, get_y_size=lambda: 720),
+                    input=inp,
+                )
+                m = Menus(app, Canvas(NodePath("overlay"), font=None))
+                picked: list[int] = []
+                items: list[tuple[str, Any]] = [(f"Row {i}", partial(picked.append, i)) for i in range(4)]
+
+                def frame(m: Any = m, inp: Any = inp) -> None:
+                    """Poll the pad and update the menu once."""
+                    inp.poll()
+                    m.update(1 / 60, inp.just_pressed())
+
+                def press(handle: str, dev: Any = dev, frame: Any = frame) -> None:
+                    """Hold a button for a few frames, then release it."""
+                    b = next(x for x in dev.buttons if x.handle == handle)
+                    for state in (True, False):
+                        b.pressed = state
+                        for _ in range(3):
+                            frame()
+
+                with (
+                    mock.patch.object(m.cv, "text"),  # no font in the test
+                    mock.patch.object(m, "_mouse", return_value=None) as mouse,
+                ):
+                    m.show(Screen("t", "T", None, items))
+                    frame()
+                    assert m.screen is not None
+                    x, y, w, h = m.screen.rects[0]
+                    mouse.return_value = (x + w / 2, y + h / 2)
+                    frame()
+                    press(down)
+                    press(down)
+                    self.assertEqual(m.focus, 2, "pointer resting on row 0")
+                    press(up)
+                    self.assertEqual(m.focus, 1)
+                    press(fire)
+                    self.assertEqual(picked, [1])
+                    x, y, w, h = m.screen.rects[3]
+                    mouse.return_value = (x + w / 2, y + h / 2)
+                    frame()
+                    self.assertEqual(m.focus, 3, "the moved pointer takes the focus")
+                    m.show(Screen("t", "T", None, items))
+                    frame()
+                    self.assertEqual(m.focus, 0, "a new panel opens on its own focus")
+
+
+@unittest.skipUnless(
+    importlib.util.find_spec("panda3d"), "Panda3D not installed (pip install -e '.[frontend]')"
+)
 class TestBriefingLink(unittest.TestCase):
     """The mission briefing's book link opens in the web browser, by mouse click or by its button."""
 
