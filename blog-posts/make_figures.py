@@ -207,7 +207,7 @@ def adversary():
     items.append(('Split half a group before the wing sees it', *ci([J(S[0][s]) - J(S[-1][s]) for s in S[0] if s in S[-1]])))
     forest('fig-adversary.png', 'An adversary that orients: re-planning mid-course helps the defender', items,
            'ΔJ(10) for the defending wing vs no adaptation (negative = the adaptation backfires)',
-           'Three-direction attack, 12 drones, 48 locusts; pooled over decision delays; 95% intervals. Sections 31–35.',
+           'Three-direction attack, 12 drones, 48 locusts; pooled over decision delays; 95% intervals.',
            highlight=lambda lab, m: m > 0)
 
 
@@ -223,7 +223,7 @@ def early_split():
     ax.set_xlabel('Arrival of the group’s first locust (s after start)')
     ax.set_ylabel('Pilot damage from the group (points)')
     ax.set_title('The early split hurts by timing: the re-routed half arrives last and uncovered')
-    fig.text(0.01, -0.09, 'Means over 320 fights (seeds 30001–30160, 32001–32160); marker area ∝ locusts in the group. Section 35.', fontsize=7.8, color=INK2)
+    fig.text(0.01, -0.09, 'Means over 320 fights (seeds 30001–30160, 32001–32160); marker area ∝ locusts in the group.', fontsize=7.8, color=INK2)
     save(fig, 'fig-early-split.png')
 
 
@@ -242,7 +242,7 @@ def flak():
     ax.grid(axis='y', visible=False)
     ax.set_xlim(-22, 100); ax.set_xticks([0, 20, 40, 60, 80, 100]); ax.set_xlabel('Pilot lost (% of engagements)')
     ax.set_title('Weapon–threat match: drone flak against a locust swarm')
-    fig.text(0.01, -0.09, '12 drones vs 2 raiders and 32 locusts, 20 paired seeds per order. Section 3 of the findings.', fontsize=7.8, color=INK2)
+    fig.text(0.01, -0.09, '12 drones vs 2 raiders and 32 locusts, 20 paired seeds per order.', fontsize=7.8, color=INK2)
     save(fig, 'fig-flak.png')
 
 
@@ -273,7 +273,7 @@ def merge():
     ax.set_xlabel('Seconds after the automation first recommends attacking wave 1')
     ax.set_ylabel('Runs with pilot damage in that second (%)')
     ax.set_title('A per-wave hold puts the drones behind the merge')
-    fig.text(0.01, -0.09, 'Game waves flown by the AI pilot, 400 seeds per arm (34001–34400); the raiders’ approach is the same in every arm. Section 36.', fontsize=7.8, color=INK2)
+    fig.text(0.01, -0.09, 'Game waves flown by the AI pilot, 400 seeds per arm (34001–34400); the raiders’ approach is the same in every arm.', fontsize=7.8, color=INK2)
     save(fig, 'fig-merge.png')
 
 
@@ -297,13 +297,13 @@ def dead_time():
         N[r['sweep']][r['seed']] = r
     m, lo, hi = ci([J(T[700][s]) - J(N[0][s]) for s in T[700] if s in N[0]])
     ax.errorbar([700], [m], yerr=[[m - lo], [hi - m]], fmt='D', color=ORANGE, ms=7, lw=2, capsize=0, mec=SURF)
-    ax.text(690, m - 6, 'raised only while defending:\nthe wing chatters (section 35 seeds)', fontsize=8.4, color=INK, va='top', ha='right')
+    ax.text(690, m - 6, 'raised only while defending:\nthe wing chatters (earlier seed set)', fontsize=8.4, color=INK, va='top', ha='right')
     zero(ax)
     ax.set_xlim(-20, 760); ax.set_ylim(-110, 12)
     ax.set_xlabel('Screen trigger moved out by (m): v·τ with τ = 2 s and v = 0, 115, 230, 350 m/s')
     ax.set_ylabel('ΔJ(10) vs no compensation (lower = better)')
     ax.set_title('A late wing: an earlier screen trigger halves the cost, if it is consistent')
-    fig.text(0.01, -0.09, 'Swarm only, degraded comms, 2 s re-tasking delay; seeds 37001–37400 (400 paired); 95% intervals. Section 36.', fontsize=7.8, color=INK2)
+    fig.text(0.01, -0.09, 'Swarm only, degraded comms, 2 s re-tasking delay; seeds 37001–37400 (400 paired); 95% intervals.', fontsize=7.8, color=INK2)
     save(fig, 'fig-dead-time.png')
 
 
@@ -325,7 +325,7 @@ def hold_posture():
     items.append(('Game: hold only with a raider within 1 km', 0.0, 0.0, 0.0))
     forest('fig-hold-posture.png', 'The hold helps in the lab at any raider strength; in the game the wing’s posture matters', items,
            'ΔJ(10) of a 6 s hold vs no hold (lower = better)',
-           'Lab: raiders only, 8 drones, 200 seeds per cell (39001–39200). Game: AI pilot to wave 3, 400 seeds (43001–43400; range-keyed 42001–42400). 95% intervals. Section 37.',
+           'Lab: raiders only, 8 drones, 200 seeds per cell (39001–39200). Game: AI pilot to wave 3, 400 seeds (43001–43400; range-keyed 42001–42400). 95% intervals.',
            highlight=lambda lab, m: m > 0, figsize=(7.8, 3.9))
 
 
@@ -357,7 +357,7 @@ def chatter():
     ax.grid(axis='y', visible=False)
     ax.set_xlim(-3, 12); ax.set_xticks([0, 2, 4, 6, 8, 10]); ax.set_xlabel('Fights that chatter (≥ 3 order reversals within 5 s), %')
     ax.set_title('Hysteresis on the swarm trigger removes the chatter')
-    fig.text(0.01, -0.12, '200 paired fights per scenario (seeds 44001–44200); hysteresis: keep screening while any locust is within the trigger + 300 m. Section 37.', fontsize=7.8, color=INK2)
+    fig.text(0.01, -0.12, '200 paired fights per scenario (seeds 44001–44200); hysteresis: keep screening while any locust is within the trigger + 300 m.', fontsize=7.8, color=INK2)
     save(fig, 'fig-chatter.png')
 
 

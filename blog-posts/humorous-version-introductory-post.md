@@ -1,8 +1,8 @@
 # How Our Heroine Built a Research Lab for Commanding Robot Swarms at 9 g
 
-*A human–swarm interaction research testbed that is secretly disguised as a browser-based starfighter game. Mostly secretly. It says so on the box.*
+*A human–swarm interaction research testbed that is secretly disguised as a starfighter game written in Python. Mostly secretly. It says so on the box.*
 
-![The Swarm Wars II splash screen: a green-on-black title card floating over an asteroid field and a blue planet](images/01-splash.png)
+![The Swarm Wars II splash screen: a green-on-black title card floating over an asteroid field](images/01-splash.png)
 
 Our Heroine has a question that keeps her up at night, right after "did I leave the death ray plugged in?" and right before "is it too late for a mojito?" The question is this: *how does one human being command a swarm of machines without losing the plot, the swarm, or consciousness?*
 
@@ -24,7 +24,7 @@ Our Heroine, the Lab's test pilot and fearless leader, flies its only prototype 
 
 Let us address the asteroid in the room. Several asteroids, actually, each of which looks like a baked potato that was described to a 1998 screensaver over the phone.
 
-![The cockpit view: low-poly asteroids, a blue planet, a bright sun, and three instrument screens labelled SYSTEMS, TARGET and RADAR](images/03-cockpit.png)
+![The cockpit view: low-poly asteroids, stars, and three instrument screens labelled SYSTEMS, TARGET and RADAR](images/03-cockpit.png)
 
 *Pictured: the cutting edge of 2026 rendering technology, if one squints, from a sufficiently great distance, through a nebula.*
 
@@ -33,7 +33,7 @@ The Secret Lab™ originally had an art budget. It was reallocated to confidence
 Besides, the research participants are supposed to be watching their drones, not admiring the scenery.
 ## What It Does
 
-At first glance *Swarm Wars II* is a cockpit-view space combat game that runs in a web browser. One flies with a USB gamepad or joystick (our Heroine uses a Logitech Dual Action, whose buttons are helpfully numbered 1 through 12, like the circles of a very small hell), shoots crewed raiders, survives waves of space "locusts" (the opponents' drones), and orders a wing of up to twelve uncrewed drones who assist the pilot around with the D-pad.
+At first glance *Swarm Wars II* is a cockpit-view space combat game, written in Python (NumPy, SciPy and Panda3D), that runs in a window on the desktop. One flies with a USB gamepad or joystick (our Heroine uses a Logitech Dual Action, whose buttons are helpfully numbered 1 through 12, like the circles of a very small hell), shoots crewed raiders, survives waves of space "locusts" (the opponents' drones), and orders a wing of up to twelve uncrewed drones who assist the pilot around with the D-pad.
 
 At second glance, it is a laboratory instrument with a game wrapped around it to keep the test subjects awake. Under the hood:
 
@@ -45,7 +45,7 @@ At second glance, it is a laboratory instrument with a game wrapped around it to
 
 Our Heroine knows that test subjects need training before they can produce useful data, so there is a Flight School: ten short lessons with no one shooting at you, each with a measurable completion check. (An "autopilot student" flies every lesson through the real input layer as part of the test suite, so nobody can accidentally ship an impossible lesson. The autopilot student has never once complained about the graphics.)
 
-![Flight School lesson 1, Throttle: an instruction panel in the upper left explains the goal, with the cockpit and a big sun behind it](images/02-flight-school.png)
+![Flight School lesson 1, Throttle: an instruction panel in the upper left explains the goal, with the cockpit behind it](images/02-flight-school.png)
 ## Why the Pilot's Body Is Part of the Experiment
 
 Most swarm-control research puts the human in a comfortable chair in front of a map. That is a perfectly respectable thing to do, and our Heroine has nothing against comfortable chairs. But the interesting military case is the *crewed–uncrewed team*, in which the person commanding the drones is also flying a fighter, also being shot at, and also experiencing several times the force of gravity squeezing the blood out of their brain. Attention is not free when one is busy staying conscious.
@@ -54,11 +54,11 @@ So the pilot model is not decoration. The control-loop scope (press F3) plots co
 
 ![The control-loop scope during a G-LOC: the screen has gone black, red "G-LOC" text sits at the centre, and the strip chart on the right shows the pilot's strain climbing past the dashed tolerance line](images/04-gloc-scope.png)
 
-*The view from inside a G-LOC. Note that the wing has helpfully reported losing drones 6 and 7 while our pilot was unconscious. Supervision, it turns out, works best when the supervisor is awake.*
+*The view from inside a G-LOC. Note that the wing has carried on defending without a word from our unconscious pilot. Supervision, it turns out, works best when the supervisor is awake.*
 
-The mission debrief makes this painfully quantitative. That same scripted pilot managed twelve G-LOC events in sixty seconds while giving three orders to the wing. Our Heroine has experienced performance reviews like this.
+The mission debrief makes this painfully quantitative. That same scripted pilot managed eleven G-LOC events in sixty seconds while giving three orders to the wing. Our Heroine has experienced performance reviews like this.
 
-![The mission debrief: a table of mission statistics (60 s mission, 9.0 g peak load, 12 G-LOC events, 3 operator commands) above charts of hull and shield, load versus pilot strain, hostile and drone counts, and a wing-order timeline](images/09-debrief.png)
+![The mission debrief: a table of mission statistics (60 s mission, 9.0 g peak load, 11 G-LOC events, 3 operator commands) above charts of hull and shield, load versus pilot strain, hostile and drone counts, and a wing-order timeline](images/09-debrief.png)
 ## Levels of Automation (or, How Much Should One Trust a Robot?)
 
 The central knob in the testbed is *autonomy*. The wing can run at four levels drawn from Sheridan's classic levels-of-automation scale:
@@ -75,24 +75,24 @@ The central knob in the testbed is *autonomy*. The wing can run at four levels d
 The difference between consent and veto sounds like bureaucratic hair-splitting. It is not. Under consent, a slow or overloaded human means *nothing happens*. Under veto, a slow or overloaded human means *the robot proceeds*. Which of those failure modes one prefers depends heavily on what the robot is about to do, and that, dear reader, is roughly the entire policy debate about autonomy in weapons systems, compressed into a D-pad.
 ## The Swarm Lab: Where Statistics Go to Fight
 
-Recruiting humans is slow, expensive and requires paperwork. (Even in our Heroine's secret volcano lair there is an Institutional Review Board, and it is *terrifying*.) So the testbed has a second front end, the Swarm Lab, which runs thousands of headless engagements in the browser with an AI pilot standing in for the human, and does proper paired statistics on the results.
+Recruiting humans is slow, expensive and requires paperwork. (Even in our Heroine's secret volcano lair there is an Institutional Review Board, and it is *terrifying*.) So the testbed has a second front end, the Swarm Lab, which runs thousands of headless engagements in Python with an AI pilot standing in for the human, and does proper paired statistics on the results.
 
-![The Swarm Lab page: a design form (12 drones; orders defend and screen; 2 raiders; 32 locusts; 6 seeds per cell), a bar chart of win rate with Wilson 95% intervals, a results table, and a paired comparison against the baseline with McNemar p-values and paired confidence intervals](images/10-swarm-lab.png)
+![The Swarm Lab’s overview figure for a demonstration run (12 drones; orders defend and screen; 2 raiders; 32 locusts; 6 seeds per cell): win and loss rates with Wilson 95% intervals, and the paired differences in pilot damage and drones lost against the defend baseline, with 95% intervals](images/10-swarm-lab.png)
 
 *A tiny six-seed demonstration run, shown for the user interface rather than the results. Note the enormous confidence intervals. Our Heroine respects the enormous confidence intervals. The real experiments use 16 to 1,080 paired seeds per cell.*
 
 The Swarm Lab is built the way a systems scientist would want it built, which is to say the way our Heroine wanted it built:
 
-- **Every engagement is deterministic.** The simulation advances only in fixed 60 Hz steps, all randomness is seeded, and every mission can be replayed bit for bit. The replay checks a state hash against the original run and displays **✓ deterministic** when they match.
+- **Every engagement is deterministic.** The simulation advances only in fixed 60 Hz steps, all randomness is seeded, and every mission can be replayed bit for bit on the same machine. The replay checks a state hash against the original run and displays **REPLAY VERIFIED: deterministic** when they match.
 - **Comparisons are paired.** Seed *i* sets up the same engagement in every experimental condition, so each seed is its own matched control. Binary outcomes get McNemar's exact test; continuous outcomes get paired t-intervals; proportions get Wilson intervals.
 - **Randomness is compartmentalized.** Every agent and subsystem draws from its own keyed random stream (common random numbers, for the simulation people in the audience).
-- **Any lab trial can be watched in 3D.** Click ▶ next to a result and the very same fight plays out in the game engine, with identical outcomes.
+- **Any lab trial can be watched in 3D.** The Lab hands over a command for each condition, and the very same fight plays out in the game, with identical outcomes.
 
 That third bullet has a story behind it. Early on, the Lab reported a dramatic effect of radio quality on winning: 90% versus 50%. Our Heroine was briefly delighted. Then she was suspicious. It turned out every agent was drawing from *one shared random stream*, so changing the radio settings shifted every later random draw and gave each condition, in effect, a different battle. With per-agent streams, the "effect" vanished entirely. Our Heroine has since added this to her personal list of lessons learned the hard way, right below "do not type command-line incantations after the second mojito."
 
 Here is what a screening engagement looks like from outside the cockpit, as spectated from a Swarm Lab trial. Twelve drones have formed a disk on the threat axis, and the locust swarm has just discovered flak:
 
-![An external orbit-camera view of a Swarm Lab trial: a cloud of bright explosions to the left where the drone screen meets the locust swarm, the player's dark fighter to the right in front of a blue planet, and low-poly asteroids everywhere](images/06-swarm-screen-orbit.png)
+![An external view of a Swarm Lab trial: the player's fighter in the foreground and, far ahead of it, the drone screen meeting the locust swarm amid laser and flak fire, with low-poly asteroids everywhere](images/06-swarm-screen-orbit.png)
 
 *Fireworks, but make it statistically significant.*
 
@@ -105,7 +105,7 @@ For the collective-motion enthusiasts, there is also a live readout of swarm *or
 ![The cockpit with the swarm order-parameter panel in the upper right: four strip charts for polarization, milling, dispersion and mean nearest-neighbour distance](images/08-order-parameters.png)
 ## What Our Heroine Has Learned So Far
 
-These results come from the Swarm Lab, with a competent-but-unimaginative AI standing in for the human. They describe the swarm and its policies, not human performance. (Human performance is what study mode is for; see below.) With that caveat firmly in place:
+These results come from the Swarm Lab, with a competent-but-unimaginative AI standing in for the human. They describe the swarm and its policies, not human performance. (Human performance is what study mode is for; see below.) With that caveat firmly in place (and a second one: these figures were computed with the project's original version, and when a random 10% of the trials was rerun on the current Python version, no experiment batch differed by more than chance would explain):
 
 1. **A drone screen is a shield, and shields cost drones.** Putting the drones in a disk on the threat axis raised pilot survival against a locust swarm from 30% to 95% (McNemar p < 0.001), at the cost of more drone losses and fewer outright wins. It is a clean survival-versus-effectiveness trade-off, and a natural axis for asking operators what they value.
 2. **Matching the weapon to the threat beat every clever tactic.** Lasers are terrible against tiny kamikaze targets closing head-on at about 400 m/s. Giving the drones a proximity-fused flak gun moved win rates from 10–25% to 80–95%, which is more than any order or automation level achieved. Our Heroine notes, with some smugness, that this is also true of supervillainy.
@@ -132,16 +132,15 @@ Our Heroine is aware that nobody is currently dogfighting in the Clausewitz Aste
 - **"Appropriate human judgment" needs numbers.** Policy (for instance, US DoD Directive 3000.09 on autonomy in weapon systems) requires appropriate levels of human judgment over the use of force. Consent, veto and adaptive autonomy are all ways of implementing that, and they fail differently when the human is slow, overloaded or unconscious. The testbed measures those failure modes instead of arguing about them.
 - **The radio will be jammed.** Contested electromagnetic environments are the assumption, not the exception. Every drone acting on its own possibly stale belief of the current order is the realistic case, and it can be swept from ideal to jammed with one setting.
 - **Trust has to be calibrated, not assumed.** Operators who over-trust automation miss its failures; operators who under-trust it override it into the ground. Counterfactual branching gives a principled way to score whether each override actually helped.
-- **Fratricide is a design problem.** Our Heroine's own drones flew into her in a third of fights until a safety layer was added. Better to discover that in a browser than in a hangar.
+- **Fratricide is a design problem.** Our Heroine's own drones flew into her in a third of fights until a safety layer was added. Better to discover that in a Python script than in a hangar.
 - **Testing autonomy is hard and expensive.** Live trials cost a fortune and are hard to repeat. A deterministic, seeded, version-fingerprinted simulation with paired designs and exact replays is a cheap way to screen ideas, find the interesting regions of parameter space, and design the expensive human and live experiments around them.
 
 None of this is classified, of course. It is in *space*. There is no air, so turn performance comes from thrusters rather than lift, and the physiology model is first order rather than a full cardiovascular simulation. The testbed is a place to study the *structure* of human–swarm supervision problems (the trade-offs, failure modes and measurement methods), not to predict the performance of any real aircraft. Our Heroine considers this a feature: one can publish it, share it and run it on a laptop, and the questions transfer even when the physics does not.
 ## Where This Project Is Going Next
 
 - **Actual humans.** A pilot study of 8–12 participants on the 2 × 2 autonomy × comms protocol, with survival and damage as the primary outcomes and command rate and Raw TLX as secondary.
-- **Trust calibration.** Logging operator overrides under adaptive autonomy and scoring each one counterfactually. (Currently under way on a branch called, with admirable directness, `trust-calibration`.)
+- **Trust calibration.** Scoring human overrides counterfactually, from study replays. (The rehearsal with simulated humans is already done.)
 - **Richer tasking.** Per-drone targets and sectors, which should finally make the radio matter.
-- **Swarm-size scaling.** 0–24 drones against 8–48 locusts, looking for diminishing returns and phase transitions.
 - **Learned policies.** The adaptive autonomy policy is currently hand-written by our Heroine, who is very clever but not, technically, gradient descent.
 - **Better graphics.** Just kidding.
 ## Conclusion
@@ -174,7 +173,9 @@ Claude Code drafted this article and captured its screenshots from the running g
 - experimental design
 - reproducibility
 - game development
-- WebGL
+- Python
+- Panda3D
+- NumPy
 - data science
 - defense technology
 - humor
