@@ -129,6 +129,8 @@ frontend/            the Panda3D window: app (scene, loop), hud (2D head-up disp
   constants are `npmath.PI`, `INF`, `NAN`; `npmath.count`, `int_sum`, `total` and `mean` replace the built-in
   `sum()` and hand-written sums and means on lists. Critical values come from SciPy (`stats.t.ppf`, `stats.norm.ppf`),
   never typed-in constants.
+- **No matrix products in simulation code** (`@`, `np.dot`): OpenBLAS picks its code by CPU and the last bit
+  differs. Use `np.einsum`, which stays in NumPy.
 - **Use the scientific stack (NumPy, SciPy, pandas).** Vectorize where the work is on arrays (see
   `core/obstacles.py`); on single numbers and 3-vectors call `npmath` (NumPy's float64 scalars are slower than
   Python floats in arithmetic, and `npmath` converts back). The lab's statistics (`research/experiment.py`: mean,

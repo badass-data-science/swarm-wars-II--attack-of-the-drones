@@ -160,8 +160,10 @@ def boids_terms(
     safe = np.where(close, dist, 1.0)
     w = np.where(close, ((sep_radius - safe) / sep_radius) * (v_max[:m, None] / safe), 0.0)
     sep = np.einsum("ij,ijk->ik", w, diff)
+    # einsum, not the @ operator: matrix products go to OpenBLAS, whose AVX-512 kernels differ in the last bit
+    # from its others, so a seed would play a different battle from one CPU to another.
     nf = nbr.astype(float)
-    return sep, nf @ vel, nf @ pos, nbr.sum(axis=1)
+    return sep, np.einsum("ij,jk->ik", nf, vel), np.einsum("ij,jk->ik", nf, pos), nbr.sum(axis=1)
 
 
 class LocustController:

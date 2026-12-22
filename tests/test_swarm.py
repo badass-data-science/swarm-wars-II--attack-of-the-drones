@@ -5,7 +5,9 @@ Ported from the C2, LOA, screen, split, safety and re-tasking tests in tests/tes
 
 from __future__ import annotations
 
+import ast
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -753,6 +755,21 @@ class TestSafety(unittest.TestCase):
         d.velocity.set(0, 0, -100)
         dc._safety(d, neutral())
         self.assertFalse(dc.safety_active, "disabled")
+
+
+class TestPortableSums(unittest.TestCase):
+    """Simulation sums must not depend on the CPU."""
+
+    def test_no_blas_products(self) -> None:
+        """No matrix products (OpenBLAS picks its code by CPU) in the simulation packages."""
+        src = Path(__file__).resolve().parent.parent / "src" / "swarmwars"
+        for package in ("core", "flight", "entities", "ai", "combat", "swarm"):
+            for f in (src / package).glob("*.py"):
+                for node in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+                    self.assertFalse(
+                        isinstance(node, ast.BinOp) and isinstance(node.op, ast.MatMult),
+                        f"{f.name}:{getattr(node, 'lineno', 0)} uses @",
+                    )
 
 
 if __name__ == "__main__":

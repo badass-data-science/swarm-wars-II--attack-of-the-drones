@@ -755,6 +755,10 @@ upward (the mean of n random unit vectors has length ≈ 1/√n).
   `atan2` one S10b trial in 5,600 diverged. *Lesson learned:* without gmpy2 the port falls back to the
   platform's libm and drifts from the browser within seconds (a game-range batch differed in 50 of 120
   rows); `scripts/reproduce.py` therefore refuses to run without it.
+- **No matrix products in the simulation** (2026-12-21). The vectorized locust boids summed neighbours with `@`,
+  which OpenBLAS computes differently by CPU: its AVX-512 code and its other code differ in the last bit, which a
+  long fight amplifies (the golden tests failed on a CI runner this way). The sums now use `np.einsum`. Seeds play
+  different battles than between 2026-12-16 and this change; golden files regenerated.
 - **Numerics: NumPy and SciPy** (2026-12-16). The simulation's math and random numbers, and the lab's
   statistics, moved from browser-exact code to NumPy and SciPy. Before, `core/jsmath.py` gave V8's `Math`
   results bit for bit (correctly rounded through gmpy2/MPFR; `atan2` and `hypot` repeating V8's algorithms) and
