@@ -4,6 +4,14 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 
 ## 2026-12-21
 
+### Changed
+- **The documents describe the Python program.** The blog posts, white paper and report no longer say the
+  simulation is JavaScript or runs in a browser. They state which version computed the findings and how to
+  reproduce them, give the seed-heterogeneity numbers from the rerun on NumPy's generator, and show
+  screenshots of the Panda3D game (`blog-posts/make_screenshots.py`, `make_lab_figure.py`). Chart
+  footnotes no longer cite sections of the findings log. The README's result tables were rerun on the
+  current simulation.
+
 ### Fixed
 - **Laser bolts, missiles and flak are drawn again.** Each layer was first rendered empty, and Panda3D kept
   those empty bounds, so it culled every shot fired later. The shots still flew and hit; only the picture was

@@ -245,8 +245,9 @@ tactical map draws radio links and turns drones with stale orders amber. Packet
 loss uses the seeded sim RNG, so runs stay reproducible.
 
 Drones carry lasers plus a **turreted proximity-fused flak gun** for point
-defense against swarms. Adding it raised the drones' share of locust kills
-from about 10% to about 70% in Swarm Lab.
+defense against swarms. In the Swarm Lab it raises the drones' share of all
+kills from 32–47% to 89–95% (12 drones against 2 raiders and 32 locusts, by
+order, 20 seeds).
 
 Formation keeping uses a PD controller on the slot position (with velocity
 feed-forward) plus boids separation. Combat reuses the fighter AI. Flight
@@ -362,55 +363,57 @@ therefore can't perturb the random sequence everything else sees, and seed *i*
 is a true paired replicate across conditions. An earlier version used one shared
 stream, which made comms conditions look strongly different when they weren't.
 
-Results with CRN (n = 16 paired seeds per cell, 8 drones, Wilson 95% CIs;
-lasers-only drones; measured in the browser version):
+Results with CRN, rerun on 2026-12-21 with the current Python simulation and
+its default settings (flak, safety layer and the rest on). n = 16 paired seeds
+per cell, 8 drones, Wilson 95% CIs:
 
 | Scenario | Defend | Attack | Auto (adaptive) |
 |---|---|---|---|
-| 6 raiders: win | 81% [57–93] | **100%** [81–100] | **100%** [81–100] |
-| 6 raiders: time-to-win | 126 s | 69 s | **61 s** |
-| 2 raiders + 16 locusts: win | 56% [33–77] | 50% [28–72] | 62% [39–82] |
+| 6 raiders: win | 50% [28–72] | 81% [57–93] | 81% [57–93] |
+| 6 raiders: time-to-win | 125 s | **83 s** | 115 s |
+| 2 raiders + 16 locusts: win | 81% [57–93] | **100%** [81–100] | **100%** [81–100] |
 
 | C2 mode (auto, 2 raiders + 16 locusts) | Ideal | Degraded | Contested |
 |---|---|---|---|
-| Win | 62% [39–82] | 81% [57–93] | 88% [64–97] |
+| Win | 100% [81–100] | 94% [72–99] | 94% [72–99] |
 
 Paired analysis (the lab compares every cell with the baseline cell by seed,
 using McNemar's exact test for wins and paired t-intervals for continuous
 outcomes). Against 6 raiders, versus Defend:
-- **Attack:** time-to-end −67.6 s [−93.5, −41.7], leader damage +14.2 [+4.2, +24.3],
-  wins 3 vs 0 discordant pairs (p = 0.25).
-- **Auto:** time −75.5 s [−97.8, −53.3], leader damage +16.1 [+6.7, +25.5].
+- **Attack:** time-to-end −51.0 s [−76.4, −25.6], leader damage +48.7 [+7.5, +90.0],
+  wins 7 vs 2 discordant pairs (p = 0.18).
+- **Auto:** time −25.3 s [−43.2, −7.5], leader damage −6.1 [−28.2, +16.1],
+  wins 5 vs 0 discordant pairs (p = 0.063).
 
 Takeaways:
-- **Robust: speed vs protection tradeoff.** Focus fire (Attack, or Auto
-  choosing it) ends fights about a minute sooner, but drones that leave you
-  to hunt let more fire reach the crewed ship. Defend keeps the leader almost
-  untouched (3 damage) but is slow.
-- **Not significant:** order effects against swarms.
-- **Open question:** degraded comms *did not hurt* and trended better. One
-  hypothesis is that latency damps the adaptive policy's order switching.
-  Sweeps over radio range (300 m to ∞) were flat (75–81%). Worth a larger,
-  pre-registered study.
+- **Speed vs protection tradeoff.** Focus fire (Attack) ends fights about 50 s
+  sooner than Defend, but lets far more fire reach the crewed ship (70 damage
+  against 21). Auto ends them about 25 s sooner without extra damage.
+- **Not significant:** win rates between orders at this sample size.
+- **Degraded comms:** 100% against 94% is one fight in 16. With 15% loss and
+  0.6 s latency, a range sweep gave 75% [51–90] at 300 m and 94% from 700 m up.
+  The browser version had degraded comms trending *better*; that lead did not
+  survive the rerun. A larger, pre-registered study would settle it.
 
 ### Screening against swarms
 
-Measured with **lasers-only drones, before flak was added**. Against
-2 raiders + 32 locusts with 12 drones (n = 20 paired seeds):
+Against 2 raiders + 32 locusts with 12 drones (n = 20 paired seeds), rerun on
+2026-12-21 with the current simulation, with the default flak and with
+lasers-only drones (`set=flak:0`):
 
-| | Defend | Screen | Adaptive (old: defend vs swarms) | Adaptive (new: screen vs swarms) |
-|---|---|---|---|---|
-| Leader lost | 70% | **5%** | 85% | 45% |
-| Leader damage | 198 | **41** | 207 | 160 |
-| Drones lost | 0.2 | 3.7 | 0.1 | 1.8 |
-| Wins (swarm destroyed) | 10% | 0% | 5% | 15% |
+| | Defend | Screen | Adaptive | Defend, lasers only | Screen, lasers only | Adaptive, lasers only |
+|---|---|---|---|---|---|---|
+| Leader lost | 5% | **0%** | 0% | 70% | **10%** | 65% |
+| Leader damage | 94 | **19** | 104 | 203 | **35** | 209 |
+| Drones lost | 0.7 | 1.8 | 0.6 | 0.7 | 3.3 | 0.6 |
+| Wins (swarm destroyed) | 65% | 5% | **85%** | 20% | 0% | 15% |
 
-Screen vs Defend, paired: survival 13 vs 0 discordant pairs, **McNemar p < 0.001**;
-leader damage −157 [−193, −121]. Screening turns the drones into a
-sacrificial shield. It protects the human very effectively but rarely
-destroys the swarm. Survival and kills trade off, which is a key
-crewed–uncrewed teaming question. Against raiders only, the new adaptive policy
-is identical to the old one (Δ = 0 exactly, thanks to CRN).
+Screen vs Defend, paired. With flak: leader damage −75 [−106, −43], but 12 fewer
+wins and none gained (McNemar p < 0.001); survival differs in one fight. With
+lasers only: survival 12 vs 0 discordant pairs, **McNemar p < 0.001**; leader
+damage −168 [−200, −135]. Screening turns the drones into a shield: it protects
+the human very effectively but rarely destroys the swarm. That trade between
+survival and kills is a key crewed–uncrewed teaming question.
 
 ## Command-line options
 
@@ -436,8 +439,9 @@ scripts/check.sh     # everything: the Python tests, the command-line tools and 
 scripts/test_py.sh   # the Python tests (tests/): unit tests, golden equivalence, gameplay, studies, lab
 ```
 
-The tests hold the simulation to golden outputs the browser version recorded (`tests/golden/`: a trace
-of every simulation module, recorded game runs and study sessions, the Swarm Lab on 65 designs), so a change
+The tests hold the simulation to golden outputs (`tests/golden/`: a trace of every simulation module,
+recorded game runs and study sessions, the Swarm Lab on 65 designs; the inputs were recorded in the browser
+version, the outputs are the Python simulation's own), so a change
 that alters any result shows up; fly the "autopilot student" through every Flight School lesson; run study
 sessions of every protocol and replay them; and check the lab's harnesses against their zero-change
 identities. New models come in off by default, so the golden outputs still hold; adopting one as the default

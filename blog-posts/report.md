@@ -16,7 +16,7 @@
 
 ### Purpose
 
-This report documents Swarm Wars II, an open, browser-based research testbed for the study of human command of uncrewed drone wings in contested engagements, and the findings it has produced. The testbed targets a problem that defense acquisition and operations now face directly: one crewed operator, flying and fighting under physical stress, must supervise several uncrewed aircraft against threats that range from a few capable crewed fighters to swarms of cheap one-way attack drones. The decisive questions concern command and control: the allocation of authority between human and automation, the calibration of trust in overrides, the price a force places on each attritable drone, the effect of degraded links, and the value of decision speed.
+This report documents Swarm Wars II, an open research testbed, written in Python, for the study of human command of uncrewed drone wings in contested engagements, and the findings it has produced. The testbed targets a problem that defense acquisition and operations now face directly: one crewed operator, flying and fighting under physical stress, must supervise several uncrewed aircraft against threats that range from a few capable crewed fighters to swarms of cheap one-way attack drones. The decisive questions concern command and control: the allocation of authority between human and automation, the calibration of trust in overrides, the price a force places on each attritable drone, the effect of degraded links, and the value of decision speed.
 
 ### The platform
 
@@ -28,7 +28,7 @@ The testbed combines five capabilities in one deterministic simulation:
 - **The Swarm Lab.** A headless experiment engine that sweeps any registered parameter across paired seeds and performs counterfactual re-runs: the same engagement with one decision moved in time, one override removed or shortened, or each automation decision held back in turn.
 - **Study mode.** Counterbalanced protocols for human-participant experiments, with fixed seeds, workload ratings, objective workload indices and complete, verifiable replays; such experiments remain an avenue for future investigation.
 
-Every engagement replays bit for bit, every agent draws on its own random stream, every result carries a fingerprint of the simulation source code, and continuous integration enforces tests, linting and static type checking on every change.
+Every engagement replays bit for bit on the same machine, every agent draws on its own random stream, every result carries a fingerprint of the simulation source code, and continuous integration enforces tests, linting and static type checking on every change.
 
 ### Principal findings
 
@@ -73,7 +73,7 @@ Section 2 describes the platform. Section 3 sets out the experimental method. Se
 
 *Figure 1. Platform architecture. The cockpit game, study mode and the headless Swarm Lab share one deterministic simulation core, beneath a common layer of provenance and quality assurance.*
 
-The testbed runs as plain JavaScript modules in a web browser, with Three.js for rendering and no build step. A fixed-step simulation loop advances the world at 60 Hz; rendering, audio and the heads-up display subscribe to simulation events and never alter simulation state. The headless Swarm Lab, the study protocols and the playable game all call the same simulation functions.
+The testbed is a Python package that runs on a desktop computer: NumPy and SciPy compute the simulation and statistics, pandas and matplotlib serve analysis and figures, and Panda3D draws the window. It installs with pip from the source repository. A fixed-step simulation loop advances the world at 60 Hz; rendering, audio and the heads-up display subscribe to simulation events and never alter simulation state. The headless Swarm Lab, the study protocols and the playable game all call the same simulation functions.
 
 ### 2.2 Flight model
 
@@ -95,7 +95,7 @@ The pilot model computes the specific force felt in the body frame and combines 
 
 ![Figure 2. The cockpit during G-induced loss of consciousness, with the control-loop scope.](images/04-gloc-scope.png)
 
-*Figure 2. The cockpit during G-LOC. The heads-up display reports the blackout while the control-loop scope (right) plots commanded and actual pitch, roll and speed, and the load and strain traces that led to it.*
+*Figure 2. The cockpit during G-LOC. The view goes dark and the G-strain indicator reads G-LOC, while the control-loop scope (right) plots commanded and actual pitch, roll and speed, and the load and strain traces that led to it.*
 
 AI pilots of crewed ships use a G-aware stick limiter that caps commanded pitch rate by the available G budget at current speed and cuts throttle toward corner speed in hard turns. Before the limiter, AI pilots blacked out about 32 times per 180 s; afterwards, about zero.
 
@@ -105,7 +105,7 @@ Missiles and locusts in their terminal phase use true proportional navigation wi
 
 ### 2.5 The adversary
 
-The adversary fields two classes. Crewed raiders fly the same dogfight AI as other crewed ships (attack, break off, evade). Locusts fly as a Reynolds flock — separation, alignment and cohesion terms with a pursuit term — using lead pursuit in mid-course and proportional navigation within 450 m, and detonate by proximity. Scenario parameters set the number of attack directions, the angular spread between them, staggered launch times, the share of locusts in a main group, and a delayed swarm arrival. Optional adaptive behaviors let one locust group observe the wing and react: re-routing through the weakest screen disk, through the gap between disks, retargeting from the pilot to the drones, or splitting before the wing has seen it.
+The adversary fields two classes. Crewed raiders fly the same dogfight AI as other crewed ships (attack, break off, evade). Locusts fly as a Reynolds flock — separation, alignment and cohesion terms with a pursuit term — using lead pursuit in mid-course and proportional navigation within 450 m, and detonate by proximity. Every agent now computes its flocking terms from one snapshot taken at the start of the tick (Section 2.13). Scenario parameters set the number of attack directions, the angular spread between them, staggered launch times, the share of locusts in a main group, and a delayed swarm arrival. Optional adaptive behaviors let one locust group observe the wing and react: re-routing through the weakest screen disk, through the gap between disks, retargeting from the pilot to the drones, or splitting before the wing has seen it.
 
 ### 2.6 The drone wing
 
@@ -121,7 +121,7 @@ The threat axis averages hostile bearings within 2.5 km, weighted by inverse dis
 
 ![Figure 3. A Swarm Lab trial replayed in 3D: the drone screen engages a locust swarm ahead of the pilot.](images/06-swarm-screen-orbit.png)
 
-*Figure 3. A Swarm Lab trial opened in the 3D viewer (seed 1003, 12 drones, screen order, ideal links). The bright cluster marks the screen engaging the swarm well ahead of the pilot; the viewer reproduces the headless run exactly.*
+*Figure 3. A Swarm Lab trial opened in the 3D viewer (seed 1003, 12 drones, screen order, 2 raiders, 32 locusts, ideal links): the pilot's fighter in the foreground and, far beyond it, the screen meeting the swarm. The viewer reproduces the headless run exactly.*
 
 **Split screens.** Against multi-direction attacks, the wing clusters locust bearings every 0.5 s (45° gate, up to three clusters by default) and assigns each cluster a disk. Allocation rules include proportional allocation; a threat-aware rule that weighs each cluster's urgency (size divided by time to arrival) and filters clusters by size, arrival horizon and arrival overlap; a new-contact rule that grants a disk at once to a group first seen more than 4 s after the fight's first contact; a map rule that splits only against three or more significant directions with at least eight drones; and value-based rules that select a policy from an explicit drone price λ.
 
@@ -156,11 +156,11 @@ Telemetry samples every ship at 10 Hz and logs every event (shots, hits, damage,
 
 ### 2.10 The Swarm Lab
 
-The Swarm Lab runs a grid of conditions (drone count × order or automation level × communications mode × one swept parameter) across a set of seeds, with other parameters held fixed. It reports win rates with Wilson intervals, paired differences against a baseline cell with exact McNemar tests and paired intervals, and machine-readable rows for every trial. A command-line script runs it headless. Any trial opens in the 3D cockpit for visual inspection, and an automated check verifies that the visual run and the headless run agree exactly.
+The Swarm Lab runs a grid of conditions (drone count × order or automation level × communications mode × one swept parameter) across a set of seeds, with other parameters held fixed. It reports win rates with Wilson intervals, paired differences against a baseline cell with exact McNemar tests and paired intervals, and machine-readable rows for every trial. A command-line tool and a Jupyter notebook drive it. Any trial opens in the 3D cockpit for visual inspection, and an automated check verifies that the visual run and the headless run agree exactly.
 
-![Figure 4. The Swarm Lab interface.](images/10-swarm-lab.png)
+![Figure 4. Swarm Lab output for a demonstration run.](images/10-swarm-lab.png)
 
-*Figure 4. The Swarm Lab interface: experimental design, an optional parameter sweep, win rates with Wilson intervals, per-cell summaries and paired comparisons against the baseline cell. The same engine runs headless from the command line.*
+*Figure 4. Swarm Lab output for a six-seed demonstration run (12 drones, defend against screen, 2 raiders, 32 locusts): win and loss rates with Wilson intervals, and paired differences in pilot damage and drones lost against the baseline cell. The wide intervals reflect the tiny sample.*
 
 Counterfactual modes exploit determinism:
 
@@ -185,7 +185,13 @@ Analysis scripts compute within-subject effects, score each participant's orders
 - **Determinism.** The simulation behaves as a pure function of seed, settings, per-tick pilot controls and discrete pilot actions. A state hash (FNV-1a over tick, random-number state, and every ship's pose and hull) verifies replays.
 - **Common random numbers.** Each agent and subsystem draws from its own keyed stream, so a seed forms a true matched replicate across conditions.
 - **Provenance.** Every replay, telemetry file, study bundle and lab result carries a fingerprint of the simulation source files and configuration; replays warn on a mismatch.
-- **Continuous integration.** Every change runs unit tests, scripted gameplay tests (including an autopilot that flies every training lesson through the real input layer), replay-determinism checks, study-protocol checks, counterfactual-branch checks, spectate–lab equivalence, Python linting and type checking (Ruff, mypy), JavaScript linting (Biome), full TypeScript type checking of the JavaScript with zero recorded errors, and CodeQL code scanning.
+- **Continuous integration.** Every change runs unit tests, scripted gameplay tests (including an autopilot that flies every training lesson through the real input layer), golden-output tests that pin the simulation's results, replay-determinism checks, study-protocol checks, counterfactual-branch checks, spectate–lab equivalence, linting and type checking (Ruff, mypy), a package build and CodeQL code scanning.
+
+### 2.13 Implementation history and reproduction
+
+The program began as a JavaScript application in a web browser, and the findings in Section 4 come from that version unless a passage says otherwise. A Python port then reproduced it bit for bit: full reruns covered 15 of the 27 experiment batches, and sampled or targeted reruns covered the rest, apart from a few early jobs run on settings never committed. That stage of the code (commit a3de28c) reproduces the published results exactly.
+
+The platform later moved to NumPy's mathematical functions and random-number generator and to NumPy and SciPy statistics, so a seed now plays a different battle and the results reproduce statistically. A seeded 10% sample (268 jobs, 28,969 trials, 4,196 comparisons across 26 batches) gave p < 0.05 in 3.7% of comparisons, and none survived the Benjamini–Hochberg correction at 5%. The one study rerun in full on the new generator, on seed heterogeneity (Section 3.4), reached the same conclusion about seeds. A later change updates the flocking rules synchronously with vectorized arithmetic; it became the default after paired tests (400 and 600 pairs) found no effect on engagement time, pilot damage or drones lost beyond chance.
 
 ## 3. Experimental Method
 
@@ -195,7 +201,7 @@ Most comparisons use a single engagement cost, J(λ) = D + λ·L, where D denote
 
 ### 3.2 Paired inference
 
-Each condition runs on the same seeds. Binary outcomes (win, pilot survival) use exact McNemar tests on discordant pairs; continuous outcomes use paired 95% intervals; proportions use Wilson intervals. Because each agent draws on its own random stream, a change to one setting perturbs only the parts of the engagement that the setting actually affects.
+Each condition runs on the same seeds. Binary outcomes (win, pilot survival) use exact McNemar tests on discordant pairs; continuous outcomes use paired 95% intervals (computed with NumPy and SciPy); proportions use Wilson intervals. Because each agent draws on its own random stream, a change to one setting perturbs only the parts of the engagement that the setting actually affects.
 
 ### 3.3 Pre-registration
 
@@ -203,7 +209,7 @@ Every study since the staggered-attack experiments states, in a public file and 
 
 ### 3.4 Replication and seed heterogeneity
 
-Early in the program, two seed sets disagreed on a trust-calibration comparison by more than their intervals suggested (+21, −26 and −2 points on three sets). A dedicated pre-registered study then ran 31 fresh blocks of 40 seeds (1,240 seeds). Spread between blocks matched chance (Q = 35.4 on 30 degrees of freedom, p ≈ 0.23); run order, seed contiguity and seed magnitude had no effect; and random-number checks over 20,000 consecutive seeds found no defect. The program attributes the earlier conflict to sampling noise in a heavy-tailed outcome (per-seed standard deviation of a paired difference near 74 points, hence a standard error near 12 points per 40 seeds) combined with attention to extreme cells. The resulting rule: an effect selected from a grid requires confirmation on a fresh seed set chosen in advance, and effects under about 20 points from a single seed set count as provisional.
+Early in the program, two seed sets disagreed on a trust-calibration comparison by more than their intervals suggested (+21, −26 and −2 points on three sets). A dedicated pre-registered study then ran 31 fresh blocks of 40 seeds (1,240 seeds). Spread between blocks matched chance (Q = 34.9 on 30 degrees of freedom, p = 0.25, in a rerun of the whole study on the current random-number generator; the original run gave Q = 35.4, p ≈ 0.23); run order, seed contiguity and seed magnitude had no effect; and random-number checks over 20,000 consecutive seeds found no defect. The program attributes the earlier conflict to sampling noise in a heavy-tailed outcome (per-seed standard deviation of a paired difference near 76 points, hence a standard error near 12 points per 40 seeds) combined with attention to extreme cells. The resulting rule: an effect selected from a grid requires confirmation on a fresh seed set chosen in advance, and effects under about 20 points from a single seed set count as provisional.
 
 ### 3.5 Counterfactual measurement
 
@@ -356,7 +362,7 @@ The new-contact rule cannot see the late half, however. Its locusts appear with 
 
 On 320 fresh engagements the detector fired in 228. It cut the late half's damage from 14.9 to 11.9 points and the total cost by 4.1 points, but the interval included zero ([−9.8, +1.7]), so the pre-registered primary failed. Against the four-axis setting alone, pilot damage fell by 4.4 [−8.5, −0.2]. It raised no false alarms of consequence: −1.1 [−3.6, +1.5] against three simultaneous groups and −0.2 [−2.3, +1.8] against a staggered attack. By the decision rule the detector stayed off pending a larger replication.
 
-That replication ran on 960 fresh engagements and confirmed the gain: −4.6 [−7.7, −1.5] points, with pilot damage −5.8 [−8.8, −2.8]. Pooled over both tests (1,280 engagements) the gain comes to −4.5 [−7.2, −1.8]. The detector fired in 705 of 960 engagements. It again raised no false alarms of consequence: −1.3 [−4.4, +1.8] with no feint and +0.1 [−1.7, +1.9] against a staggered attack. By the pre-registered decision rule the detector, with four bearing clusters, now forms part of the threat-aware and value split rules by default. Explicit settings reproduce the earlier results exactly.
+That replication ran on 960 fresh engagements and confirmed the gain: −4.6 [−7.7, −1.5] points, with pilot damage −5.8 [−8.8, −2.8]. Pooled over both tests (1,280 engagements) the gain comes to −4.5 [−7.2, −1.8]. The detector fired in 705 of 960 engagements. It again raised no false alarms of consequence: −1.3 [−4.4, +1.8] with no feint and +0.1 [−1.7, +1.9] against a staggered attack. By the pre-registered decision rule the detector, with four bearing clusters, now forms part of the threat-aware and value split rules by default. Explicit settings restore the earlier behavior (Section 2.13 covers exact reproduction).
 
 ![Figure 9. Arrival time and pilot damage by locust group.](images/fig-early-split.png)
 
@@ -373,7 +379,7 @@ The decision-criticality map suggested that the automation commits its drones to
 | Swarm present from the start | 0 (all 200 engagements identical) |
 | Three attack directions | 0 (all 200 engagements identical) |
 
-Mechanism logs located the gain: the pilot's damage from raiders fell from 35.9 to 7.3 points per engagement, while the drones killed fewer raiders in the first 25 s (1.71 against 2.46) and, against raiders alone, made their kills farther from the pilot (median 812 m against 574 m). The pattern fits drones that escort the pilot through the raiders' first pass rather than flying out to meet them; the program has not yet traced the raiders' own maneuvers to confirm that reading. Without the "no swarm in sight" condition, the hold leaned harmful when a swarm attacked from the start, which justifies the condition. The automation now applies the rule by default; a single setting restores the earlier behavior and reproduces every earlier result exactly.
+Mechanism logs located the gain: the pilot's damage from raiders fell from 35.9 to 7.3 points per engagement, while the drones killed fewer raiders in the first 25 s (1.71 against 2.46) and, against raiders alone, made their kills farther from the pilot (median 812 m against 574 m). The pattern fits drones that escort the pilot through the raiders' first pass rather than flying out to meet them; the program has not yet traced the raiders' own maneuvers to confirm that reading. Without the "no swarm in sight" condition, the hold leaned harmful when a swarm attacked from the start, which justifies the condition. The automation now applies the rule by default; a single setting restores the earlier behavior (Section 2.13 covers exact reproduction).
 
 ![Figure 10. Opening-hold dose-response and its pre-registered confirmation.](images/fig-opening-hold.png)
 
@@ -496,21 +502,21 @@ The testbed exists to study the structure of human–swarm supervision problems.
 
 ### 6.2 Internal validity: how the experiments could mislead
 
-- **Sample size and heavy tails.** Typical comparisons use 160–400 paired engagements. Per-engagement outcomes have heavy tails (a paired difference has a standard deviation near 74 points), so effects below about ten points carry wide intervals. Several leads — a four-band drone-value rule, a 24-point gain from a 3 s opening hold, the harm attributed to the anticipatory operator, the size of the early-split effect — failed to replicate on fresh seeds.
+- **Sample size and heavy tails.** Typical comparisons use 160–400 paired engagements. Per-engagement outcomes have heavy tails (a paired difference had a standard deviation near 76 points in the seed study), so effects below about ten points carry wide intervals. Several leads — a four-band drone-value rule, a 24-point gain from a 3 s opening hold, the harm attributed to the anticipatory operator, the size of the early-split effect — failed to replicate on fresh seeds.
 - **Multiplicity.** The program has run many comparisons. Pre-registered primaries and fresh-seed confirmations guard against selection, but secondary and exploratory results, labeled as such in this report, carry a higher risk of false positives.
 - **Pre-registration arrived partway through.** The early findings (orders, screening, flak, screen depth, the safety layer and the first split-screen studies) predate the pre-registration file. Large effect sizes and later replications support most of them, but they lack a registered analysis plan.
 - **Choice of cost metric.** J(10) values one drone at ten pilot damage points. Any ranking that rests on the trade-off between pilot risk and attrition can change with that weight. The report gives break-even values where it can.
 - **Mechanism claims.** Where the report explains why an effect occurs (for example, why the opening hold reduces raider damage, or why the early split hurts), it relies on aggregate diagnostics rather than full traces of every agent. Such explanations remain hypotheses until tested directly, and the report marks them accordingly.
 - **Scenario structure.** The Swarm Lab's default engagements open with raiders already inbound while the wing escorts the pilot; the game's waves open after the wing has formed up. The opening hold showed that a rule can help in one structure and do nothing, or harm, in the other, so findings from one structure need a check in the other before they generalize.
 - **Errors in experimental arms.** One counter, tested in two batches, contained a design flaw: its trigger depended on the current order. The flaw surfaced only when a later study ran a consistent version. The program corrected both findings. Separately, an explanation of the opening hold's lab–game difference rested on a false premise about the lab's geometry until a later check exposed it. Other arms and explanations may contain defects that no later study has yet exposed.
-- **Evolving defaults.** The platform adopted several findings as defaults over time (flak, screen depth, the safety layer, the new-contact rule, the opening hold, the new-axis detector, dead-time compensation, swarm-trigger hysteresis). Each result ran under the defaults of its day; the provenance fingerprint and explicit settings reproduce it, but comparisons across sections require care.
+- **Evolving defaults.** The platform adopted several findings as defaults over time (flak, screen depth, the safety layer, the new-contact rule, the opening hold, the new-axis detector, dead-time compensation, swarm-trigger hysteresis). Each result ran under the defaults of its day and the numerics of the original version (Section 2.13), so comparisons across sections require care.
 
 ### 6.3 External validity: from simulation to people and systems
 
 - **No human data yet.** Every finding uses an AI pilot that flies competently but does not plan strategically, tire, hesitate, misread displays or learn the automation's habits. Human operators may produce different outcomes and different interactions with automation. Studies with human participants, which would test this, remain an avenue for future investigation.
 - **Simulated operators.** The trust, override and policy-switching results rely on simulated operator types with fixed behaviors and reaction-time distributions. Real operators mix these behaviors, adapt within a session and differ from one another.
 - **No calibration against real data.** No one has calibrated the platform against live trials, operational data or established combat models, and no independent team has yet reproduced its results. Its code and analyses have not undergone external peer review.
-- **Numerical portability.** Results replicate exactly within one browser engine. Floating-point behavior can differ across engines, so cross-engine replay remains unverified, and studies must record the browser version.
+- **Numerical portability.** A seed reproduces a run exactly on the same machine. Processors with and without AVX-512 instructions compute some NumPy functions with a last-bit difference, which a long fight amplifies, so results agree across machines statistically rather than trial for trial. The test suite switches off the AVX-512 code paths to compare fixed outputs. Studies should record the machine and the library versions.
 
 ## 7. Future Work
 

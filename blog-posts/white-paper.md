@@ -28,7 +28,7 @@ The platform has already produced a body of quantitative, largely pre-registered
 - **Adversary adaptation can backfire.** An enemy that re-plans mid-course loses more time than it gains against a wing that re-evaluates every half second. Only an enemy that changes its plan before the defender observes it gains, through timing. A detector that treats a group appearing off every known bearing as a new contact now counters that tactic.
 - **Laboratory rules need a check in the full scenario.** Holding the wing's opening attack order for six seconds cut cost by 28–33 points in the laboratory but never acted in the game's own wave cycle, and holding every wave's attack hurt. Traces showed why: the hold repairs an expensive opening, with raiders already inbound when the wing first acts, that the game's waves never present.
 
-Four of these findings now serve as the automation's defaults, each adopted by a decision rule written before its test. The testbed runs in a web browser, requires no installation or licenses, and publishes its code openly. It suits early-stage concept exploration, the evaluation of automation policies before live test, and education in decision science. This paper describes the platform, its method, its principal findings and limitations, and the forms of collaboration it supports.
+Four of these findings now serve as the automation's defaults, each adopted by a decision rule written before its test. The testbed runs on a desktop computer as a Python program (NumPy, SciPy and a Panda3D window), needs no commercial licenses, and publishes its code openly. It suits early-stage concept exploration, the evaluation of automation policies before live test, and education in decision science. This paper describes the platform, its method, its principal findings and limitations, and the forms of collaboration it supports.
 
 ## 1. The Problem: One Human, Many Machines, Under Load
 
@@ -52,7 +52,7 @@ Live trials address these questions slowly, at high cost and with limited repeti
 
 ### 2.1 Design principles
 
-The platform follows five principles. It models physically meaningful quantities in SI units and prefers linear approximations whose behavior an analyst can reason about. It treats the human operator's physiology as part of the experiment. It makes every engagement deterministic and replayable. It records provenance for every result. And it separates the playable front end from a headless research engine, so that one simulation serves both interactive use and large-scale experiments.
+The platform follows five principles. It models physically meaningful quantities in SI units and prefers linear approximations whose behavior an analyst can reason about. It treats the human operator's physiology as part of the experiment. It makes every engagement deterministic and replayable. It records provenance for every result. And it separates the playable front end from a headless research engine, so that one simulation serves both interactive use and large-scale experiments. The program uses Python throughout: NumPy and SciPy for the simulation and statistics, and Panda3D for the cockpit.
 
 ### 2.2 Simulation core
 
@@ -78,7 +78,7 @@ Study mode implements human-participant protocols with balanced Williams Latin s
 
 ### 2.7 Reproducibility and quality assurance
 
-The simulation behaves as a pure function of its seed, its settings and the pilot's inputs. A state hash verifies every replay bit for bit. Every agent and subsystem draws from its own keyed random-number stream, so changing one setting leaves the randomness of everything else untouched and each seed acts as a true matched replicate. Every replay, telemetry file, study bundle and laboratory result carries a fingerprint of the simulation source code and configuration. Continuous integration runs unit tests, scripted gameplay tests, replay-determinism checks, counterfactual-branch checks, Python and JavaScript linting, full static type checking and code scanning on every change.
+The simulation behaves as a pure function of its seed, its settings and the pilot's inputs. A state hash verifies every replay bit for bit on the same machine. Every agent and subsystem draws from its own keyed random-number stream, so changing one setting leaves the randomness of everything else untouched and each seed acts as a true matched replicate. Every replay, telemetry file, study bundle and laboratory result carries a fingerprint of the simulation source code and configuration. Continuous integration runs unit tests, scripted gameplay tests, golden-output tests that pin the simulation’s results, replay-determinism checks, counterfactual-branch checks, linting, static type checking and code scanning on every change.
 
 ## 3. How the Testbed Produces Evidence
 
@@ -204,7 +204,7 @@ The program's most instructive result concerns a rule that worked in the laborat
 - **Value elicitation.** The revealed drone-value protocol estimates the exchange rate an operator applies between pilot risk and attrition, for comparison with the rate the operator states.
 - **Red-teaming adaptive adversaries.** The platform supports enemy behaviors that observe and react to the wing, and measures whether adaptation helps or hurts the attacker.
 - **A foundation for human–autonomy teaming research.** Study mode provides counterbalanced protocols, workload measures and verified replays. Studies with human participants remain an avenue for future investigation.
-- **Education and wargaming.** The browser-based, open and transparent design suits professional military education and wargames that need an inexpensive, inspectable simulation.
+- **Education and wargaming.** The open, inspectable Python design suits professional military education and wargames that need an inexpensive, inspectable simulation.
 
 ## 6. Limitations
 
@@ -218,7 +218,7 @@ Readers should weigh the findings against the limits of both the platform and th
 - **First-order physiology.** The G-tolerance model integrates strain and triggers loss of consciousness, but omits cardiovascular dynamics, fatigue, individual differences and the cognitive effects of sustained load.
 - **Hand-written automation and adversaries.** The wing's adaptive policy and the enemy's behaviors follow explicit rules. Learned or optimized policies on either side could shift the trade-offs reported here, and the adversaries do not learn across engagements.
 - **Limited scenario breadth.** Experiments cover one crewed leader with up to 24 drones against raiders and swarms of up to 48 locusts from up to three directions. The platform has not examined multiple crewed aircraft, heterogeneous drone types, ground threats, terrain or mission objectives beyond survival and destruction of the attackers.
-- **Numerical portability.** Results replicate exactly within one browser engine. Floating-point behavior can differ across engines, so cross-engine replay remains unverified and studies must record the browser version.
+- **Numerical portability.** A seed reproduces a run exactly on the same machine. Processors with and without AVX-512 instructions compute some NumPy functions with a last-bit difference, which a long fight amplifies, so results agree across machines statistically rather than trial for trial. Studies should record the machine and the library versions.
 
 ### 6.2 Limits of the research
 
@@ -230,7 +230,8 @@ Readers should weigh the findings against the limits of both the platform and th
 - **No external validation.** No independent team has yet reproduced the results, and no one has calibrated the platform against live trial data or established combat models. Its code and analyses have not undergone external peer review.
 - **Transfer between scenarios.** The laboratory's engagements and the game's waves open differently, and the opening hold showed that a rule can help in one and do nothing, or harm, in the other. Findings from one engagement structure need a check in the other before they generalize.
 - **Errors in designs and explanations.** One experimental counter contained a design flaw that surfaced only two studies later, and one explanation rested on a false premise about the laboratory's geometry until a later check exposed it. The program corrected both, but other designs and explanations may hide defects that no later study has yet exposed.
-- **Defaults evolve.** The platform has adopted several findings as defaults: flak, screen depth, the safety layer, the new-contact rule, the opening hold, the new-axis detector, dead-time compensation and swarm-trigger hysteresis. Earlier results ran under earlier defaults; the provenance fingerprint and explicit settings reproduce each one, but comparisons across studies require care.
+- **Defaults evolve.** The platform has adopted several findings as defaults: flak, screen depth, the safety layer, the new-contact rule, the opening hold, the new-axis detector, dead-time compensation and swarm-trigger hysteresis. Earlier results ran under earlier defaults, so comparisons across studies require care.
+- **The findings predate the current implementation.** The program computed them with its original JavaScript version. A Python port reproduced that version bit for bit, and results reproduce exactly at that stage of the code (commit a3de28c). The current version uses NumPy’s mathematics and random numbers, so a seed now plays a different battle and results reproduce statistically: a seeded 10% sample of trials showed no experiment batch differing beyond chance. The report gives the details (Section 2.13).
 
 ## 7. Roadmap and Collaboration
 

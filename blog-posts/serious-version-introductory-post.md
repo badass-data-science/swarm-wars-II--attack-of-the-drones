@@ -1,8 +1,8 @@
 # A Research Testbed for Commanding Drone Swarms Under Combat Load
 
-*Swarm Wars II: Attack of the Drones is a browser-based cockpit flight game built as a testbed for research on human–swarm interaction.*
+*Swarm Wars II: Attack of the Drones is a cockpit flight game, written in Python, built as a testbed for research on human–swarm interaction.*
 
-![The Swarm Wars II splash screen: a green-on-black title card floating over an asteroid field and a blue planet](images/01-splash.png)
+![The Swarm Wars II splash screen: a green-on-black title card floating over an asteroid field](images/01-splash.png)
 
 How can one person command a swarm of autonomous machines effectively, while also doing a demanding job of their own? Militaries face this question as they build crewed–uncrewed teams, in which a single crewed aircraft supervises a group of drones. The drones may be capable, but the system is limited by the attention, judgement and physiology of the one person directing them.
 
@@ -16,9 +16,9 @@ The setting is in space so that the testbed is clearly not a model of any real a
 
 ## A Note on the Graphics
 
-The graphics are deliberately simple: low-polygon asteroids, a planet, a sun and a cockpit with three instrument screens.
+The graphics are deliberately simple: low-polygon asteroids, stars and a cockpit with three instrument screens.
 
-![The cockpit view: low-poly asteroids, a blue planet, a bright sun, and three instrument screens labelled SYSTEMS, TARGET and RADAR](images/03-cockpit.png)
+![The cockpit view: low-poly asteroids, stars, and three instrument screens labelled SYSTEMS, TARGET and RADAR](images/03-cockpit.png)
 
 *The cockpit view, with the SYSTEMS, TARGET and RADAR screens.*
 
@@ -26,7 +26,7 @@ The development effort went into the simulation and the experimental tooling, no
 
 ## What It Does
 
-On the surface, *Swarm Wars II* is a cockpit-view space combat game that runs in a web browser. The player flies with a USB gamepad or joystick, fights crewed raiders, defends against swarms of locusts, and commands a wing of up to twelve uncrewed drones with the D-pad.
+On the surface, *Swarm Wars II* is a cockpit-view space combat game, written in Python (NumPy, SciPy and Panda3D), that runs in a window on the desktop. The player flies with a USB gamepad or joystick, fights crewed raiders, defends against swarms of locusts, and commands a wing of up to twelve uncrewed drones with the D-pad.
 
 Underneath, it is a laboratory instrument:
 
@@ -38,7 +38,7 @@ Underneath, it is a laboratory instrument:
 
 Participants need training before they can produce useful data, so the game includes a Flight School: ten short lessons with no threats, each with a measurable completion check. As part of the automated test suite, an "autopilot student" flies every lesson through the real input layer, so a lesson that cannot be completed is caught before it reaches participants.
 
-![Flight School lesson 1, Throttle: an instruction panel in the upper left explains the goal, with the cockpit and a big sun behind it](images/02-flight-school.png)
+![Flight School lesson 1, Throttle: an instruction panel in the upper left explains the goal, with the cockpit behind it](images/02-flight-school.png)
 
 ## Why the Pilot's Body Is Part of the Experiment
 
@@ -48,11 +48,11 @@ The control-loop scope (F3) plots commanded versus actual pitch rate, roll rate 
 
 ![The control-loop scope during a G-LOC: the screen has gone black, red "G-LOC" text sits at the centre, and the strip chart on the right shows the pilot's strain climbing past the dashed tolerance line](images/04-gloc-scope.png)
 
-*The view during a G-LOC. While the pilot was unconscious, the wing reported the loss of drones 6 and 7: a supervisor who has blacked out cannot supervise.*
+*The view during a G-LOC. While the pilot was unconscious, the wing went on defending without instruction: a supervisor who has blacked out cannot supervise.*
 
-The mission debrief quantifies this. In a sixty-second mission, the same scripted pilot had twelve G-LOC events and gave three orders to the wing.
+The mission debrief quantifies this. In a sixty-second mission, the same scripted pilot had eleven G-LOC events and gave three orders to the wing.
 
-![The mission debrief: a table of mission statistics (60 s mission, 9.0 g peak load, 12 G-LOC events, 3 operator commands) above charts of hull and shield, load versus pilot strain, hostile and drone counts, and a wing-order timeline](images/09-debrief.png)
+![The mission debrief: a table of mission statistics (60 s mission, 9.0 g peak load, 11 G-LOC events, 3 operator commands) above charts of hull and shield, load versus pilot strain, hostile and drone counts, and a wing-order timeline](images/09-debrief.png)
 
 ## Levels of Automation
 
@@ -71,24 +71,24 @@ Consent and veto differ in an important way. Under consent, a slow or overloaded
 
 ## The Swarm Lab: Experiments at Scale
 
-Human-subjects studies are slow and costly, and they require ethics review. The testbed therefore has a second front end, the Swarm Lab, which runs thousands of headless engagements in the browser with an AI pilot in place of the human, and applies paired statistics to the results.
+Human-subjects studies are slow and costly, and they require ethics review. The testbed therefore has a second front end, the Swarm Lab, which runs thousands of headless engagements in Python with an AI pilot in place of the human, and applies paired statistics to the results.
 
-![The Swarm Lab page: a design form (12 drones; orders defend and screen; 2 raiders; 32 locusts; 6 seeds per cell), a bar chart of win rate with Wilson 95% intervals, a results table, and a paired comparison against the baseline with McNemar p-values and paired confidence intervals](images/10-swarm-lab.png)
+![The Swarm Lab’s overview figure for a demonstration run (12 drones; orders defend and screen; 2 raiders; 32 locusts; 6 seeds per cell): win and loss rates with Wilson 95% intervals, and the paired differences in pilot damage and drones lost against the defend baseline, with 95% intervals](images/10-swarm-lab.png)
 
 *A six-seed demonstration run, shown to illustrate the interface; the confidence intervals are correspondingly wide. The experiments reported below use 16 to 1,080 paired seeds per cell.*
 
 The Swarm Lab is designed for reproducible experiments:
 
-- **Deterministic engagements.** The simulation advances only in fixed 60 Hz steps, all randomness is seeded, and every mission can be replayed exactly. A replay compares a hash of the simulation state with the original run and reports **✓ deterministic** when they match.
+- **Deterministic engagements.** The simulation advances only in fixed 60 Hz steps, all randomness is seeded, and every mission can be replayed exactly on the same machine. A replay compares a hash of the simulation state with the original run and reports **REPLAY VERIFIED: deterministic** when they match.
 - **Paired comparisons.** Seed *i* sets up the same engagement in every experimental condition, so each seed serves as its own matched control. Binary outcomes are tested with McNemar's exact test, continuous outcomes with paired t-intervals, and proportions with Wilson intervals.
 - **Separate random streams.** Every agent and subsystem draws from its own keyed random stream (common random numbers), so changing one setting does not reshuffle the randomness of the rest of the simulation.
-- **Trials can be watched in 3D.** Selecting ▶ next to a result replays the same engagement in the game engine, with identical outcomes.
+- **Trials can be watched in 3D.** For each condition the Lab gives a command that replays its first seed in the game, with identical outcomes.
 
 The third point came from experience. An early experiment appeared to show a large effect of radio quality on the win rate: 90% versus 50%. The cause was that every agent drew from one shared random stream. Changing the radio settings shifted every later random draw, so each condition was effectively a different battle. With a separate stream per agent, the effect disappeared. Common random numbers are now a design rule for every new stochastic component.
 
 The image below shows a screening engagement from outside the cockpit, spectated from a Swarm Lab trial. Twelve drones have formed a disk on the threat axis and are engaging the locust swarm with flak:
 
-![An external orbit-camera view of a Swarm Lab trial: a cloud of bright explosions to the left where the drone screen meets the locust swarm, the player's dark fighter to the right in front of a blue planet, and low-poly asteroids everywhere](images/06-swarm-screen-orbit.png)
+![An external view of a Swarm Lab trial: the player's fighter in the foreground and, far ahead of it, the drone screen meeting the locust swarm amid laser and flak fire, with low-poly asteroids everywhere](images/06-swarm-screen-orbit.png)
 
 *A drone screen engaging a locust swarm.*
 
@@ -102,7 +102,7 @@ For collective-motion analysis, the game also shows live swarm *order parameters
 
 ## Results So Far
 
-These results come from the Swarm Lab, with an AI pilot standing in for the human. They describe the swarm and its control policies, not human performance, which is what study mode is for (see below).
+These results come from the Swarm Lab, with an AI pilot standing in for the human. They describe the swarm and its control policies, not human performance, which is what study mode is for (see below). The figures were computed with the project's original version. In a rerun of a random 10% of the trials on the current Python version, no experiment batch differed by more than chance would explain.
 
 1. **A drone screen protects the pilot at a cost in drones.** Placing the drones in a disk on the threat axis raised pilot survival against a locust swarm from 30% to 95% (McNemar p < 0.001), at the cost of more drone losses and fewer outright wins. This is a clear trade-off between survival and effectiveness, and a natural basis for asking operators what they value.
 2. **Matching the weapon to the threat mattered more than tactics.** Lasers perform poorly against small kamikaze targets closing head-on at about 400 m/s. Equipping the drones with a proximity-fused flak gun raised win rates from 10–25% to 80–95%, a larger effect than any order or automation level.
@@ -139,9 +139,8 @@ The testbed has clear limits. It is set in space, with no atmosphere, so turn pe
 ## Next Steps
 
 - **Human participants.** A pilot study with 8–12 participants on the 2 × 2 autonomy × comms protocol, with survival and damage as primary outcomes and command rate and Raw TLX workload as secondary outcomes.
-- **Trust calibration.** Logging operator overrides under adaptive autonomy and scoring each one counterfactually, first with simulated operators and then from human study replays.
+- **Trust calibration.** Scoring operator overrides under adaptive autonomy counterfactually, which has been done with simulated operators, from human study replays.
 - **Richer tasking.** Per-drone targets and sectors, which should make the radio network matter more.
-- **Swarm-size scaling.** Wings of 0–24 drones against swarms of 8–48 locusts, looking for diminishing returns and sharp thresholds in performance.
 - **Learned policies.** The adaptive autonomy policy is currently hand-written; learned or optimized policies are a natural extension.
 
 ## Conclusion
@@ -175,6 +174,8 @@ Claude Code drafted this article and captured its screenshots from the running g
 - experimental design
 - reproducibility
 - game development
-- WebGL
+- Python
+- Panda3D
+- NumPy
 - data science
 - defense technology
