@@ -10,7 +10,7 @@ and compared to a tolerance. Exact reproduction of browser-era results needs com
 
 ## Installing
 
-The package is `swarmwars` (version 0.0.2, `pyproject.toml` at the repository root; source in `src/swarmwars/`):
+The package is `swarmwars` (version 0.0.3, `pyproject.toml` at the repository root; source in `src/swarmwars/`):
 
 ```bash
 pip install swarmwars                 # simulation and Swarm Lab: NumPy, SciPy; command swarmwars-lab

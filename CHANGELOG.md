@@ -5,6 +5,8 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 ## 2026-12-21
 
 ### Changed
+- **Version 0.0.3** of the `swarmwars` package.
+- **`CITATION.cff`**, so GitHub and Zenodo can cite the software.
 - **The documents describe the Python program.** The blog posts, white paper and report no longer say the
   simulation is JavaScript or runs in a browser. They state which version computed the findings and how to
   reproduce them, give the seed-heterogeneity numbers from the rerun on NumPy's generator, and show

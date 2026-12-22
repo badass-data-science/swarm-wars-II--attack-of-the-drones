@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Swarm Wars II: Attack of the Drones"
+abstract: "A human-swarm interaction research testbed and cockpit starfighter game, written in Python."
+type: software
+authors:
+  - given-names: "Emily Marie"
+    family-names: "Williams"
+    orcid: "https://orcid.org/0009-0001-0657-8212"
+version: "0.0.3"
+date-released: "2026-12-21"
+license: MIT
+repository-code: "https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones"
+keywords:
+  - "human-swarm interaction"
+  - "drone swarm"
+  - "simulation"
+  - "flight simulator"
+  - "research testbed"
