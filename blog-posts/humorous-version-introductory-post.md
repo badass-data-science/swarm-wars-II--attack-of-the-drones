@@ -150,7 +150,7 @@ Every supervillain eventually learns that the hard part of commanding a robot ar
 The locusts remain unimpressed. The confidence intervals, however, are coming along nicely.
 ## Code
 
-The code described here is available on GitHub at https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones.
+The code described here is available on GitHub at https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones. The simulation data of the original experiments and of their replication on version 0.0.4 are archived on Zenodo at https://doi.org/10.5281/zenodo.25674172.
 ## AI Use Statement
 
 Claude Code drafted this article and captured its screenshots from the running game, after which our Heroine fiercely edited this text to ensure worthiness to human readers.

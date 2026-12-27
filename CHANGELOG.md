@@ -2,6 +2,12 @@
 
 All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfighter"), the cockpit combat game and human–swarm research testbed. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Entries are grouped by date, newest first; the `swarmwars` package version is noted where it changed (it is not on PyPI yet). Research results behind each change are in [docs/FINDINGS.md](docs/FINDINGS.md) and [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md).
 
+## 2026-12-27
+
+### Added
+- **The simulation data is published on Zenodo** ([10.5281/zenodo.25674172](https://doi.org/10.5281/zenodo.25674172)): the original runs and
+  their replication on version 0.0.4, now cited in the README, report, white paper and both introductory posts.
+
 ## 2026-12-26
 
 ### Added

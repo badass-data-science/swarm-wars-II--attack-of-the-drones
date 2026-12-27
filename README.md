@@ -480,6 +480,8 @@ See [AGENTS.md](https://github.com/badass-data-science/swarm-wars-II--attack-of-
 To cite the software, use [CITATION.cff](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/blob/main/CITATION.cff)
 (GitHub's **Cite this repository** button). Releases are archived on Zenodo:
 [10.5281/zenodo.25511899](https://doi.org/10.5281/zenodo.25511899) stands for all versions.
+The simulation data of the original experiments and of their replication on version 0.0.4 are at
+[10.5281/zenodo.25674172](https://doi.org/10.5281/zenodo.25674172).
 
 ## License
 
