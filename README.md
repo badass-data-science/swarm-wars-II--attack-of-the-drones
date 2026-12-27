@@ -329,7 +329,8 @@ condition for any protocol.
 **Writing it up?** [docs/RESEARCH_NOTES.md](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/blob/main/docs/RESEARCH_NOTES.md) collects
 the model equations, parameters, methodology, validation evidence, results to
 date, limitations and suggested next experiments.
-For a readable summary of the results, see [docs/FINDINGS.md](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/blob/main/docs/FINDINGS.md).
+For a readable summary of the results, see [docs/FINDINGS.md](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/blob/main/docs/FINDINGS.md). Every experiment was rerun on version 0.0.4, and not
+every result held: [section 39](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/blob/main/docs/FINDINGS.md#39-replication-the-experiments-rerun-on-version-004) says which.
 What changed and when is in [CHANGELOG.md](https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones/blob/main/CHANGELOG.md).
 
 ## Swarm Lab: headless experiments

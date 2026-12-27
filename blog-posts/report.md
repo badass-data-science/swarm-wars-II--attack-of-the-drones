@@ -36,14 +36,18 @@ Every engagement replays bit for bit on the same machine, every agent draws on i
 - **Screen depth decides survival.** A screen at 500 m rather than 220 m cut pilot damage from 114 to 2 points.
 - **Fratricide yields to a safety layer.** A control-barrier safety bubble removed drone–pilot collisions that had occurred in up to a third of engagements, with an optimum radius of 25–40 m.
 - **Multi-direction attacks demand split screens, at a drone cost.** A threat-aware split, applied only against three or more directions with at least eight drones, performed best across 7,680 engagements.
-- **The price of a drone selects the policy, and operators can reveal their price.** Break-even points of λ ≈ 6.5 and λ ≈ 21 pilot damage points per drone separate three screening policies; a twelve-choice protocol recovers an operator's revealed λ within one policy band.
+- **The price of a drone selects the policy, and operators can reveal their price.** Break-even points of λ ≈ 6.5 and λ ≈ 21 pilot damage points per drone separate three screening policies; a twelve-choice protocol recovers an operator's revealed λ within one policy band. *Rerun: break-even values not replicated.*
 - **Override value depends on the operator, and counterfactual scoring measures it.** A trust record built from counterfactual re-runs picks per-operator override holds that match the hindsight optimum and beat the default.
-- **Decision tempo has a kinematic threshold.** A three-second delay of the swarm response costs about 10 points pooled across 786 engagements; acting earlier gains nothing. Reactions to a new threat from a quiet posture carry most of the cost of delay.
-- **Adversary adaptation can backfire.** Mid-course feints help the defender by 18–20 points; only an attacker that changes its plan before the defender observes it gains (+10.4 points), and it gains through timing: the half that splits off arrives as a late second wave from between two screen disks.
+- **Decision tempo has a kinematic threshold.** A three-second delay of the swarm response costs about 10 points pooled across 786 engagements; acting earlier gains nothing. Reactions to a new threat from a quiet posture carry most of the cost of delay. *Rerun: the pooled cost replicated; the asymmetry and the concentration in particular decisions did not.*
+- **Adversary adaptation can backfire.** Mid-course feints help the defender by 18–20 points; only an attacker that changes its plan before the defender observes it gains (+10.4 points), and it gains through timing: the half that splits off arrives as a late second wave from between two screen disks. *Rerun: feints still backfired; the early split's harm did not replicate.*
 - **The evidence changed the automation, and a transfer check bounded the change.** A pre-registered six-second hold on the automation's opening attack order, applied while no swarm lies in sight, cut cost by 27.7 points and now serves as the default. In the game's own wave cycle the rule never acts, and a variant applied to every wave cost 15.3 points, because any hold leaves the drones behind a merge that the raiders time on their own schedule. Follow-up tests excluded raider number and skill as the reason and traced the difference to how a fight begins. The hold repairs an expensive opening, with raiders already closing in when the wing first acts, provided the wing escorts the pilot while it waits; the game's waves never open that way. A laboratory finding needs a check in the full scenario before it generalizes.
 - **A late wing needs a consistent lead.** With degraded links and a 2 s re-tasking delay, a forward escort tied to the drones' current tasks could not act at all. Dead-time compensation acts on the order instead: it raises the screen trigger by the distance the swarm closes during the delay. In a pre-registered test it cut the engagement cost by 95.5 points and pilot losses from 53% to 12%. In the game's own waves it cut cost by 17.6 points, and the automation now applies it by default whenever a re-tasking delay exists.
 - **An order-dependent threshold made the automation chatter.** An "earlier trigger" tested in two earlier batches applied only under one order. It made the wing switch back and forth up to 200 times per engagement, so its small reported gains measured the chattering, not an earlier screen. This report corrects both results. A later audit of all decision logs found milder chatter in the swarm trigger itself, in 3–12% of three-direction engagements. Hysteresis removes it; a pre-registered non-inferiority test over 2,000 engagements bounded its cost below three points, and the automation now uses it by default.
 - **A geometric detector counters the early split.** A rule that gives a disk to any bearing cluster appearing off every known axis cut the cost of an attacker's early split by 4.6 points on 960 fresh engagements, without false alarms in ordinary attacks. It now forms part of the default threat-aware split.
+
+### Replication
+
+All experiments were later rerun on fresh random draws, and not every finding held. Section 4.0 lists which; read the findings above with it.
 
 ### Recommendations
 
@@ -193,6 +197,8 @@ The program began as a JavaScript application in a web browser, and the findings
 
 The platform later moved to NumPy's mathematical functions and random-number generator and to NumPy and SciPy statistics, so a seed now plays a different battle and the results reproduce statistically. A seeded 10% sample (268 jobs, 28,969 trials, 4,196 comparisons across 26 batches) gave p < 0.05 in 3.7% of comparisons, and none survived the Benjamini–Hochberg correction at 5%. The one study rerun in full on the new generator, on seed heterogeneity (Section 3.4), reached the same conclusion about seeds. A later change updates the flocking rules synchronously with vectorized arithmetic; it became the default after paired tests (400 and 600 pairs) found no effect on engagement time, pilot damage or drones lost beyond chance.
 
+All experiments were subsequently rerun in full on version 0.0.4; Section 4.0 reports the outcome.
+
 ## 3. Experimental Method
 
 ### 3.1 Cost metric
@@ -220,6 +226,32 @@ Determinism turns each engagement into a controlled experiment on itself. To val
 The Swarm Lab replaces the human pilot with an AI pilot of skill 0.6 that respects human G limits. Findings therefore describe the swarm and its policies under a competent, non-strategic leader. They do not predict human performance; study mode exists for that purpose.
 
 ## 4. Findings
+
+### 4.0 Replication on version 0.0.4: read this first
+
+After the program's experiments were complete, all of them were run again on version 0.0.4 (2,882 laboratory jobs, none failed), with the same designs, seed numbers and analysis scripts and the defaults in force at each experiment's first run. A seed now draws different random numbers, so this is a replication on fresh randomness. It was not separately pre-registered; the original primary tests were applied unchanged. Condition by condition the two data sets agree: of 41,486 paired tests 4.5% had p < 0.05, and none survived the Benjamini–Hochberg correction. The conclusions did not all agree.
+
+| Finding | On the rerun |
+|---|---|
+| Flak, screening, screen depth, the safety layer | Replicated |
+| Attacks from several directions defeat a single screen; splitting helps | Replicated |
+| The gate of four drones per disk; the new-contact rule at game ranges | Replicated |
+| The map rule beats the gate / beats the threat-aware split against two directions | First replicated; second **not** |
+| Three-way attacks make single-screen wing sizing scale worse than split sizing | **Not replicated** (exponents 0.68 and 0.62) |
+| Break-even drone prices of λ ≈ 6.5 and 21 | Order of the three policies replicated; values **not** (about 2–9 and 30–44) |
+| A re-tasking delay doubles pilot losses | **Not replicated** (23% to 26%); acting earlier still helps |
+| Best override hold depends on the operator; the policy-level trust record | Replicated; one-at-a-time scoring lags by less |
+| A three-second delay costs about 10 points (pooled) | Replicated (9.5 [3.4, 15.7]) |
+| Asymmetry of the tempo curve without a re-tasking delay | **Not replicated**; it reappears with a 2 s delay |
+| The cost of delay concentrates in the move to the screen | **Not replicated** |
+| Mid-course feints help the defender | Replicated, by about half as much |
+| An early split hurts the defender | **Not replicated** (+2.5 [−8.1, +13.0]) |
+| The new-axis detector | One of its two tests passes on each run; pooled gain holds (3.0 [0.5, 5.6]) |
+| Opening hold, dead-time compensation, trigger hysteresis, and the hold's failure to transfer | Replicated |
+
+Read the results that follow as first obtained. Where this table says **not replicated**, do not rely on them. Several of those had passed pre-registered tests, so a single confirmation in this program should be treated as provisional.
+
+The findings report gives the outcome for each of the 59 findings, with intervals (`docs/FINDINGS.md`, section 39). The data of both runs are archived together.
 
 ### 4.1 Baseline trade-offs: orders, screening, weapons, automation and links
 
@@ -253,17 +285,17 @@ Before flak, wing size gave little: the win rate saturated near 25% from 16 dron
 
 ### 4.3 Multi-direction attacks and the split screen
 
-**The single screen fails against several directions.** Swarms attacking from three directions raised pilot damage by 45–80 points against a single screen (Δ +44.9 [+26.3, +63.4] and +79.7 [+44.8, +114.5], n = 40). Across 12,480 paired engagements, the single screen left a floor of pilot losses that more drones barely lowered, and the wing size needed for a 50% win rate scaled with the 0.84 power of swarm size, against 0.71 with a split screen.
+**The single screen fails against several directions.** Swarms attacking from three directions raised pilot damage by 45–80 points against a single screen (Δ +44.9 [+26.3, +63.4] and +79.7 [+44.8, +114.5], n = 40). Across 12,480 paired engagements, the single screen left a floor of pilot losses that more drones barely lowered, and the wing size needed for a 50% win rate scaled with the 0.84 power of swarm size, against 0.71 with a split screen. *Rerun: the damage replicated; the difference in scaling powers did not.*
 
-**Splitting rules.** Splitting the screen across directions protected the pilot but cost kills and drones, with a cost that depends on drones per disk. Splitting by urgency (group size divided by time to arrival) outperformed splitting by size: the threat-aware split reduced pilot damage by 26–50 points relative to a single screen in all four simultaneous-attack scenarios tested. Filters that skip later waves or small groups saved drones but let those groups through (+31 and +17 damage). A gate that splits only when each disk receives at least four drones saved pilots at every wing size against three directions (pre-registered; pilots saved/lost 89/25, p ≈ 10⁻⁹; ΔJ(10) −8.7 [−13.6, −3.8]).
+**Splitting rules.** Splitting the screen across directions protected the pilot but cost kills and drones, with a cost that depends on drones per disk. Splitting by urgency (group size divided by time to arrival) outperformed splitting by size: the threat-aware split reduced pilot damage by 26–50 points relative to a single screen in all four simultaneous-attack scenarios tested. Filters that skip later waves or small groups saved drones but let those groups through (+31 and +17 damage). A gate that splits only when each disk receives at least four drones saved pilots at every wing size against three directions (pre-registered; pilots saved/lost 89/25, p ≈ 10⁻⁹; ΔJ(10) −8.7 [−13.6, −3.8]). *Rerun: threat-aware splitting and the gate replicated.*
 
-**The map rule.** A rule chosen from the scaling map — split, threat-aware, only against three or more directions and only with at least eight drones — performed best of all rules tested (pre-registered, 7,680 engagements). Against two directions it wasted no drones (ΔJ(10) −3.6 relative to the threat-aware split); against three it matched the threat-aware split; and it beat the gate of four by 10.5 points. A follow-up found no need for a small-wing exception (ΔJ(10) −0.1 [−3.9, +3.7] at eight drones).
+**The map rule.** A rule chosen from the scaling map — split, threat-aware, only against three or more directions and only with at least eight drones — performed best of all rules tested (pre-registered, 7,680 engagements). Against two directions it wasted no drones (ΔJ(10) −3.6 relative to the threat-aware split); against three it matched the threat-aware split; and it beat the gate of four by 10.5 points. A follow-up found no need for a small-wing exception (ΔJ(10) −0.1 [−3.9, +3.7] at eight drones). *Rerun: the gain over the gate replicated; the gain over the threat-aware split against two directions did not (−1.6 [−5.1, +1.9]).*
 
 **Wing-size scaling.** Against a single-direction swarm, the win rate rose sharply with wing size: one four-drone step added 60–82 percentage points at the threshold. The drones needed grew more slowly than the swarm (roughly as locusts^0.68). By 12–16 drones the pilot faced little risk; additional drones only shortened fights and reduced drone losses. Drone losses grew with swarm size rather than wing size (≈ 0.064 · locusts^1.13 · drones^−0.26). The wing's collective motion showed no phase transition. A cost per drone fielded placed the best wing at 12–16 drones against both one and three directions.
 
 ### 4.4 The value of a drone
 
-**Break-even prices.** Expressing the trade-off as J(λ) makes the best policy a function of λ. The urgency split minimized cost below λ ≈ 6.5, the threat-aware split between about 6.5 and 21, and a single screen above. The break-even points replicated on a second seed set (6.5 against 6.4; 18.8 against 23.5). A rule that priced each group separately, with linear marginal models of pilot damage avoided and drones lost, performed worse than the threat-aware split at λ = 20 and λ = 40. The game therefore keeps a three-way selector.
+**Break-even prices.** Expressing the trade-off as J(λ) makes the best policy a function of λ. The urgency split minimized cost below λ ≈ 6.5, the threat-aware split between about 6.5 and 21, and a single screen above. The break-even points replicated on a second seed set (6.5 against 6.4; 18.8 against 23.5). A rule that priced each group separately, with linear marginal models of pilot damage avoided and drones lost, performed worse than the threat-aware split at λ = 20 and λ = 40. The game therefore keeps a three-way selector. *Rerun: not replicated in value (urgency to threat-aware 1.8 and 9.1; threat-aware to single 30 and 44 on the two seed sets).*
 
 **Timing, not size, drives the savings.** The threat-aware split saves drones by declining to split for groups that arrive later, not by ignoring small groups (timing filter alone against the urgency split: −1.08 drones [−1.33, −0.83] on fresh seeds). The window that defines "arriving together" acts as a single price knob from the urgency split to a single screen.
 
@@ -277,13 +309,13 @@ When locust groups launch at staggered times, the timing filters that save drone
 
 ### 4.6 Order switching, override holds and trust calibration
 
-**Re-tasking dead time.** A re-tasking delay of two to five seconds per order change more than doubled pilot losses (13% to 31%, p < 0.001, n = 120), because drones re-tasked just as the swarm arrived. Triggering the screen earlier by the distance the swarm closes during the delay (a 230 m/s lead) recovered much of the loss (31% to 23%, p = 0.004). Both effects pointed the same way on independent seeds, the delay's harm at p = 0.066 (26% to 42%) and the lead's benefit at p = 0.012 (42% to 31%).
+**Re-tasking dead time.** A re-tasking delay of two to five seconds per order change more than doubled pilot losses (13% to 31%, p < 0.001, n = 120), because drones re-tasked just as the swarm arrived. Triggering the screen earlier by the distance the swarm closes during the delay (a 230 m/s lead) recovered much of the loss (31% to 23%, p = 0.004). Both effects pointed the same way on independent seeds, the delay's harm at p = 0.066 (26% to 42%) and the lead's benefit at p = 0.012 (42% to 31%). *Rerun: the harm did not replicate (pilot lost 23% to 26%); the lead still helped.*
 
 **Override hold.** Under adaptive automation, an operator order suppresses the automation for a hold period. Simulated operators of three types — panicky (orders defend when hit), erratic (random orders) and anticipatory (screens early) — revealed that the best hold depends on the operator. For purposeful operators, a 20 s hold beat 2.5 s decisively (the pilot died in 64 fights only under the shorter hold and in 23 only under 20 s; p < 0.001). For the erratic operator, the shortest hold worked best (+11.5 J per 10 s of hold); at a 40 s hold, the erratic operator raised pilot losses from 13% to 33%. A dwell-time model explains the pattern: the optimal hold sits at a boundary, long when switching costs exceed the harm of the wrong order and short otherwise, and never shorter than the time an order needs to take effect.
 
 **Adaptive hold.** A hold that lengthens when the operator insists on an order and shortens otherwise did no better than the fixed hold it started from (ΔJ +0.4 [−0.6, +1.3] from 20 s; +1.5 [−0.3, +3.3] from 2.5 s; 1,080 paired fights each). A single fight supplies too little evidence, and insistence misleads for operators whose useful orders occur rarely.
 
-**Counterfactual trust records.** Re-running each override with and without it yields an accurate, additive estimate of its value (per-override estimates matched whole-policy runs within 3 J). With 400 engagements per operator, a trust record scored at the level of the operator's whole pattern of overrides proved calibrated (slope 1.02, correlation 0.89, against 0.67 and 0.56 when scored one override at a time) and selected hold policies that matched the hindsight optimum (test J 136.6 against 135.7) and beat the 20 s default (145.3). With only 80 training engagements, the differences between policies drowned in estimation error.
+**Counterfactual trust records.** Re-running each override with and without it yields an accurate, additive estimate of its value (per-override estimates matched whole-policy runs within 3 J). With 400 engagements per operator, a trust record scored at the level of the operator's whole pattern of overrides proved calibrated (slope 1.02, correlation 0.89, against 0.67 and 0.56 when scored one override at a time) and selected hold policies that matched the hindsight optimum (test J 136.6 against 135.7) and beat the 20 s default (145.3). With only 80 training engagements, the differences between policies drowned in estimation error. *Rerun: replicated (policy-level slope 1.22, correlation 0.96; per-override 0.97 and 0.85).*
 
 **Scoring human operators from replays.** Human study data offer replays, not live re-runs, so the pilot's recorded flying cannot react to a changed order. Open-loop replays make any change look 12–16 J worse than its true effect (correlation 0.78 with true counterfactuals across cells). After a bias correction estimated in the lab, the replay-based trust record selected hold policies as well as true counterfactuals did (test J 136.1 against 136.6) and beat the default.
 
@@ -301,13 +333,15 @@ In a late-swarm engagement (eight drones, four raiders, 32 locusts arriving 25 s
 
 #### 4.8.2 The value of tempo
 
-Moving the automation's first screen decision by Δt, with everything else identical, produced an asymmetric cost curve (pre-registered asymmetry A = +23.2 [+5.6, +40.8], confirmed). Advancing the decision gained nothing; delaying it cost little up to about 1 s and then jumped (+3.1 s: +20.2 [+9.4, +30.9]; +4.1 s: +20.1 [+9.2, +31.0]). The cost sets in when the delay exceeds the one to two seconds of slack between screen completion and swarm arrival: the threat's kinematics, not any enemy cognition, set the required tempo.
+Moving the automation's first screen decision by Δt, with everything else identical, produced an asymmetric cost curve (pre-registered asymmetry A = +23.2 [+5.6, +40.8], confirmed). Advancing the decision gained nothing; delaying it cost little up to about 1 s and then jumped (+3.1 s: +20.2 [+9.4, +30.9]; +4.1 s: +20.1 [+9.2, +31.0]). The cost sets in when the delay exceeds the one to two seconds of slack between screen completion and swarm arrival: the threat's kinematics, not any enemy cognition, set the required tempo. *Rerun: not confirmed without a re-tasking delay (A = +6.8 [−11.9, +25.4]); confirmed with a 2 s delay (+17.2 [+1.2, +33.3]).*
 
 ![Figure 6. Cost of moving the automation's first screen order.](images/fig-tempo.png)
 
 *Figure 6. The value of tempo (first seed set). Advancing the swarm response buys nothing; delaying it costs once the delay exceeds the slack before the swarm arrives. A re-tasking delay of 2 s removes the slack and moves the onset earlier.*
 
 Replications found smaller effects (+10.0 and +5.3 on two further seed sets). Pooled over 786 engagements on three seed sets, a 3 s delay costs +10.2 [+4.4, +16.0]. The cost depends on the order the screen replaces: delaying a screen that replaces the defensive escort cost +41.0 [+18.0, +64.0], while delaying one that replaces an attack cost nothing (−0.4 [−9.2, +8.3]). Even where J(10) showed no significant change, a delay raised pilot losses (44 lost against 17 saved, p = 0.0007) while saving drones. Against a swarm with no raiders, where the wing always leaves the escort for the screen, a 3 s delay cost +128.9 [+117.6, +140.3] (87 pilots lost against 2 saved), the costliest delay the program has measured.
+
+*On the rerun (Section 4.0): without a re-tasking delay no shift changed the cost detectably; with a 2 s delay, delays of 2–4 s cost 12–14 points. The pooled cost of a 3 s delay over three seed sets replicated (+9.5 [+3.4, +15.7]).*
 
 #### 4.8.3 Decision criticality
 
@@ -327,9 +361,13 @@ Holding each automation decision back by 3 s in turn (571 decisions in 200 engag
 
 Decisions that end a phase carry no cost of delay. The opening decision showed the opposite sign: holding it improved the outcome, a lead the program then tested directly (Section 4.8.6).
 
+*On the rerun (Section 4.0): the criticality contrast was not confirmed (move to screen minus other decisions −0.6 [−16.9, +15.6]). Form up → defend stayed costly (+76.6 [+26.0, +127.2]); defend → screen (+44.1 [−5.8, +94.1]) and the gain from holding the opening decision (+0.8) did not hold.*
+
 #### 4.8.4 Observation quality
 
 When the automation acted on radar-like tracks — scans every one or two seconds with 25 m Gaussian noise and constant-velocity extrapolation between scans — the three principal conclusions survived at a 2 s scan: screen rather than defend (ΔJ(10) −28.5), split rather than single screen against three directions (−28.7), and the new-contact rule against staggered attacks (−7.9), all with intervals excluding zero.
+
+*On the rerun (Section 4.0): the split screen and new-contact results survived again; screen against defend did not reach significance even on true positions (−6.7 [−18.4, +4.9]).*
 
 #### 4.8.5 An adversary that orients
 
@@ -367,6 +405,8 @@ That replication ran on 960 fresh engagements and confirmed the gain: −4.6 [�
 ![Figure 9. Arrival time and pilot damage by locust group.](images/fig-early-split.png)
 
 *Figure 9. How the early split hurts. The re-routed half arrives last and uncovered; marker area indicates the number of locusts in each group.*
+
+*On the rerun (Section 4.0): the mid-course adaptations again failed to hurt the wing (weakest disk −9.9, gap −12.3, attacking the drones −11.1). The early split did not hurt detectably (+5.3 [−2.0, +12.6] pooled), although the re-routed half again arrived last. The detector passed its first test (−4.7 [−8.9, −0.4]) and failed its replication (−2.5 [−5.5, +0.6]).*
 
 #### 4.8.6 The opening hold
 
@@ -420,6 +460,8 @@ The account of the opening hold therefore closes as follows. The hold repairs an
 
 *Figure 13. What makes the hold help. In the lab the hold helps at every raider strength tested; in the game, a hold spent in formation costs most, a hold spent escorting the pilot costs less, and a hold keyed to raider range never acts.*
 
+*On the rerun (Section 4.0): the hold replicated (−31.6 [−43.4, −19.9]; raiders only −34.1), as did its cost on every wave (+27.3) and the dependence on how the fight begins (+9.5 [+5.1, +13.9]). One cell changed: in formation with raiders inbound from the start, a hold in formation was neutral (−0.9) rather than harmful.*
+
 #### 4.8.7 Counters for a late wing
 
 Because leaving the escort for the screen late costs so much, the program tested two counters. A forward escort places half the defending drones on screen stations as soon as a swarm appears in sight. It gained −5.5 [−12.2, +1.1], not confirmed. The automation already screens in time, and acting earlier than required buys little, consistent with the tempo threshold in Section 4.8.2.
@@ -447,6 +489,8 @@ The tenth batch ran that test on fresh seeds: 1,000 engagements in each three-di
 ![Figure 15. Share of engagements in which the automation chatters, with and without hysteresis on the swarm trigger.](images/fig-chatter.png)
 
 *Figure 15. The chatter audit. Hysteresis on the swarm trigger removes repeated attack–screen reversals in every scenario tested.*
+
+*On the rerun (Section 4.0): dead-time compensation (−100.3 in the lab, −15.2 in the game) and hysteresis (−2.0 [−3.9, −0.1], chattering removed) replicated.*
 
 ### 4.9 Methodological findings
 

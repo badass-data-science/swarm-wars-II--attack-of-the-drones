@@ -2,6 +2,15 @@
 
 All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfighter"), the cockpit combat game and human–swarm research testbed. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Entries are grouped by date, newest first; the `swarmwars` package version is noted where it changed (it is not on PyPI yet). Research results behind each change are in [docs/FINDINGS.md](docs/FINDINGS.md) and [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md).
 
+## 2026-12-26
+
+### Added
+- **The replication of every experiment on version 0.0.4** (FINDINGS §39): each finding's outcome when rerun on
+  fresh random draws, with summaries in the report and white paper and notes in the introductory posts and README.
+  The original results are unchanged; several did not replicate, among them the cost of a re-tasking delay, the
+  concentration of the cost of delay in the move to the screen and the harm of an enemy's early split.
+- `blog-posts/make_jdms_figures.py`: figures with the original runs and the replication side by side.
+
 ## 2026-12-21
 
 ### Fixed

@@ -6,6 +6,8 @@ Preliminary simulation results from *Swarm Wars II: Attack of the Drones*, a coc
 
 ## Summary
 
+> **All experiments were run again on version 0.0.4, and not every result held.** The table below gives the results as first found; [section 39](#39-replication-the-experiments-rerun-on-version-004) gives each one's outcome on the rerun. Rows 17, 26, 31, 34, 37, 41 and 55 were not replicated, wholly or in their main part.
+
 | # | Finding | Strength of evidence |
 |---|---|---|
 | 1 | Attack ends fights about 68 s sooner than Defend, at the cost of about 14 more damage to the pilot | Both paired CIs exclude zero |
@@ -1870,6 +1872,89 @@ As section 37's S9f (`swarmExit` H = 300 m against 0) on fresh seeds. The three-
 - **Adopted by the decision rule:** `Squad.swarmExit` = 300 m. Once screening, the wing keeps screening while any locust lies within the trigger range + 300 m. Swarm Lab `set=swarmExit:0` reproduces earlier results.
 - **Remaining flip-flops in the staggered scenario** (1.1 per fight, none chattering) are real gaps between waves that last longer than the hysteresis covers.
 - **Game check (after adoption, descriptive; seeds 48001–48400, to wave 3 or 300 s, 6 s mode-1 hold):** H 300 − H 0 ΔJ(10) +0.9 [−0.1, +1.9]. Pilot losses were unchanged (10.5% against 10.7%), and no run chattered with either setting (flip-flops 0.67 against 0.65 per run). The first swarm wave was cleared within 300 s slightly less often (52.2% against 56.5%), consistent with the wing screening longer before returning to the raiders. The game check was not part of the pre-registered decision rule.
+
+## 39. Replication: the experiments rerun on version 0.0.4
+
+Sections 1–38 report the experiments as they were first run. From 2026-12-21 to 2026-12-26 all of them were run again on version 0.0.4 (commit 42f8d0a) on one machine (Intel i9-10940X): 2,882 lab jobs, none failed. This section reports how each result came out the second time. The original numbers above are unchanged.
+
+**What kind of replication this is.**
+- The designs, seed numbers and analysis scripts are the originals'. The simulation now draws its random numbers from NumPy, so the same seed plays a different battle: the reruns are fresh draws from the same experiments.
+- Settings chosen on training seeds (timing rules, grace period, late-release limit) were carried over as first chosen, and each batch ran with the defaults in force when it was first run.
+- It was not pre-registered separately; the original primary tests are applied unchanged.
+- The code is not the code of the original runs. Later features are switched off, but for any single result a change in behaviour, as opposed to chance, cannot be ruled out. Sections 1, 4 and 5 are the clearest case: the code changed on the morning they were first run.
+
+**Overall.** Condition by condition the new data match the old: of 41,486 tests comparing a condition's rates, means and paired effects, 4.5 % had p < 0.05, about what chance gives, and the Benjamini–Hochberg procedure over all of them flagged none. Conclusions drawn from those conditions did not all come out the same way. Many that changed had rested on a single comparison, but that did not always mean a marginal one: several had met a pre-registered hypothesis (rows 31, 34, 37 and 41), and one had p < 0.001 (row 17). Treat any one significant comparison in this report that was not replicated as provisional.
+
+**Verdicts.** *Replicated*: the conclusion holds. *Weaker*: same direction, but smaller, no longer significant, or true only in part. *Not replicated*: the data no longer support it. Numbers are the rerun's; intervals are 95 % unless stated. J(10) = pilot damage + 10 · drones lost, and negative differences favour the first-named arm.
+
+| # | § | The rerun | Verdict |
+|---|---|---|---|
+| 1 | 1 | Attack − Defend: time −32 s [−60, −4], pilot damage +11 [+4, +19]. Defend won 31 % (first run 81 %) | Replicated in direction; not a like-for-like rerun |
+| 2 | 2 | Pilot lost 70 % defending, 10 % screening (McNemar p < 0.001) | Replicated |
+| 3 | 3 | Flak: wins 5 → 60 % defending, 15 → 100 % adaptive; adaptive pilot losses 55 → 0 % | Replicated |
+| 4 | 4 | Adaptive − manual damage −50 [−91, −8]; consent − manual −17 [−36, +2]; slow operator, veto − consent +6 [−11, +23] | Weaker: more automation still protects more, but the veto advantage did not appear |
+| 5 | 5 | Sweeps still show no consistent radio effect | Replicated |
+| 6 | 6 | A bug since fixed; it cannot be rerun | Not rerun |
+| 7 | 7 | Screen at 500 m − 220 m: damage −103 [−126, −81]; harder scenario pilot lost 78 → 2 % | Replicated |
+| 8 | 8 | No contraction time or range gave a reliable benefit | Replicated |
+| 9 | 9 | Three directions − one: damage +49 [+31, +67] (12 drones) and +93 [+59, +127] (8 drones) | Replicated |
+| 10 | 9 | Split − single, three directions: damage −37, −28, −32 (intervals exclude 0) and −11 [−27, +5]; more drones lost | Replicated (3 of 4 scenarios; first run 4 of 4) |
+| 11 | 10 | Fights with a drone hitting the pilot 28–35 % → 0 %. Pilot damage rose in one scenario (defending against a swarm, +27 [+10, +44]) | Replicated, with a cost in one scenario that the first run did not show |
+| 12 | 10 | 100 m bubble − 40 m: pilot lost 22 % vs 0 % (p = 0.004), damage +58 [+41, +76] | Replicated |
+| 13 | 11 | Gate of 4 − single, pooled: pilots saved/lost 11/5 (p = 0.21) | Replicated (the first run called it marginal; section 27 confirms the gate) |
+| 14 | 12 | Threat-aware − single: damage −26 to −33, 4 of 4 intervals exclude 0. The filters' extra damage against staggered waves and decoys was +2 [−14, +18] and +6 [−11, +22] | Threat-aware replicated; the filters' cost (+31, +17) not replicated |
+| 15 | 13 | Break-even λ, urgency → threat-aware 1.8 [−4.7, 8.5] and 9.1 [−1.1, 21.9] on the two seed sets; threat-aware → single 30 [19, 48] and 44 [31, 65]. Per-group rule − threat-aware at λ = 20 and 40: ΔJ +18 and +24, intervals above 0 | Weaker: the order of the three policies holds, the break-even values (6.5 and 21) do not |
+| 16 | 14 | The recovery simulation uses the design's stored damage and drone values, so it was not repeated. Freshly measured values at those attacks differ from the stored ones | Not rerun |
+| 17 | 15 | τ = 2 s: pilot lost 23 → 26 %, ΔJ −10 [−35, +14]; second seed set 24 → 16 %. Earlier screening still helps: 26 → 16 % at 230 m/s (p = 0.017), though 345 m/s did better | Delay cost **not replicated**; the lead replicated |
+| 18 | 15 | Erratic operator +6.5 J [+2.5, +10.6] per 10 s of hold. Purposeful operators, pilot lost only with a 2.5 s hold 53 times, only with 20 s 24 times (p = 0.001). "Cover me" held 2.5 s now helps (−21) instead of harming | Replicated; the account of why short holds hurt "cover me" is not |
+| 19 | 16 | Adaptive − fixed hold it started from: −0.4 [−1.3, +0.6] (20 s), −0.8 [−2.3, +0.6] (2.5 s) | Replicated |
+| 20 | 17 | The policy chosen from 80 engagements is still no better than ignoring the operators. Per-override sums miss whole-policy runs by up to 29 J for the erratic operator. The seed sets no longer disagree (Q p = 0.47) | Transfer failure replicated; additivity and the seed conflict not |
+| 21 | 18 | 31 blocks: Q = 37.1 on 30 df (p = 0.18); ΔJ −5.1 [−9.3, −0.9]. Low and high seeds differ (p = 0.012), which seed handling cannot cause | Replicated |
+| 22 | 19 | Policy-level record: slope 1.22, r = 0.96, chosen J 133.8 vs hindsight 133.4 and default 143.3. Per-override record: slope 0.97, r = 0.85, J 135.5, still picking the wrong arm for the erratic operator. Panicky, τ = 2 s: pilot lost 25 → 14.5 % when held 20 s (p < 0.001) | Replicated, though one-at-a-time scoring lags far less |
+| 23 | 20 | Open- vs closed-loop r = 0.74, intercept −11; per-person choices beat the default. At τ = 2 s the uncorrected open-loop record is no better than the default. The bias-corrected figure was not recomputed | Weaker |
+| 24 | 21 | Overlap filter −0.81 drones, horizon −0.18, size −0.06 (no effect). Fresh seeds, timing only − urgency: −0.72 drones, ΔJ(10) −2.7 [−7.4, +2.1]. 2 s window at λ = 30, against the selector: +0.7 [−6.1, +7.6] | Drone saving replicated; the J(10) gain weaker |
+| 25 | 22 | Threshold ∝ locusts^0.68; one 4-drone step adds 61–81 win points; losses ∝ locusts^0.86 · drones^−0.34 | Replicated |
+| 26 | 23 | Late release − timing only ΔJ(10) −2.4 [−4.4, −0.3] (staggered −2.3 [−4.8, +0.2]); timing − urgency, staggered damage +3.6 [−1.1, +8.3] (+6.4 [+2.4, +10.4] on section 24's seeds) | **Not replicated**: late release now helps slightly, and the weak spot is smaller |
+| 27 | 24 | New contact, staggered ΔJ(10) −3.2 [−7.2, +0.7], second set −3.4 [−7.4, +0.5]; damage −6.3 [−10.3, −2.4]; identical when waves arrive together | Weaker: less damage, J(10) not significant |
+| 28 | 25 | Game range, staggered ΔJ(10) −3.6 [−5.8, −1.3]; no harm together; detection-range interaction +0.2 [−4.8, +5.3]. Beyond the game's range +0.7 and +1.2 | Primary replicated; the gain beyond the game's range not |
+| 29 | 26 | 24 drones vs 48 locusts, three directions: pilot lost 5 % single, 0 % split. Scaling exponents 0.68, 0.68, 0.68, 0.62 | Floor and split benefit replicated; worse scaling against a single screen **not replicated** |
+| 30 | 27 | Gate 4: pilots saved/lost 94/18, ΔJ(10) −8.0 [−12.9, −3.1] | Replicated |
+| 31 | 28 | P1, map − threat-aware (two directions) −1.6 [−5.1, +1.9]; P2, map − gate 4 −10.9 [−14.0, −7.8] | P1 **not replicated**; P2 replicated |
+| 32 | 29 | The rule now gains at 1.8 km too (−3.9 [−7.8, −0.1]) | Replicated: there was no real gap |
+| 33 | 30 | E10's break-even 13 on the design seeds, 19 [8, 34] fresh. New-wave switching −8.7 [−13.7, −3.8]; erratic +0.2 | Design point replicated; switching now helps (newly significant) |
+| 34 | 31 | Asymmetry A = +6.8 [−11.9, +25.4]; +4 s delay +9.8 [−1.3, +20.9]. With 2 s re-tasking, delays of 2–4 s still cost about 12–14 | **Not replicated** without re-tasking delay |
+| 35 | 31 | 2 s tracks: split −30.5 and new contact −12.5 survive; screen vs defend −8.5 [−20.6, +3.6], not significant even on true positions | Two of three replicated |
+| 36 | 31 | Feint − none ΔJ(10) −9.9 [−14.0, −5.7]; commitment interaction −8.3 [−13.7, −2.9] | Replicated: the feint backfires, by less |
+| 37 | 32 | Move-to-screen minus other decisions −0.6 [−16.9, +15.6]; a new wave after a lull +77 [+26, +127] | H3 **not replicated** |
+| 38 | 32 | Gap feint − none −12.3 [−19.6, −5.1] | Replicated |
+| 39 | 32 | Threat-aware − map rule, 8 drones +0.8 [−2.7, +4.3]. E9's break-even is 20 (first run 28), inside the window it missed | Replicated; the E9 result is not stable |
+| 40 | 33 | 3 s hold −5.7 [−18.0, +6.6]; 6 s −20.3 [−32.4, −8.2]; raiders only −8.1 [−19.1, +2.9]; three directions +14.3 [+3.6, +25.1] | Replicated; the 3 s gain against raiders alone not |
+| 41 | 33 | Split early − none +2.5 [−8.1, +13.0]. Attacking the screen −11.1 [−17.5, −4.7] | **Not replicated**: the early split does not clearly hurt; attacking the screen now helps the wing |
+| 42 | 33 | 3 s delay +17.0 [+8.3, +25.6]; from defend +34, from attack +14 [+5, +23]; pooled over three sets +9.5 [+3.4, +15.7] | Pooled cost replicated; "costs nothing when it replaces an attack" **not replicated** |
+| 43 | 34 | 6 s hold −31.6 [−43.4, −19.9]; raiders only −34.1 | Replicated |
+| 44 | 34 | Four axes interaction +1.3; reserve's own cost +2.4 [−5.8, +10.7]; split nearer the pilot +12.4, farther +19.5 | Primary replicated; the dependence on distance not |
+| 45 | 34 | Leaving the escort 3 s late +140 [+130, +149]; forward escort −2.6 [−9.2, +4.0] | Replicated |
+| 46 | 35 | Mode 1 identical to no hold in 400/400; mode 2 − mode 1 +27.3 [+15.6, +39.1] | Replicated |
+| 47 | 35 | The re-routed half still arrives last and does the most damage per locust; split − none +5.3 [−2.0, +12.6] | Weaker |
+| 48 | 35 | Forward escort +0.1 [−0.1, +0.2] | Replicated |
+| 49 | 36 | Holds of 2, 4, 6 s cost +16, +22, +27; raiders close 0.5, 1.1, 1.6 km during them | Replicated, but the cost now tends to rise with hold length |
+| 50 | 36 | New-axis detector −4.7 [−8.9, −0.4] | Newly significant (but see row 55) |
+| 51 | 36 | Dead-time compensation at 230 m/s −100 [−108, −93] | Replicated |
+| 52 | 37 | Hold 6 s helps in all four cells: −23 to −37 | Replicated |
+| 53 | 37 | Range-keyed hold never acts in the game; lab cost +17 and +28 | Replicated |
+| 54 | 37 | Mode 4 − mode 2 −20.7 [−32.6, −8.9]; mode 4 − none −1.2 [−12.6, +10.1] | Replicated |
+| 55 | 37 | New-axis replication −2.5 [−5.5, +0.6]; pooled with section 36 −3.0 [−5.6, −0.5] | **Not replicated** alone; the pooled gain stays significant |
+| 56 | 37 | Compensation in the game −15.2 [−21.0, −9.3] | Replicated |
+| 57 | 37 | Chattering in 5 % and 14 % of three-direction fights, none with hysteresis; margin not met | Replicated |
+| 58 | 38 | Primary +9.5 [+5.1, +13.9]. Starting in formation with raiders present, a formation hold is now neutral (−0.9) rather than harmful | Replicated |
+| 59 | 38 | Hysteresis −2.0 [−3.9, −0.1]; chattering removed | Replicated |
+
+**What this changes.**
+- **Do not rely on** the cost of a re-tasking delay (row 17), the value of deciding early without one (34), the screen's advantage over defending under noisy tracks (35), the criticality of move-to-screen decisions (37), or the early split as an attack that hurts (41).
+- **Still standing:** screens and flak protect the pilot (2, 3, 7), attacks from several directions hurt and splitting helps (9, 10, 14, 29, 30), the safety layer stops collisions (11, 12), the wing-size threshold (25), and the defaults adopted on test results: the 6 s opening hold (43), dead-time compensation (51, 56) and swarm-trigger hysteresis (59).
+- **The new-axis detector,** adopted as a default in section 37, rests on weaker evidence than it did: one of its two tests passes on each run, and only the pooled estimate holds both times.
+
+The rerun's data, the original data and the reports of both are archived together. The same comparison for any batch can be made from a fresh clone with `scripts/reproduce.py run` (lab/queries/README.md).
 
 ## Other observations
 
