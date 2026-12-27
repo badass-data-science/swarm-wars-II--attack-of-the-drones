@@ -231,6 +231,10 @@ All results use paired seeds with common random numbers. Details are in §4.
     switching on a new wave −3.6 [−8.5, +1.4] (primary, not met), erratic
     switching +1.0 [−1.0, +3.1] (no harm).
 
+**Replication (2026-12-26).** All experiments were rerun on version 0.0.4 with fresh random draws. The results in
+this section and in sections 4 and 7 are those first obtained, and not all of them held: see FINDINGS §39 before
+relying on one.
+
 ## 1. Purpose
 
 The testbed studies how a single human, under realistic physiological and
