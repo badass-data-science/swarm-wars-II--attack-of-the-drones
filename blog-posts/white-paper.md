@@ -270,7 +270,7 @@ The project welcomes collaboration in several forms: running a partner's scenari
 
 ## Code and Documentation
 
-The source code, the findings report, the research notes and the pre-registration file reside at https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones.
+The source code, the findings report, the research notes and the pre-registration file reside at https://github.com/badass-data-science/swarm-wars-II--attack-of-the-drones. The simulation data of the original experiments and of their replication on version 0.0.4 are archived on Zenodo at https://doi.org/10.5281/zenodo.25674172, and version 0.0.4 of the code at https://doi.org/10.5281/zenodo.25514260.
 
 ## AI Use Statement
 
