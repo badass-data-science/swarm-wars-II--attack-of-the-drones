@@ -9,6 +9,7 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
   fresh random draws, with summaries in the report and white paper and notes in the introductory posts and README.
   The original results are unchanged; several did not replicate, among them the cost of a re-tasking delay, the
   concentration of the cost of delay in the move to the screen and the harm of an enemy's early split.
+- `blog-posts/make_jdms_figures.py`: figures with the original runs and the replication side by side.
 
 ## 2026-12-21
 
