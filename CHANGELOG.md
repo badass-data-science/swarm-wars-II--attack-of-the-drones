@@ -2,6 +2,12 @@
 
 All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfighter"), the cockpit combat game and human–swarm research testbed. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Entries are grouped by date, newest first; the `swarmwars` package version is noted where it changed (it is not on PyPI yet). Research results behind each change are in [docs/FINDINGS.md](docs/FINDINGS.md) and [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md).
 
+## 2026-12-28
+
+### Added
+- `--dpi` option for `blog-posts/make_figures.py` and `make_jdms_figures.py`; the latter now draws all seven
+  manuscript figures, the architecture diagram included.
+
 ## 2026-12-27
 
 ### Added

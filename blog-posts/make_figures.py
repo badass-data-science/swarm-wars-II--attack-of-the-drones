@@ -1,9 +1,9 @@
 """Figures for blog-posts/white-paper.md and report.md (static PNG, light surface, reference palette).
 
 Reads the Swarm Lab and game-run outputs in .smoke/ (git-ignored; regenerate them with the .smoke/sN/queue.sh
-scripts) and writes blog-posts/images/fig-*.png.  Usage: python3 blog-posts/make_figures.py
+scripts) and writes blog-posts/images/fig-*.png.  Usage: python3 blog-posts/make_figures.py [--dpi N]
 """
-import json, math, os, statistics as st
+import argparse, json, math, os, statistics as st
 from collections import defaultdict
 import matplotlib
 matplotlib.use('Agg')
@@ -52,7 +52,8 @@ def zero(ax, vertical=False):
 
 
 # 1. Architecture
-def architecture():
+def architecture(name='fig-architecture.png'):
+    """Draw the testbed's architecture diagram and save it as name."""
     fig, ax = plt.subplots(figsize=(9.5, 5.6))
     ax.set_xlim(0, 100); ax.set_ylim(0, 62); ax.axis('off')
 
@@ -75,7 +76,7 @@ def architecture():
     for x in (16.5, 50, 83.5):
         ax.annotate('', xy=(x, 36.6), xytext=(x, 41.4), arrowprops=dict(arrowstyle='<->', color='#9e9e9e', lw=1.4))
     ax.annotate('', xy=(50, 12.6), xytext=(50, 16.4), arrowprops=dict(arrowstyle='<->', color='#9e9e9e', lw=1.4))
-    save(fig, 'fig-architecture.png')
+    save(fig, name)
 
 
 # 2. Tempo threshold (T1)
@@ -362,4 +363,7 @@ def chatter():
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description='Draw the figures of the white paper and report.')
+    parser.add_argument('--dpi', type=int, default=200, help='resolution of the PNG files (default %(default)s)')
+    plt.rcParams['savefig.dpi'] = parser.parse_args().dpi
     architecture(); tempo(); criticality(); opening(); transfer(); adversary(); early_split(); flak(); merge(); dead_time(); hold_posture(); chatter()
