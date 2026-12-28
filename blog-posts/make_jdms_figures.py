@@ -1,18 +1,26 @@
-"""Draw the journal manuscript's figures 2-7 with the original runs and the replication side by side.
+"""Draw the journal manuscript's figures 1-7, with the original runs and the replication side by side.
 
-Usage: python3 blog-posts/make_jdms_figures.py ORIGINAL_SMOKE RERUN_SMOKE OUT_DIR
-(two directories of lab outputs laid out as .smoke/<batch>/, and where figure-2.png ... figure-7.png go).
-Figure 1, the architecture, comes from make_figures.py. Means and 95 % intervals are computed as there
+Usage: python3 blog-posts/make_jdms_figures.py ORIGINAL_SMOKE RERUN_SMOKE OUT_DIR [--dpi N]
+(two directories of lab outputs laid out as .smoke/<batch>/, and where figure-1.png ... figure-7.png go).
+Figure 1, the architecture, is drawn by make_figures.py's function. Means and 95 % intervals are computed as there
 (normal approximation), except figure 4's, which are those the analysis reports print.
 """
 
+import argparse
 import os
-import sys
 from collections import defaultdict
 
+import make_figures
 from make_figures import BLUE, INK, INK2, J, ORANGE, SURF, ci, plt, rows, zero
 
-OLD, NEW, OUT = sys.argv[1:4]
+parser = argparse.ArgumentParser(description="Draw the journal manuscript's figures.")
+parser.add_argument("original_smoke", help="lab outputs of the original runs")
+parser.add_argument("rerun_smoke", help="lab outputs of the replication")
+parser.add_argument("out_dir", help="where the figures go")
+parser.add_argument("--dpi", type=int, default=300, help="resolution of the PNG files (default %(default)s)")
+args = parser.parse_args()
+OLD, NEW, OUT = args.original_smoke, args.rerun_smoke, args.out_dir
+plt.rcParams["savefig.dpi"] = args.dpi
 GRAY = "#767676"
 RUNS = (("original run", OLD, GRAY, "white"), ("replication", NEW, BLUE, BLUE))
 
@@ -33,8 +41,8 @@ def diff(a, b):
 
 
 def save(fig, n):
-    """Write figure n at print resolution."""
-    fig.savefig(os.path.join(OUT, f"figure-{n}.png"), bbox_inches="tight", facecolor=SURF, dpi=300)
+    """Write figure n at the chosen resolution."""
+    fig.savefig(os.path.join(OUT, f"figure-{n}.png"), bbox_inches="tight", facecolor=SURF)
     plt.close(fig)
 
 
@@ -171,6 +179,8 @@ def dead_time():
     save(fig, 7)
 
 
+make_figures.OUT = OUT
+make_figures.architecture("figure-1.png")
 tempo()
 criticality()
 adversary()
