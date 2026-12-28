@@ -57,7 +57,7 @@ The testbed stands ready for (1) partner-supplied scenarios run in the open plat
 
 ### 1.1 Motivation
 
-Three developments shape current defense interest in human–swarm supervision. First, crewed–uncrewed teaming programs, such as the US Air Force's Collaborative Combat Aircraft, plan for a crewed fighter to direct several uncrewed aircraft. Second, recent conflicts show that inexpensive one-way attack drones in numbers can overwhelm defenses designed for a few expensive threats, and that expensive interceptors fare poorly in the resulting cost exchange. Third, policy, notably Department of Defense Directive 3000.09, requires appropriate levels of human judgment over the use of force, which places a human in or on the loop of increasingly fast engagements.
+Three developments shape current defense interest in human–swarm supervision. First, crewed–uncrewed teaming programs, such as the US Air Force's Collaborative Combat Aircraft, plan for a crewed fighter to direct two or more uncrewed aircraft. Second, recent conflicts show that inexpensive one-way attack drones in numbers can overwhelm defenses designed for a few expensive threats, and can deplete stocks of expensive interceptors. Third, policy, notably Department of Defense Directive 3000.09, requires appropriate levels of human judgment over the use of force, a requirement that grows harder to meet as engagements become faster.
 
 These developments converge on one person: a pilot who must fly, fight, tolerate G-load and command an autonomous wing at once. The questions that follow — how to share authority, how long an override should suppress the automation, how many drones a threat demands, what value a drone holds relative to the pilot, which decisions reward speed — call for measurement rather than intuition. Live trials measure slowly and expensively. Many simulations measure quickly but without the controls that make the answers trustworthy.
 
@@ -325,7 +325,7 @@ A study variant lets the operator switch the screening policy during an engageme
 
 ### 4.8 The Boyd Cycle: measuring the human–swarm decision loop
 
-The program operationalized John Boyd's observe–orient–decide–act loop in line with Brehmer's argument that the model requires explicit delays to become testable. It measured phase times, ran counterfactual tempo experiments, degraded the automation's observations, and introduced an adversary that orients.
+The program operationalized John Boyd's observe–orient–decide–act loop following Brehmer's argument that the loop should represent all the sources of delay, not decision time alone. It measured phase times, ran counterfactual tempo experiments, degraded the automation's observations, and introduced an adversary that orients.
 
 #### 4.8.1 Phase timing
 
