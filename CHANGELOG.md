@@ -4,6 +4,10 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 
 ## 2026-12-28
 
+### Fixed
+- The report and both introductory posts now say what their sources support on interceptor costs and the number of
+  uncrewed aircraft per fighter; the report also on DoD Directive 3000.09 and Brehmer's argument.
+
 ### Added
 - `--dpi` option for `blog-posts/make_figures.py` and `make_jdms_figures.py`; the latter now draws all seven
   manuscript figures, the architecture diagram included.
