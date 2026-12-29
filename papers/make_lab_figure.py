@@ -1,6 +1,6 @@
-"""Draw blog-posts/images/10-swarm-lab.png: the Swarm Lab's overview figure for a six-seed demonstration run.
+"""Draw papers/images/10-swarm-lab.png: the Swarm Lab's overview figure for a six-seed demonstration run.
 
-Usage: PYTHONPATH=src python3 blog-posts/make_lab_figure.py [OUT.png]
+Usage: PYTHONPATH=src python3 papers/make_lab_figure.py [OUT.png]
 """
 
 import sys

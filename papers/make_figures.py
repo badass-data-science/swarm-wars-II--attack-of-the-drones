@@ -1,7 +1,7 @@
-"""Figures for blog-posts/white-paper.md and report.md (static PNG, light surface, reference palette).
+"""Figures for papers/white-paper.md and report.md (static PNG, light surface, reference palette).
 
 Reads the Swarm Lab and game-run outputs in .smoke/ (git-ignored; regenerate them with the .smoke/sN/queue.sh
-scripts) and writes blog-posts/images/fig-*.png.  Usage: python3 blog-posts/make_figures.py [--dpi N]
+scripts) and writes papers/images/fig-*.png.  Usage: python3 papers/make_figures.py [--dpi N]
 """
 import argparse, json, math, os, statistics as st
 from collections import defaultdict
@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # the repository root
-OUT = os.path.join(REPO, 'blog-posts', 'images')
+OUT = os.path.join(REPO, 'papers', 'images')
 BLUE, ORANGE, AQUA = '#257de0', '#f47230', '#00b894'
 INK, INK2, GRID, SURF = '#191919', '#666666', '#e6e6e6', '#ffffff'
 plt.rcParams.update({

@@ -1,6 +1,6 @@
 """Draw the journal manuscript's figures 1-7, with the original runs and the replication side by side.
 
-Usage: python3 blog-posts/make_jdms_figures.py ORIGINAL_SMOKE RERUN_SMOKE OUT_DIR [--dpi N]
+Usage: python3 papers/make_jdms_figures.py ORIGINAL_SMOKE RERUN_SMOKE OUT_DIR [--dpi N]
 (two directories of lab outputs laid out as .smoke/<batch>/, and where figure-1.png ... figure-7.png go).
 Figure 1, the architecture, is drawn by make_figures.py's function. Means and 95 % intervals are computed as there
 (normal approximation), except figure 4's, which are those the analysis reports print.
