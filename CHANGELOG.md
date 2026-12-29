@@ -2,6 +2,12 @@
 
 All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfighter"), the cockpit combat game and human–swarm research testbed. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Entries are grouped by date, newest first; the `swarmwars` package version is noted where it changed (it is not on PyPI yet). Research results behind each change are in [docs/FINDINGS.md](docs/FINDINGS.md) and [docs/RESEARCH_NOTES.md](docs/RESEARCH_NOTES.md).
 
+## 2026-12-29
+
+### Fixed
+- The white paper now matches the report on interceptor costs, the number of uncrewed aircraft per fighter and the
+  demands of DoD Directive 3000.09.
+
 ## 2026-12-28
 
 ### Fixed
