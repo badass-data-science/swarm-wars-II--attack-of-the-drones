@@ -2,8 +2,8 @@
 __pycache__/
 *.log
 
-# Rendered white paper and report (build with blog-posts/build_pdf.sh); not tracked
-blog-posts/*.pdf
+# Rendered white paper and report (build with papers/build_pdf.sh); not tracked
+papers/*.pdf
 
 # Python packaging (pip install -e ., python -m build / uv build)
 build/

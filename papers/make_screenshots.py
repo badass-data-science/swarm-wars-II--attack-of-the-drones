@@ -1,8 +1,8 @@
-"""Screenshots for the blog posts and report.md, from the Python game rendered offscreen (Panda3D, OpenGL).
+"""Screenshots for report.md, from the Python game rendered offscreen (Panda3D, OpenGL).
 
-Writes 01 to 09 and 11 in blog-posts/images/ (or the directory given); make_lab_figure.py draws 10. The runs
-are seeded, and a scripted pilot (sine-wave stick, three wing orders) flies the G-LOC and debrief shots.
-Usage: PYTHONPATH=src python3 blog-posts/make_screenshots.py [OUT_DIR [cockpit|wing]]
+Writes 04 and 06 in papers/images/ (or the directory given); make_lab_figure.py draws 10. The runs are
+seeded, and a scripted pilot (sine-wave stick, three wing orders) flies the G-LOC shot.
+Usage: PYTHONPATH=src python3 papers/make_screenshots.py [OUT_DIR]
 """
 
 from __future__ import annotations
@@ -18,11 +18,9 @@ from panda3d.core import Filename, Point3, Vec3
 from swarmwars.core import npmath
 from swarmwars.frontend import coords
 from swarmwars.frontend.app import SwarmWarsApp, parse_args, spectate_options
-from swarmwars.research.study import DEFAULT_PROTOCOL
 
 os.environ["XDG_DATA_HOME"] = tempfile.mkdtemp()  # recordings and study files stay out of the user's data
 OUT = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).parent / "images").resolve()
-PART = sys.argv[2] if len(sys.argv) > 2 else "all"  # cockpit | wing | all
 SEED = 7
 TRIAL = "seed=1003&drones=12&order=screen&raiders=2&locusts=32"  # the spectated Swarm Lab trial
 FIGHT = 5.4  # s into it: the screen meets the swarm
@@ -88,19 +86,8 @@ def side_camera(dt: float, p: object) -> None:
     app.camera.look_at(Point3(*(lead + axis * 260)), Vec3(0, 0, 1))
 
 
-def cockpit_shots() -> None:
-    """Splash, Flight School, cockpit, G-LOC and debrief."""
-    app.menus.splash()
-    shoot("01-splash.png")
-
-    start("school")
-    fly(60)
-    shoot("02-flight-school.png")
-
-    start("combat", wing=8, autonomy="manual")
-    fly(5 * 60)
-    shoot("03-cockpit.png")
-
+def gloc_shot() -> None:
+    """The G-LOC scope, in the middle of a blackout."""
     start("combat", wing=8, autonomy="manual")
     app.systems.view = "control"
     app.messages.clear()
@@ -111,22 +98,11 @@ def cockpit_shots() -> None:
         fly(1, scripted=True)
     print("G-LOC at", app.game.world.time, [m[0] for m in app.messages])
     shoot("04-gloc-scope.png")
-    fly(60 * 60 - app.game.world.tick, scripted=True)
-    app.menus.show_debrief()
-    shoot("09-debrief.png")
-    app.menus.hide()
     app.systems.view = None
 
 
-def wing_shots() -> None:
-    """Consent proposal, the spectated screen, the map, the order parameters and the TLX."""
-    start("combat", wing=8, autonomy="consent")
-    while app.game.squad.proposal is None and app.game.world.tick < 120 * 60:
-        fly(1)
-    fly(60)
-    print("proposal", app.game.squad.proposal)
-    shoot("05-consent-proposal.png")
-
+def swarm_shot() -> None:
+    """The spectated screen meeting the swarm, seen from outside."""
     app.start_spectate(spectate_options(TRIAL))
     app.game.spectate.step(round(FIGHT * 60) - 30)
     clear_flashes()
@@ -137,31 +113,8 @@ def wing_shots() -> None:
     app.cam_mode = "orbit"
     app._external_camera = side_camera
     shoot("06-swarm-screen-orbit.png")
-    app.cam_mode = "cockpit"
-    app.game.views["map"] = True
-    shoot("07-tactical-map-screen.png")
-    app.game.views["map"] = False
-
-    app.start_spectate(spectate_options(TRIAL))  # again from the start, for the scope's full history
-    for _ in range(round((FIGHT + 6) * 60)):
-        app.game.spectate.step(1)
-        app.systems.after_step()
-    clear_flashes()
-    app.messages.clear()
-    app.cam_mode = "cockpit"
-    app.systems.view = "swarm"
-    shoot("08-order-parameters.png")
-    app.systems.view = None
-
-    app.start_study("7", DEFAULT_PROTOCOL)
-    app.start_study_trial()
-    fly(60)
-    app.game.end_run("time")  # close the trial early: the questionnaire needs a recorded result
-    app.menus.tlx()
-    shoot("11-nasa-tlx.png")
 
 
-for part, shots in (("cockpit", cockpit_shots), ("wing", wing_shots)):
-    if PART in ("all", part):
-        shots()
+gloc_shot()
+swarm_shot()
 app.destroy()

@@ -6,7 +6,7 @@
 # and the 79-column PEP 8 default would split most of them mid-expression.
 target-version = "py312"
 line-length = 110
-extend-exclude = ["brainstorming", "blog-posts", "vendor", ".smoke"]
+extend-exclude = ["brainstorming", "papers", "vendor", ".smoke"]
 
 [lint]
 select = [

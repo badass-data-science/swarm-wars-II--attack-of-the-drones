@@ -4,6 +4,9 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 
 ## 2026-12-29
 
+### Changed
+- The white paper, the report and their scripts are now in `papers/`.
+
 ### Fixed
 - The white paper now matches the report on interceptor costs, the number of uncrewed aircraft per fighter and the
   demands of DoD Directive 3000.09.
@@ -11,27 +14,27 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 ## 2026-12-28
 
 ### Fixed
-- The report and both introductory posts now say what their sources support on interceptor costs and the number of
-  uncrewed aircraft per fighter; the report also on DoD Directive 3000.09 and Brehmer's argument.
+- The report now says what its sources support on interceptor costs, the number of uncrewed aircraft per fighter,
+  DoD Directive 3000.09 and Brehmer's argument.
 
 ### Added
-- `--dpi` option for `blog-posts/make_figures.py` and `make_jdms_figures.py`; the latter now draws all seven
+- `--dpi` option for `papers/make_figures.py` and `make_jdms_figures.py`; the latter now draws all seven
   manuscript figures, the architecture diagram included.
 
 ## 2026-12-27
 
 ### Added
 - **The simulation data is published on Zenodo** ([10.5281/zenodo.25674172](https://doi.org/10.5281/zenodo.25674172)): the original runs and
-  their replication on version 0.0.4, now cited in the README, report, white paper and both introductory posts.
+  their replication on version 0.0.4, now cited in the README, report and white paper.
 
 ## 2026-12-26
 
 ### Added
 - **The replication of every experiment on version 0.0.4** (FINDINGS §39): each finding's outcome when rerun on
-  fresh random draws, with summaries in the report and white paper and notes in the introductory posts and README.
+  fresh random draws, with summaries in the report and white paper and notes in the README.
   The original results are unchanged; several did not replicate, among them the cost of a re-tasking delay, the
   concentration of the cost of delay in the move to the screen and the harm of an enemy's early split.
-- `blog-posts/make_jdms_figures.py`: figures with the original runs and the replication side by side.
+- `papers/make_jdms_figures.py`: figures with the original runs and the replication side by side.
 
 ## 2026-12-21
 
@@ -55,10 +58,10 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
   README and `CITATION.cff`.
 - **Version 0.0.3** of the `swarmwars` package.
 - **`CITATION.cff`**, so GitHub and Zenodo can cite the software.
-- **The documents describe the Python program.** The blog posts, white paper and report no longer say the
+- **The documents describe the Python program.** The white paper and report no longer say the
   simulation is JavaScript or runs in a browser. They state which version computed the findings and how to
   reproduce them, give the seed-heterogeneity numbers from the rerun on NumPy's generator, and show
-  screenshots of the Panda3D game (`blog-posts/make_screenshots.py`, `make_lab_figure.py`). Chart
+  screenshots of the Panda3D game (`papers/make_screenshots.py`, `make_lab_figure.py`). Chart
   footnotes no longer cite sections of the findings log. The README's result tables were rerun on the
   current simulation.
 
@@ -376,7 +379,7 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 - Type checking: all 141 recorded TypeScript errors in the JavaScript were fixed (JSDoc types; `src/globals.d.ts` declares the debug hooks on `window`), so `tests/tsc-baseline.txt` is empty and any type error now fails the Lint workflow. Behaviour unchanged (syntax trees identical except two equivalent edits; Swarm Lab outputs byte-identical).
 
 ### Added
-- Follow-up studies in docs/FINDINGS.md section 38 (pre-registered): how a fight begins explains the opening hold's lab–game difference, and hysteresis on the swarm trigger is non-inferior and was adopted. Swarm Lab `startOrder` and `raiderDelay`; `gameOpening` `exit`; `analysis/followups_s10.py`. `blog-posts/build_pdf.sh` renders the white paper and report to PDF (pandoc + XeLaTeX).
+- Follow-up studies in docs/FINDINGS.md section 38 (pre-registered): how a fight begins explains the opening hold's lab–game difference, and hysteresis on the swarm trigger is non-inferior and was adopted. Swarm Lab `startOrder` and `raiderDelay`; `gameOpening` `exit`; `analysis/followups_s10.py`. `papers/build_pdf.sh` renders the white paper and report to PDF (pandoc + XeLaTeX).
 - Follow-up studies in docs/FINDINGS.md section 37 (pre-registered):
   - **Lab–game hold bridge:** raider number and skill do not explain the reversal.
   - **Range-keyed hold (mode 3):** never acts in the game and loses the lab gain.
@@ -385,7 +388,7 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
   - **Dead-time compensation in the game:** confirmed and adopted.
   - **Chatter audit:** the swarm trigger chatters in three-direction fights; hysteresis removes the chatter, but the non-inferiority margin was not met, so it stays off.
   - New: Swarm Lab `openingHoldMode` 3 and 4, `openingHoldRange`, `swarmExit`; `gameOpening` `comms`, `retask` and per-arm lead; `analysis/followups_s9.py`.
-- The white paper and the full report (`blog-posts/white-paper.md`, `blog-posts/report.md`), with their figures and `blog-posts/make_figures.py`.
+- The white paper and the full report (`papers/white-paper.md`, `papers/report.md`), with their figures and `papers/make_figures.py`.
 - Follow-up studies in docs/FINDINGS.md section 36 (pre-registered):
   - **Per-wave hold traced in the game:** it puts the drones behind the raiders' merge, so even 2 s costs as much as 6 s.
   - **New-axis detector for the early split:** it finds the late half without misfires, but its gain is not significant, so it stays off.
@@ -435,7 +438,6 @@ All notable changes to *Swarm Wars II: Attack of the Drones* (formerly "Starfigh
 - Optional fourth band for the value-of-drones split rule: with `CONFIG.droneValue.breaks = [6.5, 20.5, 36.5]` (Swarm Lab `valueBands` = 4), the wing splits only for groups arriving within 2 s of the first (`narrowOverlap`) when λ is between threat-aware and the single screen. Off by default: its advantage at λ = 30 did not replicate on a third seed set (docs/FINDINGS.md section 21). `analysis/split_timing.py breaks` computes the break-even points.
 - Swarm Lab options `splitFilter` (switch the threat-aware split's size, horizon and overlap filters on or off), `splitHorizon` and `splitOverlap` (split only for groups due within H s, or arriving within W s of the first). Used to show that the threat-aware rule saves drones by timing, not by group size, and that the overlap window works as a single price knob (docs/FINDINGS.md section 21); `analysis/split_timing.py`.
 - Swarm Lab trial rows now include the wing's mean order parameters (polarization, milling, dispersion, nearest-neighbour distance). Swarm-size scaling map, 0–24 drones against 8–48 locusts (docs/FINDINGS.md section 22); `analysis/swarm_scaling.py`.
-- Serious version of the introductory blog post (`blog-posts/serious-version-introductory-post.md`).
 - README section "Deploying with Apache (or any web server)": which files to copy, why HTTPS is needed for gamepads, optional MIME-type and caching settings, and what changes on a new site address.
 - Counterfactual study replays: `scripts/counterfactuals.sh` re-simulates each trial in study bundles with the participant's wing orders removed, or with every order held 5 s, keeping their recorded flying. `analysis/human_trust.py` turns the results into a per-participant trust record and suggested hold policy. Validated in the Swarm Lab (`?openLoop=1`), which showed the replays favour what actually happened by about 12–16 J unless corrected (docs/FINDINGS.md section 20).
 - Pooled trust calibration (docs/FINDINGS.md section 19): with 400 engagements per operator, a trust record that replays each engagement with all of an operator's overrides ignored or shortened picks a near-optimal hold policy; `analysis/trust_pooled.py`.

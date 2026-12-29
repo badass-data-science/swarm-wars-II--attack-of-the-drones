@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # build_pdf.sh: render white-paper.md and report.md to PDF (pandoc + XeLaTeX; DejaVu fonts for −, λ, τ, ≥).
-# Usage: blog-posts/build_pdf.sh   (writes blog-posts/white-paper.pdf and blog-posts/report.pdf; the PDFs are git-ignored)
+# Usage: papers/build_pdf.sh   (writes papers/white-paper.pdf and papers/report.pdf; the PDFs are git-ignored)
 # The first "# " line becomes the document title, so it prints above the report's table of contents.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -13,5 +13,5 @@ for doc in white-paper report; do
     -V geometry:margin=1in -V fontsize=10pt -V linkcolor=blue -V urlcolor=blue \
     -V colorlinks=true --toc=$([ "$doc" = report ] && echo true || echo false) \
     -V header-includes='\usepackage{float}\floatplacement{figure}{H}'
-  echo "wrote blog-posts/$doc.pdf"
+  echo "wrote papers/$doc.pdf"
 done
