@@ -32,11 +32,11 @@ The platform has already produced a body of quantitative, largely pre-registered
 
 ## 1. The Problem: One Human, Many Machines, Under Load
 
-The defense community has moved quickly toward crewed–uncrewed teaming. Programs such as the US Air Force's Collaborative Combat Aircraft envision a crewed fighter directing several uncrewed aircraft. At the same time, recent conflicts demonstrate that swarms of low-cost one-way attack drones can saturate defenses built for a handful of expensive threats. Both trends place the same burden on the same person: a pilot who must fly, fight, endure G-load and still command a wing of autonomous machines.
+The defense community has moved quickly toward crewed–uncrewed teaming. Programs such as the US Air Force's Collaborative Combat Aircraft envision a crewed fighter directing two or more uncrewed aircraft. At the same time, recent conflicts demonstrate that swarms of low-cost one-way attack drones can saturate defenses built for a handful of expensive threats, and can deplete stocks of expensive interceptors. Both trends place the same burden on the same person: a pilot who must fly, fight, endure G-load and still command a wing of autonomous machines.
 
 The questions this creates resist intuition and resist cheap testing:
 
-- **Authority.** Department of Defense Directive 3000.09 requires appropriate levels of human judgment over the use of force. Consent-based, veto-based and adaptive automation implement that requirement in different ways, and each fails differently when the operator responds slowly, makes mistakes or loses consciousness.
+- **Authority.** Department of Defense Directive 3000.09 requires appropriate levels of human judgment over the use of force, a requirement that grows harder to meet as engagements become faster. Consent-based, veto-based and adaptive automation implement that requirement in different ways, and each fails differently when the operator responds slowly, makes mistakes or loses consciousness.
 - **Trust.** Operators who over-trust automation miss its errors; operators who under-trust it override good decisions. Organizations need a principled way to score whether an override helped.
 - **Attrition and value.** An attritable drone still costs something. A force needs a defensible way to state how much pilot risk it will accept to save a drone, and a way to check whether operators act on that stated value.
 - **Tempo.** Doctrine emphasizes decision speed, often through John Boyd's observe–orient–decide–act (OODA) loop. Few tools measure which decisions in a supervisory loop reward speed.
